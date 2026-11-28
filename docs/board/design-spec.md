@@ -272,7 +272,7 @@ Server-side short-name map so labels fit (~6–7 characters next to a two-digit 
 | Forest Park | `Forest` |
 | 54th/Cermak | `54/Crmk` (the ticker's 5x7 cuts it to `54/Crm`) |
 | 95th/Dan Ryan | `95th` |
-| Ashland/63rd, 63rd Street (what Train Tracker sends) | `63rd` |
+| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashland` (was `63rd` until Nov 28, 2026: both Green Line branches end on 63rd Street; the one-panel ticker cuts it to `Ashlan`) |
 | Harlem/Lake | `Harlem` |
 | Dempster-Skokie | `Skokie` |
 | UIC-Halsted (Blue Line short turn) | `UIC` |
@@ -280,7 +280,7 @@ Server-side short-name map so labels fit (~6–7 characters next to a two-digit 
 | Cottage Grove | `Cottage` (borderline; check on panel) |
 
 - **Two possible destinations** (Train Tracker's `Howard (or Loop)` before a Purple trip starts, local or Express): shown in the first one's row (`Howard`; every such train gets there), or the second one's at the first one's own station (`Loop` at Howard). Any `A (or B)` is handled the same way (`resolveDest` in `destinations.js`).
-- Green Line eastbound at Ashland: separate `63RD` and `COTTAGE` rows.
+- Green Line eastbound at Ashland: separate `ASHLAND` and `COTTAGE` rows.
 - Same destination on two lines (e.g. Brown and Purple `LOOP` at Merchandise Mart): two rows told apart by the color block only. Accepted.
 - **Short-turn trains** (e.g. Blue Line to UIC-Halsted or Jefferson Park) get **their own row**. The layout follows the row count as these come and go.
 - **Unknown destinations** (disruptions, reroutes): own row, name truncated to fit; the server logs them so they can be added to the map.

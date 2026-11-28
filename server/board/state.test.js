@@ -74,10 +74,10 @@ test('settings validation: lists, choices, and ranges', () => {
   for (const bad of [{ transitLayout: 'header' }, { wxDivider: true }]) assert.throws(() => store.update('home', bad), /unknown field/);
 });
 
-test('a saved filter with the old 54th short name loads as 54/Crmk', () => {
+test('a saved filter with an old short name (54th, 63rd) loads with the new one', () => {
   const dir = tmpDir();
-  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40380', name: 'CLARK/LAKE' }, rows: ['PK:54th', 'BL:Forest'], showHeader: true, showWeather: true, screen: 'auto', bright: 'auto' } } }));
-  assert.deepEqual(createStore({ dir, log: quiet }).get('home').rows, ['PK:54/Crmk', 'BL:Forest']);
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40380', name: 'CLARK/LAKE' }, rows: ['PK:54th', 'BL:Forest', 'GR:63rd'], showHeader: true, showWeather: true, screen: 'auto', bright: 'auto' } } }));
+  assert.deepEqual(createStore({ dir, log: quiet }).get('home').rows, ['PK:54/Crmk', 'BL:Forest', 'GR:Ashland']);
 });
 
 test('state survives a restart (new store on the same dir)', () => {

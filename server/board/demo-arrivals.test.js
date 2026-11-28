@@ -60,14 +60,14 @@ test('demo arrivals: a line\'s two directions never show the same minutes', () =
 
 test('demo arrivals: only destinations the station really has', () => {
   // On the Loop, trains are named for where they go next, never "Loop".
-  assert.deepEqual(keys(demoArrivals(st('40380'), NOW)), ['BL:Forest', "BL:O'Hare", 'BR:Kimball', 'GR:63rd', 'GR:Cottage', 'GR:Harlem', 'OR:Midway', 'PK:54/Crmk', 'PR:Linden']);
+  assert.deepEqual(keys(demoArrivals(st('40380'), NOW)), ['BL:Forest', "BL:O'Hare", 'BR:Kimball', 'GR:Ashland', 'GR:Cottage', 'GR:Harlem', 'OR:Midway', 'PK:54/Crmk', 'PR:Linden']);
   // Belmont: Brown both ways, Purple Express to the Loop (never to Howard).
   assert.deepEqual(keys(demoArrivals(st('41320'), NOW)), ['BR:Kimball', 'BR:Loop', 'PR:Linden', 'PR:Loop', 'RD:95th', 'RD:Howard']);
   // Evanston: Purple to Howard and Linden, no Express.
   assert.deepEqual(keys(demoArrivals(st('40050'), NOW)), ['PR:Howard', 'PR:Linden']); // Davis
   // Green's south branches don't see each other's trains, and theirs to
   // Harlem are every other one.
-  assert.deepEqual(keys(demoArrivals(st('40940'), NOW)), ['GR:63rd', 'GR:Harlem']); // Halsted
+  assert.deepEqual(keys(demoArrivals(st('40940'), NOW)), ['GR:Ashland', 'GR:Harlem']); // Halsted
   assert.deepEqual(keys(demoArrivals(st('41140'), NOW)), ['GR:Cottage', 'GR:Harlem']); // King Drive
   const harlemAt = (now) => demoArrivals(st('40940'), now).filter((a) => a.dest === 'Harlem').map((a) => a.t);
   const harlem = [...new Set([...harlemAt(NOW), ...harlemAt(NOW + 1200)])].sort((x, y) => x - y);
