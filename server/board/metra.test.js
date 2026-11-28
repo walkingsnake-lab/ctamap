@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { readZip } = require('./zip');
 const S = require('./metra-schedule');
 const { scheduleZip } = require('./fixtures/metra/make-zip');
-const { metraView, stopsByLine, fit, dirOf, infoOf } = require('./metra');
+const { metraView, stopsByLine, fit, stationName, STATION_SHORT, dirOf, infoOf } = require('./metra');
 const { render, C } = require('./render');
 const { parseCtaTime: at, tzOffset } = require('./time');
 const { measure } = require('./fonts');
@@ -42,9 +42,10 @@ test('metra: two panels at a through station, inbound | outbound, schedule only'
   const v = metraView(model, { stop: 'MAIN', dir: 'auto' }, MON_5PM, { cols: 128 });
   assert.deepEqual([v.rt, v.mode, v.halves, v.blk, v.stn], ['nokey', 'station', ['INBOUND', 'OUTBOUND'], 0, { name: 'MAIN ST', lines: [{ n: 'NL', c: '#008000' }] }]);
   // Three a half and a spare. N107 doesn't pick up here and N105 ends here;
-  // more than 12 hours off, a row carries its day.
+  // more than 12 hours off, a row carries its day. Names are sent whole:
+  // the board fits them to the room each frame.
   assert.deepEqual(brief(v, MON_5PM), [
-    '0 NL 20 DOWNT..', '0 NL 80 DOWNT..', '0 NL 445 DOWNT..', '0 NL 1460 DOWNT.. TUE',
+    '0 NL 20 DOWNTOWN', '0 NL 80 DOWNTOWN', '0 NL 445 DOWNTOWN', '0 NL 1460 DOWNTOWN TUE',
     '1 NL 50 FAR END', '1 NL 80 FAR END', '1 NL 1490 FAR END TUE', '1 NL 1520 FAR END TUE',
   ]);
   assert.ok(v.rows.every((r) => r.s === 1 && r.c === '#008000'));
@@ -108,38 +109,21 @@ test('metra: the terminus header fits the station, TO and the home stop before t
   assert.ok(measure('small', v.home) >= 40 - measure('small', 'TO ') - 3);
 });
 
-// Where draw.js puts each row's name and right column, for every three-row
-// window the board shows as trains leave (the spare moves up).
-function overlaps(v, now, x0, x1, rows) {
-  const ct = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(t * 1000)).replace(/\s?[AP]M$/i, '');
-  const bad = [];
-  for (let w = 0; w + 3 <= Math.max(3, rows.length); w++) {
-    const win = rows.slice(w, w + 3);
-    if (!win.length) continue;
-    const nx = x0 + (v.blk ? 5 : 0) + Math.max(...win.map((r) => measure('small', ct(r.t)))) + 4;
-    for (const r of win) {
-      const end = nx + measure('small', r.d) - 1;
-      for (const right of r.dy ? [r.dy, 'DUE', '59'] : ['DUE', '59']) {
-        if (x1 - measure('small', right) + 1 - end - 1 < 2) bad.push(`${r.d} ${right} (window ${w})`);
-      }
-    }
+test('metra: the station line, with a short name when the full one won\'t fit', () => {
+  assert.equal(stationName('X', 'Main St', 40), 'MAIN ST');
+  assert.equal(stationName('ARLINGTNHT', 'Arlington Heights', 40), 'ARL HTS');
+  assert.equal(stationName('ARLINGTNHT', 'Arlington Heights', 128), 'ARLINGTON HEIGHTS');
+  assert.ok(stationName('NOTLISTED', 'A Very Long Station Name', 40).endsWith(CUT));
+  // Each short name fits a 64 beside a line name (its own line's was checked
+  // against Metra's schedule when the table was made), or alone (CUS: Union
+  // Station's six lines aren't drawn on a 64).
+  for (const [id, name] of Object.entries(STATION_SHORT)) {
+    const room = id === 'CUS' ? 64 : 64 - 3 - measure('small', 'HC');
+    assert.ok(measure('small', name) <= room && name === name.toUpperCase(), `${id} ${name}`);
   }
-  return bad;
-}
-
-test('metra: names leave room for the right column in every window, the spare included', () => {
-  for (const when of ['2026-11-30T05:00:00', '2026-11-30T09:30:00', '2026-11-30T17:00:00', '2026-11-30T23:30:00', '2026-12-05T10:00:00']) {
-    const now = at(when);
-    for (const stop of ['MAIN', 'OAK', 'WKA', 'BA']) {
-      for (const dir of ['in', 'out']) {
-        const v = metraView(model, { stop, dir }, now);
-        assert.deepEqual(overlaps(v, now, 0, 63, v.rows), [], `64 ${stop} ${dir} ${when}`);
-      }
-      const v = metraView(model, { stop }, now, { cols: 128 });
-      if (v.mode !== 'station') continue;
-      for (const h of [0, 1]) assert.deepEqual(overlaps(v, now, ...[[0, 61], [66, 127]][h], v.rows.filter((r) => r.h === h)), [], `128 ${stop} ${when}`);
-    }
-  }
+  // A 64 at a station on several lines drops their names (the rows have blocks).
+  assert.deepEqual(metraView(model, { stop: 'DT' }, MON_5PM).stn.lines, []);
+  assert.equal(metraView(model, { stop: 'DT' }, MON_5PM, { cols: 128 }).stn.lines.length, 2);
 });
 
 // ---- drawn (draw.js renderMetra) ----
@@ -191,4 +175,37 @@ test('metra drawn: no schedule draws the owl, and a train past 12 hours its day'
   assert.ok(!same(owl, empty) && !same(empty, rows));
   const sat = draw({ stop: 'WKA' }, at('2026-12-05T10:00:00'), 128);
   assert.ok(colors(sat, 50, 8, 61, 24).has(C.sch));  // MON in grey where the countdown goes
+});
+
+test('metra drawn: a name cuts the moment its countdown needs the room, and only then', () => {
+  // One panel, outbound: WAUKEGAN 2 minutes off, then DUE a minute later.
+  const T0 = at('2026-11-30T11:50:00');
+  const row = (d) => ({ ln: 'NL', c: '#008000', t: T0 + 120, s: 1, d });
+  const frame = (d, now) => render({ now, tzo: tzOffset(now), screen: 'transit', tv: 'metra', metra: { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'MAIN ST', lines: [] }, rows: [row(d)] } }, { now, screen: 'transit' });
+  const same = (a, b) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) if (hex(a.get(x, y)) !== hex(b.get(x, y))) return false; return true; };
+  // Name from x 21 ("11:52" + 4); room to "2" is 63-0-21-2 = 40, to DUE 30.
+  const room = (right) => 63 - measure('small', right) + 1 - 21 - 2;
+  assert.ok(measure('small', 'WAUKEGAN') <= room('2') && measure('small', 'WAUKEGAN') > room('DUE'));
+  assert.ok(same(frame('WAUKEGAN', T0), frame(fit('WAUKEGAN', room('2')), T0)));
+  const cut = fit('WAUKEGAN', room('DUE'));
+  assert.ok(cut.endsWith(CUT));
+  assert.ok(same(frame('WAUKEGAN', T0 + 90), frame(cut, T0 + 90)));
+});
+
+test('metra drawn: names stay 2 px clear of the right column at every real width', () => {
+  // A long name against DUE, a two-digit countdown, a day, in a half and on a 64.
+  for (const [cols, now, t, right] of [[64, MON_5PM, MON_5PM + 30, 'DUE'], [64, MON_5PM, MON_5PM + 600, '10'], [128, MON_5PM, MON_5PM + 30, 'DUE'], [128, MON_5PM, MON_5PM + 50000, 'TUE']]) {
+    const r = { ln: 'NL', c: '#008000', t, s: 1, d: 'WINTHROP HARBOR', ...(t - now > 43200 ? { dy: 'TUE' } : {}), h: 0 };
+    const metra = cols === 128
+      ? { rt: 'nokey', mode: 'station', halves: ['INBOUND', 'OUTBOUND'], blk: 1, stn: { name: 'X', lines: [] }, rows: [r] }
+      : { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 1, stn: { name: 'X', lines: [] }, rows: [r] };
+    const f = render({ now, tzo: tzOffset(now), screen: 'transit', tv: 'metra', metra, ...(cols === 128 ? { cols } : {}) }, { now, screen: 'transit' });
+    const x1 = cols === 128 ? 61 : 63;
+    // Two blank columns before the right column's text, and the name runs
+    // up to them (cut, not dropped).
+    const rx = x1 - measure('small', right) + 1;
+    assert.ok(colors(f, rx, 8, x1, 12).size > 0, `${cols} ${right}: drawn`);
+    assert.equal(colors(f, rx - 2, 8, rx - 1, 12).size, 0, `${cols} ${right}`);
+    assert.ok(colors(f, rx - 6, 8, rx - 3, 12).size > 0, `${cols} ${right}: name reaches it`);
+  }
 });

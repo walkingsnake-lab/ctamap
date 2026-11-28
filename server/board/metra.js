@@ -21,10 +21,6 @@ const HALVES = [[0, 61], [66, 127]];
 const ROWS = 3;            // trains per half (or per 64 panel)
 const SEND = ROWS + 1;     // one spare, so a departure doesn't leave a gap until the next update
 const TERM_ROWS = 4;       // full-width terminus rows
-const NAME_GAP = 4;        // px between the time column and the names
-const RIGHT_GAP = 2;       // px between a name and the countdown or day
-const BLOCK = 5;           // a line block (3 px) and its gap
-const TERM_RIGHT = 19;     // a terminus row's countdown at its widest (11h59)
 const HOME_MIN = 40;       // the terminus header's home stop name, at least
 const DAY_AFTER = 12 * 3600; // a departure further than this shows its day (design spec §5)
 
@@ -63,6 +59,37 @@ function fit(text, px) {
   return fits(CUT, px) ? CUT : '';
 }
 const shortDest = (h) => SHORT[h] || h;
+
+// Station names (by stop_id) for the station line when the full name won't
+// fit beside its line on one panel (Nov 28): each fits a 64 with its line's
+// name, or the whole 64 at a station on several. Metra's full name first;
+// one not here is cut.
+const STATION_SHORT = {
+  WCHICAGO: 'W CHICAGO', MELROSEPK: 'MELROSE PK', RIVRFOREST: 'RIVER FRST', 'MAINST-DG': 'DOWNERS GR',
+  FAIRVIEWDG: 'FAIRVIEW', CLARNDNHIL: 'CLARENDON', WHINSDALE: 'W HINSDALE', WESTSPRING: 'W SPRINGS',
+  LAGRANGE: 'LAGRANGE RD', CONGRESSPK: 'CONGRESS PK', BNWESTERN: 'WESTERN AVE', HALSTED: 'HALSTED ST',
+  WILLOWSPRN: 'WILLOW SPGS', '179TH-SWS': 'ORLAND 179', '153RD-SWS': 'ORLAND 153', '143RD-SWS': 'ORLAND 143',
+  CHICRIDGE: 'CHGO RIDGE', OAKLAWN: 'OAK LAWN', EVANSTON: 'DAVIS ST', HUBARDWOOD: 'HUBBARD WDS',
+  HIGHLANDPK: 'HIGHLAND PK', FTSHERIDAN: 'FT SHERIDAN', NCHICAGO: 'N CHICAGO', WINTHROP: 'WINTHROP HB',
+  LIBERTYVIL: 'LIBERTYVL', NGLENVIEW: 'N GLENVIEW', CRYSTAL: 'CRYSTAL LK', FOXRG: 'FOX RIVER G',
+  ARLINGTNPK: 'ARLNGTN PK', ARLINGTNHT: 'ARL HTS', MTPROSPECT: 'MT PROSPCT', DESPLAINES: 'DES PLNS',
+  IRVINGPK: 'IRVING PK', HANOVERP: 'HANOVER PK', FRANKLIN: 'FRANKLIN PK', 'GRAND-CIC': 'GRAND/CIC',
+  OHARE: "O'HARE", PRAIRCROSS: 'PRAIRIE XING', ROUNDLKBCH: 'RND LK BEACH', '59TH-UP': '59TH ST',
+  UNIVERSITY: 'UNIV PARK', EDISONPK: 'EDISON PK', NORWOODP: 'NORWOOD PK', GLADSTONEP: 'GLADSTN PK',
+  JEFFERSONP: 'JEFFRSN PK', '47TH-UP': '47TH ST', '51ST-53RD': '53RD ST', '55-56-57TH': '55-57TH ST',
+  PRAIRIEXNG: 'PRAIRIE XING', ELMWOODPK: 'ELMWOOD PK', MILLENNIUM: 'MILLENNIUM', MUSEUM: 'MUSEUM CAMPUS',
+  MCCORMICK: 'MCCORMICK PL', '75TH-UP': '75TH ST', '79TH-UP': '79TH ST', '83RD-UP': '83RD ST',
+  '87TH-UP': '87TH ST', '103RD-UP': '103RD ST', '111TH-UP': '111TH ST', '79TH-SC': 'CHELTENHAM',
+  '93RD-SC': 'S CHICAGO', VERMONT: 'BLUE ISLAND', LONGWOOD: 'LONGWOOD', WASHHGTS: 'WASH HTS',
+  '91ST-BEV': '91ST ST', '115TH-BEV': '115TH ST', '111TH-BEV': '111TH ST', '107TH-BEV': '107TH ST',
+  '103RD-BEV': '103RD ST', '99TH-BEV': '99TH ST', '95TH-BEV': '95TH ST', PALOSHTS: 'PALOS HTS',
+  PINGREE: 'PINGREE RD', CUS: 'UNION STA', NCSGRAYSLK: 'WASH ST', '35TH': '35TH ST', PETERSON: 'PETERSON',
+};
+function stationName(id, name, px) {
+  const full = up(name);
+  if (fits(full, px)) return full;
+  return fit(STATION_SHORT[id] || full, px);
+}
 const longDest = (h) => LONG[h] || h;
 
 const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true });
@@ -109,14 +136,6 @@ function rowOf(model, dep, now, d, extra = {}) {
   return { ...r, ...extra };
 }
 
-// Names in a column: from the widest time + NAME_GAP to the right column
-// (the countdown, DUE or a day, whichever the rows can show) less RIGHT_GAP.
-function nameRoom(deps, now, x0, x1, block) {
-  const tw = Math.max(0, ...deps.map((d) => measure('small', timeText(d.at))));
-  const rw = Math.max(measure('small', 'DUE'), ...deps.map((d) => (d.at - now > DAY_AFTER ? measure('small', dayText(d.at)) : 0)));
-  return (x1 - x0 + 1) - (block ? BLOCK : 0) - tw - NAME_GAP - RIGHT_GAP - rw;
-}
-
 // The payload's `metra` object for a board's Metra setting, or null when it
 // has none. model: the schedule (null before one downloads). cols: 64 or 128.
 // rt: 'nokey' (no realtime: all grey), 'live' or 'stale'.
@@ -134,10 +153,11 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
   // through station it would empty one direction for good.
   const home = info.terminus && setting.to && setting.to !== setting.stop && model.stops.get(setting.to) ? setting.to : null;
   // Station line: the name, then each line's name (3 px apart), and on two
-  // panels the clock (17 px with its gap at the right).
-  const lineW = lines.reduce((a, l) => a + 3 + measure('small', l.n), 0);
-  const stnName = fit(stop.name, (wide ? WIDE - 20 : W64) - lineW);
-  const stn = { name: stnName, lines };
+  // panels the clock (17 px with its gap at the right). A 64 drops the line
+  // names at a station on several (its rows' blocks show the lines).
+  const stnLines = !wide && block ? [] : lines;
+  const lineW = stnLines.reduce((a, l) => a + 3 + measure('small', l.n), 0);
+  const stn = { name: stationName(setting.stop, stop.name, (wide ? WIDE - 20 : W64) - lineW), lines: stnLines };
 
   if (wide && info.terminus) {
     // Every train leaves one way: full-width rows (T1), or only the trains
@@ -145,19 +165,18 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
     const deps = departures(model, setting.stop, now, { perDir: TERM_ROWS + 1, to: home });
     const list = info.leaves.in ? deps.in : deps.out;
     const rows = list.map((dep) => {
-      if (home) return rowOf(model, dep, now, fit(longDest(dep.headsign), 70 - 4 - 27), { arr: dep.arr });
-      // Name from x 44 to the countdown (11h59 or a day, 19 px) less 3 px.
-      return rowOf(model, dep, now, fit(longDest(dep.headsign), 127 - 44 - TERM_RIGHT - 3 + 1));
+      const d = up(longDest(dep.headsign));
+      return rowOf(model, dep, now, d, home ? { arr: dep.arr } : {});
     });
     // The header: the station, then `TO <home>`, then the clock (17 px and
     // its gap). The terminus draws no line names there; the home stop gets
     // at least HOME_MIN px.
     const room = WIDE - 20;
-    let name = fit(stop.name, room), homeName = null;
+    let name = stationName(setting.stop, stop.name, room), homeName = null;
     if (home) {
       const to = 3 + measure('small', 'TO ') + 1;   // the gap after the name, `TO `, and its letter gap
       const full = up(model.stops.get(home).name);
-      name = fit(stop.name, Math.max(room - to - measure('small', full), room - to - HOME_MIN));
+      name = stationName(setting.stop, stop.name, Math.max(room - to - measure('small', full), room - to - HOME_MIN));
       homeName = fit(full, room - measure('small', name) - to);
     }
     return { ...base, mode: 'terminus', stn: { name, lines }, home: homeName, rows };
@@ -168,20 +187,16 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
     // One panel: one direction (the only one at a terminus).
     const dir = info.terminus ? (info.leaves.in ? 'in' : 'out') : dirOf(setting.dir, now);
     const list = deps[dir];
-    // Fitted for every row sent, so the spare doesn't overlap when it moves up.
-    const room = nameRoom(list, now, 0, W64 - 1, block);
     const rows = list.map((dep) => (home
       ? rowOf(model, dep, now, '', { arr: dep.arr })
-      : rowOf(model, dep, now, fit(shortDest(dep.headsign), room))));
+      : rowOf(model, dep, now, up(shortDest(dep.headsign)))));
     return { ...base, mode: 'one', label: dir === 'in' ? 'INBOUND' : 'OUTBOUND', blk: block ? 1 : 0, stn, rows };
   }
   // Two panels, a through station: inbound | outbound.
   const rows = [];
   [['in', 0], ['out', 1]].forEach(([dir, h]) => {
     const list = deps[dir];
-    const [x0, x1] = HALVES[h];
-    const room = nameRoom(list, now, x0, x1, block);
-    for (const dep of list) rows.push(rowOf(model, dep, now, fit(shortDest(dep.headsign), room), { h }));
+    for (const dep of list) rows.push(rowOf(model, dep, now, up(shortDest(dep.headsign)), { h }));
   });
   return { ...base, mode: 'station', halves: ['INBOUND', 'OUTBOUND'], blk: block ? 1 : 0, stn, rows };
 }
@@ -233,4 +248,4 @@ function stopsByLine(model) {
   return out;
 }
 
-module.exports = { metraView, stopsByLine, fit, dirOf, infoOf, COLOR_FIX, SHORT, LONG, DAY_AFTER, HALVES };
+module.exports = { metraView, stopsByLine, fit, stationName, dirOf, infoOf, COLOR_FIX, SHORT, STATION_SHORT, LONG, DAY_AFTER, HALVES };

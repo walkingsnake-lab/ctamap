@@ -753,6 +753,21 @@
       return min < 60 ? [String(min), col] : null;
     }
     const metraLate = (m, r) => m.rt === 'live' && !r.x && r.late >= 6;
+    // A name in px: whole, or cut at a letter with the two-dot glyph. Fitted
+    // each frame, so it shortens the moment its row's right column widens
+    // (a countdown turning DUE) and comes back when there's room again.
+    const CUT = s(G.CUT);
+    function metraFit(str, px) {
+      if (measure('small', str) <= px) return str;
+      for (let n = str.length - 1; n > 0; n--) {
+        const cut = str.slice(0, n).trimEnd() + CUT;
+        if (measure('small', cut) <= px) return cut;
+      }
+      return '';
+    }
+    // The room a name has from nx to the right column's text (2 px clear of
+    // it), or to x1 when the row shows none.
+    const metraRoom = (nx, x1, right) => (right ? x1 - measure('small', right[0]) + 1 - nx - 2 : x1 - nx + 1);
     const metraTimeCol = (m, r) => (r.x ? C.sch : metraLate(m, r) ? C.red : C.label);
     // Rows still to come (a canceled one stays until its time), soonest first.
     const metraShown = (rows, now) => rows.filter((r) => r.t >= now).sort((a, b) => a.t - b.t);
@@ -771,8 +786,9 @@
         if (r.arr != null) {
           const ax = f.text('small', 'ARR', nx, base, C.dimHead) + 2;
           f.text('small', clockText(r.arr), ax, base, metraLate(m, r) ? C.red : C.label);
-        } else f.text('small', r.d || '', nx, base, C.label);
+        }
         const right = metraRight(m, r, now, false);
+        if (r.arr == null) f.text('small', metraFit(r.d || '', metraRoom(nx, x1, right)), nx, base, C.label);
         if (right) rtext(f, 'small', right[0], x1, base, right[1]);
       });
     }
@@ -816,12 +832,15 @@
             nx = 44;
           }
           if (r.x) { f.text('small', 'CANCELED', nx, base, C.sch); return; }
-          const end = f.text('small', r.d || '', nx, base, C.label);
+          const right = metraRight(m, r, now, true);
+          const late = !m.home && metraLate(m, r) ? `+${r.late}` : null;
+          // With a home stop the name stops 4 px before ARR at x 70.
+          const room = m.home ? 70 - 4 - nx : metraRoom(nx, f.w - 1, right) - (late ? measure('small', late) + 2 : 0);
+          const end = f.text('small', metraFit(r.d || '', room), nx, base, C.label);
           if (m.home && r.arr != null) {
             const ax = f.text('small', 'ARR', 70, base, C.dimHead) + 2;
             f.text('small', clockText(r.arr), ax, base, metraLate(m, r) ? C.red : C.label);
-          } else if (metraLate(m, r)) f.text('small', `+${r.late}`, end + 1, base, C.red);
-          const right = metraRight(m, r, now, true);
+          } else if (late) f.text('small', late, end + 1, base, C.red);
           if (right) rtext(f, 'small', right[0], f.w - 1, base, right[1]);
         });
       } else if (m.mode === 'station' && wide) {
