@@ -243,7 +243,9 @@ function stopsByLine(model) {
       for (const id of best) {
         if (seen.has(id)) continue;
         seen.add(id);
-        stops.push(br ? { id, name: nameOf(id), br } : { id, name: nameOf(id) });
+        // t: a terminus (every train leaves one way), where a home stop applies.
+        const t = infoOf(model, id).terminus ? { t: 1 } : {};
+        stops.push(br ? { id, name: nameOf(id), br, ...t } : { id, name: nameOf(id), ...t });
       }
     }
     out.push({ rt, name: route.long || rt, color: colorOf(model, rt), stops });

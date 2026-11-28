@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // The control page's picker tiles and screen thumbnails: one 64x32 render per
-// option (Rows, Ticker, Buses, the two transit layouts, each weather view, each
+// option (Rows, Ticker, Buses, Metra, the two transit layouts, each weather view, each
 // clock face), and a 128x32 one (`w:<tile>`) for wide boards, drawn by the reference renderer from fixed sample payloads
 // (the parity scenarios in firmware/tests/scenarios.js), so a tile looks the
 // same whatever the board is doing. Saved as PNGs (one pixel per LED; the page
@@ -41,7 +41,19 @@ function buses() {
   const bus = (lbl, t) => ({ ln: 'BUS', lbl, t, s: t.map(() => 0), a: 0, k: 1 });
   return { ...p, tv: 'bus', stn: 'bus', header: 'BUSES', view: 'dest', rows: [bus('22 SB', at(6, 14)), bus('147 SB', at(1, 13)), bus('96 WB', [])] };
 }
+// The Metra tile: made-up trains at a through station (one direction on
+// a 64, inbound | outbound on two panels).
+function metra(cols) {
+  const p = transit();
+  const row = (t, d, h) => ({ ln: 'UP-N', c: '#008000', t: p.now + t * 60 - 20, s: 1, d, ...(h != null ? { h } : {}) });
+  const stn = { name: 'RAVINIA PK', lines: [{ n: 'UP-N', c: '#008000' }] };
+  const m = cols === 128
+    ? { rt: 'nokey', mode: 'station', halves: ['INBOUND', 'OUTBOUND'], blk: 0, stn, rows: [row(4, 'CHICAGO', 0), row(34, 'CHICAGO', 0), row(94, 'CHICAGO', 0), row(12, 'WAUKEGAN', 1), row(42, 'KENOSHA', 1), row(72, 'WAUKEGAN', 1)] }
+    : { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn, rows: [row(12, 'WAUKEGAN'), row(42, 'KENOSHA'), row(72, 'WAUKEGAN')] };
+  return { ...p, tv: 'metra', stn: 'metra', rows: [], metra: m, ...(cols === 128 ? { cols } : {}) };
+}
 const OWN = {
+  metra: () => draw.render(metra(64), { screen: 'transit' }),
   rows: () => draw.render(transit(), { screen: 'transit' }),
   ticker: () => draw.render(transit(), { screen: 'ticker' }),
   bus: () => draw.render(buses(), { screen: 'transit' }),
@@ -73,6 +85,7 @@ const PICKS = {
 // Wide boards (cols 128): the same tiles at 128 x 32, named `w:<tile>`; the
 // page uses them on a wide board.
 const WIDE_OWN = {
+  'w:metra': () => draw.render(metra(128), { screen: 'transit' }),
   'w:face-words': () => {
     const now = Date.parse('2026-11-02T03:42:00Z') / 1000;
     return draw.render({ screen: 'clock', cface: 'words', cols: 128, tzo: tzOffset(now), now, bright: 100 }, { now });

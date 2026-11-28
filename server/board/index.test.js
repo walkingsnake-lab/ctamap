@@ -2378,7 +2378,9 @@ test('metra: no schedule yet, or one that has run out, says NO DATA; the picker 
   s = await serve({ tracker: trainsAt(now), metraSchedule: fakeMetra() });
   b = (await s.req('/board/secret123/api/metra/stops')).body;
   assert.deepEqual(b.lines.map((l) => [l.rt, l.stops.map((x) => x.id)]), [['BL', ['LS', 'BA', 'BB', 'BC']], ['NL', ['DT', 'MAIN', 'OAK', 'FAR']], ['WL', ['DT', 'WKA', 'WKB']]]);
-  assert.deepEqual([b.lines[1].color, b.through], ['#008000', '20991231']);
+  assert.deepEqual([b.lines[1].color, b.through, b.published], ['#008000', '20991231', 'test']);
+  // Termini (both ends) are marked: a home stop applies only there.
+  assert.deepEqual(b.lines[1].stops.filter((x) => x.t).map((x) => x.id), ['DT', 'FAR']);
   await s.close();
 });
 
@@ -2399,5 +2401,18 @@ test('metra: sim.png draws the Metra screen on request, whatever the firmware', 
   const [trains, metra] = [await png('&screen=transit'), await png('&screen=metra')];
   assert.equal(trains.subarray(0, 4).toString('latin1'), '\x89PNG');
   assert.notDeepEqual(trains, metra);
+  await s.close();
+});
+
+test('metra: the board list says which boards draw Metra, or will after an update', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: trainsAt(now), metraSchedule: fakeMetra() });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  const me = async () => (await s.req('/board/secret123/api/boards')).body.find((b) => b.id === 'home');
+  assert.equal('metra' in (await me()), false);
+  await s.req('/board/secret123/api/state?b=home', { method: 'POST', body: JSON.stringify({ metra: { stop: 'MAIN' } }) });
+  assert.equal((await me()).metra, 'fw');
+  await s.req('/board/version?b=home&hu=100&hk=peek:metra', h);
+  assert.equal((await me()).metra, 'on');
   await s.close();
 });
