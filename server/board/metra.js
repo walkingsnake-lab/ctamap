@@ -31,11 +31,11 @@ const COLOR_FIX = { HC: '#b4643c', SWS: '#3f7af0' };
 // Destinations as the station screen and the 64 show them (27 px and less is
 // the aim; anything longer is cut with the two-dot glyph). Downtown
 // terminals are all CHICAGO: inbound is inbound.
-// Only shortenings a rider reads at a glance (PK, LK, ST); other long names
-// are cut with the two-dot glyph (MANHAT‥), as decided Nov 28.
+// Only shortenings a rider reads at a glance (PK, LK, ST; Chicago is CHI);
+// other long names are cut with the two-dot glyph (MANHAT‥), as decided Nov 28.
 const SHORT = {
   'Chicago OTC': 'CHICAGO', 'Chicago Union Station': 'CHICAGO', 'Millennium Station': 'CHICAGO', 'LaSalle Street': 'CHICAGO',
-  'South Chicago (93rd)': 'S CHGO', 'Orland Park 179th': 'ORLAND', 'Blue Island-Vermont': 'BLUE ISL', 'Blue Island': 'BLUE ISL',
+  'South Chicago (93rd)': 'S CHI', 'Orland Park 179th': 'ORLAND', 'Blue Island-Vermont': 'BLUE ISL', 'Blue Island': 'BLUE ISL',
   'Tinley-80th': 'TINLEY', 'Fairview Ave.': 'FAIRVIEW', 'University Park': 'UNIV PK', 'Highland Park': 'HIGHLAND PK',
   'Franklin Park': 'FRANKLIN PK', 'National St': 'NATL ST', 'Des Plaines': 'DES PLNS', 'Lake Forest': 'LK FOREST',
   'Crystal Lake': 'CRYSTAL LK',
@@ -71,7 +71,7 @@ const STATION_SHORT = {
   FAIRVIEWDG: 'FAIRVIEW', CLARNDNHIL: 'CLARENDON', WHINSDALE: 'W HINSDALE', WESTSPRING: 'W SPRINGS',
   LAGRANGE: 'LAGRANGE RD', CONGRESSPK: 'CONGRESS PK', BNWESTERN: 'WESTERN AVE', HALSTED: 'HALSTED ST',
   WILLOWSPRN: 'WILLOW SPGS', '179TH-SWS': 'ORLAND 179', '153RD-SWS': 'ORLAND 153', '143RD-SWS': 'ORLAND 143',
-  CHICRIDGE: 'CHGO RIDGE', OAKLAWN: 'OAK LAWN', EVANSTON: 'DAVIS ST', HUBARDWOOD: 'HUBBARD WDS',
+  CHICRIDGE: 'CHI RIDGE', OAKLAWN: 'OAK LAWN', EVANSTON: 'DAVIS ST', HUBARDWOOD: 'HUBBARD WDS',
   HIGHLANDPK: 'HIGHLAND PK', FTSHERIDAN: 'FT SHERIDAN', NCHICAGO: 'N CHICAGO', WINTHROP: 'WINTHROP HB',
   LIBERTYVIL: 'LIBERTYVL', NGLENVIEW: 'N GLENVIEW', CRYSTAL: 'CRYSTAL LK', FOXRG: 'FOX RIVER G',
   ARLINGTNPK: 'ARLNGTN PK', ARLINGTNHT: 'ARL HTS', MTPROSPECT: 'MT PROSPCT', DESPLAINES: 'DES PLNS',
