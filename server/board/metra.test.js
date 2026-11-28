@@ -214,7 +214,7 @@ test('metra: a 64 at a terminus with a home stop says TO it, and its rows carry 
   const v = metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM);
   assert.deepEqual([v.mode, v.label, v.home], ['one', 'TO OAK AVE', 'OAK AVE']);
   assert.ok(v.rows.length && v.rows.every((r) => r.arr > r.t && r.d === ''));
-  assert.ok(measure('small', metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM).label) <= 44);
+  assert.ok(measure('small', metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM).label) <= 64);  // the whole top line
   // Drawn: departure, ARR, arrival; nothing at the right edge (the first
   // train is 30 minutes off; one over 12 hours off would show its day).
   const f = render({ now: MON_5PM, tzo: tzOffset(MON_5PM), screen: 'transit', tv: 'metra', metra: v }, { now: MON_5PM, screen: 'transit' });

@@ -177,7 +177,7 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
       const to = 3 + measure('small', 'TO ') + 1;   // the gap after the name, `TO `, and its letter gap
       const full = up(model.stops.get(home).name);
       name = stationName(setting.stop, stop.name, Math.max(room - to - measure('small', full), room - to - HOME_MIN));
-      homeName = fit(full, room - measure('small', name) - to);
+      homeName = stationName(home, full, room - measure('small', name) - to);
     }
     return { ...base, mode: 'terminus', stn: { name, lines }, home: homeName, rows };
   }
@@ -192,7 +192,10 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
       : rowOf(model, dep, now, up(shortDest(dep.headsign)))));
     // With a home stop the label says where the rows go (`TO LISLE`, before
     // the clock: 12:59 and 3 px); the rows show its arrival time, no countdown.
-    const label = home ? fit(`TO ${model.stops.get(home).name}`, W64 - 20) : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
+    // The label has the top line to itself (the clock is on the station
+    // line); the home stop's name as the station line names it: full, else
+    // short, else cut.
+    const label = home ? `TO ${stationName(home, model.stops.get(home).name, W64 - measure('small', 'TO ') - 1)}` : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
     return { ...base, mode: 'one', label, ...(home ? { home: up(model.stops.get(home).name) } : {}), blk: block ? 1 : 0, stn, rows };
   }
   // Two panels, a through station: inbound | outbound.
