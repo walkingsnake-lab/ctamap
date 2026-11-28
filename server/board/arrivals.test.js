@@ -341,12 +341,12 @@ test('two trains within a minute: the second is measured as 2, not DUE, so the l
   assert.equal(rows[0].lbl, 'HOWARD');
 });
 
-test('Green Line "63rd Street" is shown as 63rd', () => {
+test('Green Line "63rd Street" is shown as Ashland (both branches end on 63rd)', () => {
   const json = load('clark-lake-2026-10-03-2317.json');
   json.ctatt.eta[0].destNm = '63rd Street';
   const warnings = [];
   const { rows } = format(normalize(json, { log: { warn: (m) => warnings.push(m) } }), { ...base, showHeader: false }, { now: nowOf(json) });
-  assert.ok(rows.some((r) => r.ln === 'GR' && r.lbl === '63RD'));
+  assert.ok(rows.some((r) => r.ln === 'GR' && r.lbl === 'ASHLAND'));
   assert.equal(warnings.length, 0);
 });
 
@@ -363,7 +363,7 @@ test('trains ending at the station are dropped even when CTA names the destinati
   // Elsewhere, "63rd Street" trains are shown normally.
   json.ctatt.eta.forEach((e) => { e.staId = '41160'; e.staNm = 'Clinton'; e.stpDe = 'Service toward 63rd'; });
   const other = format(normalize({ ctatt: { ...json.ctatt, eta: json.ctatt.eta.slice(0, 2) } }, { log: quiet }), base, { now: nowOf(json) });
-  assert.deepEqual(other.rows.map((r) => r.lbl).sort(), ['63RD', 'HARLEM']);
+  assert.deepEqual(other.rows.map((r) => r.lbl).sort(), ['ASHLAND', 'HARLEM']);
 });
 
 test('every terminal in the destination map is a real station', () => {
@@ -531,10 +531,10 @@ test('wide: an east-west station puts each line by where it heads (trDr and the 
   // Ashland (Lake St): Green trDr 1 (Harlem) heads west, Pink trDr 1 (Loop) east.
   const now = 1_800_000_000;
   const a = (ln, dest, dir, m) => ({ ln, dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn: `${ln}${m}` });
-  const r = format([a('GR', 'Harlem', 1, 3), a('GR', '63rd', 5, 4), a('PK', 'Loop', 1, 5), a('PK', '54/Crmk', 5, 6)], wide('40170'), { now });
+  const r = format([a('GR', 'Harlem', 1, 3), a('GR', 'Ashland', 5, 4), a('PK', 'Loop', 1, 5), a('PK', '54/Crmk', 5, 6)], wide('40170'), { now });
   assert.equal(r.view, 'split');
   assert.deepEqual(r.halves, ['WESTBOUND', 'EASTBOUND']);
-  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:GR:HARLEM', '0:PK:54/CRMK', '1:GR:63RD', '1:PK:LOOP']);
+  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:GR:HARLEM', '0:PK:54/CRMK', '1:GR:ASHLAND', '1:PK:LOOP']);
 });
 
 test('wide: where the split isn\'t true, full-width rows while they fit, then two columns', () => {
@@ -666,10 +666,10 @@ test('wide: an end of the line is departing to | arriving from (trains ending th
   // Green's south ends share a direction: the line's name.
   const now = 1_800_000_000;
   const g = format([
-    { ln: 'GR', dest: '63rd', full: 'Ashland/63rd', known: true, dir: 5, t: now + 120, s: 1, rn: '1' },
+    { ln: 'GR', dest: 'Ashland', full: 'Ashland/63rd', known: true, dir: 5, t: now + 120, s: 1, rn: '1' },
     { ln: 'GR', arr: 1, dest: null, full: null, dir: 1, t: now + 300, s: 0, rn: '2' },
   ], wide('40020'), { now });
-  assert.deepEqual(g.rows.map((x) => `${x.h}:${x.lbl}`), ['0:63RD', '1:GREEN']);
+  assert.deepEqual(g.rows.map((x) => `${x.h}:${x.lbl}`), ['0:ASHLAND', '1:GREEN']);
   // No departures: no split (the no-trains screen), even with trains arriving.
   assert.notEqual(format([{ ln: 'GR', arr: 1, dest: null, dir: 1, t: now + 300, s: 0, rn: '2' }], wide('40020'), { now }).view, 'split');
 });

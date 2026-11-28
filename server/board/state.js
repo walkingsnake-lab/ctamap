@@ -525,8 +525,9 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
         b.msg = unflap(b.msg);
         if (Array.isArray(b.msgPresets)) b.msgPresets = b.msgPresets.map(unflap);
       }
-      // 54th/Cermak's short name was 54th.
-      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = b.rows.map((r) => (r === 'PK:54th' ? 'PK:54/Crmk' : r));
+      // 54th/Cermak's short name was 54th; Ashland/63rd's was 63rd (Nov 28, 2026).
+      const RENAMED = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashland' };
+      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = b.rows.map((r) => RENAMED[r] || r);
     } catch (e) {
       if (e.code !== 'ENOENT') {
         const aside = `${file}.corrupt-${Date.now()}`;

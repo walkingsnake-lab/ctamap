@@ -13,8 +13,10 @@ const SHORT_DEST = {
   'Forest Park': 'Forest',
   '54th/Cermak': '54/Crmk',
   '95th/Dan Ryan': '95th',
-  'Ashland/63rd': '63rd',
-  '63rd Street': '63rd',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
+  // Ashland, not 63rd: both Green Line branches end on 63rd Street (Cottage
+  // Grove is at 63rd too), so the branch's other name tells them apart.
+  'Ashland/63rd': 'Ashland',
+  '63rd Street': 'Ashland',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
   'Harlem/Lake': 'Harlem',
   'Dempster-Skokie': 'Skokie',
   'UIC-Halsted': 'UIC',
