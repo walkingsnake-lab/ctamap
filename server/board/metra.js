@@ -15,6 +15,7 @@ const { departures, daysLeft } = require('./metra-schedule');
 const { TZ } = require('./time');
 
 const CUT = String.fromCodePoint(G.CUT);
+const TO_ = String.fromCodePoint(G.TO);  // lowercase "to", 1px tighter
 const W64 = 64, WIDE = 128;
 // Halves of a two-panel board, as the 'L' split (draw.js HALVES).
 const HALVES = [[0, 61], [66, 127]];
@@ -169,13 +170,14 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
       const d = up(longDest(dep.headsign));
       return rowOf(model, dep, now, d, home ? { arr: dep.arr } : {});
     });
-    // The header: the station, then `TO <home>`, then the clock (17 px and
+    // The header: the station, then `to <home>` (`to`: the tight glyph,
+    // G.TO), then the clock (17 px and
     // its gap). The terminus draws no line names there; the home stop gets
     // at least HOME_MIN px.
     const room = WIDE - 20;
     let name = stationName(setting.stop, stop.name, room), homeName = null;
     if (home) {
-      const to = 3 + measure('small', 'TO ') + 1;   // the gap after the name, `TO `, and its letter gap
+      const to = 3 + measure('small', TO_ + ' ') + 1;   // the gap after the name, `to `, and its letter gap
       const full = up(model.stops.get(home).name);
       name = stationName(setting.stop, stop.name, Math.max(room - to - measure('small', full), room - to - HOME_MIN));
       homeName = stationName(home, full, room - measure('small', name) - to);
@@ -191,12 +193,13 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
     const rows = list.map((dep) => (home
       ? rowOf(model, dep, now, '', { arr: dep.arr })
       : rowOf(model, dep, now, up(shortDest(dep.headsign)))));
-    // With a home stop the label says where the rows go (`TO LISLE`, before
+    // With a home stop the label says where the rows go (`to LISLE`, `to`
+    // the tight glyph G.TO; before
     // the clock: 12:59 and 3 px); the rows show its arrival time, no countdown.
     // The label has the top line to itself (the clock is on the station
     // line); the home stop's name as the station line names it: full, else
     // short, else cut.
-    const label = home ? `TO ${stationName(home, model.stops.get(home).name, W64 - measure('small', 'TO ') - 1)}` : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
+    const label = home ? `${TO_} ${stationName(home, model.stops.get(home).name, W64 - measure('small', TO_ + ' ') - 1)}` : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
     return { ...base, mode: 'one', label, ...(home ? { home: up(model.stops.get(home).name) } : {}), blk: block ? 1 : 0, stn, rows };
   }
   // Two panels, a through station: inbound | outbound.

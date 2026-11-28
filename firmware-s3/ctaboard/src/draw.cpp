@@ -1218,7 +1218,7 @@ static void render_metra(const Value &p, Frame &f, double now) {
     // countdown; with a home stop ARR and the arrival from x 70.
     bool home = m["home"].truthy();
     int hx = f.text(FONT_SMALL, U(m["stn"]["name"].str_or("")), 0, 6, C::head);
-    if (home) f.text(FONT_SMALL, U"TO " + U(m["home"].str_or("")), hx + 2, 6, C::dimHead);
+    if (home) f.text(FONT_SMALL, ustr(1, (char32_t)assets::G_TO) + U" " + U(m["home"].str_or("")), hx + 2, 6, C::dimHead);
     rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 6, C::head);
     for (size_t i = 0; i < rows.size() && (int)i < METRA_TERM_ROWS; i++) {
       const Value &r = *rows[i];

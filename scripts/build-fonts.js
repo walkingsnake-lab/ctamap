@@ -229,6 +229,16 @@ function buildSmall() {
     '#.#',
   ]), 0));
 
+  // Lowercase "to" set 1px tighter (Tom Thumb's t and o with no gap: the
+  // two never touch), before a Metra home stop: `to LISLE`.
+  f.glyphs.set(G.TO, glyph('to', G.TO, art([
+    '.#....',
+    '###.#.',
+    '.#.#.#',
+    '.#.#.#',
+    '.##.#.',
+  ]), 0));
+
   // Clock for schedule-based arrivals in the ticker index column (5px wide).
   f.glyphs.set(G.CLOCK, glyph('clock', G.CLOCK, art([
     '.###.',

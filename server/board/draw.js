@@ -825,7 +825,7 @@
         // With one: a line block, the time to x23, the destination from x27,
         // ARR and the arrival time from x70.
         const hx = f.text('small', (m.stn || {}).name || '', 0, 6, C.head);
-        if (m.home) f.text('small', `TO ${m.home}`, hx + 2, 6, C.dimHead);
+        if (m.home) f.text('small', `${s(G.TO)} ${m.home}`, hx + 2, 6, C.dimHead);
         rtext(f, 'small', clockText(now), f.w - 1, 6, C.head);
         rows.slice(0, METRA_TERM_ROWS).forEach((r, i) => {
           const base = metraTops(METRA_TERM_ROWS)[i] + 5;
@@ -862,7 +862,7 @@
         drawMetraStation(f, m, now, true);
       } else {
         // One panel, one direction: its label alone on top (the whole width,
-        // for `TO <home>`); the clock on the station line where it fits.
+        // for `to <home>`); the clock on the station line where it fits.
         f.text('small', m.label || '', 0, 6, C.head);
         drawMetraColumn(f, m, rows.slice(0, METRA_ROWS), now, 0, f.w - 1);
         drawMetraStation(f, m, now, 'fit');
