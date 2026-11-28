@@ -209,3 +209,32 @@ test('metra drawn: names stay 2 px clear of the right column at every real width
     assert.ok(colors(f, rx - 6, 8, rx - 3, 12).size > 0, `${cols} ${right}: name reaches it`);
   }
 });
+
+test('metra: a 64 at a terminus with a home stop says TO it, and its rows carry no countdown', () => {
+  const v = metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM);
+  assert.deepEqual([v.mode, v.label, v.home], ['one', 'TO OAK AVE', 'OAK AVE']);
+  assert.ok(v.rows.length && v.rows.every((r) => r.arr > r.t && r.d === ''));
+  assert.ok(measure('small', metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM).label) <= 44);
+  // Drawn: departure, ARR, arrival; nothing at the right edge (the first
+  // train is 30 minutes off; one over 12 hours off would show its day).
+  const f = render({ now: MON_5PM, tzo: tzOffset(MON_5PM), screen: 'transit', tv: 'metra', metra: v }, { now: MON_5PM, screen: 'transit' });
+  assert.equal(colors(f, 50, 8, 63, 12).size, 0);
+  assert.ok(colors(f, 0, 8, 40, 12).size > 0);
+});
+
+test('metra drawn: a 64 home-stop row over 12 hours off keeps its day; ARR gives way only if the day needs the room', () => {
+  const v = metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM);
+  const tue = v.rows.find((r) => r.dy);
+  assert.equal(tue.dy, 'TUE');
+  const draw1 = (r, now) => render({ now, tzo: tzOffset(now), screen: 'transit', tv: 'metra', metra: { ...v, rows: [r] } }, { now, screen: 'transit' });
+  // 5:30 ARR 5:55 ... TUE: room for both.
+  let f = draw1(tue, MON_5PM);
+  assert.ok(colors(f, 50, 8, 63, 12).size > 0);   // the day
+  // 11:52 ARR 12:17 with a day: ARR goes, the times and day stay 2 px apart.
+  const t = at('2026-12-01T11:52:00');
+  f = draw1({ ...tue, t, arr: t + 1500 }, MON_5PM);
+  const dx = 63 - measure('small', 'TUE') + 1;
+  assert.ok(colors(f, dx, 8, 63, 12).size > 0);
+  assert.equal(colors(f, dx - 2, 8, dx - 1, 12).size, 0);
+  assert.equal(colors(f, 5 + measure('small', '11:52') + 4, 8, 5 + measure('small', '11:52') + 4 + measure('small', 'ARR') - 1, 12).has(C.dimHead), false);
+});

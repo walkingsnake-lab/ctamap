@@ -190,7 +190,10 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
     const rows = list.map((dep) => (home
       ? rowOf(model, dep, now, '', { arr: dep.arr })
       : rowOf(model, dep, now, up(shortDest(dep.headsign)))));
-    return { ...base, mode: 'one', label: dir === 'in' ? 'INBOUND' : 'OUTBOUND', blk: block ? 1 : 0, stn, rows };
+    // With a home stop the label says where the rows go (`TO LISLE`, before
+    // the clock: 12:59 and 3 px); the rows show its arrival time, no countdown.
+    const label = home ? fit(`TO ${model.stops.get(home).name}`, W64 - 20) : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
+    return { ...base, mode: 'one', label, ...(home ? { home: up(model.stops.get(home).name) } : {}), blk: block ? 1 : 0, stn, rows };
   }
   // Two panels, a through station: inbound | outbound.
   const rows = [];

@@ -783,12 +783,17 @@
         if (m.blk) f.fill(x0, base - 5, 3, 5, r.c || C.grey);
         f.text('small', clockText(r.t), tx, base, metraTimeCol(m, r));
         if (r.x) { f.text('small', 'CANCELED', nx, base, C.sch); return; }
+        // A row with its arrival at the home stop (a 64 terminus) has two
+        // clock times, so no countdown (design spec §5, "On a 64 board"); a
+        // train over 12 hours off keeps its day there. If the day leaves no
+        // room, ARR gives way.
+        const right = r.arr == null ? metraRight(m, r, now, false) : r.t - now > METRA_DAY_S && r.dy ? [r.dy, C.sch] : null;
         if (r.arr != null) {
-          const ax = f.text('small', 'ARR', nx, base, C.dimHead) + 2;
-          f.text('small', clockText(r.arr), ax, base, metraLate(m, r) ? C.red : C.label);
-        }
-        const right = metraRight(m, r, now, false);
-        if (r.arr == null) f.text('small', metraFit(r.d || '', metraRoom(nx, x1, right)), nx, base, C.label);
+          const at = clockText(r.arr), arrW = measure('small', 'ARR') + 3;
+          const fitsArr = !right || nx + arrW + measure('small', at) - 1 <= x1 - measure('small', right[0]) + 1 - 3;
+          const ax = fitsArr ? f.text('small', 'ARR', nx, base, C.dimHead) + 2 : nx;
+          f.text('small', at, ax, base, metraLate(m, r) ? C.red : C.label);
+        } else f.text('small', metraFit(r.d || '', metraRoom(nx, x1, right)), nx, base, C.label);
         if (right) rtext(f, 'small', right[0], x1, base, right[1]);
       });
     }
