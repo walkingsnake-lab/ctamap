@@ -1083,8 +1083,206 @@ static void draw_transit_view(Frame &f, const View &view, bool blink) {
 
 // A wide payload's rows draw 128 across; with none (overnight) the 64
 // layout shows on both panels (render() widens it).
+// ---- Metra (draw.js renderMetra; design spec §5, "Metra") ----
+// One screen from the payload's `metra` object: on two panels a through
+// station (inbound | outbound) or a terminus (full-width rows); on one
+// panel one direction. Times are scheduled clock times, white (red when
+// late, live only); the countdown grey for schedule-only trains, amber
+// when tracked and live; a day in its place past 12 hours. Stale: the red
+// line, canceled rows kept. No trains: the owl, NO DATA for `exp`.
+static const double METRA_DAY_S = 12 * 3600;
+static const int METRA_ROWS = 3, METRA_TERM_ROWS = 4;
+static int metra_top(int i) { return 8 + i * 6; }
+
+struct MetraRight {
+  bool on = false;
+  ustr text;
+  RGB c;
+};
+static MetraRight metra_right(const Value &m, const Value &r, double now, bool full) {
+  MetraRight out;
+  if (r["x"].truthy()) return out;
+  double dt = r["t"].num() - now;
+  if (dt > METRA_DAY_S) {
+    if (r["dy"].truthy()) out = MetraRight{true, U(r["dy"].str_or("")), C::sch};
+    return out;
+  }
+  RGB col = m["rt"].eq("live") && !r["s"].truthy() ? C::amber : C::sch;
+  if (dt < 60) return MetraRight{true, U"DUE", col};
+  long long min = (long long)floor(dt / 60);
+  char buf[48];
+  if (full) {
+    if (min >= 60) snprintf(buf, sizeof buf, "%lldh%02lld", min / 60, min % 60);
+    else snprintf(buf, sizeof buf, "%lldm", min);
+    return MetraRight{true, U(buf), col};
+  }
+  if (min >= 60) return out;
+  snprintf(buf, sizeof buf, "%lld", min);
+  return MetraRight{true, U(buf), col};
+}
+static bool metra_late(const Value &m, const Value &r) { return m["rt"].eq("live") && !r["x"].truthy() && r["late"].num() >= 6; }
+static RGB metra_time_col(const Value &m, const Value &r) { return r["x"].truthy() ? C::sch : metra_late(m, r) ? C::red : C::label; }
+static RGB metra_line_col(const Value &r) { return r["c"].truthy() ? hexs(r["c"].str_or("")) : C::grey; }
+
+// A name in px: whole, or cut at a letter with the two-dot glyph. Fitted
+// each frame, so it shortens the moment its row's right column widens.
+static ustr metra_fit(const ustr &s, int px) {
+  if (measure(FONT_SMALL, s) <= px) return s;
+  for (size_t n = s.size() - 1; n > 0; n--) {
+    ustr cut = s.substr(0, n);
+    while (!cut.empty() && (cut.back() == U' ' || cut.back() == U'\t')) cut.pop_back();
+    cut.push_back((char32_t)assets::G_CUT);
+    if (measure(FONT_SMALL, cut) <= px) return cut;
+  }
+  return U"";
+}
+// The room a name has from nx to the right column's text (2 px clear of
+// it), or to x1 when the row shows none.
+static int metra_room(int nx, int x1, const MetraRight &right) {
+  return right.on ? x1 - measure(FONT_SMALL, right.text) + 1 - nx - 2 : x1 - nx + 1;
+}
+
+// Rows still to come (a canceled one stays until its time), soonest first.
+static std::vector<const Value *> metra_shown(const Value &rows, double now) {
+  std::vector<const Value *> out;
+  for (size_t i = 0; i < rows.size(); i++)
+    if (rows[i]["t"].num() >= now) out.push_back(&rows[i]);
+  std::stable_sort(out.begin(), out.end(), [](const Value *a, const Value *b) { return (*a)["t"].num() < (*b)["t"].num(); });
+  return out;
+}
+
+// One column of rows (a half, or a 64 panel): block, time, destination,
+// countdown, from x0 to x1.
+static void draw_metra_column(Frame &f, const Value &m, const std::vector<const Value *> &rows, double now, double tzo, int x0, int x1) {
+  int tx = x0 + (m["blk"].truthy() ? 5 : 0);
+  int tw = 0;
+  for (const Value *r : rows) tw = std::max(tw, measure(FONT_SMALL, clock_text((*r)["t"].num(), tzo)));
+  int nx = tx + tw + 4;
+  for (size_t i = 0; i < rows.size(); i++) {
+    const Value &r = *rows[i];
+    int base = metra_top((int)i) + 5;
+    if (m["blk"].truthy()) f.fill(x0, base - 5, 3, 5, metra_line_col(r));
+    f.text(FONT_SMALL, clock_text(r["t"].num(), tzo), tx, base, metra_time_col(m, r));
+    if (r["x"].truthy()) {
+      f.text(FONT_SMALL, U"CANCELED", nx, base, C::sch);
+      continue;
+    }
+    // A row with its arrival at the home stop (a 64 terminus): no
+    // countdown, its day past 12 hours; ARR gives way if the day needs room.
+    bool arr = !r["arr"].is_null() && r.has("arr");
+    MetraRight right;
+    if (!arr) right = metra_right(m, r, now, false);
+    else if (r["t"].num() - now > METRA_DAY_S && r["dy"].truthy()) right = MetraRight{true, U(r["dy"].str_or("")), C::sch};
+    if (arr) {
+      ustr at = clock_text(r["arr"].num(), tzo);
+      int arr_w = measure(FONT_SMALL, U"ARR") + 3;
+      bool fits = !right.on || nx + arr_w + measure(FONT_SMALL, at) - 1 <= x1 - measure(FONT_SMALL, right.text) + 1 - 3;
+      int ax = fits ? f.text(FONT_SMALL, U"ARR", nx, base, C::dimHead) + 2 : nx;
+      f.text(FONT_SMALL, at, ax, base, metra_late(m, r) ? C::red : C::label);
+    } else {
+      f.text(FONT_SMALL, metra_fit(U(r["d"].str_or("")), metra_room(nx, x1, right)), nx, base, C::label);
+    }
+    if (right.on) rtext(f, FONT_SMALL, right.text, x1, base, right.c);
+  }
+}
+
+// The station line: the name, each line's name in its color at 70%, and
+// (clock) the clock at the right, all on baseline 32.
+static void draw_metra_station(Frame &f, const Value &m, double now, double tzo, bool clock) {
+  const Value &stn = m["stn"];
+  int x = f.text(FONT_SMALL, U(stn["name"].str_or("")), 0, 32, C::dimHead);
+  const Value &lines = stn["lines"];
+  for (size_t i = 0; i < lines.size(); i++)
+    x = f.text(FONT_SMALL, U(lines[i]["n"].str_or("")), x + 2, 32, scale_color(hexs(lines[i]["c"].str_or("")), 0.7));
+  if (clock) rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 32, C::dimHead);
+}
+
+static void render_metra(const Value &p, Frame &f, double now) {
+  const Value &m = p["metra"];
+  bool wide = cols_of(p) == WIDE;
+  f.w = wide ? WIDE : 64;
+  double tzo = p["tzo"].num();
+  std::vector<const Value *> rows = metra_shown(m["rows"], now);
+  if (m["exp"].truthy() || rows.empty()) {
+    View v;
+    v.tzo = tzo;
+    v.stale = m["exp"].truthy();
+    draw_overnight(f, v, now);
+  } else if (m["mode"].eq("terminus")) {
+    // Full width: the station and clock on top (with the home stop, `TO`
+    // it), then up to four rows: the line's name (or with a home stop a
+    // block), the time, the destination (a red +N when late), the
+    // countdown; with a home stop ARR and the arrival from x 70.
+    bool home = m["home"].truthy();
+    int hx = f.text(FONT_SMALL, U(m["stn"]["name"].str_or("")), 0, 6, C::head);
+    if (home) f.text(FONT_SMALL, U"TO " + U(m["home"].str_or("")), hx + 2, 6, C::dimHead);
+    rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 6, C::head);
+    for (size_t i = 0; i < rows.size() && (int)i < METRA_TERM_ROWS; i++) {
+      const Value &r = *rows[i];
+      int base = metra_top((int)i) + 5;
+      int nx;
+      if (home) {
+        f.fill(0, base - 5, 3, 5, metra_line_col(r));
+        rtext(f, FONT_SMALL, clock_text(r["t"].num(), tzo), 23, base, metra_time_col(m, r));
+        nx = 27;
+      } else {
+        f.text(FONT_SMALL, U(r["ln"].str_or("")), 0, base, metra_line_col(r));
+        rtext(f, FONT_SMALL, clock_text(r["t"].num(), tzo), 40, base, metra_time_col(m, r));
+        nx = 44;
+      }
+      if (r["x"].truthy()) {
+        f.text(FONT_SMALL, U"CANCELED", nx, base, C::sch);
+        continue;
+      }
+      MetraRight right = metra_right(m, r, now, true);
+      ustr late;
+      if (!home && metra_late(m, r)) {
+        char buf[32];
+        snprintf(buf, sizeof buf, "+%lld", (long long)r["late"].num());
+        late = U(buf);
+      }
+      int room = home ? 70 - 4 - nx : metra_room(nx, f.w - 1, right) - (late.empty() ? 0 : measure(FONT_SMALL, late) + 2);
+      int end = f.text(FONT_SMALL, metra_fit(U(r["d"].str_or("")), room), nx, base, C::label);
+      if (home && r.has("arr") && !r["arr"].is_null()) {
+        int ax = f.text(FONT_SMALL, U"ARR", 70, base, C::dimHead) + 2;
+        f.text(FONT_SMALL, clock_text(r["arr"].num(), tzo), ax, base, metra_late(m, r) ? C::red : C::label);
+      } else if (!late.empty()) {
+        f.text(FONT_SMALL, late, end + 1, base, C::red);
+      }
+      if (right.on) rtext(f, FONT_SMALL, right.text, f.w - 1, base, right.c);
+    }
+  } else if (m["mode"].eq("station") && wide) {
+    // Inbound | outbound halves, three trains each; a half with none says so.
+    for (int h = 0; h < 2; h++) {
+      int x0 = HALVES[h][0], x1 = HALVES[h][1];
+      f.text(FONT_SMALL, U(m["halves"][h].str_or("")), x0, 6, C::head);
+      std::vector<const Value *> half;
+      for (const Value *r : rows)
+        if (((*r)["h"].truthy() ? 1 : 0) == h && (int)half.size() < METRA_ROWS) half.push_back(r);
+      if (half.empty()) {
+        int w = measure(FONT_SMALL, U"NO TRAINS");
+        f.text(FONT_SMALL, U"NO TRAINS", x0 + (int)fdiv(x1 - x0 + 1 - w, 2), 19, C::noTrains);
+      }
+      draw_metra_column(f, m, half, now, tzo, x0, x1);
+    }
+    draw_metra_station(f, m, now, tzo, true);
+  } else {
+    // One panel, one direction: its label and the clock on top.
+    f.text(FONT_SMALL, U(m["label"].str_or("")), 0, 6, C::head);
+    rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 6, C::head);
+    if (rows.size() > (size_t)METRA_ROWS) rows.resize(METRA_ROWS);
+    draw_metra_column(f, m, rows, now, tzo, 0, f.w - 1);
+    draw_metra_station(f, m, now, tzo, false);
+  }
+  if (m["rt"].eq("stale")) f.fill(0, 0, f.w, 1, C::red);
+}
+
 static void render_transit(const Value &p, Frame &f, std::optional<double> now, bool blink, const View *view) {
   double n = now ? *now : p["now"].num();
+  if (p["tv"].eq("metra")) {
+    render_metra(p, f, n);
+    return;
+  }
   View built;
   if (!view) {
     built = build_transit_view(p, n);
@@ -2762,13 +2960,37 @@ PeekView peek_view(const Value &p, int k, int vi) {
   std::string v = vv.is_str() ? vv.s : "";
   const Value &pv = p["pv"];
   if (cat == "transit") {
-    // Trains and buses are both the transit screen: the payload carries the
-    // one that's chosen (`tv`: "bus" for buses), pv.tr the other.
-    const Value &tr = pv["tr"];
-    if (v == "ticker" || !tr.truthy() || (v == "bus") == p["tv"].eq("bus")) return out;
+    // Trains, buses and Metra are all the transit screen: the payload
+    // carries the one that's chosen (`tv`: "bus", "metra", or none for
+    // trains), pv the others (tr: trains or buses, whichever isn't on
+    // screen; with Metra on screen, the trains, and trb the buses; mt: the
+    // Metra object).
+    if (v == "ticker") return out;
+    std::string want = v == "bus" || v == "metra" ? v : "";
+    std::string shown = p["tv"].eq("bus") ? "bus" : p["tv"].eq("metra") ? "metra" : "";
+    if (want == shown) return out;
+    if (want == "metra") {
+      if (!pv["mt"].truthy()) return out;
+      out.own = true;
+      out.v = overlay(p);
+      member(out.v, "tv") = str_value("metra");
+      member(out.v, "stn") = str_value("metra");
+      member(out.v, "metra") = pv["mt"];
+      member(out.v, "header") = Value();
+      member(out.v, "view") = str_value("dest");
+      member(out.v, "halves") = Value();
+      Value none;
+      none.type = json::ARR;
+      member(out.v, "rows") = none;
+      member(out.v, "wx") = Value();
+      return out;
+    }
+    const Value &other = shown == "metra" && want == "bus" ? pv["trb"] : pv["tr"];
+    if (!other.truthy()) return out;
     out.own = true;
     out.v = overlay(p);
-    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "wx"}) member(out.v, key) = tr[key];
+    member(out.v, "metra") = Value();
+    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "wx"}) member(out.v, key) = other[key];
     return out;
   }
   if (cat == "weather") {
@@ -2841,7 +3063,7 @@ static void draw_peek_view(const Value &q, const std::string &screen, Frame &f, 
 static const int PW_X0 = 14, PW_RIGHT = 123, PW_GAP = 5, PW_DOT_X = 126;
 static const RGB PW_OFF = hexc(0x4a4a4a);
 static ustr peek_name(const std::string &v, bool week) {
-  static const char *const names[][2] = {{"transit", "ROWS"}, {"rows", "ROWS"}, {"ticker", "TICKER"}, {"bus", "BUSES"}, {"now", "NOW"}, {"5day", "5-DAY"},
+  static const char *const names[][2] = {{"transit", "'L'"}, {"rows", "'L'"}, {"ticker", "TICKER"}, {"bus", "BUS"}, {"metra", "METRA"}, {"now", "NOW"}, {"5day", "5-DAY"},
                                          {"hourly", "HOURLY"}, {"radar", "RADAR"}, {"skyline", "SKY"}, {"seventies", "70S"}, {"analog", "DIAL"},
                                          {"daynight", "MAP"}, {"gradient", "GRAD"}, {"digits", "BIG"}, {"daydate", "DATE"}, {"words", "WORDS"}};
   if (v == "5day" && week) return U"7-DAY";
