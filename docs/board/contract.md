@@ -202,7 +202,7 @@ Design: design spec §5, *Buses*. A board has up to three buses (`buses` in its 
 
 #### Metra
 
-Design: design spec §5, *Metra*. A board can add one Metra station (`metra` in its state) beside its 'L' station. It needs firmware that reports the `metra` capability (`hk=...:metra`; none does yet: the simulator previews it with `sim?hk=metra`); without it the board gets trains as before, and the schedule isn't downloaded for it.
+Design: design spec §5, *Metra*. A board can add one Metra station (`metra` in its state) beside its 'L' station. It needs firmware that reports the `metra` capability (`hk=...:metra`: the S3 firmware from its Metra build on; the simulator previews it with `sim?hk=metra`); without it the board gets trains as before, and the schedule isn't downloaded for it.
 
 - **Schedule** (`metra-schedule.js`): Metra's static GTFS (`schedules.metrarail.com/gtfs/schedule.zip`, public), downloaded the first time a board needs it and again only when `published.txt` changes. Not kept in the repo; tests use a made-up schedule in its format (`fixtures/metra/`). **Realtime** (Metra's GTFS-realtime, key required) is not built: every row is schedule only and `rt` is `"nokey"`.
 - **The screen** is one of transit's (state `screen: "metra"`). The payload says `screen: "transit"`, `tv: "metra"`, `stn: "metra"`, `rows: []`, `age` null and `stale` 0 (the 'L' stale line doesn't apply), and draws from **`metra`** (`metra.js` `metraView`):

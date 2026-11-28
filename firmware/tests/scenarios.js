@@ -576,6 +576,14 @@ async function build() {
       const knob = { ...p.knob, vars: [['transit', 'ticker', 'bus'], ...vars.slice(1)] };
       add('peek bus variant from trains', { ...p, knob, pv: { ...p.pv, tr: buses } }, [pk(0, 2, c), pk(0, 2), pk(0, 0, c), pk(0, 1, c)], frames, undefined, { s3only: true, clouds });
       add('peek train rows from buses', { ...p, ...buses, knob: { ...knob, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: trains } }, [pk(0, 0, c), pk(0, 0), pk(0, 2, c), pk(0, 1, c)], frames, undefined, { s3only: true, clouds });
+      // Metra (design spec §5, "On the knob"): 'L' BUS METRA TICKER. On the
+      // trains, Metra in pv.mt; on Metra, the trains in pv.tr, the buses in pv.trb.
+      const metra = { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'RAVINIA PK', lines: [{ n: 'UP-N', c: '#008000' }] },
+        rows: [{ ln: 'UP-N', c: '#008000', t: p.now + 400, s: 1, d: 'WAUKEGAN' }, { ln: 'UP-N', c: '#008000', t: p.now + 2200, s: 1, d: 'KENOSHA' }] };
+      const knob4 = { ...p.knob, vars: [['transit', 'bus', 'metra', 'ticker'], ...vars.slice(1)] };
+      add('peek metra variant from trains', { ...p, knob: knob4, pv: { ...p.pv, tr: buses, mt: metra } }, [pk(0, 2, c), pk(0, 2), pk(0, 1, c), pk(0, 3, c)], frames, undefined, { s3only: true, clouds });
+      const onMetra = { ...p, tv: 'metra', stn: 'metra', metra, header: null, view: 'dest', halves: null, rows: [], wx: null, knob: { ...knob4, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: trains, trb: buses } };
+      add('peek trains and buses from metra', onMetra, [pk(0, 0, c), pk(0, 1, c), pk(0, 2, c), pk(0, 0)], frames, undefined, { s3only: true, clouds });
     }
   }
   // Clock screen, skyline face (S3 only): every weather kind by day and night,
@@ -882,6 +890,57 @@ async function build() {
     add('wide trains | buses split, no trains', { ...split, headerDivider: true, rows: split.rows.filter((r) => r.h) }, [{ screen: 'transit' }], undefined, undefined, S3);
     const cols2 = { ...w, header: 'BELMONT', view: 'cols2', wx: null, rows: [tr('RD', 'HOWARD', [min(4), min(11)], 0), tr('RD', '95TH', [min(2), min(9)], 0), tr('BR', 'KIMBALL', [NOW + 20, min(8)], 0), tr('PR', 'LOOP', [min(3)], 0), ...split.rows.filter((r) => r.h)] };
     add('wide trains | buses two columns', cols2, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }], undefined, undefined, S3);
+  }
+  // Metra (design spec §5, "Metra"): from the made-up schedule
+  // (fixtures/metra/), schedule only unless a payload is marked live. S3 only.
+  {
+    const S3 = { s3only: true };
+    const { readZip } = require(path.join(B, 'zip'));
+    const MS = require(path.join(B, 'metra-schedule'));
+    const { scheduleZip } = require(path.join(B, 'fixtures', 'metra', 'make-zip'));
+    const { metraView } = require(path.join(B, 'metra'));
+    const model = MS.parseSchedule(readZip(scheduleZip(), { only: MS.FILES }), { published: 'test' });
+    const T = parseCtaTime('2026-11-30T17:00:00');  // a Monday, 5:00 pm
+    const mp = (metra, now = T, cols = 64) => ({ v: 1, now, tzo: tzOffset(now), screen: 'transit', bright: 100, tv: 'metra', stn: 'metra', rows: [], ticker: [], wx: null, warn: null, metra, ...(cols === 128 ? { cols } : {}) });
+    const view = (setting, now = T, cols = 64) => mp(metraView(model, setting, now, { cols }), now, cols);
+    const tr = { screen: 'transit' };
+    const at = (...dt) => dt.map((d) => ({ screen: 'transit', now: T + d }));
+    const live = (p, f) => ({ ...p, metra: { ...p.metra, rt: 'live', rows: p.metra.rows.map(f) } });
+    // Two panels, a through station: names fit their row (cut only while
+    // the countdown needs the room), a day past 12 hours.
+    const st = view({ stop: 'MAIN' }, T, 128);
+    add('metra wide station', st, at(0, 1150, 1170, 1260), undefined, undefined, S3);
+    add('metra wide station live, late, canceled', live(st, (r, i) => (i === 0 ? { ...r, s: 0, late: 8 } : i === 4 ? { ...r, x: 1 } : i === 5 ? { ...r, s: 0 } : r)), [tr], undefined, undefined, S3);
+    add('metra wide station stale', { ...live(st, (r, i) => (i === 4 ? { ...r, x: 1 } : r)), metra: { ...live(st, (r, i) => (i === 4 ? { ...r, x: 1 } : r)).metra, rt: 'stale' } }, [tr], undefined, undefined, S3);
+    add('metra wide station, one half empty', mp({ ...st.metra, rows: st.metra.rows.filter((r) => r.h === 1) }, T, 128), [tr], undefined, undefined, S3);
+    add('metra wide weekday line on saturday', view({ stop: 'WKA' }, parseCtaTime('2026-12-05T10:00:00'), 128), [{ screen: 'transit' }], undefined, undefined, S3);
+    // Termini: every train out, and only those to a home stop.
+    const term = view({ stop: 'DT' }, T, 128);
+    add('metra wide terminus', term, at(0, 1790), undefined, undefined, S3);
+    add('metra wide terminus live, late', live(term, (r, i) => (i === 0 ? { ...r, s: 0, late: 7 } : i === 1 ? { ...r, s: 0 } : r)), [tr], undefined, undefined, S3);
+    add('metra wide terminus to a home stop', view({ stop: 'DT', to: 'OAK' }, T, 128), [tr], undefined, undefined, S3);
+    // One panel: one direction; a terminus with a home stop (TO, ARR, no countdown).
+    add('metra 64 outbound', view({ stop: 'MAIN', dir: 'out' }), at(0, 2950, 2990), undefined, undefined, S3);
+    add('metra 64 inbound live', live(view({ stop: 'MAIN', dir: 'in' }), (r, i) => (i === 0 ? { ...r, s: 0, late: 6 } : r)), [tr], undefined, undefined, S3);
+    add('metra 64 terminus, several lines', view({ stop: 'DT' }), [tr], undefined, undefined, S3);
+    add('metra 64 terminus to a home stop', view({ stop: 'DT', to: 'OAK' }), [tr], undefined, undefined, S3);
+    {
+      // ARR gives way to a day when two 11-12 o'clock times leave no room.
+      const p = view({ stop: 'DT', to: 'OAK' });
+      const t = parseCtaTime('2026-12-01T11:52:00');
+      add('metra 64 home stop, late night day', mp({ ...p.metra, rows: [{ ...p.metra.rows.find((r) => r.dy), t, arr: t + 1500 }] }), [tr], undefined, undefined, S3);
+    }
+    {
+      // A long name cut the moment its countdown turns DUE, then whole again
+      // with nothing at the right (an hour or more off).
+      const t = parseCtaTime('2026-11-30T11:52:00');
+      const r = (d, dt) => ({ ln: 'NL', c: '#008000', t: t + dt, s: 1, d });
+      const p = mp({ rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'RAVINIA PK', lines: [{ n: 'UP-N', c: '#008000' }] }, rows: [r('WAUKEGAN', 0), r('KENOSHA', 1800), r('WAUKEGAN', 3600)] }, t - 120);
+      add('metra 64 name cut at DUE', p, [{ screen: 'transit', now: t - 120 }, { screen: 'transit', now: t - 50 }], undefined, undefined, S3);
+    }
+    // No trains to come: the owl; no schedule: NO DATA.
+    add('metra no trains owl', mp({ ...view({ stop: 'MAIN' }).metra, rows: [] }), [tr], undefined, undefined, S3);
+    add('metra wide no data owl', view({ stop: 'MAIN' }, parseCtaTime('2027-01-05T10:00:00'), 128), [{ screen: 'transit' }], undefined, undefined, S3);
   }
   // Chronological departure: slide, digits roll, next train slides in.
   {

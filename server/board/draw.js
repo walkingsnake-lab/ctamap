@@ -2286,7 +2286,7 @@
     // column 126, rows 22, 24, ..., in its color, the chosen full and the
     // rest at 30%.
     const PEEK_WIDE = { x0: 14, right: 123, gap: 5, off: '#4a4a4a', dotX: 126 };
-    const PEEK_NAMES = { transit: 'ROWS', rows: 'ROWS', ticker: 'TICKER', bus: 'BUSES', now: 'NOW', '5day': '5-DAY', hourly: 'HOURLY', radar: 'RADAR', skyline: 'SKY', seventies: '70S',
+    const PEEK_NAMES = { transit: "'L'", rows: "'L'", ticker: 'TICKER', bus: 'BUS', metra: 'METRA', now: 'NOW', '5day': '5-DAY', hourly: 'HOURLY', radar: 'RADAR', skyline: 'SKY', seventies: '70S',
       analog: 'DIAL', daynight: 'MAP', gradient: 'GRAD', digits: 'BIG', daydate: 'DATE', words: 'WORDS' };
     const PEEK_CATS = { transit: 'TRANSIT', weather: 'WEATHER', clock: 'CLOCK', announce: 'ANNOUNCE', cycle: 'CYCLE' };
     // A glide (see PEEK): where the bar is along the list, as a fractional
