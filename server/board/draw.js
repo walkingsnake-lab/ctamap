@@ -800,10 +800,13 @@
 
     // The station line: the name, each line's name in its color at 70%, and
     // (clock) the clock at the right, all on baseline 32.
+    // clock 'fit' (one panel): only where the widest time (12:59) fits after
+    // the name and lines, 3 px clear, so it doesn't come and go by the hour.
     function drawMetraStation(f, m, now, clock) {
       const stn = m.stn || {};
       let x = f.text('small', stn.name || '', 0, 32, C.dimHead);
       for (const l of stn.lines || []) x = f.text('small', l.n, x + 2, 32, scaleColor(l.c, 0.7));
+      if (clock === 'fit' && x + 2 > f.w - measure('small', '12:59')) return;
       if (clock) rtext(f, 'small', clockText(now), f.w - 1, 32, C.dimHead);
     }
 
@@ -822,7 +825,7 @@
         // With one: a line block, the time to x23, the destination from x27,
         // ARR and the arrival time from x70.
         const hx = f.text('small', (m.stn || {}).name || '', 0, 6, C.head);
-        if (m.home) f.text('small', `TO ${m.home}`, hx + 2, 6, C.dimHead);
+        if (m.home) f.text('small', `${s(G.TO)} ${m.home}`, hx + 2, 6, C.dimHead);
         rtext(f, 'small', clockText(now), f.w - 1, 6, C.head);
         rows.slice(0, METRA_TERM_ROWS).forEach((r, i) => {
           const base = metraTops(METRA_TERM_ROWS)[i] + 5;
@@ -858,11 +861,11 @@
         });
         drawMetraStation(f, m, now, true);
       } else {
-        // One panel, one direction: its label and the clock on top.
+        // One panel, one direction: its label alone on top (the whole width,
+        // for `to <home>`); the clock on the station line where it fits.
         f.text('small', m.label || '', 0, 6, C.head);
-        rtext(f, 'small', clockText(now), f.w - 1, 6, C.head);
         drawMetraColumn(f, m, rows.slice(0, METRA_ROWS), now, 0, f.w - 1);
-        drawMetraStation(f, m, now, false);
+        drawMetraStation(f, m, now, 'fit');
       }
       if (m.rt === 'stale') f.fill(0, 0, f.w, 1, C.red);
       return f;

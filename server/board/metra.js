@@ -15,6 +15,7 @@ const { departures, daysLeft } = require('./metra-schedule');
 const { TZ } = require('./time');
 
 const CUT = String.fromCodePoint(G.CUT);
+const TO_ = String.fromCodePoint(G.TO);  // lowercase "to", 1px tighter
 const W64 = 64, WIDE = 128;
 // Halves of a two-panel board, as the 'L' split (draw.js HALVES).
 const HALVES = [[0, 61], [66, 127]];
@@ -30,11 +31,11 @@ const COLOR_FIX = { HC: '#b4643c', SWS: '#3f7af0' };
 // Destinations as the station screen and the 64 show them (27 px and less is
 // the aim; anything longer is cut with the two-dot glyph). Downtown
 // terminals are all CHICAGO: inbound is inbound.
-// Only shortenings a rider reads at a glance (PK, LK, ST); other long names
-// are cut with the two-dot glyph (MANHAT‥), as decided Nov 28.
+// Only shortenings a rider reads at a glance (PK, LK, ST; Chicago is CHI);
+// other long names are cut with the two-dot glyph (MANHAT‥), as decided Nov 28.
 const SHORT = {
   'Chicago OTC': 'CHICAGO', 'Chicago Union Station': 'CHICAGO', 'Millennium Station': 'CHICAGO', 'LaSalle Street': 'CHICAGO',
-  'South Chicago (93rd)': 'S CHGO', 'Orland Park 179th': 'ORLAND', 'Blue Island-Vermont': 'BLUE ISL', 'Blue Island': 'BLUE ISL',
+  'South Chicago (93rd)': 'S CHI', 'Orland Park 179th': 'ORLAND', 'Blue Island-Vermont': 'BLUE ISL', 'Blue Island': 'BLUE ISL',
   'Tinley-80th': 'TINLEY', 'Fairview Ave.': 'FAIRVIEW', 'University Park': 'UNIV PK', 'Highland Park': 'HIGHLAND PK',
   'Franklin Park': 'FRANKLIN PK', 'National St': 'NATL ST', 'Des Plaines': 'DES PLNS', 'Lake Forest': 'LK FOREST',
   'Crystal Lake': 'CRYSTAL LK',
@@ -65,11 +66,12 @@ const shortDest = (h) => SHORT[h] || h;
 // name, or the whole 64 at a station on several. Metra's full name first;
 // one not here is cut.
 const STATION_SHORT = {
+  TINLEY80TH: 'TINLEY 80TH', HICKORYCRK: 'HICKORY CRK',
   WCHICAGO: 'W CHICAGO', MELROSEPK: 'MELROSE PK', RIVRFOREST: 'RIVER FRST', 'MAINST-DG': 'DOWNERS GR',
   FAIRVIEWDG: 'FAIRVIEW', CLARNDNHIL: 'CLARENDON', WHINSDALE: 'W HINSDALE', WESTSPRING: 'W SPRINGS',
   LAGRANGE: 'LAGRANGE RD', CONGRESSPK: 'CONGRESS PK', BNWESTERN: 'WESTERN AVE', HALSTED: 'HALSTED ST',
   WILLOWSPRN: 'WILLOW SPGS', '179TH-SWS': 'ORLAND 179', '153RD-SWS': 'ORLAND 153', '143RD-SWS': 'ORLAND 143',
-  CHICRIDGE: 'CHGO RIDGE', OAKLAWN: 'OAK LAWN', EVANSTON: 'DAVIS ST', HUBARDWOOD: 'HUBBARD WDS',
+  CHICRIDGE: 'CHI RIDGE', OAKLAWN: 'OAK LAWN', EVANSTON: 'DAVIS ST', HUBARDWOOD: 'HUBBARD WDS',
   HIGHLANDPK: 'HIGHLAND PK', FTSHERIDAN: 'FT SHERIDAN', NCHICAGO: 'N CHICAGO', WINTHROP: 'WINTHROP HB',
   LIBERTYVIL: 'LIBERTYVL', NGLENVIEW: 'N GLENVIEW', CRYSTAL: 'CRYSTAL LK', FOXRG: 'FOX RIVER G',
   ARLINGTNPK: 'ARLNGTN PK', ARLINGTNHT: 'ARL HTS', MTPROSPECT: 'MT PROSPCT', DESPLAINES: 'DES PLNS',
@@ -168,16 +170,17 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
       const d = up(longDest(dep.headsign));
       return rowOf(model, dep, now, d, home ? { arr: dep.arr } : {});
     });
-    // The header: the station, then `TO <home>`, then the clock (17 px and
+    // The header: the station, then `to <home>` (`to`: the tight glyph,
+    // G.TO), then the clock (17 px and
     // its gap). The terminus draws no line names there; the home stop gets
     // at least HOME_MIN px.
     const room = WIDE - 20;
     let name = stationName(setting.stop, stop.name, room), homeName = null;
     if (home) {
-      const to = 3 + measure('small', 'TO ') + 1;   // the gap after the name, `TO `, and its letter gap
+      const to = 3 + measure('small', TO_ + ' ') + 1;   // the gap after the name, `to `, and its letter gap
       const full = up(model.stops.get(home).name);
       name = stationName(setting.stop, stop.name, Math.max(room - to - measure('small', full), room - to - HOME_MIN));
-      homeName = fit(full, room - measure('small', name) - to);
+      homeName = stationName(home, full, room - measure('small', name) - to);
     }
     return { ...base, mode: 'terminus', stn: { name, lines }, home: homeName, rows };
   }
@@ -190,9 +193,13 @@ function metraView(model, setting, now, { cols = 64, rt = 'nokey' } = {}) {
     const rows = list.map((dep) => (home
       ? rowOf(model, dep, now, '', { arr: dep.arr })
       : rowOf(model, dep, now, up(shortDest(dep.headsign)))));
-    // With a home stop the label says where the rows go (`TO LISLE`, before
+    // With a home stop the label says where the rows go (`to LISLE`, `to`
+    // the tight glyph G.TO; before
     // the clock: 12:59 and 3 px); the rows show its arrival time, no countdown.
-    const label = home ? fit(`TO ${model.stops.get(home).name}`, W64 - 20) : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
+    // The label has the top line to itself (the clock is on the station
+    // line); the home stop's name as the station line names it: full, else
+    // short, else cut.
+    const label = home ? `${TO_} ${stationName(home, model.stops.get(home).name, W64 - measure('small', TO_ + ' ') - 1)}` : dir === 'in' ? 'INBOUND' : 'OUTBOUND';
     return { ...base, mode: 'one', label, ...(home ? { home: up(model.stops.get(home).name) } : {}), blk: block ? 1 : 0, stn, rows };
   }
   // Two panels, a through station: inbound | outbound.
@@ -243,7 +250,9 @@ function stopsByLine(model) {
       for (const id of best) {
         if (seen.has(id)) continue;
         seen.add(id);
-        stops.push(br ? { id, name: nameOf(id), br } : { id, name: nameOf(id) });
+        // t: a terminus (every train leaves one way), where a home stop applies.
+        const t = infoOf(model, id).terminus ? { t: 1 } : {};
+        stops.push(br ? { id, name: nameOf(id), br, ...t } : { id, name: nameOf(id), ...t });
       }
     }
     out.push({ rt, name: route.long || rt, color: colorOf(model, rt), stops });

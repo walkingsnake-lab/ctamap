@@ -1188,12 +1188,15 @@ static void draw_metra_column(Frame &f, const Value &m, const std::vector<const 
 
 // The station line: the name, each line's name in its color at 70%, and
 // (clock) the clock at the right, all on baseline 32.
-static void draw_metra_station(Frame &f, const Value &m, double now, double tzo, bool clock) {
+// fit (one panel): the clock only where the widest time (12:59) fits after
+// the name and lines, 3 px clear.
+static void draw_metra_station(Frame &f, const Value &m, double now, double tzo, bool clock, bool fit = false) {
   const Value &stn = m["stn"];
   int x = f.text(FONT_SMALL, U(stn["name"].str_or("")), 0, 32, C::dimHead);
   const Value &lines = stn["lines"];
   for (size_t i = 0; i < lines.size(); i++)
     x = f.text(FONT_SMALL, U(lines[i]["n"].str_or("")), x + 2, 32, scale_color(hexs(lines[i]["c"].str_or("")), 0.7));
+  if (fit && x + 2 > f.w - measure(FONT_SMALL, U"12:59")) return;
   if (clock) rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 32, C::dimHead);
 }
 
@@ -1215,7 +1218,7 @@ static void render_metra(const Value &p, Frame &f, double now) {
     // countdown; with a home stop ARR and the arrival from x 70.
     bool home = m["home"].truthy();
     int hx = f.text(FONT_SMALL, U(m["stn"]["name"].str_or("")), 0, 6, C::head);
-    if (home) f.text(FONT_SMALL, U"TO " + U(m["home"].str_or("")), hx + 2, 6, C::dimHead);
+    if (home) f.text(FONT_SMALL, ustr(1, (char32_t)assets::G_TO) + U" " + U(m["home"].str_or("")), hx + 2, 6, C::dimHead);
     rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 6, C::head);
     for (size_t i = 0; i < rows.size() && (int)i < METRA_TERM_ROWS; i++) {
       const Value &r = *rows[i];
@@ -1267,12 +1270,12 @@ static void render_metra(const Value &p, Frame &f, double now) {
     }
     draw_metra_station(f, m, now, tzo, true);
   } else {
-    // One panel, one direction: its label and the clock on top.
+    // One panel, one direction: its label alone on top; the clock on the
+    // station line where it fits.
     f.text(FONT_SMALL, U(m["label"].str_or("")), 0, 6, C::head);
-    rtext(f, FONT_SMALL, clock_text(now, tzo), f.w - 1, 6, C::head);
     if (rows.size() > (size_t)METRA_ROWS) rows.resize(METRA_ROWS);
     draw_metra_column(f, m, rows, now, tzo, 0, f.w - 1);
-    draw_metra_station(f, m, now, tzo, false);
+    draw_metra_station(f, m, now, tzo, true, true);
   }
   if (m["rt"].eq("stale")) f.fill(0, 0, f.w, 1, C::red);
 }

@@ -14,6 +14,7 @@ const G = require('./glyphs');
 
 const model = S.parseSchedule(readZip(scheduleZip(), { only: S.FILES }), { published: 'test' });
 const CUT = String.fromCodePoint(G.CUT);
+const TO = String.fromCodePoint(G.TO);
 const MON_5PM = at('2026-11-30T17:00:00');
 // Each row as "half line minutes destination day arrival-minutes".
 const brief = (v, now) => v.rows.map((r) => [r.h, r.ln, (r.t - now) / 60, r.d.replace(CUT, '..'), r.dy, r.arr && (r.arr - now) / 60].filter((x) => x !== undefined && x !== '').join(' '));
@@ -101,12 +102,12 @@ test('metra: the terminus header fits the station, TO and the home stop before t
   stops.set('DT', { ...stops.get('DT'), name: 'Chicago Downtown Terminal Station' });
   stops.set('OAK', { ...stops.get('OAK'), name: 'Oak Avenue Northbrook Junction' });
   const big = { ...model, stops };
-  const w = (v) => measure('small', v.stn.name) + (v.home ? 3 + measure('small', 'TO ' + v.home) : 0);
+  const w = (v) => measure('small', v.stn.name) + (v.home ? 3 + measure('small', TO + ' ' + v.home) : 0);
   let v = metraView(big, { stop: 'DT' }, MON_5PM, { cols: 128 });
   assert.ok(w(v) <= 108 && v.stn.name.endsWith(CUT), v.stn.name);
   v = metraView(big, { stop: 'DT', to: 'OAK' }, MON_5PM, { cols: 128 });
   assert.ok(w(v) <= 108, `${v.stn.name} TO ${v.home}: ${w(v)} px`);
-  assert.ok(measure('small', v.home) >= 40 - measure('small', 'TO ') - 3);
+  assert.ok(measure('small', v.home) >= 40 - measure('small', TO + ' ') - 3);
 });
 
 test('metra: the station line, with a short name when the full one won\'t fit', () => {
@@ -212,9 +213,11 @@ test('metra drawn: names stay 2 px clear of the right column at every real width
 
 test('metra: a 64 at a terminus with a home stop says TO it, and its rows carry no countdown', () => {
   const v = metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM);
-  assert.deepEqual([v.mode, v.label, v.home], ['one', 'TO OAK AVE', 'OAK AVE']);
+  // `to`: the tight lowercase glyph (G.TO), 6 px.
+  assert.deepEqual([v.mode, v.label, v.home], ['one', TO + ' OAK AVE', 'OAK AVE']);
+  assert.equal(measure('small', TO), measure('small', 'to') - 1);
   assert.ok(v.rows.length && v.rows.every((r) => r.arr > r.t && r.d === ''));
-  assert.ok(measure('small', metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM).label) <= 44);
+  assert.ok(measure('small', metraView(model, { stop: 'DT', to: 'OAK' }, MON_5PM).label) <= 64);  // the whole top line
   // Drawn: departure, ARR, arrival; nothing at the right edge (the first
   // train is 30 minutes off; one over 12 hours off would show its day).
   const f = render({ now: MON_5PM, tzo: tzOffset(MON_5PM), screen: 'transit', tv: 'metra', metra: v }, { now: MON_5PM, screen: 'transit' });

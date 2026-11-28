@@ -263,7 +263,7 @@
   <p class="ft">Briefly shows the radar while rain is near.</p>
 
   <footer class="credits" aria-label="Data sources">
-    <p>Weather by <a href="https://www.weatherapi.com/" target="_blank" rel="noopener">WeatherAPI.com</a>. Forecasts and alerts from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. Radar: NOAA MRMS (NOAA Open Data on AWS and the National Weather Service). Arrivals and alerts: data provided by CTA; not affiliated with or endorsed by the Chicago Transit Authority. Seventies clock digits after VCR OSD Neue by Elli Sho.</p>
+    <p>Weather by <a href="https://www.weatherapi.com/" target="_blank" rel="noopener">WeatherAPI.com</a>. Forecasts and alerts from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. Radar: NOAA MRMS (NOAA Open Data on AWS and the National Weather Service). Arrivals and alerts: data provided by CTA; not affiliated with or endorsed by the Chicago Transit Authority. Metra schedules: data provided by Metra; not affiliated with or endorsed by Metra. Seventies clock digits after VCR OSD Neue by Elli Sho.</p>
     <p>Weather information displayed here is provided for general informational purposes only. Forecasts and conditions are probabilistic and may not be accurate for your specific location or time. This data should not be used as the sole basis for decisions involving personal safety, aviation, marine navigation, emergency planning, or other safety-critical activities. Always consult official meteorological services and relevant authorities for decisions where accuracy is critical.</p>
   </footer>
 </section>
@@ -280,12 +280,20 @@
     <div class="c t" style="padding:0 4px 0 16px"><button class="pick" role="radio" data-v="transit"><img class="thumb" alt="" data-static="rows"><span class="grow">Rows<span class="s">One row per destination</span></span><span class="ck" data-icon="check"></span></button></div>
     <div class="c t" style="padding:0 4px 0 16px"><button class="pick" role="radio" data-v="ticker"><img class="thumb" alt="" data-static="ticker"><span class="grow">Ticker<span class="s">Station-sign style, two at a time</span></span><span class="ck" data-icon="check"></span></button></div>
     <div class="c t" style="padding:0 4px 0 16px" id="tShowBus" hidden><button class="pick" role="radio" data-v="bus"><img class="thumb" alt="" data-static="bus"><span class="grow">Buses<span class="s">Your buses, next two each</span></span><span class="ck" data-icon="check"></span></button></div>
+    <div class="c t" style="padding:0 4px 0 16px" id="tShowMetra" hidden><button class="pick" role="radio" data-v="metra"><img class="thumb" alt="" data-static="metra"><span class="grow">Metra<span class="s">Your Metra station's next trains</span></span><span class="ck" data-icon="check"></span></button></div>
   </div>
 
   <div id="busGrp" hidden>
     <p class="sh">Buses</p>
     <div class="grp">
       <a class="c" href="#buses" style="min-height:48px"><span>Buses</span><span class="v" id="busV"></span><span data-icon="chev"></span></a>
+    </div>
+  </div>
+
+  <div id="metraGrp" hidden>
+    <p class="sh">Metra</p>
+    <div class="grp">
+      <a class="c" href="#metra" style="min-height:48px"><span>Metra station</span><span class="v" id="metraV"></span><span data-icon="chev"></span></a>
     </div>
   </div>
 
@@ -340,6 +348,34 @@
     </div>
   </div>
   <p class="ft" id="busFt" role="status"></p>
+</section>
+
+<!-- ===== Metra ===== -->
+<section class="view" data-view="metra" hidden>
+  <div class="nav"><a class="nb" href="#transit" data-icon="back">Transit</a><strong>Metra</strong><span></span></div>
+  <div class="prev" style="margin-top:10px" id="metraPrev"><img data-prev="metra" alt="Metra as the board shows it"></div>
+  <div class="grp" style="margin-top:14px" id="metraShowGrp"><div class="c"><button class="act" id="metraShow">Show on board</button></div></div>
+  <p class="sh">Station</p>
+  <div class="grp">
+    <label class="c sel"><span>Line</span><span class="v"></span><span data-icon="chev"></span><select id="metraLine"></select></label>
+    <label class="c sel" id="metraStopRow" hidden><span>Station</span><span class="v"></span><span data-icon="chev"></span><select id="metraStop"></select></label>
+  </div>
+  <div id="metraDirGrp" hidden>
+    <p class="sh">One panel</p>
+    <div class="grp">
+      <label class="c sel"><span>Direction</span><span class="v"></span><span data-icon="chev"></span>
+        <select id="metraDir"><option value="auto">Auto</option><option value="in">Inbound</option><option value="out">Outbound</option></select></label>
+    </div>
+    <p class="ft">One panel shows one direction. Auto: inbound before noon, outbound after.</p>
+  </div>
+  <div id="metraHomeGrp" hidden>
+    <p class="sh">Every train here leaves one way</p>
+    <div class="grp">
+      <label class="c sel"><span>Only trains to</span><span class="v"></span><span data-icon="chev"></span><select id="metraTo"></select></label>
+    </div>
+  </div>
+  <div class="grp" style="margin-top:32px" id="metraRmGrp" hidden><div class="c"><button class="act danger" style="font-weight:400" id="metraRm">Remove Metra</button></div></div>
+  <p class="ft" id="metraFt" role="status"></p>
 </section>
 
 <!-- ===== Station ===== -->
@@ -746,7 +782,7 @@
   // Yellow and Pink take dark text; Green, Orange darker shades.
   const BADGE = { RD: ['#c60c30', '#fff'], BL: ['#0078ae', '#fff'], BR: ['#62361b', '#fff'], GR: ['#007a2e', '#fff'], OR: ['#c43a12', '#fff'], PR: ['#522398', '#fff'], PK: ['#e27ea6', '#1c1c1e'], YL: ['#f9e300', '#1c1c1e'] };
   const LINE_NAME = { RD: 'Red', BL: 'Blue', BR: 'Brown', GR: 'Green', OR: 'Orange', PR: 'Purple', PK: 'Pink', YL: 'Yellow' };
-  const SCREEN_NAME = { transit: 'Transit', ticker: 'Ticker', bus: 'Buses', weather: 'Weather', clock: 'Clock', announce: 'Announce', auto: 'Cycle', baseball: 'Sports' };
+  const SCREEN_NAME = { transit: 'Transit', ticker: 'Ticker', bus: 'Buses', metra: 'Metra', weather: 'Weather', clock: 'Clock', announce: 'Announce', auto: 'Cycle', baseball: 'Sports' };
   const CYCLE_NAME = { transit: 'Transit', ticker: 'Ticker', weather: 'Weather', clock: 'Clock', announce: 'Announce', baseball: 'Sports' };
   const WX_NAME = { now: 'Conditions', '5day': '5-day', hourly: 'Hourly', radar: 'Radar' };
   const FACE_NAME = { skyline: 'Skyline', seventies: 'Seventies', analog: 'Analog', daynight: 'Day/night', gradient: 'Gradient', digits: 'Big digits', daydate: 'Day & date', words: 'Words' };
@@ -787,6 +823,7 @@
     if (v === 'announce') loadDraw().then(renderAnnounce).catch((e) => toast(`Couldn't load the preview: ${e.message}`, true));
     if (v === 'status') loadHealth();
     if (v === 'buses' && board) renderBuses();
+    if (v === 'metra' && board) renderMetra();
     if (v === 'give') renderGive();
     if (board) renderScreens();
     $('boardGear').classList.toggle('open', desktop.matches && ['board', 'fleet', 'status', 'updates', 'builds', 'owner', 'give', 'logos'].includes(v));
@@ -899,7 +936,7 @@
     const k = document.documentElement.classList.contains('wide') && TILES[`w:${name}`] ? `w:${name}` : name;
     return TILES[k] ? `data:image/png;base64,${TILES[k]}` : '';
   };
-  const tileOf = (sc) => (sc === 'transit' ? (board.transitScreen === 'ticker' ? 'ticker' : board.transitScreen === 'bus' ? 'bus' : 'rows') : sc === 'ticker' ? 'ticker' : sc === 'bus' ? 'bus'
+  const tileOf = (sc) => (sc === 'transit' ? (board.transitScreen === 'ticker' ? 'ticker' : board.transitScreen === 'bus' ? 'bus' : board.transitScreen === 'metra' ? 'metra' : 'rows') : sc === 'ticker' ? 'ticker' : sc === 'bus' ? 'bus' : sc === 'metra' ? 'metra'
     : sc === 'weather' ? `wx-${WX_NAME[board.wxView] ? board.wxView : 'now'}` : sc === 'clock' ? `face-${FACE_NAME[board.clockFace] ? board.clockFace : 'skyline'}` : null);
   function thumbImg(sc, cls = 'thumb', alt = '') {
     if (sc === 'announce') {
@@ -992,6 +1029,7 @@
     renderHome();
     renderTransit();
     renderBuses();
+    renderMetra();
     renderStation();
     renderLines();
     renderWeather();
@@ -1185,6 +1223,11 @@
     $('busGrp').hidden = !busOn();
     $('busV').textContent = nb ? String(nb) : 'None';
     $('tShowBus').hidden = !(busOn() && nb && board.cols !== 128);
+    // Metra: boards whose firmware draws it (or that have a station set).
+    $('metraGrp').hidden = !metraOn();
+    $('metraV').textContent = board.metra ? metraName(board.metra.stop) : 'None';
+    if (board.metra && metraOn()) loadMetra();
+    $('tShowMetra').hidden = !(metraOn() && board.metra);
     const st = stations.find((s) => s.mapid === board.station.mapid);
     $('stationV').replaceChildren(st ? st.name : board.station.mapid, ...(st ? st.lines.map(badge) : []));
     // Two panels show the full name while the name is the station's own.
@@ -1354,6 +1397,85 @@
       selVal('busRt', ''); $('busDirRow').hidden = $('busStopRow').hidden = true; $('busAddBtn').disabled = true;
     }
   });
+
+
+  // ---- Metra: one station, its lines' stops from the schedule ----
+  // (design spec §5, "Metra"; contract "Metra"). A line, then a station on
+  // it; on one panel which way it shows; at a terminus, only the trains to
+  // a home stop.
+  const metraOn = () => { const me = boards.find((x) => x.id === boardId); return !!(me && me.metra); };
+  let metraData = null, metraLoading = false;
+  const metraStopOf = (id) => { for (const l of (metraData && metraData.lines) || []) { const s = l.stops.find((x) => x.id === id); if (s) return { line: l, stop: s }; } return null; };
+  const metraName = (id) => { const f = metraStopOf(id); return f ? f.stop.name : String(id); };
+  const ymd = (d) => (d && d.length === 8 ? new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '');
+  async function loadMetra() {
+    if (metraData || metraLoading) return;
+    metraLoading = true;
+    try {
+      metraData = await api('api/metra/stops');
+      fillSel('metraLine', metraData.lines.map((l) => [l.rt, `${l.rt} · ${l.name}`]), 'Choose');
+    } catch (e) {
+      $('metraFt').textContent = /no_schedule|hasn't downloaded/.test(e.message) ? "Metra's schedule is still downloading. Come back in a minute." : `Couldn't load Metra's stations: ${e.message}`;
+    } finally { metraLoading = false; }
+    if (metraData) { renderMetra(); renderTransit(); }
+  }
+  const metraSave = (patch) => save({ metra: patch ? { stop: patch.stop, dir: patch.dir || 'auto', to: patch.to || null } : null });
+  function fillMetraStops(rt) {
+    const line = metraData.lines.find((l) => l.rt === rt);
+    fillSel('metraStop', line ? line.stops.map((x) => [x.id, x.br ? `${x.name} (${x.br} branch)` : x.name]) : [], 'Choose');
+    $('metraStopRow').hidden = !line;
+  }
+  function renderMetra() {
+    if (!board || !$('metraFt')) return;
+    const me = boards.find((x) => x.id === boardId);
+    const m = board.metra;
+    if (view() === 'metra') { loadMetra(); if (!D) loadDraw().catch(() => {}); }
+    $('metraPrev').hidden = $('metraShowGrp').hidden = !m;
+    $('metraRmGrp').hidden = !m;
+    const on = board.screen === 'metra';
+    $('metraShow').disabled = on;
+    $('metraShow').textContent = on ? 'On the board ✓' : 'Show on board';
+    if (!metraData) { $('metraDirGrp').hidden = $('metraHomeGrp').hidden = true; return; }
+    // The line: kept while the chosen station is on it, else the station's first.
+    const found = m && metraStopOf(m.stop);
+    const cur = $('metraLine').value;
+    const line = cur && metraData.lines.some((l) => l.rt === cur) && (!found || metraData.lines.find((l) => l.rt === cur).stops.some((x) => x.id === m.stop)) ? cur : found ? found.line.rt : cur;
+    if (line && line !== $('metraLine').dataset.filled) { fillMetraStops(line); $('metraLine').dataset.filled = line; }
+    selVal('metraLine', line || '');
+    if (line) selVal('metraStop', found && metraData.lines.find((l) => l.rt === line).stops.some((x) => x.id === m.stop) ? m.stop : '');
+    const term = !!(found && found.stop.t);
+    $('metraDirGrp').hidden = !m || term || board.cols === 128;
+    if (m) selVal('metraDir', m.dir || 'auto');
+    $('metraHomeGrp').hidden = !m || !term;
+    if (m && term) {
+      const l = metraData.lines.find((x) => x.rt === line) || found.line;
+      const opts = l.stops.filter((x) => x.id !== m.stop).map((x) => [x.id, x.name]);
+      if ($('metraTo').dataset.k !== l.rt + m.stop) { fillSel('metraTo', opts, 'Every train'); $('metraTo').dataset.k = l.rt + m.stop; }
+      selVal('metraTo', m.to || '');
+    }
+    // Metra's license: say when the schedule was last updated.
+    $('metraFt').textContent = [
+      `Scheduled times from Metra's published schedule${metraData.published ? ` (updated ${metraData.published})` : ''}${metraData.through ? `, which runs through ${ymd(metraData.through)}` : ''}. Live tracking isn't available yet.`,
+      board.cols === 128 ? 'Two panels show both directions at a through station.' : '',
+      me && me.metra === 'fw' ? 'This board shows Metra after its next firmware update.' : '',
+      'Not affiliated with or endorsed by Metra.',
+    ].filter(Boolean).join(' ');
+  }
+  $('metraLine').addEventListener('change', () => {
+    const rt = $('metraLine').value;
+    selVal('metraLine', rt);
+    if (rt) { fillMetraStops(rt); $('metraLine').dataset.filled = rt; } else $('metraStopRow').hidden = true;
+  });
+  $('metraStop').addEventListener('change', () => {
+    const id = $('metraStop').value;
+    selVal('metraStop', id);
+    if (!id || (board.metra && board.metra.stop === id)) return;
+    metraSave({ stop: id, dir: board.metra && board.metra.dir });
+  });
+  $('metraDir').addEventListener('change', () => { if (board.metra) metraSave({ ...board.metra, dir: $('metraDir').value }); });
+  $('metraTo').addEventListener('change', () => { if (board.metra) metraSave({ ...board.metra, to: $('metraTo').value || null }); });
+  $('metraShow').addEventListener('click', () => switchTo('metra'));
+  $('metraRm').addEventListener('click', () => metraSave(null));
 
   $('stQ').addEventListener('input', renderStationList);
   // The name must fit 42 px in the board's 3x5 font (measured with draw.js).

@@ -13,4 +13,5 @@ module.exports = {
   UP: 0xe007,          // small: 5x5 up arrow (the day's high)
   DOWN: 0xe008,        // small: 5x5 down arrow (the day's low)
   CUT: 0xe009,         // small: two dots on the baseline, after a name shortened to fit the alert circle
+  TO: 0xe00a,          // small: lowercase "to" with no gap between the letters (6px), before a Metra home stop
 };

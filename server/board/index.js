@@ -461,7 +461,7 @@ function createBoard({
   function boardList() {
     return store.ids().map((id) => {
       const b = store.get(id);
-      return { id, label: b.label || '', station: b.station.name, mapid: b.station.mapid, screen: b.screen, fw: b.fw || 'stable', ...(keys.wipeOf(id) ? { wiping: true } : {}), seen: seenAt.get(id) ?? null, sports: sportsOn(id), ...(b.cols === 128 ? { cols: 128 } : {}), ...(busTracker.enabled ? { bus: capOk(id, {}, 'bus') ? 'on' : 'fw' } : {}), ...(keys.mine(id) ? { mine: true } : {}), ...(keys.linkOf(id) ? { link: keys.linkOf(id) } : {}) };
+      return { id, label: b.label || '', station: b.station.name, mapid: b.station.mapid, screen: b.screen, fw: b.fw || 'stable', ...(keys.wipeOf(id) ? { wiping: true } : {}), seen: seenAt.get(id) ?? null, sports: sportsOn(id), ...(b.cols === 128 ? { cols: 128 } : {}), ...(busTracker.enabled ? { bus: capOk(id, {}, 'bus') ? 'on' : 'fw' } : {}), ...(capOk(id, {}, 'metra') ? { metra: 'on' } : b.metra ? { metra: 'fw' } : {}), ...(keys.mine(id) ? { mine: true } : {}), ...(keys.linkOf(id) ? { link: keys.linkOf(id) } : {}) };
     });
   }
   // A removed board's live state (health, test alerts, chrono views).
@@ -1345,7 +1345,7 @@ function createBoard({
         if (method !== 'GET') return send(res, 405, { err: 'method' });
         const model = metraModel();
         if (!model) return send(res, 503, { err: 'no_schedule', detail: "Metra's schedule hasn't downloaded yet" });
-        return send(res, 200, { lines: stopsByLine(model), through: model.through });
+        return send(res, 200, { lines: stopsByLine(model), through: model.through, published: model.published });
       }
       // The bus picker (design spec §5, "Buses"): every route, a route's
       // directions, its stops that way. Cached a day (bus-tracker.js).
