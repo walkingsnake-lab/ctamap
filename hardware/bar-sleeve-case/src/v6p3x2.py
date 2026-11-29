@@ -253,7 +253,7 @@ A_TIES = dict(top=[(min(x for x, z in A_CENTRE if z > 0) - 8.0, min(x for x, z i
 
 # the joint (v6.tongue_legs' numbers)
 TONGUE, TONGUE_T, TONGUE_CL = 16.0, 7.5, 0.15   # into B; thick (inner face 4 mm above the splice plates and inner posts); clear
-TONGUE_SCREWS = ((12.0, 33.5), (4.5, 47.0))   # (x into B, y) of each tongue's two screws: staggered in x and y (review, Nov 27:
+TONGUE_SCREWS = ((12.0, 33.5 + S.C.TINT), (4.5, 47.0 + S.C.TINT))   # (x into B, y; behind a tint sheet everything is case.TINT further back) of each tongue's two screws: staggered in x and y (review, Nov 27:
                                  # both at one x left a 10 mm couple against bending in plan), inside the 45 deg back edge
 TONGUE_YS = tuple(y for _, y in TONGUE_SCREWS)
 INS_RECESS = 0.2                   # the inserts set this far under the tongue's face: one left proud cannot hold the joint open
@@ -577,6 +577,10 @@ def check(P, sk):
         rows.append((f'sleeve {n} / chassis, seated', v(s_, ch)))
         rows.append((f'chassis {n} 0.1 further forward / sleeve {n} (its lip meets the seat: > 0)', 0.0 if v(c_.translate([0, -0.1, 0]), s_) > 0.2 else 1.0))
     rows.append(('walnut halves, butted at the seam', v(sa, sb)))
+    if S.C.TINT:                                                # the tint sheet: one piece across both panels (tint_sheet.py)
+        TS, thx = S.tint_sheet(), PANEL_CX + BORE_HX - S.C.TINT_C
+        rows += TS.rows(sl, dif, S.RIM_GAP, hx=thx)
+        rows.append(('tint sheet / panels, splice plates, standoffs, chassis', v(TS.sheet(hx=thx), inside + ch)))
     u = sk['underside']
     rows.append((f'bumper recesses at x +/-{abs(u["feet"][0][0]):g}: {u["foot_label"]} from a label recess (1.0 or more), {u["foot_csk"]} from a countersink or its slot (2.0 or more)',
                  0.0 if u['foot_label'] >= 1.0 and u['foot_csk'] >= 2.0 else 1.0))

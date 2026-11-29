@@ -340,7 +340,11 @@ def port_stop():
     x1 = DR.S3_EDGE
     x0 = x1 - depth
     xw = XIN + 0.01
-    return along_z([(x0, top + gap), (x1, top + gap), (x1, back), (xw, back), (xw, back + (xw - x0)), (x0, back)], pz - half, pz + half)
+    # with a tint sheet (case.TINT) the depths are no longer round numbers, and the corbel's base, drawn on the port window's
+    # back face, came out a last bit off it: slivers in the STL where it enters the wall. There its end is lifted 0.005 into
+    # the wall instead. Without a sheet the outline is unchanged (the committed STLs rebuild byte for byte)
+    e = 0.005 if C.TINT else 0.0
+    return along_z([(x0, top + gap), (x1, top + gap), (x1, back), (xw, back + e), (xw, back + (xw - x0)), (x0, back)], pz - half, pz + half)
 
 
 def base_tray():
@@ -557,7 +561,13 @@ def screws():
 def build():
     return dict(sleeve=sleeve(), chassis=chassis(), collar=collar(), panel=panel_p3(),
                 diffuser=diffuser_in_case(), standoffs=standoffs(), encoder=encoder(), s3=DR.s3_envelope(),
-                sensor=DR.sensor_envelope() + DR.sensor_plugs(), sled=DR.sled(), screws=screws())
+                sensor=DR.sensor_envelope() + DR.sensor_plugs(), sled=DR.sled(), screws=screws(),
+                **(dict(tint=tint_sheet().sheet()) if C.TINT else {}))
+
+
+def tint_sheet():
+    import tint_sheet as TS            # the tint sheet in front of the diffuser (case.TINT_T; tint_sheet.py)
+    return TS
 
 
 def vent_area(t, fall=None):
@@ -637,6 +647,9 @@ def check(P):
     rows.append(("a plug's tip over the receptacle, not blocked by the port stop, mm3", round(tip.volume() - (tip ^ ch).volume(), 2)))
     va = vent_area(ch)
     rows.append((f'louver open area {va:.0f} mm2 (V5 {vent_area(v5, False):.0f}; at least {VENT_MIN:.0f})', 0.0 if va >= VENT_MIN else round(VENT_MIN - va, 1)))
+    if C.TINT:                                                     # the tint sheet: goes in first, before the panel
+        rows += tint_sheet().rows(sl, dif, RIM_GAP)
+        rows.append(('tint sheet / panel, standoffs, chassis', v(P['tint'], pan + so + ch)))
     # the ways in
     steps = (0.3, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60, 70)
     front = pan + so + dif                                         # V5's order: the panel first (its top edge passes where the

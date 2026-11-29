@@ -532,3 +532,19 @@ Decided by the owner while planning the boards for sale; nothing has been printe
 - Colours: muted, not the line colours. The working set is about four (Charcoal, Bone White, Dark Green, one warm brown).
 - What drops out: the wood PLA finishing steps (lapping, oil or wax).
 - Not known for PLA Matte: the fits measured on wood PLA (rim gap, seat air, the sleeve-to-chassis scale difference) and how well the labels stick in their recesses (specified for oiled walnut PLA). Print the V6 coupons in PLA Matte before a full sleeve.
+
+## A tint sheet in front of the diffuser (Nov 28)
+
+Smoke acrylic in front of the diffuser was set aside on Nov 11 because the seat would have to move. Reopened: more printed translucent gray did not darken the face, it blurred the letters (the owner, Nov 27), and a clear tint absorbs without scattering, so it can stand off the white face with air between. The owner asked for the case to take the sheet and wants to order a cut piece. Nothing printed, no sheet in hand, and the look over a lit board is untried.
+
+- **An option, not the default** (`case.TINT_T`, the sheet's measured thickness; unset, every STL rebuilds byte for byte). Built for the P3 V6 and the 128 P3 V6, the boards to be sold. Not the P4 V6: `v6.py` sets its own stack from `p4.py`.
+- **Where the room comes from.** The hood is fixed at 12 / 3 mm, and the rim cannot move forward: its front would pass the bottom lip's edge. So the sheet's front face takes the diffuser's place and everything behind moves back by the sheet + 0.1, the case growing as much, the way a deeper grid already did (`case.Y_FACE`, `case.D`). **Only the sleeve changes**; the chassis, as built with and without a 1.6 mm sheet, differs by 0.05 mm3 of rounding.
+- **The grid stays 1.5.** The owner suggested shortening it to make room. With the sleeve unprinted there is nothing a shorter grid saves except case depth (1.7 mm for a 1/16 in sheet), and it would cost the one diffuser known to fit and to give square, even pixels, which the build reuses unchanged.
+- **How the sheet is held.** It cannot be larger than the bore (it goes in from the back), so it is the bore's outline 0.4 smaller a side, cut to +/-0.2, and lies on the rim's 45 deg seat by its square front edge, which centres it. Nothing clamps it: 0.1 behind it to the diffuser's face plus V6's `RIM_GAP`, 0.25 of play. A sheet cut large sits as much further back (the slope), which is what the play is for; thickness is not toleranced at all, it is measured and set.
+- **Rim 1.5 mm in, not 1.2** (with the sheet only): a sheet cut 0.2 small and settled back by its play would have left 0.35 of its edge under a 1.2 rim; now 0.65. The rim's front edge is 0.4 behind the bottom lip's (1.5 without the sheet), and the sheet's face is 1.1 behind the rim's peak (the diffuser's: 0.3).
+- **1/8 in sheet** (the owner found it much cheaper): builds and passes at 3.0 and 3.2; the case is 72.3 deep at 3.2. The same grade is darker at twice the thickness.
+- A sliver in the chassis STL turned up at some thicknesses: the port stop's corbel is drawn on the port window's back face, and once the depths are not round numbers the two came out a last bit apart. With a sheet the corbel's end is lifted 0.005 into the wall (`v6p3.port_stop()`); without one it is as it was.
+- The 128's tongue screws were at fixed depths (33.5, 47.0); they move with `case.TINT`.
+- Checks: `tint_sheet.rows()` in `v6p3.check()` and `v6p3x2.check()`: the sheet on the seat, against the diffuser, cut large and small, in from the back, the rim's cover of its edge, the rim behind the bottom lip, and clear of the panel, standoffs and chassis.
+- Open: whether it ticks when tapped; gloss under the hood; brightness (ties to the current cap and the temperature log); dust between sheet and diffuser; vendors disagree on what their tint grades pass.
+
