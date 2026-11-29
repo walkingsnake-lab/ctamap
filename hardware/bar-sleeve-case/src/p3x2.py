@@ -344,34 +344,78 @@ JOINT_RIB = float(os.environ.get('JOINT_RIB', JOINT_RIBS[0] if JOINT_RIBS else 0
 # bead the grid prints), split at x = 0. JOINT_SPLIT=0: A owns the whole joint rib (JOINT_RIB), B has no wall.
 JOINT_SPLIT = os.environ.get('JOINT_SPLIT', '1') not in ('0', '', 'no', 'false')
 JOINT_WALL = float(os.environ.get('JOINT_WALL', panel.P['rib'] if not TRAYS else 0))
+# The three-part diffuser (Nov 29; the P4's since Nov 20, p4.diffuser_halves(tint=True)): a translucent gray front (the tint,
+# which darkens the face when the panel is off), one thin white layer behind it (the scatter), then the black grid.
+# TINT_GRAY: one 0.2 layer (the owner, Nov 29: "The gray should only be .2mm. Give that height back to the grid"; the
+# P4's is 0.4). TINT_WHITE: one 0.12 layer, which needs a height-range modifier (0.20-0.32 at 0.12) and ironing: on
+# the P4 thin-white coupon (Nov 28) a 0.12 white left gaps between its lines as printed, more flow helped and ironing
+# closed them. TINT_GRID: seven 0.2 layers above the white, so the tips land on a layer line at 1.72. That is 0.02 past
+# the two-colour diffuser's 1.70 (0.2 + 1.5): the face sits 0.02 nearer the rim, the LEDs where they were.
+TINT_GRAY = float(os.environ.get('P3X2_TINT_GRAY', '0.2'))
+TINT_WHITE = float(os.environ.get('P3X2_TINT_WHITE', '0.12'))
+TINT_GRID = float(os.environ.get('P3X2_TINT_GRID', '1.4'))
+TINT_SKIN = TINT_GRAY + TINT_WHITE
 
 
-def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None):
+def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None, tint=False, scale=None):
     """diffuser.diffuser() over both panels (the 'p3x2' profile: 128 columns, skirts and bumps on the outer ends, top and
     bottom), split at the panel joint. split (JOINT_SPLIT): the joint rib is replaced by two walls, wall (JOINT_WALL)
     wide each, one on A ending at x = 0 and one on B starting there. Otherwise A keeps the joint rib, widened to rib
     (from -HALF to rib - HALF), and B starts at +HALF. Returns {('A'|'B', 'white'|'black'): manifold} in the diffuser's
-    frame (z = 0 the face, +z toward the LEDs; x as seen from the front, so A is x < 0)."""
+    frame (z = 0 the face, +z toward the LEDs; x as seen from the front, so A is x < 0).
+    tint: the three-part diffuser (TINT_GRAY, TINT_WHITE, TINT_GRID above): the keys gain ('A'|'B', 'gray'), the front
+    layer; 'white' is then the thin layer behind it and 'black' the grid (TINT_GRID tall) and the rest. skin is ignored.
+    scale: the shrink compensation in x and y about the seam (default DIFF_SCALE; 1.0: the size it should come out)."""
     import diffuser as DF
-    skin = DIFF_FACE if skin is None else skin
+    skin = TINT_SKIN if tint else (DIFF_FACE if skin is None else skin)
     split = JOINT_SPLIT if split is None else split
     wall = JOINT_WALL if wall is None else wall
-    d = DF.diffuser(skin=skin)
-    hy = DF.PH / 2
-    if split:
-        xa1 = xb0 = 0.0
-        if wall > HALF:                                      # widen the joint rib to two walls (one each side of x = 0)
-            d = d + box(-wall, wall, -hy + 0.29, hy - 0.29, skin - 0.01, skin + DF.GRID_H)
-    else:
-        xa1, xb0 = rib - HALF, HALF
-        if xa1 > HALF:                                       # widen the joint rib onto B's side
-            d = d + box(HALF - 0.01, xa1, -hy + 0.29, hy - 0.29, skin - 0.01, skin + DF.GRID_H)
+    scale = DIFF_SCALE if scale is None else scale
+    grid0 = DF.GRID_H
+    if tint:
+        DF.GRID_H = TINT_GRID
+    try:
+        d = DF.diffuser(skin=skin)
+        hy = DF.PH / 2
+        if split:
+            xa1 = xb0 = 0.0
+            if wall > HALF:                                  # widen the joint rib to two walls (one each side of x = 0)
+                d = d + box(-wall, wall, -hy + 0.29, hy - 0.29, skin - 0.01, skin + DF.GRID_H)
+        else:
+            xa1, xb0 = rib - HALF, HALF
+            if xa1 > HALF:                                   # widen the joint rib onto B's side
+                d = d + box(HALF - 0.01, xa1, -hy + 0.29, hy - 0.29, skin - 0.01, skin + DF.GRID_H)
+    finally:
+        DF.GRID_H = grid0
     lo = d.bounding_box()
     face = box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, -1, skin)
     a = d ^ box(lo[0] - 1, xa1, lo[1] - 1, lo[4] + 1, -1, 20)
     b = d ^ box(xb0, lo[3] + 1, lo[1] - 1, lo[4] + 1, -1, 20)
     out = {('A', 'white'): a ^ face, ('A', 'black'): a - face, ('B', 'white'): b ^ face, ('B', 'black'): b - face}
-    return {k: v.scale([DIFF_SCALE, DIFF_SCALE, 1.0]) for k, v in out.items()}   # shrink compensation, about the seam
+    if tint:                                                 # the front layer off the face: 'white' keeps what is behind it
+        front = box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, -1, TINT_GRAY)
+        for side in ('A', 'B'):
+            w = out[(side, 'white')]
+            out[(side, 'gray')], out[(side, 'white')] = w ^ front, w - front
+    return {k: v.scale([scale, scale, 1.0]) for k, v in out.items()}   # shrink compensation, about the seam
+
+
+def tint_coupons(cols=14, rows=13):
+    """two strips off half A's bottom edge (skirt and flange included, cut on ribs, cols x rows cells), to hang side by
+    side on a P3 panel and compare lit: 'tint', the three-part diffuser (gray, white, black), and 'plain', the two-colour
+    one (white, black). Each is built DIFF_SCALE larger about its own centre, as the halves are about the seam.
+    Returns {name: {part: manifold}} in the diffuser's frame; the strips are two columns apart."""
+    import diffuser as DF
+    pitch, hy = panel.P['pitch'], DF.PH / 2
+    out = {}
+    for name, tint, c0 in (('tint', True, -32), ('plain', False, -16)):
+        h = diffuser_halves(split=True, tint=tint, scale=1.0)
+        x0, x1 = c0 * pitch - HALF, (c0 + cols) * pitch + HALF
+        reg = box(x0, x1, -hy - 30, -hy + rows * pitch + HALF, -5, 30)
+        xc = (x0 + x1) / 2
+        out[name] = {part: (m ^ reg).translate([-xc, 0, 0]).scale([DIFF_SCALE, DIFF_SCALE, 1.0]).translate([xc, 0, 0])
+                     for (side, part), m in h.items() if side == 'A'}
+    return out
 
 
 def diffuser_joint_coupons():

@@ -484,7 +484,7 @@ The three-colour diffuser was chosen the same day (0.6 gray, 0.12 white, 2.28 gr
 
 Nov 21: the grid drops to 2.2 (`p4.tint_grid()`: the grid less the white, rounded down to whole 0.2 layers). At 2.28 the tips fell between layer lines and the slicer needed a second 0.08 row in the height-range modifier, or they printed 0.08 short. The stack is now 2.92 (0.32 deeper than the two-colour 2.6); the white sits 0.08 nearer the LEDs. The panel moves 0.08 forward in V6, so those two margins should each grow by 0.08 (not re-measured); `v6.check()` passes.
 
-Nov 21, later: one gray layer less, 0.4 (strip B), for a brighter picture and a slightly lighter face when off. Stack 2.72 (0.12 deeper than the two-colour 2.6); the white is now at 0.40-0.52 in the slicer. The panel moves another 0.2 forward in V6. Then, after a test print, the white goes from 0.12 to 0.2 (more scatter): every layer 0.2, no height-range modifier; stack 2.8, the panel 0.08 back again.
+Nov 21, later: one gray layer less, 0.4 (strip B), for a brighter picture and a slightly lighter face when off. Stack 2.72 (0.12 deeper than the two-colour 2.6); the white is now at 0.40-0.52 in the slicer. The panel moves another 0.2 forward in V6. Then, after a test print, the white goes from 0.12 to 0.2 (written down then as more scatter; the owner, Nov 28: the 0.12 layer left gaps between its lines, see "Thin white" below): every layer 0.2, no height-range modifier; stack 2.8, the panel 0.08 back again.
 
 ## V6 knob and trim ring (Nov 24)
 From the first V6 build: about 1 mm of each M2.5 head beside the knob showed, and the trim ring flexed.
@@ -532,3 +532,13 @@ Decided by the owner while planning the boards for sale; nothing has been printe
 - Colours: muted, not the line colours. The working set is about four (Charcoal, Bone White, Dark Green, one warm brown).
 - What drops out: the wood PLA finishing steps (lapping, oil or wax).
 - Not known for PLA Matte: the fits measured on wood PLA (rim gap, seat air, the sleeve-to-chassis scale difference) and how well the labels stick in their recesses (specified for oiled walnut PLA). Print the V6 coupons in PLA Matte before a full sleeve.
+
+## Thin white, and a three-part diffuser for the P3 pair (Nov 28-29)
+The owner wants the white as thin as it will print, to lose less light: the face is to get darker (more tint in front, or a smoke acrylic sheet, on trial), and the board already runs at 100% by day.
+
+- **Why 0.12 was dropped on Nov 21:** gaps between the white layer's lines (the owner, Nov 28). The entry above recorded it as scatter. He has seen the same gaps in a white first layer on the plate and in a 0.12 white printed on the gray.
+- **P4 thin-white coupon (Nov 28; built in a planning session, not in the repo):** four strips of front 0.40 + white 0.12 + grid 2.0, the 0.4 nozzle, the white filament's flow x1.00 or x1.10, ironing off or on. The owner: "I think the flow helped but you can see where the first bit of white layer lines didn't flow as well as it eventually did. The ironing for sure helped though." The thin start is the first lines after the filament change, before the nozzle is back at pressure: more purge on the tower, or a sacrificial white part ahead of the diffuser in the object list, are untried.
+- **The 128 P3 V6 had no way to print that stack:** its halves were two-colour only (white 0.2 on the plate, black grid 1.5). `p3x2.diffuser_halves(tint=True)` now builds three-part halves, and `v6p3x2.py` writes them beside the two-colour ones (`p3x2-v6-diffuser3-*`).
+  - Gray 0.2, white 0.12, grid 1.4. A first proposal had the P4's 0.4 gray over a 1.2 grid; the owner: "The gray should only be .2mm. Give that height back to the grid."
+  - Stack 1.72, 0.02 deeper than the two-colour 1.70. The diffuser rides on the panel, so its face is 0.02 nearer the rim: 0.084 from it at the closest in the model (two-colour 0.098). The chassis and sleeve are unchanged.
+  - Not printed. On the 3 mm pitch a 0.32 skin in front of a 1.4 grid may soften the pixels more than the same change did on the P4: `coupons/coupon-p3x2-v6-diffuser-tint-*` and `-plain-*` are for that comparison.
