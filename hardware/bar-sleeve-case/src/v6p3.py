@@ -343,7 +343,7 @@ def port_stop():
     # with a tint sheet (case.TINT) the depths are no longer round numbers, and the corbel's base, drawn on the port window's
     # back face, came out a last bit off it: slivers in the STL where it enters the wall. There its end is lifted 0.005 into
     # the wall instead. Without a sheet the outline is unchanged (the committed STLs rebuild byte for byte)
-    e = 0.005 if C.TINT else 0.0
+    e = 0.005 if C.TINT or C.GRID_H != 1.5 else 0.0     # (another grid depth, panel.py's GRID_H, does the same)
     return along_z([(x0, top + gap), (x1, top + gap), (x1, back), (xw, back + e), (xw, back + (xw - x0)), (x0, back)], pz - half, pz + half)
 
 
@@ -496,7 +496,7 @@ def diffuser_in_case():
 def panel_p3():
     """the P3 in the case, turned 180 deg: LED board (2.5 incl. LEDs), housing to its back (a 6 mm frame and the insert
     bosses; the inside ribs not modelled), the two shrouds (top 1 mm under the back, ASSUMED), a ribbon plug on data in"""
-    yf, yb = Y_FACE + 0.2 + 1.5 + RIM_GAP, PB
+    yf, yb = Y_FACE + C.STACK + RIM_GAP, PB          # the LED face: behind the diffuser's face and grid (0.2 + 1.5 as built so far)
     pw, ph = panel.P['w'], panel.P['h']
     parts = [box(-pw / 2, pw / 2, yf, yf + 2.5, ZC - ph / 2, ZC + ph / 2)]
     hous = box(-pw / 2, pw / 2, yf + 2.5 - 0.01, yb, ZC - ph / 2, ZC + ph / 2) - box(-pw / 2 + 6, pw / 2 - 6, yf, yb + 1, ZC - ph / 2 + 6, ZC + ph / 2 - 6)
@@ -717,6 +717,12 @@ if __name__ == '__main__':
     here = os.path.dirname(os.path.abspath(__file__))
     reused = [('bar-knob', 'knob-white'), ('bar-diffuser-white-face', 'diffuser-face-white'),
               ('bar-diffuser-white-grid-black', 'diffuser-grid-black'), ('bar-boot-key', 'boot-key')]
+    if os.environ.get('GRID_H'):         # another grid depth (panel.py): V5's diffuser files are the 1.5 one, so build this one
+        import diffuser as DF
+        reused = [r for r in reused if 'diffuser' not in r[0]]
+        for m, name in zip(DF.split(DF.VARIANTS['white']), ('diffuser-face-white', 'diffuser-grid-black')):
+            me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts), process=True)
+            t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: grid {DF.GRID_H:g}, {np.round(t.extents, 2).tolist()}, watertight {t.is_watertight}')
     for a, b in reused:
         shutil.copyfile(os.path.join(here, '..', 'stl', a + '.stl'), os.path.join(out, pre + b + '.stl'))
     print('reused:', ', '.join(pre + b for _, b in reused))

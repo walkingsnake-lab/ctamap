@@ -253,7 +253,8 @@ A_TIES = dict(top=[(min(x for x, z in A_CENTRE if z > 0) - 8.0, min(x for x, z i
 
 # the joint (v6.tongue_legs' numbers)
 TONGUE, TONGUE_T, TONGUE_CL = 16.0, 7.5, 0.15   # into B; thick (inner face 4 mm above the splice plates and inner posts); clear
-TONGUE_SCREWS = ((12.0, 33.5 + S.C.TINT), (4.5, 47.0 + S.C.TINT))   # (x into B, y; behind a tint sheet everything is case.TINT further back) of each tongue's two screws: staggered in x and y (review, Nov 27:
+_BACK = S.C.TINT + (S.C.GRID_H - 1.5)   # how far the panel's back and the case's stand behind the plain build's (a tint sheet, another grid)
+TONGUE_SCREWS = ((12.0, 33.5 + _BACK), (4.5, 47.0 + _BACK))   # (x into B, y) of each tongue's two screws: staggered in x and y (review, Nov 27:
                                  # both at one x left a 10 mm couple against bending in plan), inside the 45 deg back edge
 TONGUE_YS = tuple(y for _, y in TONGUE_SCREWS)
 INS_RECESS = 0.2                   # the inserts set this far under the tongue's face: one left proud cannot hold the joint open

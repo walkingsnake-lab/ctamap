@@ -73,6 +73,9 @@ jobs:
           cmp "$RUNNER_TEMP/p3v6tint/p3-v6-sleeve-walnut.stl" ../stl/p3-v6-tint/p3-v6-sleeve-walnut.stl
           for s in A B; do cmp "$RUNNER_TEMP/p3x2v6tint/p3x2-v6-sleeve-$s-walnut.stl" ../stl/p3x2-v6-tint/p3x2-v6-sleeve-$s-walnut.stl; done
           timeout -k 5 300 python3 meshcheck.py ../stl/p3-v6-tint/*.stl ../stl/p3x2-v6-tint/*.stl
+          GRID_H=1.2 TINT_T=1.6 timeout -k 5 600 python3 v6p3.py "$RUNNER_TEMP/p3v6grid"
+          GRID_H=1.2 TINT_T=1.6 timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6grid"
+          for f in p3-v6-diffuser-face-white p3-v6-diffuser-grid-black; do cmp "$RUNNER_TEMP/p3v6grid/$f.stl" ../stl/p3-v6-grid12/$f.stl; done
           TINT_T=1.6 python3 tint_sheet.py "$RUNNER_TEMP/tint"
           PANEL=p3x2 TINT_T=1.6 python3 tint_sheet.py "$RUNNER_TEMP/tint"
           for f in tint-sheet-p3 tint-sheet-p3x2; do cmp "$RUNNER_TEMP/tint/$f.dxf" ../tint/$f.dxf; cmp "$RUNNER_TEMP/tint/$f-standin.stl" ../tint/$f-standin.stl; done
