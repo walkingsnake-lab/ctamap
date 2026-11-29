@@ -7,7 +7,7 @@ What it is for: the printed white face reads pale when the board is off, and mor
 Nov 27). A clear tint absorbs without scattering, so it can sit in front of the white face with air between and the pixels
 stay square. Untested on a lit board when this was written: hold a sample over one before ordering cut pieces.
 
-The sheet is the bore's outline TINT_C smaller a side, square edged. It goes into the sleeve from the back, before the
+The sheet is the bore's outline TINT_C smaller a side, its edges cut straight through (no bevel), its corners rounded. It goes into the sleeve from the back, before the
 panel, and lies on the rim's seat; the diffuser's face is TINT_AIR behind it (plus V6's RIM_GAP). Nothing clamps it.
 TINT_T is the thickness MEASURED on the sheet in hand: cast acrylic sold as 1/16 in varies by a few tenths.
 
@@ -92,8 +92,8 @@ def drawing(path):
     e = (c[0] + R / math.sqrt(2), c[1] + R / math.sqrt(2))
     ax.annotate(f'R {R:.1f} mm ({R / 25.4:.3f} in), all four corners', e, (c[0] - 6, c[1] - 14), ha='right', va='top', arrowprops=dict(arrowstyle='->', lw=0.8), fontsize=11)
     ax.text(-20, 8, f'Thickness: {"1/8" if C.TINT_T > 2.4 else "1/16"} in (about {C.TINT_T:g} mm), transparent smoke acrylic', ha='center', fontsize=11)
-    ax.text(-20, -4, 'Square edges, no holes. Edge finish does not matter (hidden behind a frame).', ha='center', fontsize=10)
-    ax.text(-20, -15, 'Protective film left on both faces.', ha='center', fontsize=10)
+    ax.text(-20, -4, f'Edges cut straight through (no bevel). Corners rounded, R {R:.1f} mm. No holes.', ha='center', fontsize=10)
+    ax.text(-20, -15, 'Edge finish does not matter (hidden behind a frame). Protective film left on both faces.', ha='center', fontsize=10)
     ax.set_title(f'LED board tint sheet, {C.panel.P["name"]}: rounded rectangle, 1:1 outline in the .dxf / .svg (mm)', fontsize=11)
     ax.set_xlim(-HX - 40, HX + 15); ax.set_ylim(-HZ - 32, HZ + 12); ax.set_aspect('equal'); ax.axis('off')
     fig.savefig(path, bbox_inches='tight'); plt.close(fig)

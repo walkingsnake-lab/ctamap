@@ -66,7 +66,7 @@ jobs:
         run: |
           diff -rq "$RUNNER_TEMP/p3x2v6" ../stl/p3x2-v6 || { echo "::error::stl/p3x2-v6 is out of date: rebuild with python3 v6p3x2.py ../stl/p3x2-v6"; exit 1; }
 
-      - name: Tint sheet option (TINT_T=1.6): both builds pass, the committed sleeves and cut files match
+      - name: Tint sheet option (TINT_T=1.6), both builds pass, the committed sleeves and cut files match
         run: |
           TINT_T=1.6 timeout -k 5 600 python3 v6p3.py "$RUNNER_TEMP/p3v6tint"
           TINT_T=1.6 timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6tint"
