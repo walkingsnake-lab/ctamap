@@ -8,8 +8,9 @@ Needs pyrender on EGL (headless), like the other render_*.py, and the 128's chas
 
 What differs from the build renders (render_v6p3.py, render_v6p3x2.py):
 - the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut;
-- the face is drawn dark, as it would be behind a smoke acrylic sheet, with lit cells as solid squares on the P3's
-  3 mm pitch (rend.py's own diffuser_face draws the P4's 4 mm window);
+- the face is a glossy near-black sheet, darker than any shell, as behind smoke acrylic: lit cells are solid squares
+  on the P3's 3 mm pitch with little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
+  draws the P4's 4 mm window on a white face);
 - the screens are the design mockups in docs/board, read back one colour per LED, so they are pictures of screens and
   not firmware output.
 Nothing here is a build drawing: no labels, no sections."""
@@ -36,6 +37,8 @@ os.makedirs(OUT, exist_ok=True)
 SIZE = (720, 450) if SMALL else (1440, 900)
 SS = 1 if SMALL else 2
 PITCH, ROWS = 3.0, 32
+SHEEN = 0.026                                        # the brightest the reflection gets (linear)
+GLOW = 0.3                                           # behind acrylic the cells stay crisp: a little bloom, no haze
 
 # Bambu PLA Matte, by its listed hex (the six shells), and a neutral grey for the frames that show the inside
 PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D3324', caramel='#AE835B', red='#BB3D43',
@@ -45,7 +48,7 @@ R.MATS.update(
     screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
     pcb=('plain', (0.08, 0.36, 0.24), 0.05, 30, 0.0),
     brass=('plain', (0.72, 0.58, 0.28), 0.30, 60, 0.08),
-    diffuser=('diffuser', (0.030, 0.030, 0.034), 0.30, 90, 0.07),       # the face behind dark acrylic
+    diffuser=('diffuser', (0.010, 0.010, 0.012), 0.55, 260, 0.012),     # the face behind dark acrylic: near black, glossy
 )
 
 
@@ -100,9 +103,16 @@ def face(Pl, Nl, base, lit):
     cell = np.clip((1.36 - m) / 0.10, 0, 1)          # 2.7 mm squares, a hair of grid between them
     alb = np.tile(base, (len(x), 1)).astype(np.float32)
     c = f[np.clip(j, 0, ROWS - 1), np.clip(i, 0, cols - 1)]
-    on = inwin & (c.max(1) > 0.08)
+    on = inwin & (c.max(1) > 0.08) & lit
     em = R.s2l(np.clip(c, 0, 1)).astype(np.float32)
-    return alb, em, np.where(on & lit, cell * 0.97, 0).astype(np.float32)
+    mask = np.where(on, cell * 0.97, 0).astype(np.float32)
+    # a gloss cue: two soft diagonal bands of reflected light across the sheet, painted on (rend.py has no mirror)
+    t = (x - FACE['x0']) / (ROWS * PITCH) * 0.5 + (z - M.ZC) / (ROWS * PITCH) * 0.5
+    band = np.exp(-((t - 0.62) / 0.085) ** 2) + 0.45 * np.exp(-((t - 0.86) / 0.03) ** 2)
+    sheen = np.where(front, SHEEN * band, 0).astype(np.float32)
+    em = np.where(on[:, None], em, sheen[:, None])
+    mask = np.where(on, mask, np.where(front, 0.9 * np.clip(band, 0, 1), 0)).astype(np.float32)
+    return alb, em.astype(np.float32), mask
 
 
 R.diffuser_face = face
@@ -191,7 +201,7 @@ def shot(name, model, shell, ground, eye, dist, target=(0, 0, 0), scr='trains', 
     t = m['centre'] + np.array(target, float)
     cam = R.Cam(R.look_at(t + dist * e, t), SIZE, yfov=0.42)
     sc = R.Scene(ps, ground=gz) if floor else R.Scene(ps)
-    im = sc.render(cam, ss=SS, ground=floor, flip=flip)
+    im = sc.render(cam, ss=SS, ground=floor, flip=flip, glow=GLOW)
     p = os.path.join(OUT, f'site-{name}.png')
     im.save(p)
     print('wrote', p, flush=True)
