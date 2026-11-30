@@ -12,23 +12,32 @@ const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
 const { build } = require('../firmware/tests/scenarios');
+const { render } = require('../server/board/render');
 
 const OUT = path.join(__dirname, '..', 'hardware', 'bar-sleeve-case', 'site-screens');
-// file name: [scenario name, which of its renders]
+// file name: [scenario name, which of its renders, optional change to its payload]. The changes keep the made-up
+// data consistent with the page's copy (the hero's "eight minutes"; a high of 63 that the hourly and 5-day agree with).
+const min = (p, ...m) => m.map((x) => p.now + Math.round(x * 60));
+const HOURS = [{ h: '3P', icon: 'sun', t: 62 }, { h: '6P', icon: 'cloudy', t: 59 }, { h: '9P', icon: 'pcloudy_night', t: 54 }, { h: '12A', icon: 'moon', t: 51 }];
+const DAYS = [{ d: 'MO', hi: 64, icon: 'sun' }, { d: 'TU', hi: 67, icon: 'sun' }, { d: 'WE', hi: 58, icon: 'rain' }, { d: 'TH', hi: 52, icon: 'cloudy' }, { d: 'FR', hi: 55, icon: 'pcloudy_day' }];
+const wx = (p, k, v) => ({ ...p, radar: { ...p.radar, wx: { ...p.radar.wx, [k]: v } } });
 const PICK = {
-  trains: ['transit morse-2026-10-03-2316.json header=true wx=true', 0],
-  alerts: ['dest alert labels', 0],
+  // Howard in 8, 17 and 26 minutes; 95th in 4 and 14, both live (the recording's 95th times are schedule-based)
+  trains: ['transit morse-2026-10-03-2316.json header=true wx=true', 0, (p) => ({
+    ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: min(p, 3.6, 13.6), s: [0, 0] }] })],
+  // a Red Line alert only: the Brown Line rows unmarked
+  alerts: ['dest alert labels', 0, (p) => ({ ...p, rows: p.rows.map((r) => (r.ln === 'RD' ? r : { ...r, a: 0, al: undefined })) })],
   ticker: ['ticker header kept', 0],
   weather: ['weather screen normal', 0],
-  'weather-days': ['weather 5-day normal', 0],
-  'weather-hours': ['weather hourly normal', 0],
-  radar: ['radar 40100-202008102100', 0],
+  'weather-days': ['weather 5-day normal', 0, (p) => wx(p, 'days', DAYS)],
+  'weather-hours': ['weather hourly normal', 0, (p) => wx(p, 'hours', HOURS)],
+  radar: ['radar 40450-202008102100', 0],
   skyline: ['skyline partly day', 0],
   'skyline-dusk': ['skyline dusk +40 min', 0],
   'skyline-night': ['skyline rain night', 0],
   seventies: ['seventies 9:42', 0],
   analog: ['analog 9:42:37 PM', 0],
-  'wide-trains': ['wide chrono clark/lake alerts', 0],
+  'wide-trains': ['wide transit dest belmont-2026-10-03-2316.json rows header=true wx=true', 0],
   'wide-weather': ['wide weather screen normal', 0],
   'wide-seventies': ['wide seventies Tuesday 9:42', 0],
   'wide-world': ['wide daynight evening', 0],
@@ -36,12 +45,16 @@ const PICK = {
   'wide-analog': ['wide analog November 1st', 0],
 };
 
+const bytes = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Uint8Array.from(v)])) : undefined);
+
 build().then((scenarios) => {
   fs.mkdirSync(OUT, { recursive: true });
-  for (const [file, [name, k]] of Object.entries(PICK)) {
+  for (const [file, [name, k, change]] of Object.entries(PICK)) {
     const s = scenarios.find((x) => x.name === name && x.renders);
     if (!s) throw new Error(`no scenario named "${name}"`);
-    const px = Buffer.from(s.renders[k].px, 'base64');
+    const px = change
+      ? Buffer.from(render(change(s.payload), { ...s.renders[k].opts, frames: bytes(s.frames), logos: bytes(s.logos), clouds: bytes(s.clouds) }).px)
+      : Buffer.from(s.renders[k].px, 'base64');
     const w = px.length / (32 * 3);
     const png = new PNG({ width: w, height: 32 });
     for (let i = 0; i < w * 32; i++) {
