@@ -7,7 +7,8 @@ them. --small renders 720 x 450 without supersampling, for checking a camera qui
 (headless), like the other render_*.py, and the 128's chassis frames in ../stl/p3x2-v6/frames.
 
 What differs from the build renders (render_v6p3.py, render_v6p3x2.py):
-- the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut;
+- the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut; the grounds come from BRAND,
+  the page's palette;
 - the face is a glossy near-black sheet, darker than any shell, as behind smoke acrylic: lit cells are solid squares
   on the P3's 3 mm pitch with a little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
   draws the P4's 4 mm window on a white face);
@@ -48,8 +49,10 @@ PROUD = FOOT_H - C.FOOT_DEPTH                        # below the case: 2.1
 FEET_X_128 = 127.0                                   # v6p3x2.FEET_X
 
 # Bambu PLA Matte, by its listed hex (the six shells), and a neutral grey for the frames that show the inside
-PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D3324', caramel='#AE835B', red='#BB3D43',
-           grey='#D5D8DC')
+PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D3324', caramel='#AE835B', red='#BB3D43')
+# The page's own palette, for the grounds. It starts out equal to the shells but is not tied to them: a shell colour can
+# change without the page changing, and these can be tuned. Keep a board off a ground close to its own colour.
+BRAND = dict(PAL, grey='#D5D8DC')
 R.MATS.update(
     petg=('plain', (0.16, 0.16, 0.175), 0.06, 40, 0.008),
     screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
@@ -200,7 +203,7 @@ def on_wall(ground, model, exit_x):
     wall cleat's channel, along it, and down out of the slot at exit_x. Only the plug and the drop show from the front."""
     import cleat as CLT
     mod = __import__('v6p3x2') if model == 'p3x2' else M
-    R.MATS['wall'] = ('plain', rgb(PAL[ground]), 0.0, 4, 0.0)
+    R.MATS['wall'] = ('plain', rgb(BRAND[ground]), 0.0, 4, 0.0)
     R.MATS['cord'] = ('plain', (0.035, 0.035, 0.04), 0.10, 30, 0.0)
     d = mod.CABLE_D
     y = CLT.YW - d / 2 - 0.3
@@ -221,7 +224,7 @@ def on_wall(ground, model, exit_x):
 def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True, flip=False, plinth=False, wall=False):
     """boards: [(model, shell, screen, dx), ...]. eye: the direction from the target to the camera; target: an offset
     from the first board's centre (mm). off: {part group: (dx, dy, dz)} where it comes apart; floor: a shadow under it."""
-    R.BG_LIN = R.s2l(np.array(rgb(PAL[ground])))     # rend.py paints the background and the floor from this
+    R.BG_LIN = R.s2l(np.array(rgb(BRAND[ground])))     # rend.py paints the background and the floor from this
     ZONES.clear()
     ps = []
     for k, (model, shell, scr, dx) in enumerate(boards):
@@ -271,6 +274,9 @@ SHOTS = dict(
     knob=dict(ground='red', eye=(0.3, -1.25, 0.38), dist=660, target=(-20, 0, 8), boards=[(P3, 'charcoal', 'weather-days', 0)]),
     buses=dict(ground='blue', eye=(-0.12, -1.3, 0.08), dist=860, target=(0, 0, -4),
                boards=[(P3, 'charcoal', 'buses', -125), (P3, 'charcoal', 'metra', 125)]),
+    # one board per beat through the middle of the page: the other clock faces and Metra are shown as flat screens
+    clock=dict(ground='chocolate', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'skyline-dusk', 0)]),
+    bus=dict(ground='blue', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'buses', 0)]),
     radar=dict(ground='green', eye=LOW, dist=600, boards=[(P3, 'charcoal', 'radar', 0)]),
     clocks=dict(ground='chocolate', eye=(-0.12, -1.3, 0.06), dist=1240, target=(0, 0, -6),
                 boards=[(P3, 'green', 'seventies', -250), (P3, 'red', 'skyline-night', 0), (P3, 'caramel', 'analog', 250)]),
