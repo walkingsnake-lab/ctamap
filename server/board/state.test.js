@@ -19,23 +19,21 @@ test('a fresh store starts with the home board at Morse and writes the file', ()
   assert.deepEqual([home.cycle, home.hideLines, home.otherLines], [['transit', 'weather'], [], true]);
   assert.equal(home.bright, 'auto');
   assert.equal(home.brightMin, 40);
-  assert.equal(home.wxVisit, 'off');
-  assert.equal(home.radarEvery, 4);
-  assert.equal(home.radarFor, 60);
+  assert.deepEqual([home.night, home.nightFrom, home.nightTo, home.nightScreen], [false, 1380, 360, 'off']);
+  assert.ok(!('wxVisit' in home) && !('radarEvery' in home) && !('radarFor' in home), 'Rain nearby is gone');
   // Settings defaults reproduce the behavior before they were settings.
   assert.deepEqual([home.autoScreens, home.autoEvery, home.alertJump, home.bbTeams, home.bbPre, home.bbFinal, home.bbPriority, home.lineNames, home.headerClock, home.timeSteps],
     [['transit'], 60, 'off', ['cubs', 'sox', 'post'], 30, 15, 'live', 'white', true, false]);
   assert.ok(fs.existsSync(path.join(dir, 'board-state.json')));
 });
 
-test('an older state file: radar visits migrate and new settings get their defaults', () => {
-  for (const [every, visit, interval] of [[0, 'off', 4], [6, 'rain', 6]]) {
-    const dir = tmpDir();
-    fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40100', name: 'MORSE' }, rows: [], screen: 'auto', bright: 'auto', radarEvery: every, radarFor: 90 } } }));
-    const b = createStore({ dir, log: quiet }).get('home');
-    assert.deepEqual([b.wxVisit, b.radarEvery, b.radarFor], [visit, interval, 90]);
-    assert.deepEqual([b.autoScreens, b.bbTeams, b.headerClock, b.tickerHold], [['transit'], ['cubs', 'sox', 'post'], true, 8]);
-  }
+test('an older state file: Rain nearby settings dropped, new settings get their defaults', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40100', name: 'MORSE' }, rows: [], screen: 'auto', bright: 'auto', radarEvery: 6, radarFor: 90, wxVisit: 'rain', rainHold: { rain: true } } } }));
+  const b = createStore({ dir, log: quiet }).get('home');
+  for (const k of ['wxVisit', 'radarEvery', 'radarFor', 'rainHold']) assert.ok(!(k in b), k);
+  assert.deepEqual([b.night, b.nightScreen], [false, 'off']);
+  assert.deepEqual([b.autoScreens, b.bbTeams, b.headerClock, b.tickerHold], [['transit'], ['cubs', 'sox', 'post'], true, 8]);
 });
 
 test('an older state file: Auto becomes the chosen screen or the Cycle', () => {
@@ -62,12 +60,12 @@ test('Cycle, lines and the transit screen: validation', () => {
 
 test('settings validation: lists, choices, and ranges', () => {
   const store = createStore({ dir: tmpDir(), log: quiet });
-  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, wxVisit: 'always', alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', lineNames: 'line', headerClock: false, timeSteps: true };
+  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', lineNames: 'line', headerClock: false, timeSteps: true };
   const b = store.update('home', ok);
   assert.deepEqual(b.autoScreens, ['transit', 'ticker']); // stored in a fixed order
   assert.deepEqual(b.bbTeams, []);
-  for (const bad of [{ autoScreens: [] }, { autoScreens: ['weather'] }, { autoScreens: ['transit', 'transit'] }, { autoEvery: 45 }, { wxVisit: 'sometimes' },
-    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { lineNames: 'red' }, { headerClock: 'no' }, { timeSteps: 1 }, { radarEvery: 0 }]) {
+  for (const bad of [{ autoScreens: [] }, { autoScreens: ['weather'] }, { autoScreens: ['transit', 'transit'] }, { autoEvery: 45 },
+    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { lineNames: 'red' }, { headerClock: 'no' }, { timeSteps: 1 }]) {
     assert.throws(() => store.update('home', bad), /must/, JSON.stringify(bad));
   }
   // Retired: the key layout and the old weather row's divider.

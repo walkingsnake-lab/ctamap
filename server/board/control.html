@@ -232,15 +232,6 @@
   <div class="prev" id="homePrev"><img id="preview" alt="What the board is showing now"><div class="over" id="prevOver" hidden><span id="prevOverText"></span></div></div>
   <a class="ft stat" id="homeStat" role="status" href="#status"></a>
 
-  <div id="rainNow" hidden>
-    <div class="grp" style="margin-top:14px">
-      <div class="c" style="min-height:52px"><strong style="font-weight:600">Rain nearby</strong><span class="v" id="rainNowLeft"></span></div>
-      <div class="c"><button class="act" id="rainBack">Back now</button></div>
-      <div class="c"><button class="act" style="font-weight:400" id="rainStop">Stop until the rain passes</button></div>
-    </div>
-    <p class="ft" id="rainNowFt"></p>
-  </div>
-
   <p class="sh" id="scrH">Screen</p>
   <div class="grp" role="radiogroup" aria-labelledby="scrH" id="screens"></div>
 
@@ -256,11 +247,9 @@
   </div>
   <p class="ft" id="brightFt"></p>
 
-  <p class="sh">Interruptions</p>
-  <div class="grp">
-    <a class="c" href="#rain" style="min-height:48px"><span>Rain nearby</span><span class="v" id="rainV"></span><span data-icon="chev"></span></a>
+  <div class="grp" style="margin-top:22px">
+    <a class="c" href="#night" style="min-height:48px"><span>Night mode</span><span class="v" id="nightV"></span><span data-icon="chev"></span></a>
   </div>
-  <p class="ft">Briefly shows the radar while rain is near.</p>
 
   <footer class="credits" aria-label="Data sources">
     <p>Weather by <a href="https://www.weatherapi.com/" target="_blank" rel="noopener">WeatherAPI.com</a>. Forecasts and alerts from the <a href="https://www.weather.gov/" target="_blank" rel="noopener">National Weather Service</a>. Radar: NOAA MRMS (NOAA Open Data on AWS and the National Weather Service). Arrivals and alerts: data provided by CTA; not affiliated with or endorsed by the Chicago Transit Authority. Metra schedules: data provided by Metra; not affiliated with or endorsed by Metra. Seventies clock digits after VCR OSD Neue by Elli Sho.</p>
@@ -432,24 +421,18 @@
     <div class="c" style="min-height:52px"><span>Loop speed</span>
       <div class="seg fit" id="radarSpeed" role="group" aria-label="Radar loop speed"><button data-v="700">Slow</button><button data-v="500">Normal</button><button data-v="300">Fast</button></div></div>
   </div>
-  <p class="sh">Interruptions</p>
-  <div class="grp">
-    <a class="c" href="#rain" style="min-height:48px"><span>Rain nearby</span><span class="v" data-rain-v></span><span data-icon="chev"></span></a>
-  </div>
 </section>
 
-<!-- ===== Rain nearby ===== -->
-<section class="view" data-view="rain" hidden>
-  <div class="nav"><a class="nb back-home" href="#home" data-icon="back">Home</a><strong>Rain nearby</strong><span></span></div>
+<!-- ===== Night mode ===== -->
+<section class="view" data-view="night" hidden>
+  <div class="nav"><a class="nb back-home" href="#home" data-icon="back">Home</a><strong>Night mode</strong><span></span></div>
   <div class="grp" style="margin-top:14px">
-    <div class="c"><label for="rainOn" class="grow">Show the radar while rain is near</label><input type="checkbox" class="sw" id="rainOn"></div>
-    <label class="c sel" data-rain-opt><span>Every</span><span class="v"></span><span data-icon="chev"></span>
-      <select id="radarEvery"><option value="2">2 min</option><option value="3">3 min</option><option value="4">4 min</option><option value="5">5 min</option><option value="6">6 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
-    <label class="c sel" data-rain-opt><span>For</span><span class="v"></span><span data-icon="chev"></span>
-      <select id="radarFor"><option value="30">30 s</option><option value="45">45 s</option><option value="60">1 min</option><option value="90">90 s</option><option value="120">2 min</option><option value="180">3 min</option></select></label>
+    <div class="c"><label for="nightOn" class="grow">Night mode</label><input type="checkbox" class="sw" id="nightOn"></div>
+    <label class="c sel" data-night-opt><span>From</span><span class="v"></span><span data-icon="chev"></span><select id="nightFrom"></select></label>
+    <label class="c sel" data-night-opt><span>To</span><span class="v"></span><span data-icon="chev"></span><select id="nightTo"></select></label>
+    <label class="c sel" data-night-opt><span>Show</span><span class="v"></span><span data-icon="chev"></span><select id="nightScreen"></select></label>
   </div>
-  <p class="ft" id="rainFt"></p>
-  <div class="grp" style="margin-top:14px" id="rainHeld" hidden><div class="c"><span class="grow" id="rainHeldText"></span><button class="act" style="flex:none" id="rainResume">Resume</button></div></div>
+  <p class="ft" id="nightFt"></p>
 </section>
 
 <!-- ===== Clock ===== -->
@@ -914,16 +897,12 @@
   });
 
   // ---- live state: the payload (api/update) and the preview ----
-  // Which screen shows now, and why: Cycle turns and Rain nearby visits.
-  // Same rules as autoScreen() in draw.js.
-  const VISITED = ['transit', 'ticker', 'baseball', 'clock', 'announce'];
+  // Which screen shows now: the Cycle's turn. Same rules as autoScreen() in draw.js.
   function nowScreen(p, now = Math.floor(nowS())) {
     let screen = p.screen;
     const rot = p.rot;
     if (rot && rot.screens && rot.screens.length > 1 && rot.every > 0 && rot.screens.includes(screen)) screen = rot.screens[Math.floor(now / rot.every) % rot.screens.length];
-    const r = p.radar, v = r && r.visit;
-    const visiting = !!(VISITED.includes(p.screen) && v && v.every > 0 && (r.on || v.always) && now % v.every < v.for && screen !== 'weather');
-    return { screen: visiting ? 'weather' : screen, turn: screen, visiting, left: visiting ? v.for - (now % v.every) : 0 };
+    return { screen, turn: screen };
   }
   const imgUrl = (q) => `sim.png?b=${enc(boardId)}&led=square&${q}&t=${Date.now()}`;
   function swapImg(img, url) { const n = new Image(); n.onload = () => { img.src = n.src; }; n.src = url; }
@@ -1033,7 +1012,7 @@
     renderStation();
     renderLines();
     renderWeather();
-    renderRain();
+    renderNight();
     renderClock();
     renderCycle();
     renderSports();
@@ -1057,7 +1036,6 @@
     st.className = 'ft stat';
     $('homePrev').classList.toggle('dim', off);
     $('prevOver').hidden = !off;
-    $('rainNow').hidden = true;
     const seen = me && me.seen ? `board checked in ${ago(now - me.seen)} ago` : 'board not seen yet';
     if (board.bright === 'off') {
       st.replaceChildren('Board is off · ', el('button', { class: 'lnk', text: 'Turn on', onclick: (e) => { e.preventDefault(); save({ bright: 'auto' }); } }));
@@ -1074,15 +1052,10 @@
       st.replaceChildren(el('span', { class: 'dot warn' }), "No train times. CTA isn't responding.");
     } else if (switching) {
       st.textContent = `Switching to ${SCREEN_NAME[switching.to]}…`;
-    } else if (ns && ns.visiting) {
-      st.textContent = `Showing the radar · back to ${SCREEN_NAME[board.screen === 'auto' ? ns.turn : board.screen] || 'it'} in ${ns.left} s`;
-      $('rainNow').hidden = false;
-      const back = SCREEN_NAME[board.screen === 'auto' ? 'auto' : board.screen] || 'it';
-      $('rainBack').textContent = `Back to ${back} now`;
-      $('rainNowLeft').textContent = `${ns.left} s left`;
-      $('rainNowFt').textContent = `“Back to ${back} now” ends this visit; the radar comes back in ${Math.max(1, Math.round((p.radar.visit.every - p.radar.visit.for) / 60))} min${p.radar.on ? ' while rain is near' : ''}.`;
-      // "Until the rain passes" means nothing when it's dry (Rain or not visits).
-      $('rainStop').closest('.c').hidden = !p.radar.on;
+    } else if (p && p.night) {
+      // Night mode on now (payload `night`: when it ends).
+      const until = clockTime(Math.floor(((p.night + p.tzo) % 86400) / 60));
+      st.textContent = board.nightScreen === 'off' ? `Night mode · dark until ${until} · ${seen}` : `Night mode · ${SCREEN_NAME[ns.screen] || ns.screen} until ${until} · ${seen}`;
     } else if (board.screen === 'auto' && p && p.rot) {
       const i = p.rot.screens.indexOf(ns.turn);
       const next = p.rot.screens[(i + 1) % p.rot.screens.length];
@@ -1091,7 +1064,7 @@
       const shown = ns ? (ns.screen === 'transit' && p.view === 'chrono' ? 'Transit (one train per row)' : SCREEN_NAME[ns.screen] || ns.screen) : SCREEN_NAME[board.screen];
       st.textContent = `Showing ${shown} · ${seen}`;
     }
-    $('rainV').textContent = rainValue();
+    $('nightV').textContent = nightValue();
   }
   // The Screen list.
   function renderScreens() {
@@ -1161,13 +1134,14 @@
     }
     return c;
   }
-  const rainValue = () => {
-    const wv = board.wxVisit || 'off';
-    if (wv === 'off') return 'Off';
-    if (pay && pay.radar && pay.radar.held === 'rain') return 'On · stopped until the rain passes';
-    if (pay && nowScreen(pay).visiting) return 'On · showing now';
-    return `On · ${fmtSecs(Math.min(board.radarFor || 60, (board.radarEvery || 4) * 60))} every ${board.radarEvery || 4} min${wv === 'always' ? ', rain or not' : ''}`;
+  // Night mode: minutes after midnight as a clock time ("11 PM", "6:30 AM").
+  const clockTime = (m) => {
+    const h = Math.floor(m / 60) % 24, mm = m % 60;
+    return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
   };
+  const nightValue = () => (board.night
+    ? `${clockTime(board.nightFrom ?? 1380)}–${clockTime(board.nightTo ?? 360)} · ${board.nightScreen === 'off' ? 'Off' : SCREEN_NAME[board.nightScreen] || board.nightScreen}`
+    : 'Off');
   // "Show on board" / "On the board ✓" and each page's status line.
   function renderNotes() {
     if (!board) return;
@@ -1581,7 +1555,6 @@
     const rf = board.radarFrame || 500;
     pressed('radarSpeed', rf >= 700 ? '700' : rf <= 300 ? '300' : '500');
     $('wxViewFt').textContent = board.wxView === 'radar' ? 'The radar all the time: an empty map when it\'s dry.' : 'Stays on this view while it rains. Pick Radar for the loop.';
-    for (const v of qa('[data-rain-v]')) v.textContent = rainValue();
     pressed('tempUnit', board.tempUnit === 'C' ? 'C' : 'F');
     $('clockRoll').checked = board.clockRoll !== false;
   }
@@ -1591,31 +1564,35 @@
   $('tempUnit').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) save({ tempUnit: v }); });
   $('clockRoll').addEventListener('change', (e) => save({ clockRoll: e.target.checked }));
 
-  // ---- Rain nearby ----
-  function renderRain() {
-    const wv = board.wxVisit || 'off';
-    $('rainOn').checked = wv !== 'off';
-    for (const r of qa('[data-rain-opt]')) r.hidden = wv === 'off';
-    selVal('radarEvery', board.radarEvery || 4);
-    selVal('radarFor', board.radarFor || 60);
-    if (!$('radarEvery').value) { $('radarEvery').append(new Option(`${board.radarEvery} min`, board.radarEvery)); selVal('radarEvery', board.radarEvery); }
-    if (!$('radarFor').value) { $('radarFor').append(new Option(`${board.radarFor} s`, board.radarFor)); selVal('radarFor', board.radarFor); }
-    $('rainFt').textContent = wv === 'off' ? 'Off: the board stays on its screen when rain is near.'
-      : `Takes over any screen but Weather${wv === 'always' ? ', rain or not' : ''}. On the board, the first knob turn ends a visit.`;
-    const held = pay && pay.radar && pay.radar.held;
-    $('rainHeld').hidden = held !== 'rain';
-    $('rainHeldText').textContent = 'Stopped until the rain passes.';
+  // ---- Night mode ----
+  // Times every half hour (the server takes any minute; a saved one off the
+  // half hour gets its own option).
+  const NIGHT_TIMES = Array.from({ length: 48 }, (_, i) => i * 30);
+  const NIGHT_SHOWS = ['off', 'transit', 'weather', 'clock', 'announce', 'auto'];
+  function fillNight(id, values, label, v) {
+    const sel = $(id);
+    const want = values.includes(v) ? values : [...values, v];
+    if (sel.dataset.k !== String(want)) {
+      sel.replaceChildren(...want.map((x) => new Option(label(x), x)));
+      sel.dataset.k = String(want);
+    }
+    selVal(id, v);
   }
-  $('rainOn').addEventListener('change', (e) => save({ wxVisit: e.target.checked ? 'rain' : 'off' }));
-  $('radarEvery').addEventListener('change', (e) => save({ radarEvery: Number(e.target.value) }));
-  $('radarFor').addEventListener('change', (e) => save({ radarFor: Number(e.target.value) }));
-  async function hold(h) {
-    try { await post(`api/rain?b=${enc(boardId)}`, { hold: h }); await refresh(); toast(h === 'visit' ? 'Back now. The radar comes back at the next visit.' : h === 'rain' ? 'Stopped until the rain passes.' : 'Rain nearby is back on.'); }
-    catch (e) { toast(e.message, true, 'Retry', () => hold(h)); }
+  function renderNight() {
+    const on = !!board.night;
+    $('nightOn').checked = on;
+    for (const r of qa('[data-night-opt]')) r.hidden = !on;
+    fillNight('nightFrom', NIGHT_TIMES, clockTime, board.nightFrom ?? 1380);
+    fillNight('nightTo', NIGHT_TIMES, clockTime, board.nightTo ?? 360);
+    fillNight('nightScreen', NIGHT_SHOWS, (x) => (x === 'off' ? 'Off (dark)' : SCREEN_NAME[x] || x), board.nightScreen || 'off');
+    $('nightFt').textContent = !on ? 'Shows another screen, or turns the panel dark, every night.'
+      : board.nightFrom === board.nightTo ? 'From and To are the same: night mode never starts.'
+      : `Every day. Turning the knob or picking a screen keeps that screen until ${clockTime(board.nightTo ?? 360)}. Brightness is set on its own.`;
   }
-  $('rainBack').addEventListener('click', () => hold('visit'));
-  $('rainStop').addEventListener('click', () => hold('rain'));
-  $('rainResume').addEventListener('click', () => hold(null));
+  $('nightOn').addEventListener('change', (e) => save({ night: e.target.checked }));
+  $('nightFrom').addEventListener('change', (e) => save({ nightFrom: Number(e.target.value) }));
+  $('nightTo').addEventListener('change', (e) => save({ nightTo: Number(e.target.value) }));
+  $('nightScreen').addEventListener('change', (e) => save({ nightScreen: e.target.value }));
 
   // ---- Clock ----
   function renderClock() {

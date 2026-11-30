@@ -82,7 +82,7 @@ test('update: the board gets only the shown screen\'s sections; a button press a
   assert.equal(b.for, 'transit');
   assert.ok('rows' in b && 'view' in b);
   assert.ok(!('ticker' in b) && !('mlb' in b));
-  assert.deepEqual(b.radar, { on: true, visit: null }); // no visits: just `on`
+  assert.deepEqual(b.radar, { on: true }); // not the weather screen: just `on`
   for (const k of ['v', 'now', 'tzo', 'screen', 'bright', 'warn', 'anim']) assert.ok(k in b, k);
   b = await get('&s=ticker'); // a button press on the board
   assert.equal(b.for, 'ticker');
@@ -92,11 +92,6 @@ test('update: the board gets only the shown screen\'s sections; a button press a
   assert.ok(!('rows' in b) && !('ticker' in b));
   b = await get('&s=bogus');
   assert.equal(b.for, 'transit');
-  // Timed visits: the whole radar rides along on every screen.
-  s.store.update('home', { wxVisit: 'rain', radarEvery: 5 });
-  b = await get();
-  assert.deepEqual(b.radar.frames, ['40100-1']);
-  assert.ok(b.radar.visit);
   await s.close();
 });
 
@@ -622,8 +617,8 @@ test('radar: frames by ID behind the token; auto stays on transit even when it r
   const base = `http://127.0.0.1:${s.port}`;
   const h = { headers: { 'X-Board-Token': 'tok' } };
   const b = (await s.req(FULL)).body;
-  assert.equal(b.screen, 'transit'); // no automatic switching unless radar visits are on
-  assert.deepEqual({ ...b.radar, temp: undefined, icon: undefined }, { ...state, frames: [], ft: [], visit: null, showTime: true, tempShadow: false, temp: undefined, icon: undefined });
+  assert.equal(b.screen, 'transit'); // no automatic switching
+  assert.deepEqual({ ...b.radar, temp: undefined, icon: undefined }, { ...state, frames: [], ft: [], showTime: true, tempShadow: false, temp: undefined, icon: undefined });
   assert.equal((await fetch(`${base}/board/radar/40100-202610041600?b=home`)).status, 401);
   const r = await fetch(`${base}/board/radar/40100-202610041600?b=home`, h);
   assert.equal(r.status, 200);
@@ -648,61 +643,66 @@ test('radar: frames by ID behind the token; auto stays on transit even when it r
   await s.close();
 });
 
-test('Rain nearby: off by default, then on a timer on any screen but weather; holds from the phone', async () => {
+test('Night mode: its screen in the window, every day; Off is a dark panel; a choice holds until it ends', async () => {
   const now = Math.floor(Date.now() / 1000);
-  const state = { on: true, frames: ['40100-202610041600'], ft: [now - 60], timeBox: [40, 0, 24, 32], split: true };
+  const { tzOffset } = require('./time');
+  const m = Math.floor((((now + tzOffset(now)) % 86400) + 86400) % 86400 / 60); // Chicago minute now
+  const at = (d) => (((m + d) % 1440) + 1440) % 1440;
+  const state = { on: true, frames: ['40100-1'], ft: [now], timeBox: [40, 0, 24, 22], split: false };
   const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }), radar: fakeRadar(state, {}) });
   const post = (body) => s.req('/board/secret123/api/state?b=home', { method: 'POST', body: JSON.stringify(body) });
   const get = async () => (await s.req(FULL)).body;
-  assert.equal((await get()).radar.visit, null);
-  assert.equal((await post({ wxVisit: 'rain', radarEvery: 4, radarFor: 60 })).status, 200);
-  assert.deepEqual((await get()).radar.visit, { every: 240, for: 60 });
-  await post({ wxVisit: 'always' });
-  assert.deepEqual((await get()).radar.visit, { every: 240, for: 60, always: true });
-  await post({ wxVisit: 'rain' });
-  // The visit can't outlast its cycle.
-  await post({ radarEvery: 1, radarFor: 120 });
-  assert.deepEqual((await get()).radar.visit, { every: 60, for: 60 });
-  // Any chosen screen gets visits, but the weather screen (it shows the radar).
-  await post({ screen: 'ticker' });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  // Off by default (11 PM to 6 AM, a dark panel, when turned on).
+  const d = s.store.get('home');
+  assert.deepEqual([d.night, d.nightFrom, d.nightTo, d.nightScreen], [false, 1380, 360, 'off']);
   let b = await get();
-  assert.deepEqual([b.screen, b.radar.visit], ['ticker', { every: 60, for: 60 }]);
-  await post({ screen: 'clock' });
-  assert.deepEqual((await get()).radar.visit, { every: 60, for: 60 });
-  await post({ screen: 'weather' });
-  assert.equal((await get()).radar.visit, null);
-  await post({ screen: 'transit', radarEvery: 4 });
-  // Holds: "Back to Transit now" ends this visit; "Stop until the rain passes".
-  const rain = (body) => s.req('/board/secret123/api/rain?b=home', { method: 'POST', body: JSON.stringify(body) });
-  assert.equal((await rain({ hold: 'later' })).status, 400);
-  assert.equal((await rain({ hold: 'visit' })).status, 200);
+  assert.deepEqual([b.screen, b.night], ['transit', undefined]);
+  // Rain nearby is gone: no visit, no frames off the weather screen, its settings refused.
+  assert.deepEqual([b.radar.visit, b.radar.frames], [undefined, []]);
+  for (const bad of [{ wxVisit: 'rain' }, { radarEvery: 4 }, { radarFor: 60 }]) assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await s.req('/board/secret123/api/rain?b=home', { method: 'POST', body: '{"hold":null}' })).status, 404);
+  // A window that holds now, across midnight or not: the night screen.
+  assert.equal((await post({ night: true, nightFrom: at(-60), nightTo: at(60), nightScreen: 'clock' })).status, 200);
+  b = (await s.req('/board/update?b=home&hk=skyline', h)).body;
+  assert.equal(b.screen, 'clock');
+  const end = now - (now % 60) + 60 * 60; // nightTo, an hour from this minute
+  assert.ok(Math.abs(b.night - end) <= 60, `ends at ${b.night}, want about ${end}`);
+  assert.equal(s.store.get('home').screen, 'transit', 'the chosen screen is kept');
+  // The knob ring follows the screen shown.
+  assert.equal(b.knob.ring[b.knob.at], 'clock');
+  // Outside the window: the chosen screen.
+  await post({ nightFrom: at(60), nightTo: at(120) });
+  assert.deepEqual([(await get()).screen, (await get()).night], ['transit', undefined]);
+  // Same From and To: never.
+  await post({ nightFrom: at(0), nightTo: at(0) });
+  assert.equal((await get()).night, undefined);
+  // Off: the chosen screen on a dark panel, the brightness setting untouched
+  // (a light sensor too: no `ab`, so the knob can wake it).
+  await post({ nightFrom: at(-60), nightTo: at(60), nightScreen: 'off' });
   b = await get();
-  assert.deepEqual([b.radar.visit, b.radar.held], [null, 'visit']);
-  // Held till the next visit: the frames stay (marked for visits), so they're on hand then.
-  assert.deepEqual([b.radar.frames, b.radar.vo], [state.frames, 1]);
-  assert.equal((await rain({ hold: null })).status, 200);
-  assert.deepEqual((await get()).radar.visit, { every: 240, for: 120 });
-  await rain({ hold: 'rain' });
-  b = await get();
-  assert.deepEqual([b.radar.held, b.radar.frames], ['rain', []]); // stopped until the rain passes: no frames
-  state.on = false; // dry: the hold ends with the rain
-  assert.equal((await get()).radar.held, undefined);
-  state.on = true;
-  assert.deepEqual((await get()).radar.visit, { every: 240, for: 120 });
-  // Holds are kept in the state file (they survive a restart).
-  await rain({ hold: 'rain' });
-  assert.deepEqual(s.store.get('home').rainHold, { rain: true });
-  await rain({ hold: null });
-  assert.equal(s.store.get('home').rainHold, undefined);
-  // The board's knob ended a visit (hq on the version check): held until then.
-  const until = Math.floor(now / 240) * 240 + 240;
-  await s.req(`/board/version?b=home&hq=${until}`, { headers: { 'X-Board-Token': 'tok' } });
-  b = await get();
-  assert.deepEqual([b.radar.visit, b.radar.held, s.store.get('home').rainHold], [null, 'visit', { until }]);
-  await s.req(`/board/version?b=home&hq=${now + 99999}`, { headers: { 'X-Board-Token': 'tok' } }); // out of range: ignored
-  assert.deepEqual(s.store.get('home').rainHold, { until });
-  assert.equal((await post({ radarEvery: 61 })).status, 400);
-  assert.equal((await post({ radarFor: 5 })).status, 400);
+  assert.deepEqual([b.screen, b.bright, b.ab], ['transit', 0, null]);
+  assert.equal(s.store.get('home').bright, 'auto');
+  // The knob's first turn selects (the S3 wakes a panel at 0 that way): the
+  // choice holds until the window ends, then the night comes back the next day.
+  b = (await s.req('/board/select?b=home&s=weather', { method: 'POST', ...h })).body;
+  assert.deepEqual([b.screen, b.night], ['weather', undefined]);
+  assert.ok(b.bright > 0);
+  const hold = s.store.get('home').nightHold;
+  assert.ok(Math.abs(hold - end) <= 60, `held till ${hold}`);
+  assert.equal((await get()).screen, 'weather');
+  // A screen chosen on the phone holds too; changing the night settings drops the hold.
+  await post({ nightScreen: 'clock' });
+  assert.equal(s.store.get('home').nightHold, undefined);
+  assert.equal((await get()).night > now, true);
+  await post({ screen: 'ticker' });
+  assert.deepEqual([(await get()).screen, typeof s.store.get('home').nightHold], ['ticker', 'number']);
+  // Choosing outside the window sets no hold.
+  await post({ nightFrom: at(60), nightTo: at(120) });
+  await post({ screen: 'transit' });
+  assert.equal(s.store.get('home').nightHold, undefined);
+  // Validation.
+  for (const bad of [{ night: 1 }, { nightFrom: 1440 }, { nightTo: -1 }, { nightFrom: 1.5 }, { nightScreen: 'radar' }]) assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
   await s.close();
 });
 
@@ -796,8 +796,7 @@ test('update: weather screen gets conditions always, radar frames only while rai
   assert.deepEqual(b.radar.wx, screenWx);
   await s.close();
   // Rain in the box: conditions stay conditions (Nov 26, 2026: no radar
-  // takeover), so no frames; the radar view gets them, and so do Rain
-  // nearby visits on another screen.
+  // takeover), so no frames; the radar view gets them.
   s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }), weather: fakeWeather(w), radar: fakeRadar({ on: true, frames: ['x'], ft: [now], timeBox: [40, 0, 24, 22], split: false }) });
   b = (await s.req(FULL)).body;
   assert.deepEqual(b.radar.frames, []);
@@ -809,15 +808,11 @@ test('update: weather screen gets conditions always, radar frames only while rai
   s.store.update('home', { wxView: 'radar' });
   b = (await s.req(FULL)).body;
   assert.deepEqual([b.radar.frames, b.radar.vo], [['x'], undefined]);
-  // Visits: the frames ride along marked `vo` (for the visits only), so a
-  // Cycle's weather turn still draws its view; the radar view is unmarked.
-  s.store.update('home', { screen: 'transit', wxView: 'now', wxVisit: 'rain', radarEvery: 4 });
-  b = (await s.req(FULL)).body;
-  assert.deepEqual([b.radar.frames, !!b.radar.visit, b.radar.vo], [['x'], true, 1]);
-  s.store.update('home', { screen: 'auto', cycle: ['transit', 'weather'] });
-  assert.equal((await s.req(FULL)).body.radar.vo, 1);
+  // A Cycle's weather turn: frames only for the radar view.
+  s.store.update('home', { screen: 'auto', cycle: ['transit', 'weather'], wxView: 'now' });
+  assert.deepEqual((await s.req(FULL)).body.radar.frames, []);
   s.store.update('home', { wxView: 'radar' });
-  assert.equal((await s.req(FULL)).body.radar.vo, undefined);
+  assert.deepEqual((await s.req(FULL)).body.radar.frames, ['x']);
   await s.close();
 });
 

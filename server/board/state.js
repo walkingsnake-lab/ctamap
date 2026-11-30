@@ -89,7 +89,8 @@ const knobOf = (board, { clock = false, announce = false, peek = false, faces = 
 // behavior before these were settings.
 const AUTO_SCREENS = ['transit', 'ticker'];
 const AUTO_EVERY = [30, 60, 120, 300, 600];   // s per screen when Auto alternates
-const WX_VISITS = ['off', 'rain', 'always'];  // Rain nearby: never, while raining, always (always: no page control)
+// Night mode's screen: any screen choice, or 'off' (a dark panel).
+const NIGHT_SCREENS = ['off', ...SCREENS];
 // Cycle (screen 'auto'; design spec §10): the screens it takes turns
 // between, each for autoEvery s, in this order.
 const CYCLE_SCREENS = ['transit', 'ticker', 'weather', 'clock', 'announce', 'baseball'];
@@ -110,8 +111,9 @@ const TEMP_UNITS = ['F', 'C'];  // temperatures on every weather display
 // weather icons (removed Nov 2026; icons are always static), the rain
 // bars' settings (the bars were cut, Nov 2026), the transit key layout and
 // the old weather row's divider (Nov 8, 2026: one bar layout, one divider
-// setting).
-const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider'];
+// setting), and Rain nearby, the one interruption (removed Nov 30, 2026),
+// with its hold.
+const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold'];
 // Speed settings: the allowed values (defaults in defaultBoard).
 const SPEEDS = {
   tickerHold: [5, 6, 8, 10, 12, 15],         // s each ticker page holds
@@ -184,12 +186,14 @@ function defaultBoard(stations) {
     // Cycle (screen 'auto'): its screens in order, each shown autoEvery s.
     cycle: ['transit', 'weather'],
     autoEvery: 60,
-    // Rain nearby (an interruption): the radar for `radarFor` s every
-    // `radarEvery` min on any chosen screen but weather: 'off', 'rain'
-    // (while rain is in the box), or 'always'.
-    wxVisit: 'off',
-    radarEvery: 4,
-    radarFor: 60,
+    // Night mode (design spec §10, "Night mode"): every day from nightFrom
+    // to nightTo (minutes after midnight, Chicago time) the board shows
+    // nightScreen in place of its chosen screen: one of SCREENS, or 'off'
+    // (a dark panel; the brightness setting is untouched).
+    night: false,
+    nightFrom: 1380,
+    nightTo: 360,
+    nightScreen: 'off',
     // Retired (Nov 2026): jump to the weather screen for NWS alerts. Still
     // accepted; nothing reads it.
     alertJump: 'off',
@@ -374,6 +378,7 @@ function validatePatch(patch, stations, cols) {
       case 'digitShadow':
       case 'clockRoll':
       case 'otherLines':
+      case 'night':
         if (typeof val !== 'boolean') throw new ValidationError(`${key} must be true or false`);
         out[key] = val;
         break;
@@ -409,9 +414,14 @@ function validatePatch(patch, stations, cols) {
         if (!SCREENS.includes(val)) throw new ValidationError(`screen must be one of ${SCREENS.join(', ')}`);
         out.screen = val;
         break;
-      case 'radarEvery':
-        if (!Number.isInteger(val) || val < 1 || val > 60) throw new ValidationError('radarEvery must be 1-60 minutes');
-        out.radarEvery = val;
+      case 'nightFrom':
+      case 'nightTo':
+        if (!Number.isInteger(val) || val < 0 || val > 1439) throw new ValidationError(`${key} must be minutes after midnight, 0-1439`);
+        out[key] = val;
+        break;
+      case 'nightScreen':
+        if (!NIGHT_SCREENS.includes(val)) throw new ValidationError(`nightScreen must be one of ${NIGHT_SCREENS.join(', ')}`);
+        out.nightScreen = val;
         break;
       case 'autoScreens':
         if (!Array.isArray(val) || !val.length || !val.every((v) => AUTO_SCREENS.includes(v)) || new Set(val).size !== val.length) {
@@ -453,7 +463,6 @@ function validatePatch(patch, stations, cols) {
         if (!Number.isInteger(val) || val < 0 || val > 60) throw new ValidationError('bbFinal must be 0-60 minutes');
         out.bbFinal = val;
         break;
-      case 'wxVisit':
       case 'alertJump':
       case 'bbPriority':
       case 'lineNames':
@@ -468,7 +477,7 @@ function validatePatch(patch, stations, cols) {
       case 'wheelSpeed':
       case 'rippleSpeed':
       case 'rainSpeed': {
-        const allowed = { wxVisit: WX_VISITS, alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, lineNames: LINE_NAMES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
+        const allowed = { alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, lineNames: LINE_NAMES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
         if (!allowed.includes(val)) throw new ValidationError(`${key} must be one of ${allowed.join(', ')}`);
         out[key] = val;
         break;
@@ -489,10 +498,6 @@ function validatePatch(patch, stations, cols) {
       case 'fwRetry':
         if (!Number.isInteger(val) || val < 0 || val > 1e6) throw new ValidationError('fwRetry must be an integer 0-1000000');
         out.fwRetry = val;
-        break;
-      case 'radarFor':
-        if (!Number.isInteger(val) || val < 10 || val > 600) throw new ValidationError('radarFor must be 10-600 seconds');
-        out.radarFor = val;
         break;
       case 'bright':
         if (!(val === 'auto' || val === 'off' || (Number.isInteger(val) && val >= 0 && val <= 100))) {
@@ -524,17 +529,9 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
       if (!state || typeof state.boards !== 'object') throw new Error('missing "boards"');
       // The radar screen was renamed weather.
       for (const b of Object.values(state.boards)) if (b && b.screen === 'radar') b.screen = 'weather';
-      // Radar visits were radarEvery > 0 (0 = off); now wxVisit with the interval kept.
-      for (const b of Object.values(state.boards)) {
-        if (b && b.wxVisit === undefined && b.radarEvery !== undefined) {
-          b.wxVisit = b.radarEvery > 0 ? 'rain' : 'off';
-          if (!(b.radarEvery > 0)) b.radarEvery = 4;
-        }
-      }
       for (const b of Object.values(state.boards)) if (b) for (const k of RETIRED_KEYS) delete b[k];
       // Auto became Cycle (Nov 2026). Auto alternating transit and the ticker
-      // is a cycle of the two; Auto on one screen is that screen chosen (its
-      // weather visits carry on as Rain nearby, now on any screen).
+      // is a cycle of the two; Auto on one screen is that screen chosen.
       for (const b of Object.values(state.boards)) {
         if (!b || Object.hasOwn(b, 'cycle')) continue;
         const mains = Array.isArray(b.autoScreens) && b.autoScreens.length ? b.autoScreens : ['transit'];
@@ -585,7 +582,7 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
     const fields = validatePatch({ label }, stations);
     const board = from != null ? JSON.parse(JSON.stringify(state.boards[from])) : defaultBoard(stations);
     Object.assign(board, fields, { v: 1, bright: 'auto' });
-    delete board.rainHold;
+    delete board.nightHold;
     delete board.cols; // the hardware's, not a setting: the new board reports its own
     state.boards[id] = board;
     save();
@@ -620,7 +617,7 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
       const prev = state.boards[id];
       const board = JSON.parse(JSON.stringify(state.boards[from]));
       Object.assign(board, { label: prev.label || '', v: (prev.v || 0) + 1, bright: 'auto' });
-      delete board.rainHold;
+      delete board.nightHold;
       delete board.cols;
       if (prev.cols) board.cols = prev.cols; // its own panels, not the copied board's
       state.boards[id] = board;
@@ -700,15 +697,16 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
       return this.update(id, fields);
     },
 
-    // Rain nearby held off (index.js holdOf): {until} (epoch s), {rain:
-    // true}, or null. Not a setting: v stays (the board sees it with its
-    // next update), and copies and new owners start without one.
-    setRainHold(id, hold) {
+    // Night mode held off until `until` (epoch s; index.js nightOf): a
+    // screen was chosen during the night window, and stays until the window
+    // ends. Null clears it. Not a setting: v stays (the choice that set it
+    // bumped v already), and copies and new owners start without one.
+    setNightHold(id, until) {
       if (!Object.hasOwn(state.boards, id)) return null;
       const b = state.boards[id];
-      if (hold) b.rainHold = hold.rain ? { rain: true } : { until: Math.floor(hold.until) };
-      else if (!b.rainHold) return b;
-      else delete b.rainHold;
+      if (until) b.nightHold = Math.floor(until);
+      else if (b.nightHold == null) return b;
+      else delete b.nightHold;
       save();
       return b;
     },
@@ -741,4 +739,4 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
   };
 }
 
-module.exports = { TRANSIT_SCREENS, createStore, validatePatch, defaultBoard, ValidationError, resolveDir, DEFAULT_BOARD_ID, MAX_BOARDS, SCREENS, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS, KNOB_RING, knobOf, MAX_PRESETS, BASEBALL_LAYOUTS, SPEEDS, AUTO_SCREENS, AUTO_EVERY, WX_VISITS, ALERT_JUMPS, BB_TEAMS, BB_PRIORITIES, LINE_NAMES, RADAR_CLOCKS, CYCLE_SCREENS, LINE_CODES };
+module.exports = { TRANSIT_SCREENS, createStore, validatePatch, defaultBoard, ValidationError, resolveDir, DEFAULT_BOARD_ID, MAX_BOARDS, SCREENS, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS, KNOB_RING, knobOf, MAX_PRESETS, BASEBALL_LAYOUTS, SPEEDS, AUTO_SCREENS, AUTO_EVERY, NIGHT_SCREENS, ALERT_JUMPS, BB_TEAMS, BB_PRIORITIES, LINE_NAMES, RADAR_CLOCKS, CYCLE_SCREENS, LINE_CODES };
