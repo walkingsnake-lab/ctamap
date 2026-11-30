@@ -28,7 +28,9 @@ import panel
 
 K = (LT - LB) / H                         # front slope: y_front(z) = K * (H - z)
 CH_F = 0.45                               # front rim chamfers (leaves ~1.6 mm of rim on the bed)
-RIM_IN = 1.2                              # how far the rim reaches in from the bore (visible frame)
+RIM_IN = 1.5 if TINT else 1.2             # how far the rim reaches in from the bore (visible frame). With a tint sheet
+                                          # (case.TINT) 1.5: the sheet is cut TINT_C +/- 0.2 inside the bore and can settle
+                                          # by its play, and the rim's peak has to keep covering its edge (v6p3.check())
 # Diffuser seat. GROOVE = 0: the v5 rim, 45 deg both faces, the diffuser flange (bore - 0.3, bevel 0.6) meeting the back
 # slope with 0.3 mm of overlap: a wedge the 217 mm shell's walls hold, a 350 mm bar's don't (the diffuser pushes
 # through under a thumb). GROOVE > 0 (the two-panel bars): behind the rim the top and bottom bore walls open out by
@@ -49,6 +51,19 @@ FRONT_DEG = 45.0                          # the rim's front (visible) face, from
 RIM_PEAK = Y_FACE - (RIM_IN - 0.9)        # 11.7: peak; the diffuser's front edge (bore - 0.9) meets the back slope at y = 12
 
 
+def seat_peak(rim_in, bev, groove):
+    """the rim's peak (y): where the seat's slope has to start for the diffuser's front edge (bore + groove - 0.3 - bev)
+    to meet it at Y_FACE; with a tint sheet (case.TINT), for the sheet's square front edge (bore - TINT_C) to meet it at
+    Y_SEAT, the sheet's front face"""
+    if TINT:
+        return Y_SEAT - (rim_in + groove - TINT_C) * SEAT_TAN
+    return Y_FACE - (rim_in + groove - 0.3 - bev) * SEAT_TAN
+
+
+if TINT:
+    RIM_PEAK = seat_peak(RIM_IN, 0.6, 0.0)
+
+
 def set_seat(deg=SEAT_DEG, rim_in=RIM_IN, bev=0.6, groove=0.0):
     """the diffuser seat for the two-panel bars (p3x2.py): seat overhang deg (45 = v5), rim reach rim_in (1.5: overlap
     1.0 with the diffuser's bevel at 0.2, vs the v5's 0.3), the diffuser's bevel bev (diffuser.BEV, set there too) and
@@ -57,7 +72,7 @@ def set_seat(deg=SEAT_DEG, rim_in=RIM_IN, bev=0.6, groove=0.0):
     global GROOVE, RIM_PEAK, FRONT_DEG, SEAT_DEG, SEAT_TAN, RIM_IN
     SEAT_DEG, RIM_IN, GROOVE = deg, rim_in, groove
     SEAT_TAN = 1.0 / math.tan(math.radians(deg))
-    RIM_PEAK = Y_FACE - (RIM_IN + groove - 0.3 - bev) * SEAT_TAN
+    RIM_PEAK = seat_peak(rim_in, bev, groove)
     FRONT_DEG = 60.0 if groove else 45.0
 
 
@@ -98,7 +113,7 @@ SKIN_T = 0.5                              # outer skin (cut / drilled out after 
 SL_W, SL_PITCH = 1.5, 4.0                 # slots (GRILLES = True only)
 KNOB_X = 0.0                              # encoder / collar hole (x); bar128.py moves it onto panel B
 KNOB_TOP = True                           # False (p5.py): no knob hole in the top wall; the knob is on the right end wall
-SENSOR_X, SENSOR_Y, SENSOR_D = panel.P['sensor_x'], 42.0 + (LT - 12.0), 2.0   # light-sensor hole (Ø2, a 2 mm or 5/64" bit), drilled through drill_guide()
+SENSOR_X, SENSOR_Y, SENSOR_D = panel.P['sensor_x'], 42.0 + (Y_FACE - 12.0), 2.0   # light-sensor hole (Ø2, a 2 mm or 5/64" bit), drilled through drill_guide()
 # light-sensor grille (grille_guide.py): 5 holes, dice-five, bit + GRILLE_WEB apart. Its span sizes the blind pocket
 # inside the top wall (the bores only cross the 0.8 mm skin, ~0.5 mm margin a side for guide placement) and the tray's hole
 GRILLE_BIT, GRILLE_WEB = 1.59, 0.85                # 1/16" bit
