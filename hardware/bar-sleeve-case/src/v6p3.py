@@ -340,7 +340,11 @@ def port_stop():
     x1 = DR.S3_EDGE
     x0 = x1 - depth
     xw = XIN + 0.01
-    return along_z([(x0, top + gap), (x1, top + gap), (x1, back), (xw, back), (xw, back + (xw - x0)), (x0, back)], pz - half, pz + half)
+    # with a tint sheet (case.TINT) the depths are no longer round numbers, and the corbel's base, drawn on the port window's
+    # back face, came out a last bit off it: slivers in the STL where it enters the wall. There its end is lifted 0.005 into
+    # the wall instead. Without a sheet the outline is unchanged (the committed STLs rebuild byte for byte)
+    e = 0.005 if C.TINT or C.GRID_H != 1.5 else 0.0     # (another grid depth, panel.py's GRID_H, does the same)
+    return along_z([(x0, top + gap), (x1, top + gap), (x1, back), (xw, back + e), (xw, back + (xw - x0)), (x0, back)], pz - half, pz + half)
 
 
 def base_tray():
@@ -492,7 +496,7 @@ def diffuser_in_case():
 def panel_p3():
     """the P3 in the case, turned 180 deg: LED board (2.5 incl. LEDs), housing to its back (a 6 mm frame and the insert
     bosses; the inside ribs not modelled), the two shrouds (top 1 mm under the back, ASSUMED), a ribbon plug on data in"""
-    yf, yb = Y_FACE + 0.2 + 1.5 + RIM_GAP, PB
+    yf, yb = Y_FACE + C.STACK + RIM_GAP, PB          # the LED face: behind the diffuser's face and grid (0.2 + 1.5 as built so far)
     pw, ph = panel.P['w'], panel.P['h']
     parts = [box(-pw / 2, pw / 2, yf, yf + 2.5, ZC - ph / 2, ZC + ph / 2)]
     hous = box(-pw / 2, pw / 2, yf + 2.5 - 0.01, yb, ZC - ph / 2, ZC + ph / 2) - box(-pw / 2 + 6, pw / 2 - 6, yf, yb + 1, ZC - ph / 2 + 6, ZC + ph / 2 - 6)
@@ -557,7 +561,13 @@ def screws():
 def build():
     return dict(sleeve=sleeve(), chassis=chassis(), collar=collar(), panel=panel_p3(),
                 diffuser=diffuser_in_case(), standoffs=standoffs(), encoder=encoder(), s3=DR.s3_envelope(),
-                sensor=DR.sensor_envelope() + DR.sensor_plugs(), sled=DR.sled(), screws=screws())
+                sensor=DR.sensor_envelope() + DR.sensor_plugs(), sled=DR.sled(), screws=screws(),
+                **(dict(tint=tint_sheet().sheet()) if C.TINT else {}))
+
+
+def tint_sheet():
+    import tint_sheet as TS            # the tint sheet in front of the diffuser (case.TINT_T; tint_sheet.py)
+    return TS
 
 
 def vent_area(t, fall=None):
@@ -637,6 +647,9 @@ def check(P):
     rows.append(("a plug's tip over the receptacle, not blocked by the port stop, mm3", round(tip.volume() - (tip ^ ch).volume(), 2)))
     va = vent_area(ch)
     rows.append((f'louver open area {va:.0f} mm2 (V5 {vent_area(v5, False):.0f}; at least {VENT_MIN:.0f})', 0.0 if va >= VENT_MIN else round(VENT_MIN - va, 1)))
+    if C.TINT:                                                     # the tint sheet: goes in first, before the panel
+        rows += tint_sheet().rows(sl, dif, RIM_GAP)
+        rows.append(('tint sheet / panel, standoffs, chassis', v(P['tint'], pan + so + ch)))
     # the ways in
     steps = (0.3, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60, 70)
     front = pan + so + dif                                         # V5's order: the panel first (its top edge passes where the
@@ -691,8 +704,8 @@ if __name__ == '__main__':
     print(save(P['sleeve'], f'{pre}sleeve-walnut'))
     print(save(P['chassis'], f'{pre}chassis-black'))
     print(save(DR.status_window(), f'{pre}chassis-window-translucent', frame=P['chassis']))
-    t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-translucent.stl')      # V5's collar for the 4 mm wall; translucent PETG (100% infill) so the NeoPixel lights it
-    print(f'{pre}encoder-collar-translucent: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
+    t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-pla.stl')      # V5's collar for the 4 mm wall; PLA Matte from the shell's spool (README, Fixed decisions: Knob and collar)
+    print(f'{pre}encoder-collar-pla: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
     for m, name in ((DR.sled(), 'sensor-sled-black'),):
         me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
@@ -702,8 +715,14 @@ if __name__ == '__main__':
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
     # reused unchanged: V5's knob, diffuser and Boot key
     here = os.path.dirname(os.path.abspath(__file__))
-    reused = [('bar-knob', 'knob-white'), ('bar-diffuser-white-face', 'diffuser-face-white'),
+    reused = [('bar-knob', 'knob-pla'), ('bar-diffuser-white-face', 'diffuser-face-white'),
               ('bar-diffuser-white-grid-black', 'diffuser-grid-black'), ('bar-boot-key', 'boot-key')]
+    if os.environ.get('GRID_H'):         # another grid depth (panel.py): V5's diffuser files are the 1.5 one, so build this one
+        import diffuser as DF
+        reused = [r for r in reused if 'diffuser' not in r[0]]
+        for m, name in zip(DF.split(DF.VARIANTS['white']), ('diffuser-face-white', 'diffuser-grid-black')):
+            me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts), process=True)
+            t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: grid {DF.GRID_H:g}, {np.round(t.extents, 2).tolist()}, watertight {t.is_watertight}')
     for a, b in reused:
         shutil.copyfile(os.path.join(here, '..', 'stl', a + '.stl'), os.path.join(out, pre + b + '.stl'))
     print('reused:', ', '.join(pre + b for _, b in reused))

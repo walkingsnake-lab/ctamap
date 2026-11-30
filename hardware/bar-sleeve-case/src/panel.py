@@ -168,6 +168,8 @@ KEY = os.environ.get('PANEL', 'p3').lower()
 if KEY not in PROFILES:
     raise SystemExit(f'PANEL={KEY!r}: use one of {", ".join(PROFILES)}')
 P = PROFILES[KEY]
+if os.environ.get('GRID_H'):               # a different diffuser grid depth for this build (mm), e.g. GRID_H=1.2: the diffuser,
+    P = dict(P, grid_h=float(os.environ['GRID_H']))   # the panel's place and the case's depth follow it. Unset: the profile's
 COLS, ROWS = P.get('cols', 64), 32       # pixels
 
 # case opening (bore): the same borders past the panel edge for every panel, unless the profile sets bore_pad (P4: an
