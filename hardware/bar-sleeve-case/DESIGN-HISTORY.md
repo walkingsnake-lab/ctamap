@@ -545,3 +545,24 @@ Worked out with the owner while pricing packaging; nothing is printed, bought or
 - **The 128's ring:** between the caps the bar hangs by its ends, over the glued seam. A ring round the middle carries it. Whether the seam needs it is not known.
 - **PETG, not PLA:** PLA snaps on a knock, more so cold. TPU would cushion better and prints slowly; only if PETG fails a drop.
 - **Not known:** how a pouched board slides into the socket; how the fins take a 30 in drop (the basic ISTA height under 21 lb); print time (estimated about 2 h a cap). A cap is 58 to 64 g, heavier than first guessed: with two, the single's parcel is over 2 lb.
+
+## Knob and collar colours for the boards to be sold (Nov 30)
+
+Decided by the owner from renders of the P3 V6 (a scratch script on `render_v6p3.py`, not in the repo); nothing has been printed. The knob had been white on every shell (Nov 27), the collar translucent PETG so the encoder's NeoPixel lights the knob.
+
+- **Collar: solid, matching the shell**, printed from the shell's spool so the colour is exact; a matched collar also hides any gap or tilt where the crush-fit flange meets the shell. A collar matching the knob was rendered and set aside: the accent grows from the 27 mm knob to the 35 mm flange and reads as a knob on a coaster.
+- **No knob glow.** The NeoPixel lights only while the knob chooser is open (the hovered category's colour at 25%), while the panel already shows the chooser. Behind an opaque collar it is not seen; the firmware is unchanged. Check a light shell (Caramel) for bleed.
+- **Knob: a tonal or partner colour per shell, all Bambu PLA Matte**: Charcoal: Nardo Gray; Dark Green: Desert Tan; Dark Blue: Marine Blue; Dark Chocolate: Caramel; Caramel: Dark Chocolate; Dark Red: Charcoal. New spools: Nardo Gray, Desert Tan, Marine Blue (the rest are shell colours).
+- Rendered and set aside: a matched knob; white, Bone White and other neutrals on every shell; two-tone knobs (shell sides, white or red top); the buyer's home line colour; Red Line red; silk gold and metal bronze; Polymaker Panchroma Matte partners (sage and burgundy rendered best, but its layer bonding is weaker, below); Bambu PLA Basic (glossy against the matte shell) and PETG HF partners for Dark Green and Dark Red.
+- Bought knobs: none found shaped like the pebble (domed top, flutes, no pointer, a skirt over the nut). Nearest: Adafruit's 35 mm scrubber knob (2055, flat disc, black); fluted instrument knobs carry pointer lines or set screws and stand taller.
+
+**PLA for the knob and collar** (an independent check, from datasheets and papers; nothing measured on these parts):
+- Heat: Bambu PLA Matte's datasheet gives HDT 52 / 58 °C (1.8 / 0.45 MPa), PETG 62-69. The press fit relaxes below the HDT, so a knob shipped on its shaft through a hot delivery van (cargo areas pass 54 °C in summer) can come out permanently loose. Room heat and the case's ~5 K are not a concern; a dark knob in window sun might be.
+- Creep at room temperature: no worse than PETG (one week of clamp torque: PLA lost about 3%, PETG about 12%). Nothing longer was found.
+- Stiffer than PETG (flexural modulus 2360 MPa against 1790-2050), so the PETG-tuned bore and ribs give roughly 15-30% more stress: expect the knob's fit set to pick one step looser. Weak between layers (Z), so a drop chips the skirt more readily. Panchroma Matte's datasheet is weaker still there.
+- Do not anneal: PLA shrinks about 2% across the part and would close the bore.
+- Wear on the D-flat: negligible. Matte surfaces handled often may polish: thin evidence.
+- If knobs loosen in service: an M3 set screw onto the flat through a heat-set insert.
+
+Open: print the knob fit set and a collar in PLA Matte; decide whether a knob ships on the board or loose in the box (the packing caps, PR #578, assume it on).
+
