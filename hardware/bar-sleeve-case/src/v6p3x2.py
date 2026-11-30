@@ -44,7 +44,7 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
-- Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and translucent collar, as the P3 V6.
+- Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
 Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
 1. Join the chassis halves back-down on a flat surface: six inserts first (four in the tongues, 0.2 under the face;
@@ -690,7 +690,7 @@ if __name__ == '__main__':
     save(P['chassis_a'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-A-black')
     save(P['chassis_b'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-B-black')
     save(DR.status_window().translate([PANEL_CX, 0, 0]), 'p3x2-v6-chassis-B-window-translucent', frame=P['chassis_b'])
-    t = CO.export(CO.collar(), f'{out}/p3x2-v6-encoder-collar-translucent.stl'); print('collar', np.round(t.extents, 1).tolist())
+    t = CO.export(CO.collar(), f'{out}/p3x2-v6-encoder-collar-pla.stl'); print('collar', np.round(t.extents, 1).tolist())
     me = DR.sled().to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sensor-sled-black.stl')
     import shutil
     cc, wc, CLT = cleats()
@@ -699,7 +699,7 @@ if __name__ == '__main__':
         if n.startswith('cleat-wall'):                             # 300 long: turned 45 deg on the plate, as it has to print
             t.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 4, [0, 0, 1]))
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-{n}.stl'); print(n, np.round(t.extents, 1).tolist())
-    for a, b in (('bar-knob', 'knob-white'), ('bar-boot-key', 'boot-key')):
+    for a, b in (('bar-knob', 'knob-pla'), ('bar-boot-key', 'boot-key')):
         shutil.copyfile(os.path.join(HERE, '..', 'stl', a + '.stl'), os.path.join(out, f'p3x2-v6-{b}.stl'))
     # hung on the wall: both case cleats on the one wall cleat
     ccs = cc.translate([-PANEL_CX, 0, 0]) + cc.translate([PANEL_CX, 0, 0])
