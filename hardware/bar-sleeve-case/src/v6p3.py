@@ -704,8 +704,8 @@ if __name__ == '__main__':
     print(save(P['sleeve'], f'{pre}sleeve-walnut'))
     print(save(P['chassis'], f'{pre}chassis-black'))
     print(save(DR.status_window(), f'{pre}chassis-window-translucent', frame=P['chassis']))
-    t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-translucent.stl')      # V5's collar for the 4 mm wall; translucent PETG (100% infill) so the NeoPixel lights it
-    print(f'{pre}encoder-collar-translucent: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
+    t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-pla.stl')      # V5's collar for the 4 mm wall; PLA Matte from the shell's spool (README, Fixed decisions: Knob and collar)
+    print(f'{pre}encoder-collar-pla: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
     for m, name in ((DR.sled(), 'sensor-sled-black'),):
         me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
@@ -715,7 +715,7 @@ if __name__ == '__main__':
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
     # reused unchanged: V5's knob, diffuser and Boot key
     here = os.path.dirname(os.path.abspath(__file__))
-    reused = [('bar-knob', 'knob-white'), ('bar-diffuser-white-face', 'diffuser-face-white'),
+    reused = [('bar-knob', 'knob-pla'), ('bar-diffuser-white-face', 'diffuser-face-white'),
               ('bar-diffuser-white-grid-black', 'diffuser-grid-black'), ('bar-boot-key', 'boot-key')]
     if os.environ.get('GRID_H'):         # another grid depth (panel.py): V5's diffuser files are the 1.5 one, so build this one
         import diffuser as DF

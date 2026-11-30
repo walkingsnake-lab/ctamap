@@ -301,8 +301,10 @@ class Scene:
         return key / max(nk, 1), sky * (2.0 / self.n_sky)
 
     # ---------------------------------------------------------------- render
-    def render(self, cam, ss=2, lit=True, crease=1.0, ground=True, flip=False, exposure=1.0):
-        """flip: turn the lights half a turn about the vertical (for views from behind)"""
+    def render(self, cam, ss=2, lit=True, crease=1.0, ground=True, flip=False, exposure=1.0, glow=1.0):
+        """flip: turn the lights half a turn about the vertical (for views from behind); glow: how much the lit cells bloom
+        over what is around them (1: through a white diffuser)"""
+        glow_k = glow
         F = np.array((-1.0, -1.0, 1.0)) if flip else np.ones(3)
         W, H = cam.size[0] * ss, cam.size[1] * ss
         parts = list(self.parts)
@@ -397,6 +399,7 @@ class Scene:
         if emis.max() > 0:
             g = Image.fromarray((np.clip(l2s(emis), 0, 1) * 255).astype(np.uint8))
             glow = np.asarray(g.filter(ImageFilter.GaussianBlur(5 * ss)), np.float32) * 0.26 + np.asarray(g.filter(ImageFilter.GaussianBlur(16 * ss)), np.float32) * 0.12
+            glow = glow * glow_k
             a = np.asarray(img, np.float32)
             img = Image.fromarray(np.clip(255 - (255 - a) * (255 - glow) / 255, 0, 255).astype(np.uint8))
         if ss > 1:

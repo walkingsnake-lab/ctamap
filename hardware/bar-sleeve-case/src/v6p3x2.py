@@ -26,8 +26,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   tray with none of that, its posts at panel A's un-turned inserts (the P3 pair's data chain: B turned 180 deg).
   - **Tongues**: A's top and bottom walls run on TONGUE mm inside B's as solid lap tongues, two M3 x 10 flat heads each
     (staggered) through B's wall into inserts in the tongue, flush under the walnut.
-  - **Knuckles**: the P4 V6's, two of them: blocks on A's back plate reach 9 mm past the seam into notches in B's, under
-    bridges inside B; one M3 x 10 flat head from the back through each block into an insert in its bridge, flush. The
+  - **Knuckles**: the P4 V6's, two of them: blocks on A's back plate reach 9 mm past the seam into notches in B's (KN_END
+    past their tips, so the seam faces stop the halves and not the tips), under bridges inside B; one M3 x 10 flat head from the back through each block into an insert in its bridge, flush. The
     tongues alone were weak against bending in plan (review, Nov 27); the knuckles are the tie at the back. Nothing
     stands outside the back plates.
 - **Cleats**: the P4 V6's design (60 deg bevel, pockets in the wall cleat, a stop against sliding along it), the wall
@@ -44,7 +44,7 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
-- Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and translucent collar, as the P3 V6.
+- Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
 Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
 1. Join the chassis halves back-down on a flat surface: six inserts first (four in the tongues, 0.2 under the face;
@@ -404,11 +404,15 @@ def insert_bodies():
 # (z, block half height, pier). Two, not the P4's three: the P3's back is 96 tall, and between the inner posts (to z 32.2
 # and from 81) and the ribbons crossing the seam at mid height (z ~49 to 69, in front of the bridges) there is room for two
 KNUCKLES = ((40.5, 4.5, 2.5), (72.7, 4.5, 2.5))
-KN_BLOCK, KN_CL, KN_GAP = 9.0, 0.2, 0.5      # reach past the seam; clearance round a block; block to bridge (v6.KN_GAP)
+KN_BLOCK, KN_CL, KN_GAP = 9.0, 0.2, 0.5      # reach past the seam; clearance beside a block; block to bridge (v6.KN_GAP)
+KN_END = 0.8                                 # the notch's end, past a block's tip (Nov 29: was KN_CL. The first print's halves sat
+                                             # ~1 mm apart, wider at the back: the tips bottomed. Tip and notch end both print on the
+                                             # bed and flare, and 0.2 closed 0.1 before the seam faces did even as drawn)
 KN_Y1 = DR.Y1 - 4.0                          # the blocks' inner face: 4 mm blocks (the 2 mm plate and 2 more)
 KN_ROOF = KN_Y1 - KN_GAP                     # the bridges' underside
 KN_Y0 = KN_ROOF - INS_DEPTH                  # ... and their front face: the insert's hole runs through
 KN_SCREW_X = KN_BLOCK / 2 + 0.3
+KN_FLARE = 0.4                               # check: with the seam faces shut, the tips still have this much room
 
 
 def knuckles():
@@ -420,8 +424,8 @@ def knuckles():
         lc.append(cyl_y(xs, zc, KN_Y1 - 1, DR.Y1 + 1, S.SKIN_CL_D, 32))
         lc.append(Manifold.cylinder(S.CSK_K + 0.01, S.SKIN_CL_D / 2, S.CSK_D / 2 + 0.01, 48).rotate([-90, 0, 0]).translate([xs, DR.Y1 - S.CSK_K, zc]))
         z0, z1 = zc - hz - KN_CL, zc + hz + KN_CL
-        cav = box(-0.01, KN_BLOCK + KN_CL, KN_ROOF, DR.Y1 + 0.01, z0, z1)
-        ra.append(box(g, KN_BLOCK + KN_CL + 2.0, KN_Y0, DR.Y0 + 0.01, z0 - pier, z1 + pier) - cav)
+        cav = box(-0.01, KN_BLOCK + KN_END, KN_ROOF, DR.Y1 + 0.01, z0, z1)
+        ra.append(box(g, KN_BLOCK + KN_END + 2.0, KN_Y0, DR.Y0 + 0.01, z0 - pier, z1 + pier) - cav)
         rc.append(cav)
         r = INS_D / 2
         rc.append(cyl_y(xs, zc, KN_Y0 - 1, KN_ROOF - INS_DEPTH + 0.01, INS_RELIEF, 32))       # room for the screw's tip
@@ -618,6 +622,9 @@ def check(P, sk):
     rows.append((f'knuckle blocks on the bed with the plate (A\'s back {bk:.3f})', round(abs(bk - DR.Y1) * 100, 2)))
     rows.append(('chassis A slid out along the bar (0.5-30 mm) / chassis B: tongues and knuckles go together that way',
                  round(max(v(ca.translate([-q, 0, 0]), cb) for q in (0.5, 1, 2, 4, 6, 8, 10, 14, 18, 24, 30)), 2)))
+    blocks = ca ^ box(CH_GAP / 2 + 0.01, 400, KN_Y1 - 0.01, 200, -50, 200)      # A past B's seam face, behind the tongues: the blocks
+    rows.append((f'knuckle blocks pushed {CH_GAP + KN_FLARE:.1f} into B (seam faces shut, {KN_FLARE} of first-layer flare at the tips) / chassis B: '
+                 'the seam faces stop the halves, not the blocks\' tips', 1.0 if blocks.volume() < 1.0 else v(blocks.translate([CH_GAP + KN_FLARE, 0, 0]), cb)))
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))
@@ -688,7 +695,7 @@ if __name__ == '__main__':
     save(P['chassis_a'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-A-black')
     save(P['chassis_b'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-B-black')
     save(DR.status_window().translate([PANEL_CX, 0, 0]), 'p3x2-v6-chassis-B-window-translucent', frame=P['chassis_b'])
-    t = CO.export(CO.collar(), f'{out}/p3x2-v6-encoder-collar-translucent.stl'); print('collar', np.round(t.extents, 1).tolist())
+    t = CO.export(CO.collar(), f'{out}/p3x2-v6-encoder-collar-pla.stl'); print('collar', np.round(t.extents, 1).tolist())
     me = DR.sled().to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sensor-sled-black.stl')
     import shutil
     cc, wc, CLT = cleats()
@@ -697,7 +704,7 @@ if __name__ == '__main__':
         if n.startswith('cleat-wall'):                             # 300 long: turned 45 deg on the plate, as it has to print
             t.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 4, [0, 0, 1]))
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-{n}.stl'); print(n, np.round(t.extents, 1).tolist())
-    for a, b in (('bar-knob', 'knob-white'), ('bar-boot-key', 'boot-key')):
+    for a, b in (('bar-knob', 'knob-pla'), ('bar-boot-key', 'boot-key')):
         shutil.copyfile(os.path.join(HERE, '..', 'stl', a + '.stl'), os.path.join(out, f'p3x2-v6-{b}.stl'))
     # hung on the wall: both case cleats on the one wall cleat
     ccs = cc.translate([-PANEL_CX, 0, 0]) + cc.translate([PANEL_CX, 0, 0])
