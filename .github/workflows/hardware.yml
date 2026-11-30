@@ -72,6 +72,14 @@ jobs:
           PLINTH=p3x2 timeout -k 5 300 python3 plinth_v6.py "$RUNNER_TEMP/plinth" 12 "$RUNNER_TEMP/p3x2v6/frames"
           diff -rq "$RUNNER_TEMP/plinth" ../stl/plinth || { echo "::error::stl/plinth is out of date: rebuild with plinth_v6.py (see its docstring)"; exit 1; }
 
+      - name: Shipping caps (packcap.py) build, check, and match stl/pack
+        run: |
+          for t in 3.2 1; do
+            POUCH_T=$t timeout -k 5 300 python3 packcap.py "$RUNNER_TEMP/pack"
+            POUCH_T=$t PACK=p3x2 timeout -k 5 300 python3 packcap.py "$RUNNER_TEMP/pack" "$RUNNER_TEMP/p3x2v6/frames"
+          done
+          diff -rq "$RUNNER_TEMP/pack" ../stl/pack || { echo "::error::stl/pack is out of date: rebuild with packcap.py (see its docstring)"; exit 1; }
+
       - name: V5 P3 trays unchanged (drawer.py; TOP_FALL is off outside v6p3.py)
         run: |
           mkdir -p "$RUNNER_TEMP/v5/stl"
