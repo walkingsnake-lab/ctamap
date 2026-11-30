@@ -297,10 +297,11 @@ for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies',
                                      ('phone-both-1', P3, 'charcoal', 'belmont', 'green', 1020), ('phone-both-2', W2, 'charcoal', 'wide-trains', 'green', 1020),
                                      ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])
-# the 128 at the hero's angle, for the first screen's wall of boards (cut out of their grounds afterwards)
-for _n, _shell, _scr, _g in (('tile-wide-1', 'caramel', 'wide-world', 'green'), ('tile-wide-2', 'red', 'wide-trains', 'green'),
-                             ('tile-wide-3', 'green', 'wide-seventies', 'caramel')):
-    SHOTS[_n] = dict(ground=_g, eye=HERO, dist=1060, boards=[(W2, _shell, _scr, 0)])
+# the first screen's wall of boards: each on the ground its tile has, so its shadow is rendered, not cut out and re-laid
+# (the other three tiles are hero, color-blue and this one's neighbours)
+for _n, _m, _shell, _scr, _g, _d in (('tile-wide-1', W2, 'caramel', 'wide-world', 'blue', 1060), ('tile-wide-2', W2, 'red', 'wide-trains', 'charcoal', 1060),
+                                     ('tile-wide-3', W2, 'green', 'wide-seventies', 'chocolate', 1060), ('tile-dial', P3, 'chocolate', 'analog', 'grey', 640)):
+    SHOTS[_n] = dict(ground=_g, eye=HERO, dist=_d, boards=[(_m, _shell, _scr, 0)])
 # the hero view once per shell, each on a ground it stands out against and with a different screen
 # (charcoal's is the hero itself)
 for _shell, _ground, _scr in (('green', 'chocolate', 'weather-hours'), ('blue', 'caramel', 'skyline'), ('chocolate', 'caramel', 'analog'),
