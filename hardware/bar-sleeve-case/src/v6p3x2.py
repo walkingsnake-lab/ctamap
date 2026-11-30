@@ -44,6 +44,15 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
+- **Three-part diffuser halves** (Nov 29, an option beside the two-colour ones; not printed): p3x2-v6-diffuser3-{A,B}-
+  {gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)). Front 0.2 translucent gray
+  (one layer: the tint), white 0.12 (one layer, behind it: the scatter), black grid 1.4 (seven 0.2 layers; tips at 1.72 on
+  a layer line). The stack is 0.02 deeper than the two-colour 1.70, and the diffuser rides on the panel, so the face sits
+  0.02 nearer the rim: 0.084 from it at the closest (two-colour: 0.098); the "sleeve 0.1 further back" row still passes.
+  Nothing else in the build changes. Slicing: 0.2 layers, a height-range modifier 0.20-0.32 at 0.12 on each half, and
+  ironing on the white (the P4 thin-white coupon, Nov 28: a 0.12 white gapped as printed and ironing closed it; see
+  DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
+  edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
 Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
@@ -172,23 +181,31 @@ if STAGE == 'skin':
         big = lambda m: max(m.decompose(), key=lambda q: q.volume())
         return big(a), big(b)
 
-    def diffusers():
-        """the split diffuser halves in the case frame (built scale undone: the frame is the part as it comes off the bed)"""
-        h = PX.diffuser_halves(split=True, wall=PX.JOINT_WALL)
+    def diffusers(tint=False):
+        """the split diffuser halves in the case frame (built scale undone: the frame is the part as it comes off the bed).
+        tint: the three-part halves (p3x2.TINT_GRAY / TINT_WHITE / TINT_GRID). The diffuser rides on the panel, so its
+        face sits forward of the two-colour one's by whatever its stack is deeper (tint_deeper(): 0.02)"""
+        h = PX.diffuser_halves(split=True, wall=PX.JOINT_WALL, tint=tint)
         un = 1.0 / PX.DIFF_SCALE
-        to_case = [[1, 0, 0, 0], [0, 0, 1, C.Y_FACE + S.RIM_GAP], [0, -1, 0, C.ZC]]
+        to_case = [[1, 0, 0, 0], [0, 0, 1, C.Y_FACE + S.RIM_GAP - (tint_deeper() if tint else 0.0)], [0, -1, 0, C.ZC]]
         return {k: v.scale([un, un, 1.0]).transform(to_case) for k, v in h.items()}, h
 
-    def seam_walls(h):
+    def tint_deeper():
+        """how much deeper the three-part diffuser's stack (face to the grid's tips) is than the two-colour one's"""
+        return PX.TINT_SKIN + PX.TINT_GRID - (PX.DIFF_FACE + PX._DF.GRID_H)
+
+    def seam_walls(h, skin=None, grid=None):
         """each half's grid at the seam: the fraction of a slab a normal rib less 0.1 wide (0.5: the thinnest bead the grid
         prints) on its own side of x = 0, over the grid's full height and the lit rows, that is solid. 1.0 = a full wall on
         both halves; a rib split down the middle (0.3 each) fails"""
         import diffuser as DF
         out = {}
+        skin = PX.DIFF_FACE if skin is None else skin
+        grid = DF.GRID_H if grid is None else grid
         w = PX.panel.P['rib'] - 0.1
         for side, x0, x1 in (('A', -w - 0.05, -0.05), ('B', 0.05, w + 0.05)):
             m = h[(side, 'black')].scale([1 / PX.DIFF_SCALE, 1 / PX.DIFF_SCALE, 1])
-            slab = box(x0, x1, -DF.PH / 2 + 3.0, DF.PH / 2 - 3.0, PX.DIFF_FACE + 0.05, PX.DIFF_FACE + DF.GRID_H - 0.05)
+            slab = box(x0, x1, -DF.PH / 2 + 3.0, DF.PH / 2 - 3.0, skin + 0.05, skin + grid - 0.05)
             out[side] = round((m ^ slab).volume() / slab.volume(), 3)
         return out
 
@@ -199,8 +216,11 @@ if STAGE == 'skin':
         os.makedirs(fr, exist_ok=True)
         a, b = halves()
         dif, h = diffusers()
+        dif3, h3 = diffusers(tint=True)
+        whole3 = lambda side: dif3[(side, 'gray')] + dif3[(side, 'white')] + dif3[(side, 'black')]
         for n, m in (('sleeve-A', a), ('sleeve-B', b), ('diffuser-A', dif[('A', 'white')] + dif[('A', 'black')]),
                      ('diffuser-B', dif[('B', 'white')] + dif[('B', 'black')]),
+                     ('diffuser3-A', whole3('A')), ('diffuser3-B', whole3('B')),
                      ('keys', PX.joint_plate(True, PX.JP_L) + PX.joint_plate(False, PX.JP_L)),
                      ('splice-top', PX.splice_in_case(True).translate([0, S.RIM_GAP, 0])),
                      ('splice-bot', PX.splice_in_case(False).translate([0, S.RIM_GAP, 0]))):
@@ -215,6 +235,13 @@ if STAGE == 'skin':
             for col, t in (('white', w), ('black', k)):
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-{side}-{col}.stl')
             print(f'p3x2-v6-diffuser-{side}', np.round(k.extents, 1).tolist())
+        for side in ('A', 'B'):                                    # the three-part halves: one object, three parts, one frame
+            ts = {col: PX.tm(h3[(side, col)], process=True) for col in ('gray', 'white', 'black')}
+            lo = np.min([t.bounds[0] for t in ts.values()], axis=0)
+            for col, t in ts.items():
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser3-{side}-{col}.stl')
+            print(f'p3x2-v6-diffuser3-{side}', np.round(ts['black'].extents, 1).tolist(),
+                  f'gray {PX.TINT_GRAY} + white {PX.TINT_WHITE} + grid {PX.TINT_GRID} = {PX.TINT_SKIN + PX.TINT_GRID:.2f}')
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
@@ -222,6 +249,12 @@ if STAGE == 'skin':
         for m, n in zip(PX.coupon(a, b), ('A', 'B')):
             t = PX.tm(m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-{n}-walnut.stl')
         t = PX.tm(PX.joint_plate(True, 56.0)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-key-pla.stl')
+        for name, parts in PX.tint_coupons().items():               # the three-part strip and a two-colour one to hold beside it
+            ts = {col: PX.tm(m, process=True) for col, m in parts.items()}
+            lo = np.min([t.bounds[0] for t in ts.values()], axis=0)
+            for col, t in ts.items():
+                t.apply_translation(-lo); t.export(f'{out}/coupons/coupon-p3x2-v6-diffuser-{name}-{col}.stl')
+            print(f'coupon-p3x2-v6-diffuser-{name}', np.round(np.max([t.bounds[1] for t in ts.values()], axis=0), 2).tolist(), sorted(ts))
         sp = [PX.tm(PX.splice_plate(PX.SPLICE_HOLE)) for _ in range(2)]
         PX.layout([sp], gap=6.0)
         trimesh.util.concatenate(sp).export(f'{out}/p3x2-v6-splice-plates-black.stl')
@@ -230,6 +263,8 @@ if STAGE == 'skin':
             MK.preview(a + b, os.environ['V6P3X2_PREVIEW'], px=0.12, stickers=True, title='128 P3 V6, underneath (front edge at the top)')
         json.dump(dict(hw=C.HW, h=C.H, d=C.D, zc=C.ZC, yf=DR.YF, y1=DR.Y1, kx=S.KX, sensor_x=S.V.SENSOR_X,
                        under=[list(q) for q in S.UNDER_XY], seam_walls=seam_walls(h), joint_wall=PX.JOINT_WALL,
+                       seam_walls3=seam_walls(h3, PX.TINT_SKIN, PX.TINT_GRID),
+                       tint=dict(gray=PX.TINT_GRAY, white=PX.TINT_WHITE, grid=PX.TINT_GRID, deeper=round(tint_deeper(), 4)),
                        split=True, underside=underside()), open(f'{fr}/skin.json', 'w'), indent=1)
         print('diffuser seam walls (solid fraction, A / B):', seam_walls(h))
         env = dict(os.environ); env.pop('PANEL', None); env.pop('KNOB_X', None)
@@ -555,6 +590,7 @@ def build(fr):
     P = dict(chassis_a=a, chassis_b=b, sleeve_a=sa, sleeve_b=sb, joint_add=j_add, joint_in_b=(j_add ^ pre_b).volume(), ys=ys,
              panel=A(S.panel_p3()) + B(S.panel_p3()),
              diffuser=load(f'{fr}/diffuser-A.stl') + load(f'{fr}/diffuser-B.stl'),
+             diffuser3=load(f'{fr}/diffuser3-A.stl') + load(f'{fr}/diffuser3-B.stl'),
              splice=load(f'{fr}/splice-top.stl') + load(f'{fr}/splice-bot.stl'), keys=load(f'{fr}/keys.stl'),
              standoffs=standoffs_side('A').translate([-PANEL_CX, 0, 0]) + B(standoffs_side('B')),
              encoder=B(S.encoder()), collar=B(S.collar()), plain_collar=B(S.plain_collar()),
@@ -671,6 +707,17 @@ def check(P, sk):
         rows.append((f'louvers, half {n}: {va:.0f} mm2 (the single P3 V6: 2376; at least {S.VENT_MIN:.0f} less the cut ends)', 0.0 if va >= S.VENT_MIN - 150 else round(S.VENT_MIN - va, 1)))
     w = sk['seam_walls']
     rows.append((f'diffuser seam: a full grid wall on each half (solid A {w["A"]}, B {w["B"]})', 0.0 if min(w.values()) >= 0.98 and sk['split'] else 1.0))
+    # the three-part diffuser halves (p3x2-v6-diffuser3-*): the same fit rows as the two-colour halves above
+    d3, t3 = P['diffuser3'], sk['tint']
+    rows += [('chassis / three-part diffusers', v(ch, d3)), ('sleeve / three-part diffusers', v(sl, d3)),
+             (f'sleeve 0.1 further back / three-part diffusers (their stack is {t3["deeper"]:+.2f}, so their face is that much nearer '
+              f'the rim: {d3.min_gap(sl, 1.0):.3f} from it at the closest, the two-colour halves {dif.min_gap(sl, 1.0):.3f})',
+              v(sl.translate([0, 0.1, 0]), d3)),
+             ('three-part diffusers 0.25 further back / chassis', v(d3.translate([0, 0.25, 0]), ch)),
+             ('panel pair, standoffs, splice plates, three-part diffusers into the walnut first (0.3-70 out)',
+              round(max(v((pan + d3 + so + spl).translate([0, q, 0]), sl) for q in steps), 2))]
+    w3 = sk['seam_walls3']
+    rows.append((f'three-part diffuser seam: a full grid wall on each half (solid A {w3["A"]}, B {w3["B"]})', 0.0 if min(w3.values()) >= 0.98 else 1.0))
     return rows
 
 
