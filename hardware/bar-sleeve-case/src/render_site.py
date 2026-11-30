@@ -268,7 +268,7 @@ SHOTS = dict(
     # first-screen experiments: close and cropped; dark on dark, so only the lit face reads
     hero_close=dict(ground='green', eye=(-0.45, -1.3, 0.06), dist=420, target=(-150, 0, -2), boards=[(P3, 'charcoal', 'trains', 0)]),
     hero_night=dict(ground='charcoal', eye=(-0.3, -1.3, 0.04), dist=600, target=(0, 0, -14), boards=[(P3, 'charcoal', 'trains', 0)]),
-    wall=dict(ground='blue', eye=(0.42, -1.3, -0.06), dist=1250, target=(0, 0, -70), wall=25.0, boards=[(W2, 'caramel', 'wide-trains', 0)]),
+    wall=dict(ground='blue', eye=(0.42, -1.3, -0.06), dist=1250, target=(0, 0, -70), wall=25.0, boards=[(W2, 'caramel', 'wide-morse', 0)]),
     stand=dict(ground='caramel', eye=(-0.5, -1.3, 0.1), dist=900, target=(0, 5.5, -20), plinth=True, boards=[(P3, 'charcoal', 'trains', 0)]),
     alert=dict(ground='caramel', eye=(-0.22, -1.0, -0.02), dist=500, target=(-78, 0, 4), boards=[(P3, 'charcoal', 'alerts', 0)]),
     knob=dict(ground='red', eye=(0.3, -1.25, 0.38), dist=660, target=(-20, 0, 8), boards=[(P3, 'charcoal', 'weather-days', 0)]),
@@ -286,11 +286,11 @@ SHOTS = dict(
     radar=dict(ground='green', eye=LOW, dist=600, boards=[(P3, 'charcoal', 'radar', 0)]),
     clocks=dict(ground='chocolate', eye=(-0.12, -1.3, 0.06), dist=1240, target=(0, 0, -6),
                 boards=[(P3, 'green', 'seventies', -250), (P3, 'red', 'skyline-night', 0), (P3, 'caramel', 'analog', 250)]),
-    side=dict(ground='caramel', eye=PROFILE, dist=560, target=(0, 4, 0), boards=[(P3, 'charcoal', 'skyline-dusk', 0)]),
+    side=dict(ground='caramel', eye=PROFILE, dist=560, target=(0, 4, 0), boards=[(P3, 'charcoal', 'trains', 0)]),
     desk=dict(ground='caramel', eye=(-0.75, -1.25, 0.1), dist=620, target=(0, 5.5, 5.35), plinth=True,
               boards=[(P3, 'charcoal', 'trains', 0)]),
     compare=dict(ground='charcoal', eye=(-0.1, -1.3, 0.12), dist=1500, target=(248, 0, 10),
-                 boards=[(P3, 'red', 'belmont', 0), (W2, 'red', 'wide-trains', 400)]),
+                 boards=[(P3, 'red', 'trains', 0), (W2, 'red', 'wide-morse', 400)]),
     both=dict(ground='green', eye=(-0.1, -1.3, 0.12), dist=1300, target=(250, 0, 2),          # the first screen: one station, both sizes
               boards=[(P3, 'charcoal', 'belmont', 0), (W2, 'charcoal', 'wide-trains', 400)]),
     open=dict(ground='grey', eye=(-1.15, -0.55, 0.62), dist=1080, target=(0, 125, 12), off=APART, floor=False,
@@ -304,8 +304,8 @@ SHOTS = dict(
 # for the phone layout, which stacks boards instead of setting them side by side: each board alone, all at one distance so
 # they keep their true sizes against each other
 for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies', 'chocolate', 700), ('phone-clock-2', P3, 'red', 'skyline-night', 'chocolate', 700),
-                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'belmont', 'charcoal', 1020),
-                                     ('phone-wide', W2, 'red', 'wide-trains', 'charcoal', 1020),
+                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'trains', 'charcoal', 1020),
+                                     ('phone-wide', W2, 'red', 'wide-morse', 'charcoal', 1020),
                                      ('phone-both-1', P3, 'charcoal', 'belmont', 'green', 1020), ('phone-both-2', W2, 'charcoal', 'wide-trains', 'green', 1020),
                                      ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])

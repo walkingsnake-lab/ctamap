@@ -31,8 +31,12 @@ const PICK = {
     return { ...p, now, rows: [{ ...p.rows[0], t: at(7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: at(3.6, 13.6), s: [0, 0] }] };
   }],
   // a Red Line alert only: the Brown Line rows unmarked
-  // (the scenario's own labels are cut short on purpose, to test that; the full names fit, as the server would send them)
-  alerts: ['dest alert labels', 0, (p) => ({ ...p, rows: p.rows.map((r) => (r.ln === 'RD' ? { ...r, al: r.lbl } : { ...r, a: 0, al: undefined })) })],
+  // the same Morse screen with a major Red Line alert: the mark beside both rows (both are Red Line trains)
+  alerts: ['transit morse-2026-10-03-2316.json header=true wx=true', 0, (p) => ({
+    ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6), s: [0, 0, 0], a: 1, al: p.rows[0].lbl }, { ...p.rows[1], t: min(p, 3.6, 13.6), s: [0, 0], a: 1, al: p.rows[1].lbl }] })],
+  // Morse on the 128, with the same trains as the 64's screen above
+  'wide-morse': ['wide transit dest morse-2026-10-03-2316.json rows header=true wx=true', 0, (p) => ({
+    ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6, 34.6, 43.6), s: [0, 0, 0, 0, 0] }, { ...p.rows[1], t: min(p, 3.6, 13.6, 24.6), s: [0, 0, 0] }] })],
   // the same station on both sizes, for the first screen (the 64 recording's header is a test default)
   belmont: ['transit belmont-2026-10-03-2316.json header=true wx=true', 0, (p) => ({ ...p, header: 'BELMONT' })],
   // three bus stops near Morse (sample times); the bus screen as a 64 board draws it, with its header and weather strip
