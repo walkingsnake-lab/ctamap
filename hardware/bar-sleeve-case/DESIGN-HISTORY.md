@@ -532,3 +532,16 @@ Decided by the owner while planning the boards for sale; nothing has been printe
 - Colours: muted, not the line colours. The working set is about four (Charcoal, Bone White, Dark Green, one warm brown).
 - What drops out: the wood PLA finishing steps (lapping, oil or wax).
 - Not known for PLA Matte: the fits measured on wood PLA (rim gap, seat air, the sleeve-to-chassis scale difference) and how well the labels stick in their recesses (specified for oiled walnut PLA). Print the V6 coupons in PLA Matte before a full sleeve.
+
+## Shipping: printed end caps and foam pouches (Nov 29)
+
+Worked out with the owner while pricing packaging; nothing is printed, bought or drop-tested. `src/packcap.py`, `stl/pack/`.
+
+- **Box: 8 in tall inside, not 6.** The knob stands 15.3 above the top, so the board is 128.6 tall, not 113.3: a 12 x 6 x 6 in or 20 x 6 x 6 in carton leaves under 12 mm above and below. 12 x 8 x 6 in and 20 x 8 x 6 in leave about 37 a side. The wider box costs nothing in postage: at these weights the weight rate is below the cubic rate (USPS Ground Advantage, Oct 2026).
+- **Why not a slab of foam under it:** cushion foams work at about 0.5 to 2 psi of load, and a 0.5 to 1.1 kg board on its back loads a full pad at about 0.03. Small contact areas at the ends do more.
+- **Cut foam end caps, considered first:** one 16 x 12 x 1 in sheet makes four 8 x 6 in pieces, two with a window for the board's end. The owner: the window cut would look sloppy. Kept for pilot boards only.
+- **Printed caps instead:** a thin tube round each end, bars for the end to rest on, angled fins to the box. Hard plastic absorbs little and would scuff a matte shell, so the board is in foam first.
+- **Pouches, not a wrap:** the owner's concern was covering the ends and still fitting the caps. A foam pouch slid over each end covers the end with its closed bottom; two overlap in the middle on either model. The socket has room for the pouch (and, top and bottom, its folded corners): `POUCH_T`.
+- **The 128's ring:** between the caps the bar hangs by its ends, over the glued seam. A ring round the middle carries it. Whether the seam needs it is not known.
+- **PETG, not PLA:** PLA snaps on a knock, more so cold. TPU would cushion better and prints slowly; only if PETG fails a drop.
+- **Not known:** how a pouched board slides into the socket; how the fins take a 30 in drop (the basic ISTA height under 21 lb); print time (estimated about 2 h a cap). A cap is 58 to 64 g, heavier than first guessed: with two, the single's parcel is over 2 lb.
