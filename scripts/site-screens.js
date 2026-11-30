@@ -27,6 +27,14 @@ const PICK = {
     ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: min(p, 3.6, 13.6), s: [0, 0] }] })],
   // a Red Line alert only: the Brown Line rows unmarked
   alerts: ['dest alert labels', 0, (p) => ({ ...p, rows: p.rows.map((r) => (r.ln === 'RD' ? r : { ...r, a: 0, al: undefined })) })],
+  // three bus stops near Morse (sample times); the bus screen as a 64 board draws it, with its header and weather strip
+  buses: ['bus rows renamed, dividers', 0, (p) => ({
+    ...p, headerDivider: false, rows: [['22 SB', 6.4, 14.5], ['147 SB', 0.3, 12.6], ['155 WB', 9.2, 21.1]]
+      .map(([lbl, a, b]) => ({ ln: 'BUS', lbl, t: min(p, a, b), s: [0, 0], a: 0, k: 1 })) })],
+  // Metra from Ravenswood, inbound: times made up, from the schedule (grey), as every Metra row is until there's a key
+  metra: ['metra 64 outbound', 0, (p) => ({
+    ...p, metra: { ...p.metra, label: 'INBOUND', stn: { name: 'RAVENSWOOD', lines: [{ n: 'UP-N', c: '#008000' }] },
+      rows: [20, 58, 100, 142].map((m) => ({ ln: 'UP-N', c: '#008000', t: p.now + m * 60, s: 1, d: 'OGILVIE' })) } })],
   ticker: ['ticker header kept', 0],
   weather: ['weather screen normal', 0],
   'weather-days': ['weather 5-day normal', 0, (p) => wx(p, 'days', DAYS)],

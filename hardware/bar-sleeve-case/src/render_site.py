@@ -194,8 +194,31 @@ def on_plinth(ps, tilt=12.0):
     return [p.moved(T=T4) for p in ps] + [pl, ft], wb.bounding_box()[2] - PROUD
 
 
+def on_wall(ground, model, exit_x):
+    """a board hung on its cleat: the wall behind it (the ground's colour, so only the shadow shows) and the USB-C cable
+    as the case's cable() routes it: a right-angle plug at the right end turning back to the wall, behind the bar to the
+    wall cleat's channel, along it, and down out of the slot at exit_x. Only the plug and the drop show from the front."""
+    import cleat as CLT
+    mod = __import__('v6p3x2') if model == 'p3x2' else M
+    R.MATS['wall'] = ('plain', rgb(PAL[ground]), 0.0, 4, 0.0)
+    R.MATS['cord'] = ('plain', (0.035, 0.035, 0.04), 0.10, 30, 0.0)
+    d = mod.CABLE_D
+    y = CLT.YW - d / 2 - 0.3
+    zc = CLT.ZW0 + mod.CABLE_CH[0] + mod.CABLE_CH[2] / 2
+    xe = max(m_.bounding_box()[3] for _n, m_, mat, _g in (wide() if model == 'p3x2' else single())['items'] if mat == 'shell')
+    py, pz = M.DR.PORT_Y, M.DR.PORT_Z
+    ball = lambda x, yy, z: Manifold.sphere(d / 2, 24).translate([x, yy, z])
+    seg = lambda a, b: Manifold.batch_hull([ball(*a), ball(*b)])
+    plug = M.box(xe - 1, xe + 9.5, py - 3.5, py + 3.5, pz - 6.4, pz + 6.4) + M.box(xe + 2.5, xe + 9.5, py, y - 4, pz - 5, pz + 5)
+    cord = (mod.cable(exit_x) + M.cyl_z(exit_x, y, -1500.0, 0.0, d, 24) + plug
+            + seg((xe + 6, y - 6, pz), (xe + 4, y, pz - 14)) + seg((xe + 4, y, pz - 14), (xe + 3.5, y, zc)))
+    w = R.Part('wall', M.box(-3000, 3000, CLT.YW, CLT.YW + 4, -3000, 3000), 'wall'); w.grp = 'wall'
+    c = R.Part('cord', cord, 'cord'); c.grp = 'wall'
+    return [w, c]
+
+
 # ------------------------------------------------------------------ shots
-def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True, flip=False, plinth=False):
+def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True, flip=False, plinth=False, wall=False):
     """boards: [(model, shell, screen, dx), ...]. eye: the direction from the target to the camera; target: an offset
     from the first board's centre (mm). off: {part group: (dx, dy, dz)} where it comes apart; floor: a shadow under it."""
     R.BG_LIN = R.s2l(np.array(rgb(PAL[ground])))     # rend.py paints the background and the floor from this
@@ -212,6 +235,9 @@ def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True
     if plinth:
         ps, z0 = on_plinth(ps)
         gz = z0 - 0.3
+    if wall:
+        ps += on_wall(ground, boards[0][0], wall)
+        floor = False
     first = wide() if boards[0][0] == 'p3x2' else single()
     e = np.array(eye, float); e /= np.linalg.norm(e)
     t = first['centre'] + np.array(target, float)
@@ -236,9 +262,16 @@ P3, W2 = 'p3', 'p3x2'
 # here as Dark Red on grounds that set it off.
 SHOTS = dict(
     hero=dict(ground='green', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'trains', 0)]),
+    # first-screen experiments: close and cropped; dark on dark, so only the lit face reads
+    hero_close=dict(ground='green', eye=(-0.45, -1.3, 0.06), dist=420, target=(-150, 0, -2), boards=[(P3, 'charcoal', 'trains', 0)]),
+    hero_night=dict(ground='charcoal', eye=(-0.3, -1.3, 0.04), dist=600, target=(0, 0, -14), boards=[(P3, 'charcoal', 'trains', 0)]),
+    wall=dict(ground='blue', eye=(0.42, -1.3, -0.06), dist=1250, target=(0, 0, -70), wall=25.0, boards=[(W2, 'caramel', 'wide-trains', 0)]),
+    stand=dict(ground='caramel', eye=(-0.5, -1.3, 0.1), dist=900, target=(0, 5.5, -20), plinth=True, boards=[(P3, 'charcoal', 'trains', 0)]),
     alert=dict(ground='caramel', eye=(-0.22, -1.0, -0.02), dist=500, target=(-78, 0, 4), boards=[(P3, 'charcoal', 'alerts', 0)]),
     knob=dict(ground='red', eye=(0.3, -1.25, 0.38), dist=660, target=(-20, 0, 8), boards=[(P3, 'charcoal', 'weather-days', 0)]),
-    radar=dict(ground='blue', eye=LOW, dist=600, boards=[(P3, 'charcoal', 'radar', 0)]),
+    buses=dict(ground='blue', eye=(-0.12, -1.3, 0.08), dist=860, target=(0, 0, -4),
+               boards=[(P3, 'charcoal', 'buses', -125), (P3, 'charcoal', 'metra', 125)]),
+    radar=dict(ground='green', eye=LOW, dist=600, boards=[(P3, 'charcoal', 'radar', 0)]),
     clocks=dict(ground='chocolate', eye=(-0.12, -1.3, 0.06), dist=1240, target=(0, 0, -6),
                 boards=[(P3, 'green', 'seventies', -250), (P3, 'red', 'skyline-night', 0), (P3, 'caramel', 'analog', 250)]),
     side=dict(ground='caramel', eye=PROFILE, dist=560, target=(0, 4, 0), boards=[(P3, 'charcoal', 'skyline-dusk', 0)]),
@@ -258,7 +291,8 @@ SHOTS = dict(
 # they keep their true sizes against each other
 for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies', 'chocolate', 700), ('phone-clock-2', P3, 'red', 'skyline-night', 'chocolate', 700),
                                      ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'trains', 'charcoal', 1020),
-                                     ('phone-wide', W2, 'red', 'wide-trains', 'charcoal', 1020)):
+                                     ('phone-wide', W2, 'red', 'wide-trains', 'charcoal', 1020),
+                                     ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])
 # the hero view once per shell, each on a ground it stands out against and with a different screen
 # (charcoal's is the hero itself)
