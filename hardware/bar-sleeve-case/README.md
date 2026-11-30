@@ -17,7 +17,7 @@ What may come after this case's bought boards, V7 (one custom board; designed an
   Why: [DESIGN-HISTORY.md](DESIGN-HISTORY.md), the last section.
 - Knob and collar for the boards to be sold (decided Nov 30, 2026, from renders; nothing printed): the **collar** is solid,
   printed from the shell's own spool; the **knob** is Bambu PLA Matte in a partner colour per shell: Charcoal: Nardo Gray;
-  Dark Green: Desert Tan; Dark Blue: Desert Tan; Dark Chocolate: Desert Tan; Caramel: Charcoal; Dark Red: Charcoal. No
+  Dark Green and Dark Blue: Ivory White; Dark Chocolate, Caramel and Dark Red: Charcoal. No
   knob glow: the encoder's NeoPixel lights only while the knob chooser is open, and the opaque collar hides it (firmware
   unchanged). The knob's bore and the collar's crush ribs were fitted in PETG: print the knob fit set
   (`stl/archive/fit-tests/bar-knob-fit-set.stl`) and a collar in PLA Matte before a full set. Why, and the PLA risks:
