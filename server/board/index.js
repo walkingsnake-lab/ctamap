@@ -84,7 +84,7 @@ function sectionsFor(body, screen) {
   const out = { ...body, for: screen };
   const keep = new Set([screen, ...(body.rot && body.rot.screens.includes(screen) ? body.rot.screens : [])]);
   for (const [sc, keys] of Object.entries(SECTIONS)) if (!keep.has(sc)) for (const k of keys) delete out[k];
-  if (!keep.has('weather') && body.radar) out.radar = { on: body.radar.on };
+  if (!keep.has('weather') && body.radar) out.radar = { on: body.radar.on, visit: null };
   return out;
 }
 
@@ -758,7 +758,9 @@ function createBoard({
       anim: animOf(board),
       tickerFill: board.tickerFill || 55,
       radar: {
-        ...radarState, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
+        // `visit`: always null since Rain nearby went (Nov 30, 2026); kept for
+        // the frozen M4's payload.
+        ...radarState, visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
         // Radar clock: the current time instead of the frame's; conditions under it.
         ...(board.radarClock && board.radarClock !== 'frame' ? { clock: board.radarClock } : {}),
         ...(board.radarCond === true ? { cond: true } : {}),

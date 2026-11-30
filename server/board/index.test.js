@@ -82,7 +82,7 @@ test('update: the board gets only the shown screen\'s sections; a button press a
   assert.equal(b.for, 'transit');
   assert.ok('rows' in b && 'view' in b);
   assert.ok(!('ticker' in b) && !('mlb' in b));
-  assert.deepEqual(b.radar, { on: true }); // not the weather screen: just `on`
+  assert.deepEqual(b.radar, { on: true, visit: null }); // not the weather screen: just `on`
   for (const k of ['v', 'now', 'tzo', 'screen', 'bright', 'warn', 'anim']) assert.ok(k in b, k);
   b = await get('&s=ticker'); // a button press on the board
   assert.equal(b.for, 'ticker');
@@ -618,7 +618,7 @@ test('radar: frames by ID behind the token; auto stays on transit even when it r
   const h = { headers: { 'X-Board-Token': 'tok' } };
   const b = (await s.req(FULL)).body;
   assert.equal(b.screen, 'transit'); // no automatic switching
-  assert.deepEqual({ ...b.radar, temp: undefined, icon: undefined }, { ...state, frames: [], ft: [], showTime: true, tempShadow: false, temp: undefined, icon: undefined });
+  assert.deepEqual({ ...b.radar, temp: undefined, icon: undefined }, { ...state, frames: [], ft: [], visit: null, showTime: true, tempShadow: false, temp: undefined, icon: undefined });
   assert.equal((await fetch(`${base}/board/radar/40100-202610041600?b=home`)).status, 401);
   const r = await fetch(`${base}/board/radar/40100-202610041600?b=home`, h);
   assert.equal(r.status, 200);
@@ -659,7 +659,7 @@ test('Night mode: its screen in the window, every day; Off is a dark panel; a ch
   let b = await get();
   assert.deepEqual([b.screen, b.night], ['transit', undefined]);
   // Rain nearby is gone: no visit, no frames off the weather screen, its settings refused.
-  assert.deepEqual([b.radar.visit, b.radar.frames], [undefined, []]);
+  assert.deepEqual([b.radar.visit, b.radar.frames], [null, []]);
   for (const bad of [{ wxVisit: 'rain' }, { radarEvery: 4 }, { radarFor: 60 }]) assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
   assert.equal((await s.req('/board/secret123/api/rain?b=home', { method: 'POST', body: '{"hold":null}' })).status, 404);
   // A window that holds now, across midnight or not: the night screen.
