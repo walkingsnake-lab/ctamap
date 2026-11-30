@@ -25,6 +25,11 @@ const PICK = {
   // Howard in 8, 17 and 26 minutes; 95th in 4 and 14, both live (the recording's 95th times are schedule-based)
   trains: ['transit morse-2026-10-03-2316.json header=true wx=true', 0, (p) => ({
     ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: min(p, 3.6, 13.6), s: [0, 0] }] })],
+  // the same screen with the clock at 7:42 in the morning (everything moved about 8 h 26 min later)
+  'trains-am': ['transit morse-2026-10-03-2316.json header=true wx=true', 0, (p) => {
+    const d = 30400, now = p.now + d, at = (...m) => m.map((x) => now + Math.round(x * 60));
+    return { ...p, now, rows: [{ ...p.rows[0], t: at(7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: at(3.6, 13.6), s: [0, 0] }] };
+  }],
   // a Red Line alert only: the Brown Line rows unmarked
   // (the scenario's own labels are cut short on purpose, to test that; the full names fit, as the server would send them)
   alerts: ['dest alert labels', 0, (p) => ({ ...p, rows: p.rows.map((r) => (r.ln === 'RD' ? { ...r, al: r.lbl } : { ...r, a: 0, al: undefined })) })],

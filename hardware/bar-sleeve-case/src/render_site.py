@@ -274,6 +274,12 @@ SHOTS = dict(
     knob=dict(ground='red', eye=(0.3, -1.25, 0.38), dist=660, target=(-20, 0, 8), boards=[(P3, 'charcoal', 'weather-days', 0)]),
     buses=dict(ground='blue', eye=(-0.12, -1.3, 0.08), dist=860, target=(0, 0, -4),
                boards=[(P3, 'charcoal', 'buses', -125), (P3, 'charcoal', 'metra', 125)]),
+    # three other takes on the page (Nov 30): a day with it; close-ups; one board that stays put while its screen changes
+    morning=dict(ground='caramel', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'trains-am', 0)]),
+    macro=dict(ground='red', eye=(-0.45, -1.3, 0.04), dist=215, target=(14, -M.D / 2 + 12, 4), floor=False, boards=[(P3, 'charcoal', 'trains', 0)]),
+    night=dict(ground='charcoal', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'trains', 0)]),             # dark on dark: only the face reads
+    knobtop=dict(ground='blue', eye=(0.42, -1.0, 0.92), dist=380, target=KNOB_T, boards=[(P3, 'charcoal', 'weather-days', 0)]),
+    tryweather=dict(ground='green', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'weather-hours', 0)]),
     # one board per beat through the middle of the page: the other clock faces and Metra are shown as flat screens
     clock=dict(ground='chocolate', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'skyline-dusk', 0)]),
     bus=dict(ground='blue', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'buses', 0)]),
