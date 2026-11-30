@@ -2,17 +2,19 @@
 
     python3 render_site.py <out dir> [shot ...] [--small]
 
-Each shot is one 1440 x 900 PNG on a flat background in one of the shell colours, so a page can lay text straight over
-it. No shot names: all of them. --small renders 720 x 450 without supersampling, for checking a camera quickly.
-Needs pyrender on EGL (headless), like the other render_*.py, and the 128's chassis frames in ../stl/p3x2-v6/frames.
+Each shot is one 1440 x 900 PNG on a flat background, so a page can lay text straight over it. No shot names: all of
+them. --small renders 720 x 450 without supersampling, for checking a camera quickly. Needs pyrender on EGL
+(headless), like the other render_*.py, and the 128's chassis frames in ../stl/p3x2-v6/frames.
 
 What differs from the build renders (render_v6p3.py, render_v6p3x2.py):
 - the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut;
 - the face is a glossy near-black sheet, darker than any shell, as behind smoke acrylic: lit cells are solid squares
-  on the P3's 3 mm pitch with little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
+  on the P3's 3 mm pitch with a little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
   draws the P4's 4 mm window on a white face);
-- the screens are the design mockups in docs/board, read back one colour per LED, so they are pictures of screens and
-  not firmware output.
+- the rubber bumpers (3M SJ5312) are on the case's underside and the plinth's;
+- the screens are ../site-screens/*.png, drawn by the board's reference renderer (node scripts/site-screens.js), so
+  they are what the board shows for those payloads;
+- a shot can hold several boards side by side, each with its own shell and screen.
 Nothing here is a build drawing: no labels, no sections."""
 import os, sys, math
 
@@ -22,14 +24,15 @@ OUT = ARGS[0] if ARGS else '.'
 WHICH = ARGS[1:]
 HERE = os.path.dirname(os.path.abspath(__file__))
 STL128 = os.path.join(HERE, '..', 'stl', 'p3x2-v6')
-DOCS = os.path.join(HERE, '..', '..', '..', 'docs', 'board')
+SCREENS = os.path.join(HERE, '..', 'site-screens')
 sys.argv = [sys.argv[0], STL128, '--chassis']       # v6p3x2 reads its stage from argv when it is imported
 
 import numpy as np
 import trimesh
 from PIL import Image
-from manifold3d import Manifold, Mesh
+from manifold3d import Manifold, Mesh, OpType
 import rend as R
+import case as C
 import v6p3 as M
 import knob as KN
 
@@ -37,8 +40,12 @@ os.makedirs(OUT, exist_ok=True)
 SIZE = (720, 450) if SMALL else (1440, 900)
 SS = 1 if SMALL else 2
 PITCH, ROWS = 3.0, 32
-SHEEN = 0.026                                        # the brightest the reflection gets (linear)
-GLOW = 0.3                                           # behind acrylic the cells stay crisp: a little bloom, no haze
+SHEEN = 0.026                                        # the brightest the painted reflection gets (linear)
+EMIT = 1.3                                           # LED brightness against the reference renderer's colours
+GLOW = 0.5                                           # bloom round lit cells, against rend.py's 1 for a white diffuser
+FOOT_OD, FOOT_H = 12.7, 3.6                          # 3M SJ5312, as in plinth_v6.py
+PROUD = FOOT_H - C.FOOT_DEPTH                        # below the case: 2.1
+FEET_X_128 = 127.0                                   # v6p3x2.FEET_X
 
 # Bambu PLA Matte, by its listed hex (the six shells), and a neutral grey for the frames that show the inside
 PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D3324', caramel='#AE835B', red='#BB3D43',
@@ -48,6 +55,7 @@ R.MATS.update(
     screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
     pcb=('plain', (0.08, 0.36, 0.24), 0.05, 30, 0.0),
     brass=('plain', (0.72, 0.58, 0.28), 0.30, 60, 0.08),
+    rubber=('plain', (0.045, 0.045, 0.05), 0.04, 12, 0.0),
     diffuser=('diffuser', (0.010, 0.010, 0.012), 0.55, 260, 0.012),     # the face behind dark acrylic: near black, glossy
 )
 
@@ -56,63 +64,48 @@ def rgb(h):
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
 
 
-def frame(rel):
-    """a mockup PNG (round LEDs, any scale) back to one colour per LED: (32, cols, 3) in 0..1"""
-    a = np.asarray(Image.open(os.path.join(DOCS, rel)).convert('RGB')).astype(np.float32)
-    s = a.shape[0] // ROWS
-    cols = a.shape[1] // s
-    out = np.zeros((ROWS, cols, 3), np.float32)
-    for y in range(ROWS):
-        for x in range(cols):
-            c = a[y * s:(y + 1) * s, x * s:(x + 1) * s].reshape(-1, 3)
-            out[y, x] = c[c.sum(1).argmax()]
-    out[out.sum(2) < 70] = 0                         # the mockups' unlit LEDs are dark grey: off
-    return out / 255.0
-
-
-SCREENS = dict(
-    trains='previews/mock-transit-weather.png',
-    alert='previews/mock-transit-alert.png',
-    weather='mockups/weather/1-hourly-bars.png',
-    wide='mockups/w128/chrono.png',
-    radar='mockups/w128/radar-p2-city.png',
-)
 _FR = {}
-FACE = dict(f=None, x0=-96.0)                        # the frame on the face now, and its left edge (case x)
 
 
 def screen(name):
+    """a screen PNG from site-screens/, one pixel per LED: (32, cols, 3) in 0..1"""
     if name == 'off':
-        return np.zeros((ROWS, 128, 3), np.float32)
+        return np.zeros((ROWS, 64, 3), np.float32)
     if name not in _FR:
-        _FR[name] = frame(SCREENS[name])
+        _FR[name] = np.asarray(Image.open(os.path.join(SCREENS, name + '.png')).convert('RGB')).astype(np.float32) / 255.0
     return _FR[name]
 
 
+ZONES = []                                           # (x min, x max, frame, the frame's left edge): one per board
+
+
 def face(Pl, Nl, base, lit):
-    """rend.diffuser_face for these renders: a dark face, lit cells as solid squares"""
+    """rend.diffuser_face for these renders: a glossy dark face, lit cells as solid squares. Each board's meshes are
+    moved in x before meshing, so a point's x says whose face it is."""
     x, z = Pl[:, 0], Pl[:, 2]
-    f = FACE['f']
-    cols = f.shape[1]
-    front = Nl[:, 1] < -0.7
-    fi = (x - FACE['x0']) / PITCH
-    fj = (M.ZC + ROWS * PITCH / 2 - z) / PITCH
-    i = np.floor(fi).astype(np.int32); j = np.floor(fj).astype(np.int32)
-    inwin = front & (i >= 0) & (i < cols) & (j >= 0) & (j < ROWS)
-    m = np.maximum(np.abs(fi - i - 0.5), np.abs(fj - j - 0.5)) * PITCH
-    cell = np.clip((1.36 - m) / 0.10, 0, 1)          # 2.7 mm squares, a hair of grid between them
     alb = np.tile(base, (len(x), 1)).astype(np.float32)
-    c = f[np.clip(j, 0, ROWS - 1), np.clip(i, 0, cols - 1)]
-    on = inwin & (c.max(1) > 0.08) & lit
-    em = R.s2l(np.clip(c, 0, 1)).astype(np.float32)
-    mask = np.where(on, cell * 0.97, 0).astype(np.float32)
-    # a gloss cue: two soft diagonal bands of reflected light across the sheet, painted on (rend.py has no mirror)
-    t = (x - FACE['x0']) / (ROWS * PITCH) * 0.5 + (z - M.ZC) / (ROWS * PITCH) * 0.5
-    band = np.exp(-((t - 0.62) / 0.085) ** 2) + 0.45 * np.exp(-((t - 0.86) / 0.03) ** 2)
-    sheen = np.where(front, SHEEN * band, 0).astype(np.float32)
-    em = np.where(on[:, None], em, sheen[:, None])
-    mask = np.where(on, mask, np.where(front, 0.9 * np.clip(band, 0, 1), 0)).astype(np.float32)
-    return alb, em.astype(np.float32), mask
+    em = np.zeros_like(alb); mask = np.zeros(len(x), np.float32)
+    front = Nl[:, 1] < -0.7
+    for x_lo, x_hi, f, x0 in ZONES:
+        sel = front & (x >= x_lo) & (x < x_hi)
+        if not sel.any():
+            continue
+        xs, zs = x[sel], z[sel]
+        cols = f.shape[1]
+        fi = (xs - x0) / PITCH
+        fj = (M.ZC + ROWS * PITCH / 2 - zs) / PITCH
+        i = np.floor(fi).astype(np.int32); j = np.floor(fj).astype(np.int32)
+        inwin = (i >= 0) & (i < cols) & (j >= 0) & (j < ROWS)
+        m = np.maximum(np.abs(fi - i - 0.5), np.abs(fj - j - 0.5)) * PITCH
+        cell = np.clip((1.36 - m) / 0.10, 0, 1)      # 2.7 mm squares, a hair of grid between them
+        c = f[np.clip(j, 0, ROWS - 1), np.clip(i, 0, cols - 1)]
+        on = inwin & (c.max(1) > 0.01) & lit
+        # a gloss cue: two soft diagonal bands of reflected light across the sheet, painted on (rend.py has no mirror)
+        t = (xs - x0) / (ROWS * PITCH) * 0.5 + (zs - M.ZC) / (ROWS * PITCH) * 0.5
+        band = np.exp(-((t - 0.62) / 0.085) ** 2) + 0.45 * np.exp(-((t - 0.86) / 0.03) ** 2)
+        em[sel] = np.where(on[:, None], R.s2l(np.clip(c, 0, 1)) * EMIT, (SHEEN * band)[:, None])
+        mask[sel] = np.where(on, cell * 0.97, 0.9 * np.clip(band, 0, 1))
+    return alb, em.astype(np.float32), mask.astype(np.float32)
 
 
 R.diffuser_face = face
@@ -125,7 +118,13 @@ def knob_at(kx, ky, h):
     return k.translate([kx - (b[0] + b[3]) / 2, ky - (b[1] + b[4]) / 2, h + KN.SKIRT_Z - b[2]])
 
 
-# ------------------------------------------------------------------ the two models (built when first asked for)
+def bumpers(xy, z_top):
+    """SJ5312 bumpers, tops at z_top (the bottom of their recess), tapering a little to the floor"""
+    r = FOOT_OD / 2
+    return Manifold.batch_boolean([Manifold.cylinder(FOOT_H, r - 0.6, r, 64).translate([x, y, z_top - FOOT_H]) for x, y in xy], OpType.Add)
+
+
+# ------------------------------------------------------------------ the two models: (name, manifold, material, group)
 _M = {}
 
 
@@ -136,24 +135,16 @@ def single():
                    nut=Manifold.cylinder(2.2, 11.0 / math.sqrt(3), 11.0 / math.sqrt(3), 6).translate([0, M.KY, M.H + M.CO.FL_T])
                    - M.cyl_z(0, M.KY, M.H, M.H + 9, 7.0))
         enc = {k: M.at_knob(m) for k, m in enc.items()}
-        ps = []
-
-        def add(name, m, mat, grp):
-            p = R.Part(name, m, mat); p.grp = grp; ps.append(p)
-        add('sleeve', P['sleeve'], 'shell', 'sleeve')
-        add('chassis', P['chassis'], 'petg', 'chassis')
-        add('panel', P['panel'], 'panel', 'panel')
-        add('standoffs', P['standoffs'], 'brass', 'panel')
-        add('s3', P['s3'], 'pcb', 'chassis')
-        add('diffuser', P['diffuser'], 'diffuser', 'sleeve')
-        add('encoder', P['encoder'], 'pcb', 'enc')
-        add('enc_shaft', enc['shaft'], 'steel', 'enc')
-        add('nut', enc['nut'], 'steel', 'nut')
-        add('collar', P['collar'], 'ring', 'collar')
-        add('knob', knob_at(M.KX, M.KY, M.H), 'knob', 'knob')
-        add('under', P['screws']['under'], 'screw', 'sleeve')
-        add('back', P['screws']['back'], 'screw', 'chassis')
-        _M['p3'] = dict(parts=ps, x0=-96.0, centre=np.array([0, M.D / 2, M.H / 2]))
+        _M['p3'] = dict(
+            items=[('sleeve', P['sleeve'], 'shell', 'sleeve'), ('chassis', P['chassis'], 'petg', 'chassis'),
+                   ('panel', P['panel'], 'panel', 'panel'), ('standoffs', P['standoffs'], 'brass', 'panel'),
+                   ('s3', P['s3'], 'pcb', 'chassis'), ('diffuser', P['diffuser'], 'diffuser', 'sleeve'),
+                   ('encoder', P['encoder'], 'pcb', 'enc'), ('enc_shaft', enc['shaft'], 'steel', 'enc'),
+                   ('nut', enc['nut'], 'steel', 'nut'), ('collar', P['collar'], 'ring', 'collar'),
+                   ('knob', knob_at(M.KX, M.KY, M.H), 'knob', 'knob'), ('under', P['screws']['under'], 'screw', 'sleeve'),
+                   ('back', P['screws']['back'], 'screw', 'chassis'),
+                   ('feet', bumpers(C.FEET, C.FOOT_DEPTH), 'rubber', 'sleeve')],
+            x0=-96.0, hx=M.HW, centre=np.array([0, M.D / 2, M.H / 2]))
     return _M['p3']
 
 
@@ -162,43 +153,68 @@ def wide():
         import v6p3x2 as W
         P = W.build(os.path.join(STL128, 'frames'))
         b = P['panel'].bounding_box()
-        ps = []
-
-        def add(name, m, mat):
-            if not m.is_empty():
-                p = R.Part(name, m, mat); p.grp = name; ps.append(p)
-        add('sleeve_a', P['sleeve_a'], 'shell'); add('sleeve_b', P['sleeve_b'], 'shell'); add('keys', P['keys'], 'shell')
-        add('chassis_a', P['chassis_a'], 'petg'); add('chassis_b', P['chassis_b'], 'petg')
-        add('panel', P['panel'], 'panel'); add('diffuser', P['diffuser'], 'diffuser')
-        add('collar', P['collar'], 'ring'); add('knob', knob_at(W.S.KX + W.PANEL_CX, W.KY, W.H), 'knob')
-        _M['p3x2'] = dict(parts=ps, x0=(b[0] + b[3]) / 2 - 64 * PITCH, centre=np.array([0, W.D / 2, W.H / 2]))
+        feet = [(math.copysign(FEET_X_128, fx), fy) for fx, fy in C.FEET]
+        items = [(k, P[k], mat, k) for k, mat in (('sleeve_a', 'shell'), ('sleeve_b', 'shell'), ('keys', 'shell'),
+                                                   ('chassis_a', 'petg'), ('chassis_b', 'petg'), ('panel', 'panel'),
+                                                   ('diffuser', 'diffuser'), ('collar', 'ring')) if not P[k].is_empty()]
+        items += [('knob', knob_at(W.S.KX + W.PANEL_CX, W.KY, W.H), 'knob', 'knob'), ('feet', bumpers(feet, C.FOOT_DEPTH), 'rubber', 'feet')]
+        _M['p3x2'] = dict(items=items, x0=(b[0] + b[3]) / 2 - 64 * PITCH, hx=(b[3] - b[0]) / 2 + 14, centre=np.array([0, W.D / 2, W.H / 2]))
     return _M['p3x2']
 
 
+_PARTS = {}
+
+
+def board(model, dx, k):
+    """a board's parts, its meshes moved dx in x (so the face can tell boards apart); shell material shell<k>"""
+    key = (model, dx)
+    if key not in _PARTS:
+        m = wide() if model == 'p3x2' else single()
+        ps = []
+        for name, man, mat, grp in m['items']:
+            p = R.Part(name, man.translate([dx, 0, 0]) if dx else man, mat); p.grp = grp
+            ps.append(p)
+        _PARTS[key] = ps
+    out = []
+    for p in _PARTS[key]:
+        q = p.moved()
+        if q.mat == 'shell':
+            q.mat = f'shell{k}'
+        out.append(q)
+    return out
+
+
 def on_plinth(ps, tilt=12.0):
-    """the single on its desk plinth (plinth_v6.py): the case's parts moved onto it, the plinth, and the floor's height"""
+    """the single on its desk plinth (plinth_v6.py), with the plinth's own bumpers: the parts, and the floor's height"""
     import plinth_v6 as PL
-    wb, T, _own, _info = PL.build(tilt)
+    wb, T, own, _info = PL.build(tilt)
     T4 = np.vstack([np.array(T, float), [0, 0, 0, 1]])
     pl = R.Part('plinth', wb, 'petg'); pl.grp = 'plinth'
-    return [p.moved(T=T4) for p in ps] + [pl], wb.bounding_box()[2]
+    ft = R.Part('plinth_feet', bumpers(own, PL.OWN_DEPTH), 'rubber'); ft.grp = 'plinth'
+    return [p.moved(T=T4) for p in ps] + [pl, ft], wb.bounding_box()[2] - PROUD
 
 
 # ------------------------------------------------------------------ shots
-def shot(name, model, shell, ground, eye, dist, target=(0, 0, 0), scr='trains', off=None, floor=True, flip=False, plinth=False):
-    """eye: the direction from the target to the camera; target: an offset from the case's centre (mm).
-    off: {part group: (dx, dy, dz)} for the frames where it comes apart; floor: a shadow under it."""
-    m = wide() if model == 'p3x2' else single()
-    R.MATS['shell'] = ('plain', rgb(PAL[shell]), 0.025, 10, 0.004)
+def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True, flip=False, plinth=False):
+    """boards: [(model, shell, screen, dx), ...]. eye: the direction from the target to the camera; target: an offset
+    from the first board's centre (mm). off: {part group: (dx, dy, dz)} where it comes apart; floor: a shadow under it."""
     R.BG_LIN = R.s2l(np.array(rgb(PAL[ground])))     # rend.py paints the background and the floor from this
-    FACE['f'], FACE['x0'] = screen(scr), m['x0']
-    ps, gz = list(m['parts']), -0.3
+    ZONES.clear()
+    ps = []
+    for k, (model, shell, scr, dx) in enumerate(boards):
+        m = wide() if model == 'p3x2' else single()
+        R.MATS[f'shell{k}'] = ('plain', rgb(PAL[shell]), 0.025, 10, 0.004)
+        ZONES.append((dx - m['hx'] - 5, dx + m['hx'] + 5, screen(scr), m['x0'] + dx))
+        ps += board(model, dx, k)
     if off:
         ps = [p.moved(offset=off.get(p.grp, (0, 0, 0))) for p in ps]
+    gz = -PROUD - 0.3
     if plinth:
-        ps, z0 = on_plinth(ps); gz = z0 - 0.3
+        ps, z0 = on_plinth(ps)
+        gz = z0 - 0.3
+    first = wide() if boards[0][0] == 'p3x2' else single()
     e = np.array(eye, float); e /= np.linalg.norm(e)
-    t = m['centre'] + np.array(target, float)
+    t = first['centre'] + np.array(target, float)
     cam = R.Cam(R.look_at(t + dist * e, t), SIZE, yfov=0.42)
     sc = R.Scene(ps, ground=gz) if floor else R.Scene(ps)
     im = sc.render(cam, ss=SS, ground=floor, flip=flip, glow=GLOW)
@@ -207,26 +223,39 @@ def shot(name, model, shell, ground, eye, dist, target=(0, 0, 0), scr='trains', 
     print('wrote', p, flush=True)
 
 
-HERO = (-0.55, -1.3, 0.28)                           # the three-quarter view the page opens and closes on
+# The hood leans out over the top of the screen (12 mm at the top, 3 at the bottom): from above it hides the top rows,
+# so the screen shots sit at eye level or a little below, and the hood itself is shown from the side.
+HERO = (-0.55, -1.3, 0.10)
+LOW = (-0.35, -1.3, -0.04)
+PROFILE = (-1.35, -0.62, 0.10)
 KNOB_T = (M.KX + 16, M.KY - M.D / 2 - 14, M.H / 2 + 24)
 APART = dict(panel=(0, 120, 0), chassis=(0, 250, 0), enc=(0, 250, 0), collar=(0, 0, 34), nut=(0, 0, 50), knob=(0, 0, 74))
 SLID = dict(chassis=(0, 70, 0), enc=(0, 70, 0))
+P3, W2 = 'p3', 'p3x2'
 SHOTS = dict(
-    hero=dict(model='p3', shell='charcoal', ground='green', eye=HERO, dist=640),
-    side=dict(model='p3', shell='charcoal', ground='caramel', eye=(-1.35, -0.62, 0.34), dist=600),
-    knob=dict(model='p3', shell='charcoal', ground='red', eye=(0.42, -1.0, 0.92), dist=380, target=KNOB_T, scr='weather'),
-    alert=dict(model='p3', shell='charcoal', ground='caramel', eye=(-0.22, -1.0, 0.07), dist=500, target=(-78, 0, 6), scr='alert'),
-    half=dict(model='p3', shell='charcoal', ground='grey', eye=(-1.15, -0.55, 0.62), dist=820, target=(0, 40, 0), off=SLID),
-    open=dict(model='p3', shell='charcoal', ground='grey', eye=(-1.15, -0.55, 0.62), dist=1080, target=(0, 125, 12), off=APART,
-              floor=False, scr='off'),
-    back=dict(model='p3', shell='red', ground='charcoal', eye=(0.85, 1.25, 0.5), dist=640, flip=True),
-    desk=dict(model='p3', shell='green', ground='chocolate', eye=(-0.85, -1.2, 0.34), dist=640, target=(0, 5.5, 5.35), plinth=True),
-    wide=dict(model='p3x2', shell='caramel', ground='blue', eye=(-0.5, -1.3, 0.26), dist=1020, scr='wide'),
-    radar=dict(model='p3x2', shell='caramel', ground='blue', eye=(0.62, -1.25, 0.3), dist=1020, scr='radar'),
+    hero=dict(ground='green', eye=HERO, dist=640, boards=[(P3, 'charcoal', 'trains', 0)]),
+    side=dict(ground='caramel', eye=PROFILE, dist=560, target=(0, 4, 0), boards=[(P3, 'charcoal', 'skyline-dusk', 0)]),
+    knob=dict(ground='red', eye=(0.42, -1.0, 0.92), dist=380, target=KNOB_T, boards=[(P3, 'charcoal', 'weather-days', 0)]),
+    alert=dict(ground='caramel', eye=(-0.22, -1.0, -0.02), dist=500, target=(-78, 0, 4), boards=[(P3, 'charcoal', 'alerts', 0)]),
+    clocks=dict(ground='blue', eye=(-0.12, -1.3, 0.06), dist=1240, target=(0, 0, -6),
+                boards=[(P3, 'green', 'seventies', -250), (P3, 'charcoal', 'skyline-night', 0), (P3, 'caramel', 'analog', 250)]),
+    half=dict(ground='grey', eye=(-1.15, -0.55, 0.62), dist=820, target=(0, 40, 0), off=SLID, boards=[(P3, 'charcoal', 'ticker', 0)]),
+    open=dict(ground='grey', eye=(-1.15, -0.55, 0.62), dist=1080, target=(0, 125, 12), off=APART, floor=False,
+              boards=[(P3, 'charcoal', 'off', 0)]),
+    back=dict(ground='charcoal', eye=(0.85, 1.25, 0.5), dist=640, flip=True, boards=[(P3, 'red', 'trains', 0)]),
+    compare=dict(ground='red', eye=(-0.1, -1.3, 0.12), dist=1500, target=(248, 0, 10),
+                 boards=[(P3, 'charcoal', 'trains', 0), (W2, 'charcoal', 'wide-trains', 400)]),
+    radar=dict(ground='blue', eye=LOW, dist=600, boards=[(P3, 'caramel', 'radar', 0)]),
+    world=dict(ground='chocolate', eye=(0.55, -1.3, 0.08), dist=1020, boards=[(W2, 'caramel', 'wide-world', 0)]),
+    words=dict(ground='charcoal', eye=(-0.5, -1.3, 0.06), dist=1020, boards=[(W2, 'red', 'wide-words', 0)]),
+    desk=dict(ground='chocolate', eye=(-0.85, -1.2, 0.24), dist=640, target=(0, 5.5, 5.35), plinth=True,
+              boards=[(P3, 'green', 'weather', 0)]),
 )
-# the hero view once per shell, each on a ground it stands out against (charcoal's is the hero itself)
-for _shell, _ground in (('green', 'chocolate'), ('blue', 'caramel'), ('chocolate', 'caramel'), ('caramel', 'blue'), ('red', 'charcoal')):
-    SHOTS[f'color-{_shell}'] = dict(model='p3', shell=_shell, ground=_ground, eye=HERO, dist=640)
+# the hero view once per shell, each on a ground it stands out against and with a different screen
+# (charcoal's is the hero itself)
+for _shell, _ground, _scr in (('green', 'chocolate', 'weather-hours'), ('blue', 'caramel', 'skyline'), ('chocolate', 'caramel', 'analog'),
+                              ('caramel', 'blue', 'seventies'), ('red', 'charcoal', 'alerts')):
+    SHOTS[f'color-{_shell}'] = dict(ground=_ground, eye=HERO, dist=640, boards=[(P3, _shell, _scr, 0)])
 
 if __name__ == '__main__':
     bad = [w for w in WHICH if w not in SHOTS]
