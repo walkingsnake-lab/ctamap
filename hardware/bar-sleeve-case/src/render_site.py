@@ -294,6 +294,7 @@ for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies',
                                      ('phone-wide', W2, 'red', 'wide-trains', 'charcoal', 1020),
                                      ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])
+SHOTS['tile-wide'] = dict(ground='green', eye=(-0.1, -1.3, 0.12), dist=1020, boards=[(W2, 'red', 'wide-trains', 0)])   # for the first screen's wall of boards
 # the hero view once per shell, each on a ground it stands out against and with a different screen
 # (charcoal's is the hero itself)
 for _shell, _ground, _scr in (('green', 'chocolate', 'weather-hours'), ('blue', 'caramel', 'skyline'), ('chocolate', 'caramel', 'analog'),
