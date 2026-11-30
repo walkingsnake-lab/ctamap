@@ -204,6 +204,7 @@ Parametric Python (manifold3d + trimesh); every STL is generated from these.
 | `marks.py` | Underside markings: label recesses, and optional debossed lettering sized to the nozzle (`MARK_TEXT=1`, `MARK_FONT`, `MARK_CAPS`, `MARK_MODEL`); `preview`, `check` (every panel), `coupon` |
 | `layerscan.py` | Slices a print-oriented STL in 0.2 mm layers and reports pieces and path length per layer (the banding check) |
 | `grille_guide.py`, `check_corners.py` | Archived tools: sensor grille drill guide (older shells with a blind pocket), insert check frame |
+| `render_site.py` | Pictures for the product page, not build drawings: the P3 V6 and the 128 in the six PLA Matte shell colours on flat backgrounds, with a glossy dark face, square pixels and the rubber feet; one or several boards a shot (`python3 render_site.py <out dir> [shot ...] [--small]`; needs pyrender on EGL, like the other `render_*.py`). Its screens are `../site-screens/*.png`, from `node scripts/site-screens.js` at the repo root |
 
 ```bash
 cd hardware/bar-sleeve-case/src
