@@ -29,7 +29,7 @@ const { sunPos, sunTime, subsolar } = require('./sun');
 const { stripBytes } = require('./clouds');
 const fs = require('fs');
 const path = require('path');
-const { render, assets, autoScreen, visiting, messageLayout } = require('./render');
+const { render, assets, autoScreen, messageLayout } = require('./render');
 
 const SIM_HTML = fs.readFileSync(path.join(__dirname, 'sim.html'));
 const CONTROL_HTML = fs.readFileSync(path.join(__dirname, 'control.html'));
@@ -51,7 +51,7 @@ const RESERVED = new Set(['ping', 'version', 'update', 'select', 'set', 'radar',
 // page and simulator for its own board. Owner-only endpoints (the board
 // list's add/delete/copy, keys, firmware builds, logo uploads, raw captures)
 // answer 404 there.
-const SCOPED_OK = new Set(['', 'api/metra/stops', 'api/bus/routes', 'api/bus/directions', 'api/bus/stops', 'api/destinations', 'api/rain', 'api/boards', 'api/boards/link', 'api/boards/transfer', 'api/health', 'api/state', 'api/update', 'api/stations', 'api/test', 'sim', 'draw.js', 'sim-assets.json', 'sim.png', 'tiles.json']);
+const SCOPED_OK = new Set(['', 'api/metra/stops', 'api/bus/routes', 'api/bus/directions', 'api/bus/stops', 'api/destinations', 'api/boards', 'api/boards/link', 'api/boards/transfer', 'api/health', 'api/state', 'api/update', 'api/stations', 'api/test', 'sim', 'draw.js', 'sim-assets.json', 'sim.png', 'tiles.json']);
 // Settings a per-board link may not change: the update channel (a buyer
 // stays on stable, or turns updates off).
 const SCOPED_FW = ['stable', 'off'];
@@ -67,9 +67,8 @@ function send(res, status, body) {
 // The board's /board/update carries only what one screen draws (contract:
 // "Sections"): less JSON to parse on a heap that fragments. `for` names that
 // screen: the payload's `screen`, or `s` when a button press overrides it.
-// radar rides along whole on the weather screen and whenever timed visits
-// are on (the board switches to it by itself) or the weather screen takes
-// a turn in the Cycle; otherwise only `on`. While Cycle takes turns (rot),
+// radar rides along whole on the weather screen and whenever the weather
+// screen takes a turn in the Cycle; otherwise only `on`. While Cycle takes turns (rot),
 // every one of its screens' sections ride along. The simulator's copy
 // (api/update) stays whole.
 const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'];
@@ -85,7 +84,7 @@ function sectionsFor(body, screen) {
   const out = { ...body, for: screen };
   const keep = new Set([screen, ...(body.rot && body.rot.screens.includes(screen) ? body.rot.screens : [])]);
   for (const [sc, keys] of Object.entries(SECTIONS)) if (!keep.has(sc)) for (const k of keys) delete out[k];
-  if (!keep.has('weather') && body.radar && !body.radar.visit) out.radar = { on: body.radar.on, visit: null };
+  if (!keep.has('weather') && body.radar) out.radar = { on: body.radar.on, visit: null };
   return out;
 }
 
@@ -251,22 +250,32 @@ function createBoard({
     pageHold: (b.tickerHold || 8) * 1000, slide: b.tickerSlide || 1200,
     radarFrame: b.radarFrame || 500, radarHold: (b.radarHold || 4) * 1000, game: b.gameEvery || 60,
   });
-  // Rain nearby (radar.visit): on any chosen screen but weather, if turned
-  // on and not held off from the phone (holds); `always` visits even
-  // without rain (current conditions).
-  // Holds (state `rainHold`, kept across restarts): {until} ("Back to
-  // <screen> now", or the board's knob: no visit until the next one is due)
-  // or {rain: true} ("Stop until the rain passes": none until the radar box
-  // is dry). The board picks the change up with its next update.
-  const holdOf = (id, b, now, raining) => {
-    const h = b.rainHold;
-    if (!h) return null;
-    if (h.rain ? raining : now < h.until) return h.rain ? 'rain' : 'visit';
-    try { store.setRainHold(id, null); } catch (e) { log.error('[board] rain hold:', e.message); }
-    return null;
+  // Night mode (design spec §10, "Night mode"): every day from nightFrom
+  // to nightTo (minutes after midnight, Chicago time) the board shows
+  // nightScreen in place of its chosen screen; 'off' keeps the chosen
+  // screen on a dark panel (bright 0), leaving the brightness setting as it
+  // is. nightWin: the window is on now, with `until`, when it ends (epoch s).
+  // A screen chosen during it (knob or phone) holds until then (state
+  // nightHold, set by holdNight), and nightOn is null.
+  const dayMod = (t) => ((t % 86400) + 86400) % 86400;
+  function nightWin(b, now) {
+    if (!b.night) return null;
+    const from = b.nightFrom ?? 1380, to = b.nightTo ?? 360;
+    if (from === to) return null;
+    const local = now + tzOffset(now);
+    const m = Math.floor(dayMod(local) / 60);
+    if (!(from < to ? m >= from && m < to : m >= from || m < to)) return null;
+    let end = local - dayMod(local) + to * 60;
+    if (end <= local) end += 86400;
+    // Back to epoch s at the offset in force then (a DST change overnight).
+    return { until: end - tzOffset(end - tzOffset(now)) };
+  }
+  const nightOn = (b, now) => { const w = nightWin(b, now); return w && !(b.nightHold > now) ? w : null; };
+  const holdNight = (id) => {
+    const b = store.get(id);
+    const w = b && nightWin(b, nowSecs());
+    if (w) store.setNightHold(id, w.until);
   };
-  const visitOf = (b) => (b.screen !== 'weather' && (b.wxVisit === 'rain' || b.wxVisit === 'always') && b.radarEvery > 0
-    ? { every: b.radarEvery * 60, for: Math.min(b.radarFor || 60, b.radarEvery * 60), ...(b.wxVisit === 'always' ? { always: true } : {}) } : null);
   const NO_RADAR = { on: false, frames: [], ft: [], timeBox: null, split: false };
 
   // Test alerts, set from the simulator: fake major CTA alerts on some lines
@@ -541,6 +550,11 @@ function createBoard({
     }
     // A board without baseball that was left on (or copied with) the
     // baseball screen shows transit instead.
+    // Night mode: its screen in place of the chosen one ('off': the chosen
+    // screen, dark; see bright below).
+    const night = nightOn(board, nowSecs());
+    const nightDark = !!night && board.nightScreen === 'off';
+    if (night && !nightDark) board = { ...board, screen: board.nightScreen };
     const sports = sportsOn(id);
     if (!sports && board.screen === 'baseball') board = { ...board, screen: 'transit' };
     const st = stationById.get(board.station.mapid);
@@ -593,10 +607,7 @@ function createBoard({
     // The weather screen draws the view chosen (wxView): only the radar view
     // draws the loop, and keeps its frames whatever the weather (an empty map
     // when dry). Conditions, 5-day and hourly stay put while it rains (Nov 26,
-    // 2026: the loop no longer takes them over); frames ride along for them
-    // only while rain is in the box and Rain nearby visits are on, since a
-    // visit shows the radar (see `visit` below); then `vo` says they're for
-    // the visits only, so the weather screen's own view still stays put.
+    // 2026: the loop no longer takes them over), and get no frames.
     const radarView = board.wxView === 'radar';
     // Every kept frame, rain or not, for the peek chooser's radar view.
     const allFrames = { frames: radarState.frames, ft: radarState.ft };
@@ -649,14 +660,7 @@ function createBoard({
     }
     const cyc = cycleOf(board, caps, sports);
     const screen = resolveScreen(board, cyc);
-    const held = holdOf(id, board, now, !!radarState.on);
-    const visit = held ? null : visitOf(board);
-    // A visit held off until the next one ("Back to <screen> now", the knob)
-    // keeps the frames too, so they're on hand when it comes (the M4 drops
-    // frames a payload doesn't list and would fetch them all again).
-    const visitsOn = visit || (held === 'visit' && visitOf(board));
-    if (!radarView && !(radarState.on && visitsOn)) radarState = { ...radarState, frames: [], ft: [] };
-    else if (!radarView) radarState = { ...radarState, vo: 1 };
+    if (!radarView) radarState = { ...radarState, frames: [], ft: [] };
     const viewKey = `${id}:${board.station.mapid}`;
     // Two panels have room for the full name (stations.json `wide`), unless
     // the phone set a name of its own.
@@ -720,11 +724,16 @@ function createBoard({
       rot: rotOf(board, screen, cyc),
       // The knob's ring and where the chosen screen sits on it (S3 chooser).
       knob: knobOf(board, { clock: caps.clock, announce: caps.announce, peek: caps.peek, faces: CLOCK_FACES.filter((f) => f === 'skyline' || caps.face(f)), bus: !!busScreen, metra: metraOk }),
-      bright: resolveBright(board, w, now),
+      // Night mode's 'off': a dark panel, whatever the brightness setting
+      // (and no light sensor), so the board's first knob turn selects and
+      // ends the night (the S3 wakes a panel at 0 that way).
+      bright: nightDark ? 0 : resolveBright(board, w, now),
+      // Night mode on now: when it ends (epoch s), for the phone.
+      ...(night ? { night: night.until } : {}),
       // The knob menu's units icon (caps.menu): the unit the temperatures are in.
       ...(caps.menu ? { tu: board.tempUnit === 'C' ? 'C' : 'F' } : {}),
       // Auto brightness on a board with a light sensor (contract: `ab`).
-      ab: autoBrightOf(board),
+      ab: nightDark ? null : autoBrightOf(board),
       // Transit header and weather row as fitted to the destinations; the
       // ticker always shows its header (hiding it frees no room it can use).
       header: tv.header,
@@ -749,7 +758,9 @@ function createBoard({
       anim: animOf(board),
       tickerFill: board.tickerFill || 55,
       radar: {
-        ...radarState, visit, ...(held ? { held } : {}), showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
+        // `visit`: always null since Rain nearby went (Nov 30, 2026); kept for
+        // the frozen M4's payload.
+        ...radarState, visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
         // Radar clock: the current time instead of the frame's; conditions under it.
         ...(board.radarClock && board.radarClock !== 'frame' ? { clock: board.radarClock } : {}),
         ...(board.radarCond === true ? { cond: true } : {}),
@@ -815,11 +826,6 @@ function createBoard({
       const board = store.get(String(parsed.query.b || ''));
       if (!board) return send(res, 404, { err: 'unknown_board' });
       noteHealth(String(parsed.query.b), parsed.query, nowSecs());
-      // The board's knob ended a rain visit (`hq`: no visit before then).
-      const hq = Number(parsed.query.hq);
-      if (Number.isInteger(hq) && hq > nowSecs() && hq <= nowSecs() + 3600 && !(board.rainHold && board.rainHold.until === hq)) {
-        try { store.setRainHold(String(parsed.query.b), { until: hq }); } catch (e) { log.error('[board] rain hold:', e.message); }
-      }
       seenAt.set(String(parsed.query.b), nowSecs());
       // An OTA offer when this S3 should run another build (firmware.js).
       let fw = null;
@@ -874,6 +880,7 @@ function createBoard({
         throw e;
       }
       if (!board) return send(res, 404, { err: 'unknown_board' });
+      holdNight(id);  // chosen during the night window: it stays until the window ends
       const cols = noteCols(id, parsed.query);
       const caps = capsOf(id, { ...parsed.query, w: String(cols) });  // this request's width, not the saved one
       const body = forBoard(await update(store.get(id), id, false, { cols }, caps), caps);
@@ -1074,23 +1081,6 @@ function createBoard({
         if (method !== 'GET') return send(res, 405, { err: 'method' });
         return send(res, 200, scope ? (healthOf.has(scope) ? { [scope]: healthOf.get(scope) } : {}) : Object.fromEntries(healthOf));
       }
-      // Rain nearby from the phone: POST {hold: 'visit'} ends the visit now
-      // (the radar comes back at the next one), {hold: 'rain'} stops it until
-      // the rain passes, {hold: null} lets it run again.
-      if (sub === 'api/rain') {
-        if (method !== 'POST') return send(res, 405, { err: 'method' });
-        const id = String(parsed.query.b || '');
-        const board = store.get(id);
-        if (!board) return send(res, 404, { err: 'unknown_board' });
-        let body;
-        try { body = await readJson(req); } catch (e) { if (e instanceof ValidationError) return send(res, 400, { err: 'invalid', detail: e.message }); throw e; }
-        const h = body && body.hold;
-        if (![null, 'visit', 'rain'].includes(h ?? null)) return send(res, 400, { err: 'invalid', detail: 'hold must be visit, rain, or null' });
-        const now = nowSecs();
-        const every = (board.radarEvery || 4) * 60;
-        store.setRainHold(id, h === 'visit' ? { until: Math.floor(now / every) * every + every } : h === 'rain' ? { rain: true } : null);
-        return send(res, 200, { hold: h ?? null });
-      }
       if (sub === 'api/state') {
         if (method === 'GET') return send(res, 200, scope ? { boards: { [scope]: store.get(scope) } } : store.all());
         if (method === 'POST') {
@@ -1101,7 +1091,12 @@ function createBoard({
               throw new ValidationError(`fw must be one of ${SCOPED_FW.join(', ')}`);
             }
             checkSportsPatch(id, patch);
-            return send(res, 200, store.update(id, patch));
+            const board = store.update(id, patch);
+            // Night mode: new times or a new screen start without a hold; a
+            // screen chosen during the window stays until it ends.
+            if (['night', 'nightFrom', 'nightTo', 'nightScreen'].some((k) => k in patch)) store.setNightHold(id, null);
+            if ('screen' in patch) holdNight(id);
+            return send(res, 200, board);
           } catch (e) {
             if (e instanceof ValidationError) return send(res, 400, { err: 'invalid', detail: e.message });
             throw e;
@@ -1303,7 +1298,6 @@ function createBoard({
         const scale = Math.min(16, Math.max(1, parseInt(parsed.query.scale, 10) || 8));
         const frame = render(body, {
           screen,
-          visit: !asked && visiting(body, body.now),
           page: Math.max(0, parseInt(parsed.query.page, 10) || 0),
           blink: parsed.query.blink === '1',
           frames,
