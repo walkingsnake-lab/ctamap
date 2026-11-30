@@ -7,8 +7,8 @@ them. --small renders 720 x 450 without supersampling, for checking a camera qui
 (headless), like the other render_*.py, and the 128's chassis frames in ../stl/p3x2-v6/frames.
 
 What differs from the build renders (render_v6p3.py, render_v6p3x2.py):
-- the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut; the grounds come from BRAND,
-  the page's palette;
+- the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut, its collar the same colour and
+  its knob the partner colour in KNOB; the grounds come from BRAND, the page's palette;
 - the face is a glossy near-black sheet, darker than any shell, as behind smoke acrylic: lit cells are solid squares
   on the P3's 3 mm pitch with a little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
   draws the P4's 4 mm window on a white face);
@@ -53,6 +53,9 @@ PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D33
 # The page's own palette, for the grounds. It starts out equal to the shells but is not tied to them: a shell colour can
 # change without the page changing, and these can be tuned. Keep a board off a ground close to its own colour.
 BRAND = dict(PAL, grey='#D5D8DC')
+# The knob's colour for each shell, all Bambu PLA Matte by its listed hex (README, Fixed decisions; Nov 30): Nardo Gray,
+# Desert Tan, Marine Blue, Caramel, Dark Chocolate, Charcoal. The collar is printed from the shell's own spool.
+KNOB = dict(charcoal='#757575', green='#E8DBB7', blue='#0078BF', chocolate=PAL['caramel'], caramel=PAL['chocolate'], red=PAL['charcoal'])
 R.MATS.update(
     petg=('plain', (0.16, 0.16, 0.175), 0.06, 40, 0.008),
     screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
@@ -181,8 +184,8 @@ def board(model, dx, k):
     out = []
     for p in _PARTS[key]:
         q = p.moved()
-        if q.mat == 'shell':
-            q.mat = f'shell{k}'
+        if q.mat in ('shell', 'knob', 'ring'):
+            q.mat = f'{q.mat}{k}'
         out.append(q)
     return out
 
@@ -229,7 +232,8 @@ def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True
     ps = []
     for k, (model, shell, scr, dx) in enumerate(boards):
         m = wide() if model == 'p3x2' else single()
-        R.MATS[f'shell{k}'] = ('plain', rgb(PAL[shell]), 0.025, 10, 0.004)
+        R.MATS[f'shell{k}'] = R.MATS[f'ring{k}'] = ('plain', rgb(PAL[shell]), 0.025, 10, 0.004)
+        R.MATS[f'knob{k}'] = ('plain', rgb(KNOB[shell]), 0.025, 10, 0.004)
         ZONES.append((dx - m['hx'] - 5, dx + m['hx'] + 5, screen(scr), m['x0'] + dx))
         ps += board(model, dx, k)
     if off:
@@ -289,7 +293,7 @@ SHOTS = dict(
     side=dict(ground='caramel', eye=PROFILE, dist=560, target=(0, 4, 0), boards=[(P3, 'charcoal', 'trains', 0)]),
     desk=dict(ground='caramel', eye=(-0.75, -1.25, 0.1), dist=620, target=(0, 5.5, 5.35), plinth=True,
               boards=[(P3, 'charcoal', 'trains', 0)]),
-    compare=dict(ground='charcoal', eye=(-0.1, -1.3, 0.12), dist=1500, target=(248, 0, 10),
+    compare=dict(ground='blue', eye=(-0.1, -1.3, 0.12), dist=1500, target=(248, 0, 10),
                  boards=[(P3, 'red', 'trains', 0), (W2, 'red', 'wide-morse', 400)]),
     both=dict(ground='green', eye=(-0.1, -1.3, 0.12), dist=1300, target=(250, 0, 2),          # the first screen: one station, both sizes
               boards=[(P3, 'charcoal', 'belmont', 0), (W2, 'charcoal', 'wide-trains', 400)]),
@@ -304,8 +308,8 @@ SHOTS = dict(
 # for the phone layout, which stacks boards instead of setting them side by side: each board alone, all at one distance so
 # they keep their true sizes against each other
 for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies', 'chocolate', 700), ('phone-clock-2', P3, 'red', 'skyline-night', 'chocolate', 700),
-                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'trains', 'charcoal', 1020),
-                                     ('phone-wide', W2, 'red', 'wide-morse', 'charcoal', 1020),
+                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'trains', 'blue', 1020),
+                                     ('phone-wide', W2, 'red', 'wide-morse', 'blue', 1020),
                                      ('phone-both-1', P3, 'charcoal', 'belmont', 'green', 1020), ('phone-both-2', W2, 'charcoal', 'wide-trains', 'green', 1020),
                                      ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])
@@ -317,7 +321,7 @@ for _n, _m, _shell, _scr, _g, _d in (('tile-wide-1', W2, 'caramel', 'wide-world'
 # the hero view once per shell, each on a ground it stands out against and with a different screen
 # (charcoal's is the hero itself)
 for _shell, _ground, _scr in (('green', 'chocolate', 'weather-hours'), ('blue', 'caramel', 'skyline'), ('chocolate', 'caramel', 'analog'),
-                              ('caramel', 'blue', 'seventies'), ('red', 'charcoal', 'alerts')):
+                              ('caramel', 'blue', 'seventies'), ('red', 'blue', 'alerts')):      # Dark Red's knob is Charcoal: keep it off a charcoal ground
     SHOTS[f'color-{_shell}'] = dict(ground=_ground, eye=HERO, dist=640, boards=[(P3, _shell, _scr, 0)])
 
 if __name__ == '__main__':
