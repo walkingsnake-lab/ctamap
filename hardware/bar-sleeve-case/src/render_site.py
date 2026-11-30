@@ -278,7 +278,9 @@ SHOTS = dict(
     desk=dict(ground='caramel', eye=(-0.75, -1.25, 0.1), dist=620, target=(0, 5.5, 5.35), plinth=True,
               boards=[(P3, 'charcoal', 'trains', 0)]),
     compare=dict(ground='charcoal', eye=(-0.1, -1.3, 0.12), dist=1500, target=(248, 0, 10),
-                 boards=[(P3, 'red', 'trains', 0), (W2, 'red', 'wide-trains', 400)]),
+                 boards=[(P3, 'red', 'belmont', 0), (W2, 'red', 'wide-trains', 400)]),
+    both=dict(ground='green', eye=(-0.1, -1.3, 0.12), dist=1300, target=(250, 0, 2),          # the first screen: one station, both sizes
+              boards=[(P3, 'charcoal', 'belmont', 0), (W2, 'charcoal', 'wide-trains', 400)]),
     open=dict(ground='grey', eye=(-1.15, -0.55, 0.62), dist=1080, target=(0, 125, 12), off=APART, floor=False,
               boards=[(P3, 'red', 'off', 0)]),
     half=dict(ground='grey', eye=(-1.15, -0.55, 0.62), dist=820, target=(0, 40, 0), off=SLID, boards=[(P3, 'charcoal', 'ticker', 0)]),
@@ -290,8 +292,9 @@ SHOTS = dict(
 # for the phone layout, which stacks boards instead of setting them side by side: each board alone, all at one distance so
 # they keep their true sizes against each other
 for _n, _m, _shell, _scr, _g, _d in (('phone-clock-1', P3, 'green', 'seventies', 'chocolate', 700), ('phone-clock-2', P3, 'red', 'skyline-night', 'chocolate', 700),
-                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'trains', 'charcoal', 1020),
+                                     ('phone-clock-3', P3, 'caramel', 'analog', 'chocolate', 700), ('phone-board', P3, 'red', 'belmont', 'charcoal', 1020),
                                      ('phone-wide', W2, 'red', 'wide-trains', 'charcoal', 1020),
+                                     ('phone-both-1', P3, 'charcoal', 'belmont', 'green', 1020), ('phone-both-2', W2, 'charcoal', 'wide-trains', 'green', 1020),
                                      ('phone-bus', P3, 'charcoal', 'buses', 'blue', 700), ('phone-metra', P3, 'charcoal', 'metra', 'blue', 700)):
     SHOTS[_n] = dict(ground=_g, eye=(-0.1, -1.3, 0.12), dist=_d, boards=[(_m, _shell, _scr, 0)])
 # the 128 at the hero's angle, for the first screen's wall of boards (cut out of their grounds afterwards)
