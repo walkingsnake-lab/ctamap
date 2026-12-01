@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { shown, trackScores, nextDelay, url, prioritize, PRE_S, FINAL_S, FAST_S, SLOW_S } = require('./mlb');
+const { createMlb, shown, trackScores, nextDelay, url, prioritize, PRE_S, FINAL_S, FAST_S, SLOW_S } = require('./mlb');
 
 const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'mlb', 'schedule-2026-10-03-alds-final.json'), 'utf8'));
 const G = FIX.dates[0].games[0];               // CWS 3 @ CLE 0, ALDS Game 1, final
@@ -216,4 +216,23 @@ test('wide boards (line): live games and finals carry runs by inning, hits and e
   pre(p);
   const [pg] = shown(schedule(p), START - 600, new Map(), new Map(), 'forced', { line: true });
   assert.equal(pg.away.rs, undefined);
+});
+
+test('a malformed schedule never throws from the poll timer (it would take the process down)', async () => {
+  const bad = { dates: [{ games: [{}, { teams: {} }, null, { teams: { away: {} }, gameType: 'R' }] }] };
+  assert.equal(nextDelay(bad, START), SLOW_S);
+  const errors = [];
+  const mlb = createMlb({ fetch: async () => bad, log: { error: (...a) => errors.push(a.join(' ')) } });
+  const failed = [];
+  const onRejection = (e) => failed.push(e);
+  process.on('unhandledRejection', onRejection);
+  try {
+    mlb.start();
+    await new Promise((r) => setTimeout(r, 20));
+  } finally {
+    mlb.stop();
+    process.off('unhandledRejection', onRejection);
+  }
+  assert.deepEqual(failed, []);
+  assert.deepEqual(mlb.get('forced'), []);
 });

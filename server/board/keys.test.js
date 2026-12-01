@@ -31,3 +31,24 @@ test('keys: only the hash is kept, and keys survive a restart', () => {
   assert.equal(again.idForLink(link), null);
   assert.equal(again.check('kitchen', token), null);
 });
+
+test('keys: a damaged keys file is moved aside, and the last good one restored, never overwritten', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-keys-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'board-keys.json');
+  const k = createKeys({ dir, log: quiet });
+  const { token } = k.issue('kitchen', { now: 100 });
+  k.issue('porch', { now: 101 }); // the .bak now holds kitchen's key
+  fs.writeFileSync(file, '{"boards": {"kit'); // a cut-off write
+  const again = createKeys({ dir, log: quiet });
+  assert.equal(again.check('kitchen', token), true, 'restored from the .bak');
+  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('board-keys.json.corrupt-')));
+  // Nothing usable at all: keyed boards are refused (null = the shared token
+  // applies, which theirs isn't), and the damaged file is still there to restore.
+  fs.writeFileSync(file, 'garbage');
+  fs.writeFileSync(`${file}.bak`, 'garbage');
+  const lost = createKeys({ dir, log: quiet });
+  assert.equal(lost.check('kitchen', token), null);
+  lost.issue('new', { now: 102 });
+  assert.equal(fs.readdirSync(dir).filter((f) => f.startsWith('board-keys.json.corrupt-')).length, 2);
+});

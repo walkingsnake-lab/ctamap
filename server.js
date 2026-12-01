@@ -25,6 +25,10 @@ const IDLE_MS = 120000;
 // overlap, so one that hung would stall the loop.
 const CTA_TIMEOUT_MS = 15000;
 
+// The map and every board share this process: a stray rejected promise is
+// logged, not allowed to exit it (Node's default since v15).
+process.on('unhandledRejection', (err) => console.error('[server] unhandled rejection:', err));
+
 // ---- Server-side train processing ----
 const geoState   = require('./server/geo-state');
 const { processTrains, getDebugState, resetTrains } = require('./server/train-state');

@@ -28,6 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const setup = require('./setup-image');
 const { tzOffset } = require('./time');
+const { readJsonFile, writeJsonFile } = require('./json-file');
 
 const FILE_NAME = 'firmware.json';
 const SUBDIR = 'firmware';
@@ -124,24 +125,16 @@ function createFirmware({ dir, log = console, publicKey = loadPublicKey(), stabl
   if (!publicKey) log.warn('[board] no firmware signing key (firmware-s3/firmware-signing.pub.pem): OTA uploads are refused until scripts/firmware-key.js makes one');
   const root = path.join(dir, SUBDIR);
   const file = path.join(root, FILE_NAME);
-  let state = { builds: {}, channels: { beta: null, stable: null } };
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (s && typeof s.builds === 'object' && typeof s.channels === 'object') state = s;
-  } catch (e) {
-    if (e.code !== 'ENOENT') log.error(`[board] firmware index unreadable (${e.message}); starting empty`);
-  }
+  // A damaged index is moved aside and its .bak restored (json-file.js), not
+  // overwritten by the next upload.
+  const state = readJsonFile(file, { valid: (s) => !!s && typeof s.builds === 'object' && s.builds !== null && typeof s.channels === 'object' && s.channels !== null, log, label: 'firmware index' })
+    || { builds: {}, channels: { beta: null, stable: null } };
   for (const ch of CHANNELS) if (!(state.channels[ch] in state.builds)) state.channels[ch] = null;
 
   const binOf = (v) => path.join(root, `${v}.bin`);
   const bootOf = (v) => path.join(root, `${v}.boot.bin`);
   const unlinkBuild = (v) => { for (const f of [binOf(v), bootOf(v)]) try { fs.unlinkSync(f); } catch (_) { /* already gone */ } };
-  function save() {
-    fs.mkdirSync(root, { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n');
-    fs.renameSync(tmp, file);
-  }
+  const save = () => writeJsonFile(file, state);
 
   // Oldest first, past MAX_BUILDS, except builds in a channel or pinned.
   function prune(pinned) {
