@@ -1,7 +1,6 @@
 node_modules/
 dist/
 .env
-.vercel
 firmware-s3/ctaboard/secrets.h
 __pycache__/
 firmware-s3/ctaboard/version.h
