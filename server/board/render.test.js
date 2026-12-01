@@ -114,25 +114,46 @@ test('no rows -> overnight clock instead of the header', () => {
   assert.ok(lit > 60, `clock pixels: ${lit}`);
 });
 
-test('no rows and stale data -> NO DATA instead of NO TRAINS', () => {
-  const p = { ...payload('morse-2026-10-03-2316.json'), rows: [] };
-  const lit = (f) => { let n = 0; for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) if (hex(f.get(x, y)) === C.noTrains) n++; return n; };
-  const fresh = render(p), stale = render({ ...p, stale: 1 });
-  assert.ok(lit(fresh) > 0 && lit(stale) > 0);
-  assert.notEqual(lit(stale), lit(fresh));
-  assert.deepEqual(render({ ...p, stale: 1 }).px, stale.px);
+test('no rows and stale data -> NO TIMES, centered, no owl (the owl is only for no service)', () => {
+  const icons = require('./icons');
+  const owl = new Set(Object.values(icons.OWL.palette).map((c) => c.toLowerCase()));
+  const p = { ...payload('morse-2026-10-03-2316.json'), rows: [], ticker: [] };
+  const px = (f, color) => { const out = []; for (let y = 1; y < 32; y++) for (let x = 0; x < f.w; x++) if (hex(f.get(x, y)) === color) out.push([x, y]); return out; };
+  // Fresh: the owl and NO TRAINS, as before.
+  const fresh = render(p);
+  assert.ok(px(fresh, C.perch).length > 0, 'the owl\'s line');
+  assert.ok([...owl].some((c) => px(fresh, c).length), 'the owl');
+  for (const wx of [null, p.wx || null]) {
+    const f = render({ ...p, wx, stale: 1 });
+    for (const c of owl) assert.equal(px(f, c).length, 0, `no owl pixels (${c})`);
+    assert.equal(px(f, C.perch).length, 0, 'no line under it');
+    assert.equal(hex(f.get(10, 0)), C.red, 'the red line along the top');
+    // NO TIMES in the label grey, centered on the panel.
+    const label = px(f, C.noTrains), w = measure('small', 'NO TIMES');
+    assert.equal(Math.min(...label.map(([x]) => x)), Math.floor((64 - w) / 2));
+    assert.equal(Math.max(...label.map(([x]) => x)), Math.floor((64 - w) / 2) + w - 1);
+    // The clock centered too.
+    const cx = px(f, C.clock).map(([x]) => x);
+    assert.ok(Math.abs((Math.min(...cx) + Math.max(...cx)) / 2 - 31.5) <= 1, `clock centered (${Math.min(...cx)}-${Math.max(...cx)})`);
+  }
 });
 
-test('stale data: a red line along the top edge on transit and ticker, nowhere else changed', () => {
+test('stale data: a red line along the top edge, and every time drawn as schedule-only (grey), on transit and ticker', () => {
   const p = payload('morse-2026-10-03-2316.json');
+  assert.ok(p.rows.some((r) => r.s.some((s) => !s)), 'the fixture has tracked trains');
+  const sched = { ...p, rows: p.rows.map((r) => ({ ...r, s: r.s.map(() => 1) })), ticker: p.ticker.map((x) => ({ ...x, s: 1 })) };
   for (const screen of ['transit', 'ticker']) {
-    const fresh = render(p, { screen }), stale = render({ ...p, stale: 1 }, { screen });
+    const fresh = render(p, { screen }), stale = render({ ...p, stale: 1 }, { screen }), grey = render(sched, { screen });
     for (let x = 0; x < 64; x++) {
       assert.equal(hex(fresh.get(x, 0)) === C.red, false);
       assert.equal(hex(stale.get(x, 0)), C.red, `${screen} x=${x}`);
     }
-    for (let y = 1; y < 32; y++) for (let x = 0; x < 64; x++) assert.deepEqual(stale.get(x, y), fresh.get(x, y));
+    for (let y = 1; y < 32; y++) for (let x = 0; x < 64; x++) assert.deepEqual(stale.get(x, y), grey.get(x, y), `${screen} ${x},${y}`);
   }
+  // The transit rows really change: amber when fresh, none when stale.
+  const amber = (f) => { let n = 0; for (let y = 1; y < 32; y++) for (let x = 0; x < 64; x++) if (hex(f.get(x, y)) === C.amber) n++; return n; };
+  assert.ok(amber(render(p)) > 0);
+  assert.equal(amber(render({ ...p, stale: 1 })), 0);
   assert.equal(hex(render({ ...p, rows: [], stale: 1 }).get(10, 0)), C.red);
 });
 

@@ -292,12 +292,15 @@ static std::vector<LiveRow> live_rows(const Value &p, double now) {
     lr.src = &r;
     const Value &rs = r["s"];
     const Value &ts = r["t"];
+    // Stale data: every time drawn as schedule-only, bus rows beside the
+    // trains apart (draw.js liveRows).
+    bool grey = p["stale"].truthy() && (!r["k"].truthy() || p["tv"].eq("bus"));
     for (size_t i = 0; i < ts.size(); i++) {
       double x = ts[i].num();
       if (is_shown(x, now, pnow)) {
         lr.t.push_back(&ts[i]);
         lr.tn.push_back(x);
-        lr.s.push_back(rs.truthy() ? rs[i].num() : 0);
+        lr.s.push_back(grey ? 1 : rs.truthy() ? rs[i].num() : 0);
       }
     }
     // A kept row (`k`, a bus) stays with no times: it shows "--".
@@ -1012,14 +1015,21 @@ static RGB owl_color(char code) {
 }
 
 // No trains (draw.js drawOvernight): the owl on a line at the left, the
-// big clock and NO TRAINS centered in x 16-63.
+// big clock and NO TRAINS centered in x 16-63. Stale data: no owl and no
+// line, the clock and NO TIMES centered on the panel.
 static const int OWL_X = 2, OWL_PANEL = 16;
 static void draw_overnight(Frame &f, const View &view, double now) {
   ustr clock = clock_text(now, view.tzo);
-  ustr nt = view.stale ? U"NO DATA" : U"NO TRAINS";
-  int bottom = view.wx ? 25 : 31;
+  int top = view.wx ? 3 : 5;
   // A wide board: the same, 32 px in, the line across the whole width.
   int x0 = f.w == WIDE ? 32 : 0;
+  if (view.stale) {
+    roll_named(f, FONT_CLOCK, "big.clock", clock, CENTER, x0, top + 10, C::clock, x0 + 64);
+    f.text(FONT_SMALL, U"NO TIMES", align_x(FONT_SMALL, U"NO TIMES", CENTER, x0, x0 + 64), top + 18, C::noTrains);
+    return;
+  }
+  ustr nt = U"NO TRAINS";
+  int bottom = view.wx ? 25 : 31;
   f.fill(0, bottom, f.w, 1, C::perch);
   const char *px = assets::OWL_FRAMES[owl_frame(g_icon_t)].px;
   int oy = bottom - assets::OWL_H;
@@ -1028,7 +1038,6 @@ static void draw_overnight(Frame &f, const View &view, double now) {
       char c = px[j * assets::OWL_W + i];
       if (c != '.') f.fill(x0 + OWL_X + i, oy + j, 1, 1, owl_color(c));
     }
-  int top = view.wx ? 3 : 5;
   roll_named(f, FONT_CLOCK, "big.clock", clock, CENTER, x0 + OWL_PANEL, top + 10, C::clock, x0 + 64);
   f.text(FONT_SMALL, nt, align_x(FONT_SMALL, nt, CENTER, x0 + OWL_PANEL, x0 + 64), top + 18, C::noTrains);
 }
@@ -1588,7 +1597,8 @@ View TransitAnimator::step(const Value &p, double now, double t) {
 
 // ---- ticker ----
 
-static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill) {
+// sch: schedule-only (the item's `s`, or every item while the data is stale).
+static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1596,7 +1606,7 @@ static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double
   if (it["a"].truthy()) {
     f.text(FONT_SMALL, g(assets::G_ALERT_DISC), 0, base, C::red);
     f.text(FONT_SMALL, g(assets::G_ALERT_MARK), 0, base, C::white);
-  } else if (it["s"].truthy()) {
+  } else if (sch) {
     f.text(FONT_SMALL, g(assets::G_CLOCK), 0, base, C::label);
   } else {
     f.text(FONT_SMALL, num_text(idx), 1, base, C::label);
@@ -1626,7 +1636,7 @@ static const TickerIcon TICKER_SCH = {122, 4, 5, {".###.", "#.#.#", "#.###", "#.
 // A major alert: the circle TICKER_ALERT_GAP px after the name, as on the
 // CTA's signs; the row number stays in the index column.
 static const int TICKER_ALERT_GAP = 3;
-static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill) {
+static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1647,7 +1657,7 @@ static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, d
     f.text(FONT_5X7, g(assets::G_MIN), TICKER_TIME_RIGHT - mw + 1, base, white);
     rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), TICKER_TIME_RIGHT - mw - 2, base, white);
   }
-  const TickerIcon &icon = it["s"].truthy() ? TICKER_SCH : TICKER_LIVE;
+  const TickerIcon &icon = sch ? TICKER_SCH : TICKER_LIVE;
   for (int j = 0; j < icon.n; j++)
     for (int i = 0; icon.rows[j][i]; i++)
       if (icon.rows[j][i] == '#') f.fill(icon.x + i, top + icon.y + j, 1, 1, white);
@@ -1693,7 +1703,8 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
       size_t n = (size_t)(pg * 2 + i);
       if (n >= items.size()) break;
       const Value &it = *items[n];
-      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill);
+      bool sch = p["stale"].truthy() || it["s"].truthy();  // draw.js liveTicker
+      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill, sch);
     }
   };
   f.push_clip(0, 7, f.w - 1, 31);
