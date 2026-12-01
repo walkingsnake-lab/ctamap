@@ -24,11 +24,24 @@ ZC = H / 2
 LT, LB = panel.P.get('hood', (12.0, 3.0))         # front lip past the face: 12 at the top, 3 at the bottom (P4: x 4/3)
 LEDGE_IN, LEDGE_T = 1.5, 1.2                      # face ledge: 1.5 mm inward, 1.2 thick, 45-deg chamfer behind it
 S3_BACK = panel.P['s3_back']                      # extra panel-to-S3 gap (0 for P3)
-D = 69.0 + S3_BACK + (LT - 12.0) + (GRID_H - 1.5)   # 63 in v1-v3; v4 adds 6 mm behind the panel for the stock cables;
-                                                  # a longer hood or a deeper grid adds its extra length, so everything behind the
-                                                  # face keeps its room
+# Optional tint sheet (smoke acrylic) in front of the diffuser, behind the rim (Nov 28; tint_sheet.py draws it and its cut
+# file). TINT_T: the sheet's thickness as MEASURED on the sheet in hand (1/16 in cast acrylic is nominally 1.6 and varies by
+# a few tenths between sheets); 0 = no sheet, and every build is as it was, byte for byte. The sheet's front face takes the
+# diffuser's old place (LT / LB in front of it are unchanged: the hood is the same over the sheet), and the diffuser, the
+# panel and everything behind them move back by TINT, the case growing as much (as for a deeper grid).
+TINT_T = float(os.environ.get('TINT_T', '0'))
+TINT_AIR = 0.1                                    # between the sheet's back and the diffuser's face, the sheet against the rim
+                                                  # (V6 adds its RIM_GAP: 0.25 of play in all)
+TINT_C, TINT_TOL = 0.4, 0.2                       # the sheet's outline this far inside the bore, a side, cut to +/- TINT_TOL: 0.2 to
+                                                  # 0.6 clear. The sheet goes in from the back through the bore and centres on the
+                                                  # rim's 45 deg seat, so a larger one sits as much further back
+TINT = TINT_T + TINT_AIR if TINT_T else 0.0       # the pocket: from the sheet's front face to the diffuser's
+D = 69.0 + S3_BACK + (LT - 12.0) + (GRID_H - 1.5) + TINT   # 63 in v1-v3; v4 adds 6 mm behind the panel for the stock cables;
+                                                  # a longer hood, a deeper grid or a tint sheet adds its extra length, so
+                                                  # everything behind the face keeps its room
 BACKL, PLATE_T = 4.0, 2.0                         # back lip, back plate
-Y_FACE = LT                                       # diffuser front face
+Y_FACE = LT + TINT                                # diffuser front face (behind the tint sheet, if any)
+Y_SEAT = LT                                       # what the rim's seat meets: the diffuser's front edge, or the sheet's
 PANEL_BACK = Y_FACE + STACK + PT                  # 28.2
 PCB_Y0 = PANEL_BACK + 1.0 + 8.5 + S3_BACK         # Portal PCB front face (bottom socket toward the panel, 1 mm + S3_BACK off it)
 PORT_Y = PCB_Y0 + 1.6 + 1.6                       # USB-C centre depth (top-mounted)

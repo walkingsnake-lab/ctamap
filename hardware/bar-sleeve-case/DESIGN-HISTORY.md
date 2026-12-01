@@ -484,7 +484,7 @@ The three-colour diffuser was chosen the same day (0.6 gray, 0.12 white, 2.28 gr
 
 Nov 21: the grid drops to 2.2 (`p4.tint_grid()`: the grid less the white, rounded down to whole 0.2 layers). At 2.28 the tips fell between layer lines and the slicer needed a second 0.08 row in the height-range modifier, or they printed 0.08 short. The stack is now 2.92 (0.32 deeper than the two-colour 2.6); the white sits 0.08 nearer the LEDs. The panel moves 0.08 forward in V6, so those two margins should each grow by 0.08 (not re-measured); `v6.check()` passes.
 
-Nov 21, later: one gray layer less, 0.4 (strip B), for a brighter picture and a slightly lighter face when off. Stack 2.72 (0.12 deeper than the two-colour 2.6); the white is now at 0.40-0.52 in the slicer. The panel moves another 0.2 forward in V6. Then, after a test print, the white goes from 0.12 to 0.2 (more scatter): every layer 0.2, no height-range modifier; stack 2.8, the panel 0.08 back again.
+Nov 21, later: one gray layer less, 0.4 (strip B), for a brighter picture and a slightly lighter face when off. Stack 2.72 (0.12 deeper than the two-colour 2.6); the white is now at 0.40-0.52 in the slicer. The panel moves another 0.2 forward in V6. Then, after a test print, the white goes from 0.12 to 0.2 (written down then as more scatter; the owner, Nov 28: the 0.12 layer left gaps between its lines, see "Thin white" below): every layer 0.2, no height-range modifier; stack 2.8, the panel 0.08 back again.
 
 ## V6 knob and trim ring (Nov 24)
 From the first V6 build: about 1 mm of each M2.5 head beside the knob showed, and the trim ring flexed.
@@ -532,6 +532,64 @@ Decided by the owner while planning the boards for sale; nothing has been printe
 - Colours: muted, not the line colours. The working set is about four (Charcoal, Bone White, Dark Green, one warm brown).
 - What drops out: the wood PLA finishing steps (lapping, oil or wax).
 - Not known for PLA Matte: the fits measured on wood PLA (rim gap, seat air, the sleeve-to-chassis scale difference) and how well the labels stick in their recesses (specified for oiled walnut PLA). Print the V6 coupons in PLA Matte before a full sleeve.
+
+## A tint sheet in front of the diffuser (Nov 28)
+
+Smoke acrylic in front of the diffuser was set aside on Nov 11 because the seat would have to move. Reopened: more printed translucent gray did not darken the face, it blurred the letters (the owner, Nov 27), and a clear tint absorbs without scattering, so it can stand off the white face with air between. The owner asked for the case to take the sheet and wants to order a cut piece. Nothing printed, no sheet in hand, and the look over a lit board is untried.
+
+- **An option, not the default** (`case.TINT_T`, the sheet's measured thickness; unset, every STL rebuilds byte for byte). Built for the P3 V6 and the 128 P3 V6, the boards to be sold. Not the P4 V6: `v6.py` sets its own stack from `p4.py`.
+- **Where the room comes from.** The hood is fixed at 12 / 3 mm, and the rim cannot move forward: its front would pass the bottom lip's edge. So the sheet's front face takes the diffuser's place and everything behind moves back by the sheet + 0.1, the case growing as much, the way a deeper grid already did (`case.Y_FACE`, `case.D`). **Only the sleeve changes**; the chassis, as built with and without a 1.6 mm sheet, differs by 0.05 mm3 of rounding.
+- **Grid depth is its own setting** (`GRID_H`, `panel.py`; unset, 1.5 and nothing changes). First the owner suggested shortening the grid to make room for the sheet; that buys only case depth, so the sheet got its own room. Then (same evening): "I actually want the grid a little shorter to bring the LEDs closer to the diffuser", a choice about the picture, not about room. The diffuser, the panel's place, the chassis's depth and the case follow the setting (so the chassis is no longer the standard one), and `v6p3.py` builds the diffuser instead of copying V5's files. 1.2 is the first try (0.2 + 1.2: seven whole layers); its diffuser alone is in `stl/p3-v6-grid12/`. What to look for on the lit panel against the 1.5 one: a nearer LED fills less of its 2.4 mm cell, so a bright centre in each pixel is the risk (the P5's grid was deepened for the opposite reason), against a brighter, tighter pixel. Checked in CAD at 1.0, 1.2 and 1.4, with and without a sheet.
+- **How the sheet is held.** It cannot be larger than the bore (it goes in from the back), so it is the bore's outline 0.4 smaller a side, cut to +/-0.2, and lies on the rim's 45 deg seat by its square front edge, which centres it. Nothing clamps it: 0.1 behind it to the diffuser's face plus V6's `RIM_GAP`, 0.25 of play. A sheet cut large sits as much further back (the slope), which is what the play is for; thickness is not toleranced at all, it is measured and set.
+- **Rim 1.5 mm in, not 1.2** (with the sheet only): a sheet cut 0.2 small and settled back by its play would have left 0.35 of its edge under a 1.2 rim; now 0.65. The rim's front edge is 0.4 behind the bottom lip's (1.5 without the sheet), and the sheet's face is 1.1 behind the rim's peak (the diffuser's: 0.3).
+- **1/8 in sheet** (the owner found it much cheaper): builds and passes at 3.0 and 3.2; the case is 72.3 deep at 3.2. The same grade is darker at twice the thickness.
+- A sliver in the chassis STL turned up at some thicknesses: the port stop's corbel is drawn on the port window's back face, and once the depths are not round numbers the two came out a last bit apart. With a sheet the corbel's end is lifted 0.005 into the wall (`v6p3.port_stop()`); without one it is as it was.
+- The 128's tongue screws were at fixed depths (33.5, 47.0); they move with `case.TINT`.
+- Checks: `tint_sheet.rows()` in `v6p3.check()` and `v6p3x2.check()`: the sheet on the seat, against the diffuser, cut large and small, in from the back, the rim's cover of its edge, the rim behind the bottom lip, and clear of the panel, standoffs and chassis.
+- Open: whether it ticks when tapped; gloss under the hood; brightness (ties to the current cap and the temperature log); dust between sheet and diffuser; vendors disagree on what their tint grades pass.
+
+## Thin white, and a three-part diffuser for the P3 pair (Nov 28-29)
+The owner wants the white as thin as it will print, to lose less light: the face is to get darker (more tint in front, or a smoke acrylic sheet, on trial), and the board already runs at 100% by day.
+
+- **Why 0.12 was dropped on Nov 21:** gaps between the white layer's lines (the owner, Nov 28). The entry above recorded it as scatter. He has seen the same gaps in a white first layer on the plate and in a 0.12 white printed on the gray.
+- **P4 thin-white coupon (Nov 28; built in a planning session, not in the repo):** four strips of front 0.40 + white 0.12 + grid 2.0, the 0.4 nozzle, the white filament's flow x1.00 or x1.10, ironing off or on. The owner: "I think the flow helped but you can see where the first bit of white layer lines didn't flow as well as it eventually did. The ironing for sure helped though." The thin start is the first lines after the filament change, before the nozzle is back at pressure: more purge on the tower, or a sacrificial white part ahead of the diffuser in the object list, are untried.
+- **The 128 P3 V6 had no way to print that stack:** its halves were two-colour only (white 0.2 on the plate, black grid 1.5). `p3x2.diffuser_halves(tint=True)` now builds three-part halves, and `v6p3x2.py` writes them beside the two-colour ones (`p3x2-v6-diffuser3-*`).
+  - Gray 0.2, white 0.12, grid 1.4. A first proposal had the P4's 0.4 gray over a 1.2 grid; the owner: "The gray should only be .2mm. Give that height back to the grid."
+  - Stack 1.72, 0.02 deeper than the two-colour 1.70. The diffuser rides on the panel, so its face is 0.02 nearer the rim: 0.084 from it at the closest in the model (two-colour 0.098). The chassis and sleeve are unchanged.
+  - Not printed. On the 3 mm pitch a 0.32 skin in front of a 1.4 grid may soften the pixels more than the same change did on the P4: `coupons/coupon-p3x2-v6-diffuser-tint-*` and `-plain-*` are for that comparison.
+
+## Shipping: printed end caps and foam pouches (Nov 29)
+
+Worked out with the owner while pricing packaging; nothing is printed, bought or drop-tested. `src/packcap.py`, `stl/pack/`.
+
+- **Box: 8 in tall inside, not 6.** The knob stands 15.3 above the top, so the board is 128.6 tall, not 113.3: a 12 x 6 x 6 in or 20 x 6 x 6 in carton leaves under 12 mm above and below. 12 x 8 x 6 in and 20 x 8 x 6 in leave about 37 a side. The wider box costs nothing in postage: at these weights the weight rate is below the cubic rate (USPS Ground Advantage, Oct 2026).
+- **Why not a slab of foam under it:** cushion foams work at about 0.5 to 2 psi of load, and a 0.5 to 1.1 kg board on its back loads a full pad at about 0.03. Small contact areas at the ends do more.
+- **Cut foam end caps, considered first:** one 16 x 12 x 1 in sheet makes four 8 x 6 in pieces, two with a window for the board's end. The owner: the window cut would look sloppy. Kept for pilot boards only.
+- **Printed caps instead:** a thin tube round each end, bars for the end to rest on, angled fins to the box. Hard plastic absorbs little and would scuff a matte shell, so the board is in foam first.
+- **Pouches, not a wrap:** the owner's concern was covering the ends and still fitting the caps. A foam pouch slid over each end covers the end with its closed bottom; two overlap in the middle on either model. The socket has room for the pouch (and, top and bottom, its folded corners): `POUCH_T`.
+- **The 128's ring:** between the caps the bar hangs by its ends, over the glued seam. A ring round the middle carries it. Whether the seam needs it is not known.
+- **PETG, not PLA:** PLA snaps on a knock, more so cold. TPU would cushion better and prints slowly; only if PETG fails a drop.
+- **Not known:** how a pouched board slides into the socket; how the fins take a 30 in drop (the basic ISTA height under 21 lb); print time (estimated about 2 h a cap). A cap is 58 to 64 g, heavier than first guessed: with two, the single's parcel is over 2 lb.
+
+## Knob and collar colours for the boards to be sold (Nov 30)
+
+Decided by the owner from renders of the P3 V6 (a scratch script on `render_v6p3.py`, not in the repo); nothing has been printed. The knob had been white on every shell (Nov 27), the collar translucent PETG so the encoder's NeoPixel lights the knob.
+
+- **Collar: solid, matching the shell**, printed from the shell's spool so the colour is exact; a matched collar also hides any gap or tilt where the crush-fit flange meets the shell. A collar matching the knob was rendered and set aside: the accent grows from the 27 mm knob to the 35 mm flange and reads as a knob on a coaster.
+- **No knob glow.** The NeoPixel lights only while the knob chooser is open (the hovered category's colour at 25%), while the panel already shows the chooser. Behind an opaque collar it is not seen; the firmware is unchanged. Check a light shell (Caramel) for bleed.
+- **Knob: a tonal or partner colour per shell, all Bambu PLA Matte**: Charcoal: Nardo Gray; Dark Green: Desert Tan; Dark Blue: Marine Blue; Dark Chocolate: Caramel; Caramel: Dark Chocolate; Dark Red: Charcoal. New spools: Nardo Gray, Desert Tan, Marine Blue (the rest are shell colours).
+- Rendered and set aside: a matched knob; white, Bone White and other neutrals on every shell; two-tone knobs (shell sides, white or red top); the buyer's home line colour; Red Line red; silk gold and metal bronze; Polymaker Panchroma Matte partners (sage and burgundy rendered best, but its layer bonding is weaker, below); Bambu PLA Basic (glossy against the matte shell) and PETG HF partners for Dark Green and Dark Red.
+- Bought knobs: none found shaped like the pebble (domed top, flutes, no pointer, a skirt over the nut). Nearest: Adafruit's 35 mm scrubber knob (2055, flat disc, black); fluted instrument knobs carry pointer lines or set screws and stand taller.
+
+**PLA for the knob and collar** (an independent check, from datasheets and papers; nothing measured on these parts):
+- Heat: Bambu PLA Matte's datasheet gives HDT 52 / 58 °C (1.8 / 0.45 MPa), PETG 62-69. The press fit relaxes below the HDT, so a knob shipped on its shaft through a hot delivery van (cargo areas pass 54 °C in summer) can come out permanently loose. Room heat and the case's ~5 K are not a concern; a dark knob in window sun might be.
+- Creep at room temperature: no worse than PETG (one week of clamp torque: PLA lost about 3%, PETG about 12%). Nothing longer was found.
+- Stiffer than PETG (flexural modulus 2360 MPa against 1790-2050), so the PETG-tuned bore and ribs give roughly 15-30% more stress: expect the knob's fit set to pick one step looser. Weak between layers (Z), so a drop chips the skirt more readily. Panchroma Matte's datasheet is weaker still there.
+- Do not anneal: PLA shrinks about 2% across the part and would close the bore.
+- Wear on the D-flat: negligible. Matte surfaces handled often may polish: thin evidence.
+- If knobs loosen in service: an M3 set screw onto the flat through a heat-set insert.
+
+Open: print the knob fit set and a collar in PLA Matte; decide whether a knob ships on the board or loose in the box (the packing caps, PR #578, assume it on).
 
 ## How a lit board is drawn in renders (Nov 30)
 

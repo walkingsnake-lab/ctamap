@@ -30,6 +30,16 @@
   "B": 1.0
  },
  "joint_wall": 0.6,
+ "seam_walls3": {
+  "A": 1.0,
+  "B": 1.0
+ },
+ "tint": {
+  "gray": 0.2,
+  "white": 0.12,
+  "grid": 1.4,
+  "deeper": 0.02
+ },
  "split": true,
  "underside": {
   "feet": [
