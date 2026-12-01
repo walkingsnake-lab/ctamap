@@ -164,18 +164,23 @@
   const HOLD_MAX = 60;
   const isShown = (x, now, pnow) => x >= now - DROP_GRACE || (pnow != null && pnow < x + DROP_GRACE && x >= now - DROP_GRACE - HOLD_MAX);
 
+  // Stale data (`stale`): every time is drawn as schedule-only (grey), as
+  // Metra's do, since nothing is tracking it now. Bus rows (`k`) beside the
+  // trains keep theirs: `stale` there is the trains'; on the buses view it is
+  // Bus Tracker's (design spec, Stale data).
   function liveRows(p, now) {
     const out = [];
     for (const r of p.rows || []) {
       const t = [], s = [];
-      r.t.forEach((x, i) => { if (isShown(x, now, p.now)) { t.push(x); s.push(r.s ? r.s[i] : 0); } });
+      const grey = p.stale && (!r.k || p.tv === 'bus');
+      r.t.forEach((x, i) => { if (isShown(x, now, p.now)) { t.push(x); s.push(grey ? 1 : r.s ? r.s[i] : 0); } });
       // A kept row (`k`, a bus) stays with no times: it shows NO_TIME.
       if (t.length || r.k) out.push({ ...r, t, s });
     }
     return out;
   }
 
-  const liveTicker = (p, now) => (p.ticker || []).filter((x) => isShown(x.t, now, p.now));
+  const liveTicker = (p, now) => (p.ticker || []).filter((x) => isShown(x.t, now, p.now)).map((x) => (p.stale ? { ...x, s: 1 } : x));
 
   // Stable key for a transit time slot, used to detect changes to animate.
   const slotKey = (r, k) => `${r.ln}:${r.lbl}:${k}`;
@@ -644,19 +649,29 @@
     // The owl blinks and glances on the S3's icon clock. On a wide board the
     // same, 32 px in (columns 32-95), the line across the whole width
     // (wide-spec §3; nothing else, decided Nov 5).
+    // Stale data with no trains left: no owl and no line (the owl means no
+    // service, not a fault), the clock and NO TIMES centered on the panel
+    // (decided Dec 1, 2026).
     const OWL_X = 2, OWL_PANEL = 16;
     function drawOvernight(f, p, now) {
       const clock = clockText(now);
-      const nt = p.stale ? 'NO DATA' : 'NO TRAINS';
+      const top = p.wx ? 3 : 5;
+      const x0 = f.w === WIDE ? 32 : 0;
+      if (p.stale) {
+        const mid = (font) => (str) => x0 + Math.floor((64 - measure(font, str)) / 2);
+        rollText(f, 'clock', 'big.clock', clock, mid('clock'), top + 10, C.clock);
+        f.text('small', 'NO TIMES', mid('small')('NO TIMES'), top + 18, C.noTrains);
+        return;
+      }
+      const nt = 'NO TRAINS';
       const bottom = p.wx ? 25 : 31;
-      const x0 = f.w === WIDE ? 32 : 0, mid = (font) => (str) => x0 + OWL_PANEL + Math.floor((64 - OWL_PANEL - measure(font, str)) / 2);
+      const mid = (font) => (str) => x0 + OWL_PANEL + Math.floor((64 - OWL_PANEL - measure(font, str)) / 2);
       f.fill(0, bottom, f.w, 1, C.perch);
       const rows = owlRows(ICON_T);
       const oy = bottom - rows.length;
       rows.forEach((row, j) => [...row].forEach((c, i) => {
         if (c !== '.') f.fill(x0 + OWL_X + i, oy + j, 1, 1, icons.OWL.palette[c]);
       }));
-      const top = p.wx ? 3 : 5;
       rollText(f, 'clock', 'big.clock', clock, mid('clock'), top + 10, C.clock);
       f.text('small', nt, mid('small')(nt), top + 18, C.noTrains);
     }

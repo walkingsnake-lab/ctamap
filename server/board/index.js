@@ -72,6 +72,10 @@ function send(res, status, body) {
 // every one of its screens' sections ride along. The simulator's copy
 // (api/update) stays whole.
 const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'];
+// The transit family, which keeps Train Tracker asked (update(): asksTrains):
+// 'bus' and 'metra' too (two panels draw trains beside the buses, and the
+// family's views switch with a press).
+const TRAIN_SCREENS = ['transit', 'ticker', 'bus', 'metra'];
 const SECTIONS = {
   transit: ['header', 'hidden', 'view', 'halves', 'rows', 'wx', 'tv', 'metra'],
   ticker: ['ticker', 'tickerHeader', 'tickerFill'],
@@ -390,7 +394,8 @@ function createBoard({
     }
     // What the firmware can draw beyond the original screens, colon-separated
     // (`skyline`: the clock screen's skyline face). Sent with every report.
-    if (safe(q.hk)) h.caps = q.hk.split(':');
+    // Its own limit: the S3's list outgrew the 64 characters of `safe`.
+    if (typeof q.hk === 'string' && /^[A-Za-z0-9_:]{1,256}$/.test(q.hk)) h.caps = q.hk.split(':');
     // The crash that ended a run, sent by the run after it. Kept after
     // later restarts that weren't crashes, until another crash replaces it.
     if (safe(q.hc)) h.lastCrash = q.hc;
@@ -579,8 +584,21 @@ function createBoard({
     // the station isn't asked for (and isn't polled) while they run.
     const test = activeTest(id, nowSecs());
     const demo = !!(test && test.arrivals && st);
+    // A board asks Train Tracker (and keeps its station polled) only while it
+    // shows the transit family (TRAIN_SCREENS), chosen or taking a Cycle
+    // turn, on a lit panel. Otherwise its payload carries the last arrivals fetched,
+    // unpolled (tracker.peek): a station whose boards all sit on the clock
+    // or are dark overnight costs no CTA calls (the key's daily limit is
+    // shared by every board). A board's switch back to trains (knob, phone,
+    // Cycle) asks again, and waits briefly for a fresh fetch (tracker.get).
+    // The simulator and the phone's previews always ask.
+    // `shows`: a button press's screen (`s`), over the chosen one.
+    const showing = preview.shows || board.screen;
+    const asksTrains = !preview.shownOnly || (!nightDark && (TRAIN_SCREENS.includes(showing)
+      || (showing === 'auto' && Array.isArray(board.cycle) && board.cycle.some((sc) => TRAIN_SCREENS.includes(sc)))));
+    const trains = demo ? null : asksTrains ? tracker.get(board.station.mapid) : (tracker.peek ? tracker.peek(board.station.mapid) : null);
     const [live, base, nwsAlerts, fc, busData] = await Promise.all([
-      demo ? null : tracker.get(board.station.mapid),
+      trains,
       st ? soft('weather', weather.get(st.lat, st.lon)) : null,
       st ? soft('nws', nws.get(st.lat, st.lon)) : null,
       st ? soft('nws-forecast', nwsForecast.get(st.lat, st.lon)) : null,
@@ -870,9 +888,10 @@ function createBoard({
       seenAt.set(id, nowSecs());
       const cols = noteCols(id, parsed.query);
       const caps = capsOf(id, { ...parsed.query, w: String(cols) });  // this request's width, not the saved one
-      const body = forBoard(await update(store.get(id), id, parsed.query.boot === '1', { cols }, caps), caps);
       const asked = SCREENS.includes(parsed.query.s) && !canDraw(parsed.query.s, caps) ? 'transit' : parsed.query.s;
-      const shown = SCREENS.includes(asked) ? asked : body.screen;
+      const over = SCREENS.includes(asked) ? asked : null;
+      const body = forBoard(await update(store.get(id), id, parsed.query.boot === '1', { cols, shownOnly: true, ...(over ? { shows: over } : {}) }, caps), caps);
+      const shown = over || body.screen;
       return send(res, 200, caps.peek ? { ...body, for: shown } : sectionsFor(body, shown));
     }
 
@@ -893,7 +912,7 @@ function createBoard({
       holdNight(id);  // chosen during the night window: it stays until the window ends
       const cols = noteCols(id, parsed.query);
       const caps = capsOf(id, { ...parsed.query, w: String(cols) });  // this request's width, not the saved one
-      const body = forBoard(await update(store.get(id), id, false, { cols }, caps), caps);
+      const body = forBoard(await update(store.get(id), id, false, { cols, shownOnly: true }, caps), caps);
       return send(res, 200, caps.peek ? { ...body, for: body.screen } : sectionsFor(body, body.screen));
     }
 
@@ -912,7 +931,7 @@ function createBoard({
       store.update(id, fields);
       const cols = noteCols(id, parsed.query);
       const caps = capsOf(id, { ...parsed.query, w: String(cols) });
-      const body = forBoard(await update(store.get(id), id, false, { cols }, caps), caps);
+      const body = forBoard(await update(store.get(id), id, false, { cols, shownOnly: true }, caps), caps);
       return send(res, 200, caps.peek ? { ...body, for: body.screen } : sectionsFor(body, body.screen));
     }
 

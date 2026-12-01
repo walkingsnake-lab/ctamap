@@ -2,6 +2,8 @@
 // Train Tracker cache and poller. Polls ttarrivals every 30 s for each
 // station a board has asked about in the last 2 minutes, so the board never
 // waits on CTA and idle stations cost no API calls. Shared by all boards.
+// A board that isn't showing trains reads the cache with peek(), which
+// doesn't keep its station polled (index.js update()).
 
 const { rawArrivals } = require('./capture');
 const { normalize, latchDue } = require('./arrivals');
@@ -61,14 +63,21 @@ function createTracker({
 
   return {
     // Latest arrivals for a station, marking it as wanted. On the first
-    // request waits briefly for a fetch; returns null if there's no data yet.
+    // request, or the first after the station went unpolled (idle), waits
+    // briefly for a fetch; returns null if there's no data yet.
     async get(mapid, { wait = 5000 } = {}) {
       const e = entry(mapid);
       e.wantedAt = now();
-      if (!e.arrivals && (e.inflight || now() >= e.retryAt)) {
+      if ((!e.arrivals || now() - e.fetchedAt > idle) && (e.inflight || now() >= e.retryAt)) {
         await Promise.race([refresh(mapid), new Promise((r) => setTimeout(r, wait))]);
       }
       return e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
+    },
+    // The last arrivals fetched for a station (null if none are kept),
+    // without asking for it: the station isn't polled on this account.
+    peek(mapid) {
+      const e = cache.get(mapid);
+      return e && e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
     },
     start() {
       if (!timer) {

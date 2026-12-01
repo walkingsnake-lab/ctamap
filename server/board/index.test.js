@@ -257,8 +257,8 @@ function fakeWeather(data) {
 }
 
 function fakeTracker(data) {
-  const asked = [];
-  return { asked, get: async (mapid) => { asked.push(mapid); return data; } };
+  const asked = [], peeked = [];
+  return { asked, peeked, get: async (mapid) => { asked.push(mapid); return data; }, peek: (mapid) => { peeked.push(mapid); return data; } };
 }
 
 test('update: auth, unknown board, and no Train Tracker data yet', async () => {
@@ -1696,6 +1696,26 @@ test('clock screen: only for boards whose firmware draws it (hk=skyline); the sk
   await s.close();
 });
 
+test('health keeps the S3 firmware\'s whole capability list, so the simulator draws the board\'s clock face', async () => {
+  // The firmware's own list (app.h CAPS), longer than the 64 characters other health fields allow.
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'firmware-s3', 'ctaboard', 'src', 'app.h'), 'utf8');
+  const caps = src.match(/CAPS = "([^"]+)"/)[1];
+  assert.ok(caps.length > 64, 'the case this test is for');
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  s.store.update('home', { screen: 'clock', clockFace: 'gradient' });
+  await s.req(`/board/version?b=home&hu=60&hk=${caps}`, h);
+  assert.deepEqual((await s.req('/board/secret123/api/health')).body.home.caps, caps.split(':'));
+  const full = (await s.req(FULL)).body;
+  assert.equal(full.screen, 'clock');
+  assert.equal(full.cface, 'gradient', 'not the skyline fallback');
+  // Still only capability names: anything else is dropped.
+  await s.req('/board/version?b=home&hu=70&hk=skyline:<b>', h);
+  assert.deepEqual((await s.req('/board/secret123/api/health')).body.home.caps, undefined);
+  await s.close();
+});
+
 test('clock screen: other screens leave the skyline out; the knob can choose CLOCK', async () => {
   const now = Math.floor(Date.now() / 1000);
   const { parse } = require('./weather');
@@ -2434,5 +2454,53 @@ test('MLB starts polling only once a board shows baseball', async () => {
   await s.req('/board/update?b=home', H);
   await s.req('/board/update?b=home', H);
   assert.equal(starts, 1);
+  await s.close();
+});
+
+test('Train Tracker is asked only while a board shows the transit family; the rest read the cache', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const tracker = fakeTracker({ arrivals: [], fetchedAt: now });
+  const s = await serve({ tracker });
+  const H = { headers: { 'X-Board-Token': 'tok' } };
+  const asks = async (q) => {
+    const before = tracker.asked.length;
+    assert.equal((await s.req(q, H)).status, 200);
+    return tracker.asked.length > before;
+  };
+  s.store.update('home', { screen: 'transit' });
+  assert.equal(await asks('/board/update?b=home'), true);
+  s.store.update('home', { screen: 'clock' });
+  assert.equal(await asks('/board/update?b=home'), false);
+  assert.ok(tracker.peeked.length > 0, 'the last arrivals still ride along');
+  assert.equal(await asks('/board/update?b=home&s=transit'), true, 'a button press asking for transit');
+  assert.equal(await asks('/board/update?b=home&s=ticker'), true);
+  s.store.update('home', { screen: 'auto', cycle: ['clock', 'weather'] });
+  assert.equal(await asks('/board/update?b=home'), false);
+  s.store.update('home', { cycle: ['transit', 'weather'] });
+  assert.equal(await asks('/board/update?b=home'), true, 'trains take a Cycle turn');
+  // The phone's simulator always asks (it previews any screen).
+  s.store.update('home', { screen: 'weather' });
+  assert.equal(await asks('/board/update?b=home'), false);
+  assert.equal(await asks('/board/secret123/api/update?b=home'), true);
+  // The knob choosing transit asks, in the select's own answer.
+  const before = tracker.asked.length;
+  assert.equal((await s.req('/board/select?b=home&s=transit', { method: 'POST', ...H })).status, 200);
+  assert.ok(tracker.asked.length > before);
+  await s.close();
+});
+
+test('night mode: a dark panel or a clock overnight asks Train Tracker nothing', async () => {
+  const tracker = fakeTracker({ arrivals: [], fetchedAt: Math.floor(Date.now() / 1000) });
+  const s = await serve({ tracker });
+  const H = { headers: { 'X-Board-Token': 'tok' } };
+  // A window covering the whole day, so it's on whenever the test runs.
+  s.store.update('home', { screen: 'transit', night: true, nightFrom: 0, nightTo: 1439, nightScreen: 'off' });
+  await s.req('/board/update?b=home', H);
+  s.store.update('home', { nightScreen: 'clock' });
+  await s.req('/board/update?b=home', H);
+  assert.deepEqual(tracker.asked, []);
+  s.store.update('home', { night: false });
+  await s.req('/board/update?b=home', H);
+  assert.equal(tracker.asked.length, 1);
   await s.close();
 });

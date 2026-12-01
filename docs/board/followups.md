@@ -10,7 +10,6 @@ Noted in the Oct 5, 2026 review of the board code, left for a later pass. Checke
 - **Payload duplicates.** `radar.temp`/`radar.icon` repeat `radar.wx.temp`/`radar.wx.icon`; `tickerHeader` usually equals `header`. A rainy payload with a live game is ~1.5 KB against the contract's 1.2 KB target: raise the target or trim.
 - **Shared poller.** `tracker.js` and `location-poller.js` implement the same cache/poll/backoff pattern separately.
 - `autoFit: false` in `arrivals.js` `format()` is only used by a test.
-- `real-40100-*.png` and `real-40450-*.png` in the repo root aren't referenced.
 - CTA calls use `http://` (the API key travels unencrypted); `lapi.transitchicago.com` supports HTTPS. The map's calls do the same.
 
 ## Docs drift
