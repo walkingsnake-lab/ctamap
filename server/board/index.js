@@ -384,7 +384,8 @@ function createBoard({
     }
     // What the firmware can draw beyond the original screens, colon-separated
     // (`skyline`: the clock screen's skyline face). Sent with every report.
-    if (safe(q.hk)) h.caps = q.hk.split(':');
+    // Its own limit: the S3's list outgrew the 64 characters of `safe`.
+    if (typeof q.hk === 'string' && /^[A-Za-z0-9_:]{1,256}$/.test(q.hk)) h.caps = q.hk.split(':');
     // The crash that ended a run, sent by the run after it. Kept after
     // later restarts that weren't crashes, until another crash replaces it.
     if (safe(q.hc)) h.lastCrash = q.hc;

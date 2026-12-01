@@ -290,7 +290,9 @@
       const text = JSON.stringify(p, (k, v) => (k === 'now' || k === 'age' ? undefined : v), 2);
       if (text !== lastJson) { lastJson = text; $('json').textContent = text; }
       $('screen').textContent = D.autoScreen(p, now());
-      $('view').textContent = (p.view || 'dest') + (p.hidden && p.hidden.length ? ` (${p.hidden.join(' + ')} hidden to fit)` : '');
+      // The split has no weather strip by design, not to fit (wide-spec §3).
+      const fitHid = (p.hidden || []).filter((h) => !(h === 'weather' && p.view === 'split'));
+      $('view').textContent = (p.view || 'dest') + (fitHid.length ? ` (${fitHid.join(' + ')} hidden to fit)` : '') + (p.view === 'split' ? ' (no weather strip)' : '');
       $('v').textContent = p.v;
       $('age').textContent = p.age + ' s';
       $('bright').textContent = p.bright;

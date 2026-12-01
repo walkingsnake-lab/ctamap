@@ -1696,6 +1696,26 @@ test('clock screen: only for boards whose firmware draws it (hk=skyline); the sk
   await s.close();
 });
 
+test('health keeps the S3 firmware\'s whole capability list, so the simulator draws the board\'s clock face', async () => {
+  // The firmware's own list (app.h CAPS), longer than the 64 characters other health fields allow.
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'firmware-s3', 'ctaboard', 'src', 'app.h'), 'utf8');
+  const caps = src.match(/CAPS = "([^"]+)"/)[1];
+  assert.ok(caps.length > 64, 'the case this test is for');
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  s.store.update('home', { screen: 'clock', clockFace: 'gradient' });
+  await s.req(`/board/version?b=home&hu=60&hk=${caps}`, h);
+  assert.deepEqual((await s.req('/board/secret123/api/health')).body.home.caps, caps.split(':'));
+  const full = (await s.req(FULL)).body;
+  assert.equal(full.screen, 'clock');
+  assert.equal(full.cface, 'gradient', 'not the skyline fallback');
+  // Still only capability names: anything else is dropped.
+  await s.req('/board/version?b=home&hu=70&hk=skyline:<b>', h);
+  assert.deepEqual((await s.req('/board/secret123/api/health')).body.home.caps, undefined);
+  await s.close();
+});
+
 test('clock screen: other screens leave the skyline out; the knob can choose CLOCK', async () => {
   const now = Math.floor(Date.now() / 1000);
   const { parse } = require('./weather');

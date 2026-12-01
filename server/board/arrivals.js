@@ -410,17 +410,20 @@ function halfOf(mapid, g, axis) {
 function halfRow(g, h, now, alerted) {
   const [x0, right] = HALVES[h];
   const name = g.dest.toUpperCase();
-  const nameW = measure('small', fit('small', name, Infinity));
-  const room = (k) => right - LABEL_GAP - worstTimesWidth(g.items.slice(0, k).map((a) => a.t), now) - (x0 + LABEL_X) + 1;
+  // An alerted line's circle (after the name, as wideRow) counts against the
+  // times, so the name stays whole and a time drops instead (wide-spec §3).
+  const nameW = measure('small', fit('small', name, Infinity)) + (alerted ? ALERT_ICON_GAP + ALERT_ICON_PX : 0);
+  const room = (k) => {
+    const t = g.items.slice(0, k).map((a) => a.t);
+    const timesPx = alerted ? Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) : worstTimesWidth(t, now);
+    return right - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - timesPx - (x0 + LABEL_X) + 1;
+  };
   let k = Math.min(MAX_TIMES, g.items.length);
   while (k > 1 && nameW > room(k)) k--;
   const items = g.items.slice(0, k);
   const t = items.map((a) => a.t);
   const row = { ln: g.ln, lbl: fit('small', name, room(k)), t, s: items.map((a) => a.s), a: alerted ? 1 : 0, h };
-  if (alerted) {
-    const timesPx = Math.max(widestTimesWidth(t.length), worstTimesWidth(t, now));
-    row.al = alertLabel(g.dest.toUpperCase(), right - ALERT_TIME_GAP - timesPx - (x0 + LABEL_X) + 1);
-  }
+  if (alerted) row.al = alertLabel(name, room(k));
   return row;
 }
 

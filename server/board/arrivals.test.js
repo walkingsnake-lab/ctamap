@@ -480,6 +480,22 @@ test('wide half row: the name stays whole and the third time drops when DUE woul
   assert.equal(far.t.length, 3);
 });
 
+test('wide half row with an alert: the circle costs times, not the name (wide-spec §3)', () => {
+  const { halfRow } = require('./arrivals');
+  const now = 1_700_000_000;
+  const g = { ln: 'RD', dest: 'Howard', items: [{ t: now + 30, s: 0 }, { t: now + 7 * 60, s: 0 }, { t: now + 13 * 60, s: 0 }] };
+  for (const h of [0, 1]) {
+    const r = halfRow(g, h, now, true);
+    assert.equal(r.al, 'HOWARD', `half ${h}: whole, not cut`);
+    assert.ok(r.t.length >= 1 && r.t.length < 3, `half ${h}: a time drops instead (${r.t.length})`);
+    const [x0, right] = HALVES[h];
+    // Name, 2 px, the 5 px circle, 2 px, then the times (their widest form), inside the half.
+    assert.ok(x0 + 5 + measure('small', r.al) + 2 + 5 + 2 + widestTimesWidth(r.t.length) <= right + 1, `half ${h} fits`);
+  }
+  // Without the alert the same row keeps its three times.
+  assert.equal(halfRow(g, 0, now, false).t.length, 3);
+});
+
 test('wide: northbound | southbound or westbound | eastbound where every line runs that way and none ends here', () => {
   // Morse (Red), Belmont (Red, Brown, Purple): north-south.
   let r = run('morse-2026-10-03-2316.json', wide('40100'));
