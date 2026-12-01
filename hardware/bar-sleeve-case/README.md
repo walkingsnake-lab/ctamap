@@ -16,8 +16,8 @@ What may come after this case's bought boards, V7 (one custom board; designed an
   wax) and the fits measured on wood PLA are not settled for PLA Matte: print the V6 coupons in it before a full sleeve.
   Why: [DESIGN-HISTORY.md](DESIGN-HISTORY.md), the last section.
 - Knob and collar for the boards to be sold (decided Nov 30, 2026, from renders; nothing printed): the **collar** is solid,
-  printed from the shell's own spool; the **knob** is Bambu PLA Matte in a partner colour per shell: Charcoal: Nardo Gray;
-  Dark Green, Dark Blue and Caramel: Ivory White; Dark Chocolate and Dark Red: Charcoal. No
+  printed from the shell's own spool; the **knob** is Bambu PLA Matte, one of two colours: Ivory White on Charcoal, Dark
+  Green, Dark Blue and Caramel; Charcoal on Dark Chocolate and Dark Red. No
   knob glow: the encoder's NeoPixel lights only while the knob chooser is open, and the opaque collar hides it (firmware
   unchanged). The knob's bore and the collar's crush ribs were fitted in PETG: print the knob fit set
   (`stl/archive/fit-tests/bar-knob-fit-set.stl`) and a collar in PLA Matte before a full set. Why, and the PLA risks:
