@@ -40,7 +40,7 @@ function url(now) {
   return `${BASE}?${q}`;
 }
 
-const qualifies = (g) => TEAMS.has(g.teams.away.team.id) || TEAMS.has(g.teams.home.team.id) || POSTSEASON.has(g.gameType);
+const qualifies = (g) => !!g && (TEAMS.has(g.teams?.away?.team?.id) || TEAMS.has(g.teams?.home?.team?.id) || POSTSEASON.has(g.gameType));
 // Per board (state bbTeams): 'cubs', 'sox', 'post'.
 const TEAM_IDS = { cubs: CUBS, sox: SOX };
 function qualifiesFor(g, teams) {
@@ -197,8 +197,12 @@ function createMlb({ fetch = fetchJson, now = () => Date.now() / 1000, log = con
     catch (e) { log.error('[board] mlb failed:', e.message); }
   }
 
+  // Never throws: it runs from a timer, where an exception would take the
+  // whole process down (the map and every board).
   function schedule() {
-    const delay = raw ? nextDelay(raw, now()) : 60;
+    let delay = 60;
+    try { if (raw) delay = nextDelay(raw, now()); }
+    catch (e) { log.error('[board] mlb schedule:', e.message); delay = SLOW_S; }
     timer = setTimeout(async () => { await refresh(); schedule(); }, delay * 1000);
     timer.unref();
   }

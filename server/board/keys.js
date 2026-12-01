@@ -11,8 +11,8 @@
 // the owner's control page reads that file whole (api/state).
 
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
+const { readJsonFile, writeJsonFile } = require('./json-file');
 
 const FILE_NAME = 'board-keys.json';
 const LINK_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -22,24 +22,17 @@ const random = (bytes) => crypto.randomBytes(bytes).toString('base64url');
 
 function createKeys({ dir, log = console } = {}) {
   const file = path.join(dir, FILE_NAME);
-  let keys = {}; // board id -> { sha (hex), link, at, mine?, wipe? (pending stamp), last? (newest stamp made) }
-  try {
-    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (s && typeof s.boards === 'object') keys = s.boards;
-  } catch (e) {
-    if (e.code !== 'ENOENT') log.error(`[board] keys file unreadable (${e.message}); boards fall back to the shared token`);
-  }
+  // A damaged file is moved aside and its .bak restored (json-file.js), never
+  // overwritten: with no usable copy, keyed boards fail their token check
+  // (the shared token doesn't match theirs) until the file is restored.
+  const saved = readJsonFile(file, { valid: (s) => !!s && typeof s.boards === 'object' && s.boards !== null, log, label: 'keys file', mode: 0o600 });
+  const keys = saved ? saved.boards : {}; // board id -> { sha (hex), link, at, mine?, wipe? (pending stamp), last? (newest stamp made) }
   const byLink = new Map(Object.entries(keys).map(([id, k]) => [k.link, id]));
   // Board IDs come from request URLs: only the file's own entries count
   // (not `__proto__`, `constructor`, ...).
   const keyOf = (id) => (Object.hasOwn(keys, id) ? keys[id] : null);
 
-  function save() {
-    fs.mkdirSync(dir, { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ boards: keys }, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(tmp, file);
-  }
+  const save = () => writeJsonFile(file, { boards: keys }, { mode: 0o600 });
 
   return {
     has: (id) => Object.hasOwn(keys, id),

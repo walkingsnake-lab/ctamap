@@ -162,9 +162,16 @@ function createBoard({
   deployToken = process.env.FIRMWARE_DEPLOY_TOKEN || '', // CI's token for /board/firmware-upload (beta only)
   alerts = null, // the shared CTA alerts poller (server.js); none in tests unless given
   stations = require('./stations.json'),
+  // On Fly (production) a missing BOARD_TOKEN closes the board endpoints to
+  // boards without their own key instead of leaving them open.
+  production = !!process.env.FLY_APP_NAME,
   log = console,
 } = {}) {
-  if (!token) log.warn('[board] BOARD_TOKEN not set; board endpoints are unauthenticated');
+  if (!token && production) log.error('[board] BOARD_TOKEN not set: boards without their own key are refused');
+  else if (!token) log.warn('[board] BOARD_TOKEN not set; board endpoints are unauthenticated');
+  // 22 characters is a 128-bit random base64url string, like a control link.
+  if (token && token.length < 22) log.warn('[board] BOARD_TOKEN is shorter than 22 characters: use a longer random one');
+  if (controlPath && controlPath.length < 22) log.warn('[board] BOARD_CONTROL_PATH is shorter than 22 characters: anyone who guesses it controls every board');
   if (!controlPath) log.warn('[board] BOARD_CONTROL_PATH not set; control endpoints are disabled');
   if (controlPath && (RESERVED.has(controlPath) || controlPath.includes('/'))) {
     log.error('[board] BOARD_CONTROL_PATH collides with a board endpoint or contains "/"; control endpoints are disabled');
@@ -186,11 +193,11 @@ function createBoard({
   }
   if (!keys) keys = createKeys({ dir: path.dirname(store.file), log });
   // A board with its own key (keys.js) must send that token; the others,
-  // the shared BOARD_TOKEN (or nothing, when it isn't set).
+  // the shared BOARD_TOKEN (or nothing, when it isn't set, except in production).
   const authed = (req, id) => {
     const own = keys.check(String(id || ''), req.headers['x-board-token']);
     if (own !== null) return own;
-    return !token || sameSecret(req.headers['x-board-token'], token);
+    return token ? sameSecret(req.headers['x-board-token'], token) : !production;
   };
   // Baseball (MLB Stats API: personal, non-commercial use only) is for the
   // maker's own boards. A board with its own key (one set up for someone
@@ -214,7 +221,10 @@ function createBoard({
   if (!nwsForecast) nwsForecast = createNwsForecast({ log, cacheFile: path.join(path.dirname(store.file), 'board-nws-forecast.json') }).start();
   if (!radar) radar = createRadar({ weather, log }).start();
   const testRadar = createTestRadar();
-  if (!mlb) mlb = createMlb({ log }).start();
+  // MLB polls only once a board shows baseball (the maker's own boards).
+  if (!mlb) mlb = createMlb({ log });
+  let mlbStarted = false;
+  const mlbLive = () => { if (!mlbStarted && mlb.start) { mlb.start(); mlbStarted = true; } return mlb; };
   if (!logos) logos = createLogos({ dir: resolveDir(log), log });
   if (!firmware) firmware = createFirmware({ dir: path.dirname(store.file), log });
   // Builds boards are pinned to (state `fw`): never pruned or deleted.
@@ -661,7 +671,7 @@ function createBoard({
     const bbTeams = board.bbTeams || ['cubs', 'sox', 'post'];
     const showsBaseball = board.screen === 'baseball' || (board.screen === 'auto' && Array.isArray(board.cycle) && board.cycle.includes('baseball'));
     if (sports && showsBaseball) try {
-      games = mlb.get('forced', {
+      games = mlbLive().get('forced', {
         teams: ['cubs', 'sox', 'post'],
         pre: (board.bbPre != null ? board.bbPre : 30) * 60, final: (board.bbFinal != null ? board.bbFinal : 15) * 60,
         line: board.cols === 128,

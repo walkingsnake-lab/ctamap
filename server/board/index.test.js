@@ -2432,6 +2432,31 @@ test('metra: the board list says which boards draw Metra, or will after an updat
   await s.close();
 });
 
+test('production without BOARD_TOKEN refuses boards that have no key of their own', async () => {
+  const s = await serve({ token: '', production: true });
+  assert.equal((await s.req('/board/version?b=home')).status, 401);
+  assert.equal((await s.req('/board/version?b=stranger')).status, 401);
+  assert.equal(s.store.get('stranger'), null, 'and an unknown board does not register itself');
+  await s.close();
+  const dev = await serve({ token: '' }); // locally it stays open
+  assert.equal((await dev.req('/board/version?b=home')).status, 200);
+  await dev.close();
+});
+
+test('MLB starts polling only once a board shows baseball', async () => {
+  let starts = 0;
+  const mlb = { ...fakeMlb(), start() { starts++; return this; } };
+  const s = await serve({ tracker: fakeTracker(null), mlb });
+  const H = { headers: { 'X-Board-Token': 'tok' } };
+  assert.equal((await s.req('/board/update?b=home', H)).status, 200);
+  assert.equal(starts, 0);
+  s.store.update('home', { screen: 'baseball' });
+  await s.req('/board/update?b=home', H);
+  await s.req('/board/update?b=home', H);
+  assert.equal(starts, 1);
+  await s.close();
+});
+
 test('Train Tracker is asked only while a board shows the transit family; the rest read the cache', async () => {
   const now = Math.floor(Date.now() / 1000);
   const tracker = fakeTracker({ arrivals: [], fetchedAt: now });
