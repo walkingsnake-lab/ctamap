@@ -49,11 +49,11 @@ PAL = dict(charcoal='#1B1B1D', green='#68724D', blue='#042F56', chocolate='#4D33
 # The page's own palette, for the grounds. It starts out equal to the shells but is not tied to them: a shell colour can
 # change without the page changing, and these can be tuned. Keep a board off a ground close to its own colour.
 BRAND = dict(PAL, grey='#D5D8DC')
-# The knob's colour for each shell, all Bambu PLA Matte (owner, Nov 30, evening): Nardo Gray on Charcoal, Ivory White on
-# Dark Green, Dark Blue and Caramel, Charcoal on Dark Chocolate and Dark Red. By the listed hex, except the white: a printed
-# matte white is not #FFFFFF, so it is drawn a little dimmer. The collar is printed from the shell's own spool.
+# The knob's colour for each shell, Bambu PLA Matte (owner, Nov 30, evening): Ivory White on Charcoal, Dark Green, Dark
+# Blue and Caramel; Charcoal on Dark Chocolate and Dark Red. A printed matte white is not #FFFFFF, so it is drawn a
+# little dimmer. The collar is printed from the shell's own spool.
 IVORY = '#E4E1D9'
-KNOB = dict(charcoal='#757575', green=IVORY, blue=IVORY, caramel=IVORY, chocolate=PAL['charcoal'], red=PAL['charcoal'])
+KNOB = dict(charcoal=IVORY, green=IVORY, blue=IVORY, caramel=IVORY, chocolate=PAL['charcoal'], red=PAL['charcoal'])
 R.MATS.update(
     petg=('plain', (0.16, 0.16, 0.175), 0.06, 40, 0.008),
     screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
