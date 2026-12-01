@@ -470,9 +470,11 @@ def wood(Pl, axis, seed):
 
 # ------------------------------------------------------------------ the lit face
 # Every render of a lit board draws its face here, so there is one look and one grid.
-# - The look ('dark', the default): a glossy near-black sheet, as behind smoke acrylic; each lit LED a solid square with
+# - The look ('dark', the default): a glossy near-black sheet, the smoke tint sheet (P3 V6 and 128 P3 V6 only; the P4
+#   V6 has no sheet and sets 'white'); each lit LED a solid square with
 #   rounded corners (rounded, not round: what the grid's cells make of an LED); a soft reflection painted across the
-#   sheet. 'white' draws the bare printed diffuser instead: the part's own colour, soft cells. Unlit renders (part
+#   sheet. 'white' draws the bare printed diffuser instead: dark silver when lit (FACE['silver']: how it reads in the case),
+#   the LEDs glowing through as soft cells. Unlit renders (part
 #   drawings) always show the part's own colour.
 # - The grid: the panel's own pitch and place. The default is the P4 (4 mm, 64 x 32, centred, ZC 76.9). A script for
 #   another panel must call set_face(), or it draws the P4's cells on it: set_face(pitch=3.0, zc=..., x0=...) for a P3.
@@ -481,7 +483,8 @@ FACE = dict(style='dark', pitch=4.0, rows=32, zc=76.9, zones=None,
             corner=0.2,                              # a lit cell's corner radius, as a share of the pitch
             emit=1.3,                                # LED brightness against the screen's colours
             sheen=0.026,                             # the brightest the painted reflection gets (linear)
-            albedo=(0.010, 0.010, 0.012), gloss=(0.55, 260, 0.012))     # the sheet: colour, then spec, gloss, env
+            albedo=(0.010, 0.010, 0.012), gloss=(0.55, 260, 0.012),     # the sheet: colour, then spec, gloss, env
+            silver=(0.34, 0.35, 0.37))               # 'white', lit: how the printed diffuser reads in the case (dark silver; sRGB). None: the part's colour
 SCREENS = os.path.join(HERE, '..', 'site-screens')
 _SCR = {}
 
@@ -518,6 +521,8 @@ def diffuser_face(Pl, Nl, base, lit):
     alb = np.tile(base, (len(x), 1)).astype(np.float32)
     if dark:
         alb[front] = s2l(np.array(FACE['albedo']))
+    elif lit and FACE.get('silver') is not None:
+        alb[front] = s2l(np.array(FACE['silver']))
     em = np.zeros_like(alb); mask = np.zeros(len(x), np.float32)
     for x_lo, x_hi, f, x0 in FACE['zones']:
         sel = front & (x >= x_lo) & (x < x_hi)

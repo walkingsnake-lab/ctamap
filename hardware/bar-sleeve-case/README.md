@@ -16,8 +16,8 @@ What may come after this case's bought boards, V7 (one custom board; designed an
   wax) and the fits measured on wood PLA are not settled for PLA Matte: print the V6 coupons in it before a full sleeve.
   Why: [DESIGN-HISTORY.md](DESIGN-HISTORY.md), the last section.
 - Knob and collar for the boards to be sold (decided Nov 30, 2026, from renders; nothing printed): the **collar** is solid,
-  printed from the shell's own spool; the **knob** is Bambu PLA Matte in a partner colour per shell: Charcoal: Nardo Gray;
-  Dark Green: Desert Tan; Dark Blue: Marine Blue; Dark Chocolate: Caramel; Caramel: Dark Chocolate; Dark Red: Charcoal. No
+  printed from the shell's own spool; the **knob** is Bambu PLA Matte in a partner colour per shell (final, Nov 30
+  evening): Ivory White on Charcoal, Dark Green, Dark Blue and Caramel; Charcoal on Dark Chocolate and Dark Red. No
   knob glow: the encoder's NeoPixel lights only while the knob chooser is open, and the opaque collar hides it (firmware
   unchanged). The knob's bore and the collar's crush ribs were fitted in PETG: print the knob fit set
   (`stl/archive/fit-tests/bar-knob-fit-set.stl`) and a collar in PLA Matte before a full set. Why, and the PLA risks:
@@ -213,7 +213,7 @@ Parametric Python (manifold3d + trimesh); every STL is generated from these.
 | `layerscan.py` | Slices a print-oriented STL in 0.2 mm layers and reports pieces and path length per layer (the banding check) |
 | `grille_guide.py`, `check_corners.py` | Archived tools: sensor grille drill guide (older shells with a blind pocket), insert check frame |
 | `render_site.py` | **Pictures of the product**, not build drawings: the P3 V6 and the 128 in the six PLA Matte shell colours (collar the shell's colour, knob its partner: `KNOB`) on flat backgrounds from the page's palette (`BRAND`), with the rubber feet; one or several boards a shot, on a desk plinth or a wall with its cable (`python3 render_site.py <out dir> [shot ...] [--small]`; needs pyrender on EGL, like the other `render_*.py`). Its screens are `../site-screens/*.png`, from `node scripts/site-screens.js` at the repo root. `site_crops.py <dir>` cuts its output down for phone-width layouts |
-| `rend.py` (the lit face) | Every render of a lit board draws the face in one place, `diffuser_face` and `FACE`: a glossy near-black sheet, each LED a solid square with rounded corners, a painted reflection, a real screen from `../site-screens`. The grid defaults to the P4's (4 mm); a script for another panel calls `set_face(pitch=3.0, zc=..., x0=...)`. `FACE['style'] = 'white'` draws the bare printed diffuser. The pictures in `img/` made before Nov 30, 2026 still show the old white face (and, on the P3s, the P4's grid): they change when their script is next run |
+| `rend.py` (the lit face) | Every render of a lit board draws the face in one place, `diffuser_face` and `FACE`: a glossy near-black sheet, each LED a solid square with rounded corners, a painted reflection, a real screen from `../site-screens`. The grid defaults to the P4's (4 mm); a script for another panel calls `set_face(pitch=3.0, zc=..., x0=...)`. The dark face is the tint sheet, so only the P3 V6 and the 128 P3 V6 use it; `set_face(style='white')` draws the printed diffuser for builds without the sheet (`render_v6.py`, the P4 V6): dark silver when lit (`FACE['silver']`), the LEDs glowing through as soft cells; with `FACE['silver'] = None` it keeps the part's own colour (the 128's diffuser-seam drawing). Redrawn in `img/` on Nov 30: `p3-v6-1-closed`, `p3x2-v6-1-closed`, and the P4 V6's `v6-1-closed`, `-2-skin`, `-6-encoder`, `-7-build-order` |
 
 ```bash
 cd hardware/bar-sleeve-case/src

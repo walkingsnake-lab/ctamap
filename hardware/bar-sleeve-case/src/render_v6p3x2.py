@@ -179,6 +179,8 @@ annotate(a, cam, [('from a right-angle plug in the right end', (M.PANEL_CX + 108
 save(R.titled(a, 'The USB-C cable', 'Seen from the wall side (cable drawn pale, wall cleat orange). Behind the bar, into the wall cleat, down and out under the bar.'), 'p3x2v6-7-cable.png')
 
 # the diffuser seam, from the front
+R.set_face(zones=[(-1e9, 1e9, np.zeros((32, 128, 3), np.float32), R.FACE['zones'][0][3])], style='white')   # the printed diffuser, unlit: a drawing of the grid, not of a lit board
+R.FACE['silver'] = None                                                # the part's own colour
 sc = R.Scene(parts(chassis=False, knob=False, screws=False, clip=box(-14, 14, -50, 200, ZC - 12, ZC + 12)))
 cam = ortho((0, -1, 0), (1200, 1000), 42.0, target=np.array([0, 10, ZC]))
 a = sc.render(cam, ground=False, crease=0.0)

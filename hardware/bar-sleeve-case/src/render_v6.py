@@ -10,6 +10,7 @@ import rend as R
 import v6, p4
 from p4 import box, cyl_y, cyl_z, DR, H, D, ZC, HW
 import collar as CO, knob as KN, sensor as SN
+R.set_face(style='white')          # the P4 V6 has the white printed diffuser; the dark tint face is the P3 V6 and the 128 only
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 WHICH = sys.argv[2:] or ['closed', 'skin', 'chassis', 'joint', 'panel', 'encoder', 'steps']
