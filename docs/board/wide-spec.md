@@ -54,7 +54,7 @@ Built Nov 5 (`trains to` / `minutes` on the top row, no station or clock); cut w
 The full destination, the red alert circle, then the alert's **short label in red** (`MAJOR DELAYS`), then the times. The label is the alert's CTA `Impact` (`MAJOR DELAYS`), sent per row as `aw`; it costs a row its fourth and fifth times if need be, and is left out when it doesn't fit.
 
 ### Overnight, no data, stale (built; changed Nov 5)
-Just the owl, big clock and NO TRAINS (NO DATA), the 64 composition 32 px in with the line across the width. The current-and-tomorrow panel was tried and dropped. Stale keeps its red line across the top.
+Just the owl, big clock and NO TRAINS (stale: the clock and NO TIMES, no owl; Dec 1, 2026), the 64 composition 32 px in with the line across the width. The current-and-tomorrow panel was tried and dropped. Stale keeps its red line across the top.
 
 ### Ticker (decided; built)
 After the CTA's platform signs:

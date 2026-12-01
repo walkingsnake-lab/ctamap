@@ -146,7 +146,9 @@ async function build() {
   // The owl's frames on the icon clock (open, blink, glance; wraps around).
   add('overnight owl frames', night, [0, 4050, 7300, 9000, 11400, 15000].map((iconT) => ({ screen: 'transit', iconT })), undefined, undefined, owl);
   add('overnight owl frames no data', { ...night, stale: 1, wx: WX }, [4050, 7300].map((iconT) => ({ screen: 'transit', iconT })), undefined, undefined, owl);
-  add('stale', { ...payloadFrom('morse-2026-10-03-2316.json', 'MORSE'), stale: 1 }, [{ screen: 'transit' }, { screen: 'ticker' }, { screen: 'ticker', page: 1, slide: 0.5 }]);
+  // Stale: the red line, and every time grey (schedule-only); after the freeze (Dec 1, 2026).
+  add('stale', { ...payloadFrom('morse-2026-10-03-2316.json', 'MORSE'), stale: 1 }, [{ screen: 'transit' }, { screen: 'ticker' }, { screen: 'ticker', page: 1, slide: 0.5 }], undefined, undefined, owl);
+  add('stale chrono', { ...payloadFrom('morse-2026-10-03-2316.json', 'MORSE'), view: 'chrono', stale: 1 }, [{ screen: 'transit' }], undefined, undefined, owl);
   // Rolls via explicit roll state are covered by the animator sequences below.
 
   // Ticker: pages and slides.
@@ -866,6 +868,8 @@ async function build() {
     const b = { ...base, now: NOW, header: 'BUSES', tv: 'bus', stn: 'bus', view: 'dest', rows: [bus('22 SB', [min(6), min(14)]), bus('147 SB', [NOW + 20, min(13)]), bus('96 WB', [])] };
     add('bus rows, one with nothing coming', b, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }], undefined, undefined, S3);
     add('bus rows weather strip, line colors, no header', { ...b, header: null, wx: WX, lnc: true }, [{ screen: 'transit' }], undefined, undefined, S3);
+    // Bus Tracker stale on the buses view: the bus times grey too.
+    add('bus rows stale', { ...b, stale: 1 }, [{ screen: 'transit' }], undefined, undefined, S3);
     add('bus rows all quiet, dimmed', { ...b, bright: 40, rows: b.rows.map((r) => ({ ...r, t: [], s: [] })) }, [{ screen: 'transit' }], undefined, undefined, S3);
     add('bus rows renamed, dividers', { ...b, headerDivider: true, wx: WX, rows: [bus('TO WORK', [min(6), min(14)]), bus('DOWNTOWN', [NOW + 20, min(13)])] }, [{ screen: 'transit' }], undefined, undefined, S3);
     // The last bus leaves ("--" fades in after it), then one is predicted again.
@@ -887,6 +891,8 @@ async function build() {
     const w = { ...base, now: NOW, cols: 128, header: 'MORSE', hclock: true };
     const split = { ...w, view: 'split', halves: ['TRAINS', 'BUSES'], rows: [tr('RD', 'HOWARD', [NOW + 20, min(7), min(15)], 0), tr('RD', '95TH', [min(3), min(12)], 0), bus('22 SB', [min(6), min(14)], { h: 1 }), bus('147 SB', [], { h: 1 }), bus('DOWNTOWN', [min(9)], { h: 1 })] };
     add('wide trains | buses split', split, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }], undefined, undefined, S3);
+    // Trains stale beside buses: the trains grey, the buses keep their colors.
+    add('wide trains | buses split, trains stale', { ...split, stale: 1 }, [{ screen: 'transit' }], undefined, undefined, S3);
     add('wide trains | buses split, no trains', { ...split, headerDivider: true, rows: split.rows.filter((r) => r.h) }, [{ screen: 'transit' }], undefined, undefined, S3);
     const cols2 = { ...w, header: 'BELMONT', view: 'cols2', wx: null, rows: [tr('RD', 'HOWARD', [min(4), min(11)], 0), tr('RD', '95TH', [min(2), min(9)], 0), tr('BR', 'KIMBALL', [NOW + 20, min(8)], 0), tr('PR', 'LOOP', [min(3)], 0), ...split.rows.filter((r) => r.h)] };
     add('wide trains | buses two columns', cols2, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }], undefined, undefined, S3);

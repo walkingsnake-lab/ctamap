@@ -1713,3 +1713,13 @@ test('peek: the bus variant draws pv.tr over the trains, and the train rows over
   // Without pv.tr (old payloads): what's on the panel.
   assert.equal(draw.peekView({ ...onTrains, pv: {} }, 0, 2).p.header, 'MORSE');
 });
+
+test('stale data: times become schedule-only; bus rows beside trains keep theirs, the buses view greys its own', () => {
+  const now = 1_800_000_000;
+  const train = { ln: 'RD', lbl: 'HOWARD', t: [now + 60, now + 600], s: [0, 0], a: 0 };
+  const bus = { ln: 'BUS', lbl: '22 SB', t: [now + 300], s: [0], a: 0, k: 1 };
+  const s = (p) => liveRows(p, now).map((r) => r.s);
+  assert.deepEqual(s({ now, rows: [train, bus] }), [[0, 0], [0]], 'fresh: as sent');
+  assert.deepEqual(s({ now, rows: [train, bus], stale: 1 }), [[1, 1], [0]], 'trains stale: trains grey, the bus not');
+  assert.deepEqual(s({ now, tv: 'bus', rows: [bus], stale: 1 }), [[1]], 'Bus Tracker stale on the buses view');
+});
