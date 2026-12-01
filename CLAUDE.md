@@ -22,7 +22,7 @@ The map polls CTA **only while someone is watching** (`server/watch-poll.js`): t
 
 API endpoints:
 - `GET /api/trains` — all train positions across all lines (parallel fetches via `Promise.allSettled`)
-- `GET /api/train/<rn>` — ETA data for a specific run number (for live tracking)
+- `GET /api/train/<rn>` — ETA data for a specific run number (for live tracking); only for a train on the map (1–4 digits, in the last poll's payload; else 400 / 404, with no CTA call), one shared fetch per run number, cached 5 s
 - `GET /api/geojson` — serves `data/cta-lines.geojson`
 
 ### Frontend Modules (load order matters)
