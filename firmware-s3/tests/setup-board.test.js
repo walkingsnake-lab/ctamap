@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const s = require('../../scripts/setup-board');
-const { compile, CXX } = require('./cxx');
+const { compile, CXX, skipWithout } = require('./cxx');
 
 // ---- a merged image like arduino-esp32's (TinyUF2 8MB partitions) ----
 
@@ -51,7 +51,7 @@ function mergedImage({ mark = 'CTABOARD-BUILD:a1b2c3d:generic;', chip = 9, pad =
   return { img, appLen: app.length };
 }
 
-test('settings: the firmware reads back exactly what the script writes', { skip: !CXX && 'no C++ compiler' }, () => {
+test('settings: the firmware reads back exactly what the script writes', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const json = s.boardConfig({ id: 'kitchen', token: 'tok"en\\x', networks: [['Joe\'s "wifi"', 'pässword1']], setupName: 'Board-QX4P', setupPass: 'abcdefghjk' });
   assert.deepEqual(Object.keys(JSON.parse(json)), s.FIELDS);
   const bin = compile('config_roundtrip.cpp', ['config.cpp']);
@@ -62,7 +62,7 @@ test('settings: the firmware reads back exactly what the script writes', { skip:
   assert.deepEqual(JSON.parse(r.stdout), JSON.parse(json));
 });
 
-test('settings: the panel options (rotation, color order) read back in the firmware', { skip: !CXX && 'no C++ compiler' }, () => {
+test('settings: the panel options (rotation, color order) read back in the firmware', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile('config_roundtrip.cpp', ['config.cpp']);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-'));
   for (const [rotation, colorOrder] of [[180, 'RBG'], ['0', 'bgr'], ['180', 'GBR']]) {
@@ -185,7 +185,8 @@ test('settings image: Preferences finds ctaboard/cfg with the exact JSON', () =>
   assert.throws(() => S.nvsImage({ value: CFG, size: 0x1000 }), /multiple of 4096/);
 });
 
-test('settings image: byte for byte what ESP-IDF\'s nvs_partition_gen makes', { skip: !nvsGen && 'no esp-idf-nvs-partition-gen' }, () => {
+test('settings image: byte for byte what ESP-IDF\'s nvs_partition_gen makes', { skip: skipWithout(nvsGen, 'no esp-idf-nvs-partition-gen') }, () => {
+  assert.ok(nvsGen, 'esp-idf-nvs-partition-gen is not installed (pip install esp-idf-nvs-partition-gen)');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvs-'));
   for (const [name, value] of [['cfg', CFG], ['empty', ''], ['edge', 'y'.repeat(32)], ['long', 'y'.repeat(3935)]]) {
     fs.writeFileSync(path.join(dir, `${name}.json`), value);
