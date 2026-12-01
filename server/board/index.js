@@ -883,7 +883,9 @@ function createBoard({
       const id = String(parsed.query.b || '');
       // A board ID the server hasn't seen (a newly flashed board) is added
       // as a copy of the default board, so a second board needs no setup here.
-      const board = store.get(id) || store.register(id);
+      // A board set up for someone else (its own key, not the maker's) starts
+      // from the defaults, not a copy of the maker's board.
+      const board = store.get(id) || store.register(id, { fresh: keys.has(id) && !keys.mine(id) });
       if (!board) return send(res, 404, { err: 'unknown_board' });
       seenAt.set(id, nowSecs());
       const cols = noteCols(id, parsed.query);
@@ -1045,7 +1047,7 @@ function createBoard({
           if (method === 'POST') {
             const body = await readJson(req);
             if (!body || typeof body !== 'object') throw new ValidationError('body must be an object');
-            const from = body.from == null ? null : String(body.from);
+            const from = body.from == null || body.from === '' ? null : String(body.from);
             store.create(String(body.id || ''), { from, label: body.label ?? '' });
             return send(res, 200, boardList());
           }
@@ -1148,19 +1150,20 @@ function createBoard({
       }
 
       // Cloud strip for the simulator.
-      if (rest[0] === 'api' && rest[1] === 'sky' && rest.length === 3) {
+      // `ctl`, not `rest`: on a per-board link, rest[0] is the link.
+      if (ctl[0] === 'api' && ctl[1] === 'sky' && ctl.length === 3) {
         if (method !== 'GET') return send(res, 405, { err: 'method' });
-        return sendFrame(res, stripBytes(rest[2]));
+        return sendFrame(res, stripBytes(ctl[2]));
       }
 
       // Radar frame for the simulator (the path is the credential); `mapid`
       // for a previewed station.
-      if (rest[0] === 'api' && rest[1] === 'radar' && rest.length === 3) {
+      if (ctl[0] === 'api' && ctl[1] === 'radar' && ctl.length === 3) {
         if (method !== 'GET') return send(res, 405, { err: 'method' });
         const board = store.get(String(parsed.query.b || ''));
         const mapid = String(parsed.query.mapid || '') || (board && board.station.mapid);
         if (!mapid) return send(res, 404, { err: 'unknown_board' });
-        return sendFrame(res, radar.frame(mapid, rest[2]) || testRadar.frame(rest[2]));
+        return sendFrame(res, radar.frame(mapid, ctl[2]) || testRadar.frame(ctl[2]));
       }
 
       // Team logos: GET status; POST a PNG to replace them: the whole sheet,
@@ -1232,9 +1235,12 @@ function createBoard({
         }
       }
       // A logo crop for the simulator (the path is the credential).
-      if (rest[0] === 'api' && rest[1] === 'logo' && rest.length === 3) {
+      // Baseball logos only for boards with baseball (sportsOn): a buyer's
+      // link gets none of the maker's art.
+      if (ctl[0] === 'api' && ctl[1] === 'logo' && ctl.length === 3) {
         if (method !== 'GET') return send(res, 405, { err: 'method' });
-        return sendLogo(res, logos.bytes(rest[2]));
+        if (scope && !sportsOn(scope)) return send(res, 404, { err: 'not_found' });
+        return sendLogo(res, logos.bytes(ctl[2]));
       }
 
       // Test alerts for this board: GET the active set, POST to replace it

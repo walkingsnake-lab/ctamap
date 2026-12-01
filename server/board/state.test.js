@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createStore, ValidationError } = require('./state');
+const { createStore, ValidationError, MAX_BOARDS } = require('./state');
 
 const quiet = { warn() {}, error() {} };
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'board-state-'));
@@ -326,10 +326,17 @@ test('boards: create copies or defaults, register copies home, remove keeps one'
   assert.equal(store.register('desk'), store.get('desk'));
   assert.equal(store.register('office').station.mapid, '40380');
   assert.equal(store.register('Bad_ID'), null);
-  // Limit.
-  for (let i = store.ids().length; i < 8; i++) store.create(`b${i}`);
-  assert.equal(store.register('one-more'), null);
-  assert.throws(() => store.create('one-more'), /at most 8/);
+  // register fresh (a board set up for someone else): the defaults.
+  const fresh = store.register('gift', { fresh: true });
+  assert.equal(fresh.station.mapid, '40100');
+  assert.deepEqual(fresh.rows, []);
+  store.remove('gift');
+  // Limit (64 by default; BOARD_MAX changes it).
+  assert.equal(MAX_BOARDS, 64);
+  const small = createStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'board-max-')), log: quiet, maxBoards: 3 });
+  small.create('b1'); small.create('b2');
+  assert.equal(small.register('one-more'), null);
+  assert.throws(() => small.create('one-more'), /at most 3/);
   // Remove; survives a restart.
   assert.equal(store.remove('bare'), true);
   assert.equal(store.remove('bare'), false);

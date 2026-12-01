@@ -2136,6 +2136,11 @@
     for (let n = 2; ; n++) { const c = `${base}-${n}`.slice(0, 32); if (!taken.has(c)) return c; }
   }
   function slog(msg) { const e = $('sLog'); e.hidden = false; e.textContent += msg + '\n'; e.scrollTop = e.scrollHeight; }
+  // A board for someone else starts from the defaults (none of your stops,
+  // messages or name); one of yours, from home.
+  function setupFrom() {
+    selVal('sFrom', setup.who === 'mine' ? (boards.some((b) => b.id === 'home') ? 'home' : boardId) : '');
+  }
   function renderSetupWho() {
     pressed('sWho', setup.who);
     $('sWifi').hidden = setup.who !== 'mine';
@@ -2158,8 +2163,8 @@
     $('setupNoSerial').hidden = 'serial' in navigator;
     $('sStation').replaceChildren(...stations.map((s) => new Option(s.desc, s.mapid)));
     selVal('sStation', board ? board.station.mapid : stations[0].mapid);
-    $('sFrom').replaceChildren(...boards.map((b) => new Option(boardName(b), b.id)));
-    selVal('sFrom', boards.some((b) => b.id === 'home') ? 'home' : boardId);
+    $('sFrom').replaceChildren(new Option('Defaults', ''), ...boards.map((b) => new Option(boardName(b), b.id)));
+    setupFrom();
     $('sLabel').value = ''; $('sId').value = ''; $('sId').dataset.auto = '1';
     $('sLog').textContent = ''; $('sLog').hidden = true; $('sProgress').hidden = true;
     $('sDone').hidden = true; $('sBoard').hidden = false; $('sFlash').hidden = false;
@@ -2176,7 +2181,7 @@
   $('setupOpen2').addEventListener('click', openSetup);
   $('setupClose').addEventListener('click', () => { if (!setup.busy) setupDlg.close(); });
   setupDlg.addEventListener('cancel', (e) => { if (setup.busy) e.preventDefault(); });
-  $('sWho').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v && !setup.busy) { setup.who = v; renderSetupWho(); renderKnown(); } });
+  $('sWho').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v && !setup.busy) { setup.who = v; renderSetupWho(); setupFrom(); renderKnown(); } });
   $('sCols').addEventListener('click', (e) => { const v = Number(e.target.dataset.v); if (v && !setup.busy) { setup.cols = v; pressed('sCols', String(v)); } });
   function renderKnown() {
     const known = boards.find((b) => b.id === $('sId').value.trim().toLowerCase());
@@ -2230,7 +2235,7 @@
       if (!/ESP32-S3/i.test(chip)) throw new Error(`that's an ${chip}, not the Matrix Portal S3`);
       slog(`Found ${chip}.`);
       let key = retry && retry.key;
-      if (!boards.some((b) => b.id === id)) await post('api/boards', { id, from: $('sFrom').value, label });
+      if (!boards.some((b) => b.id === id)) await post('api/boards', { id, from: $('sFrom').value || null, label });
       await post(`api/state?b=${enc(id)}`, { label, station: { mapid: $('sStation').value } });
       if (!key) {
         key = await api(`api/boards/key?b=${enc(id)}${setup.who === 'mine' ? '&mine=1' : ''}`, { method: 'POST' });

@@ -7,6 +7,7 @@ const url = require('url');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { createKeys } = require('./keys');
 const { createBoard } = require('./index');
 const { createStore } = require('./state');
 
@@ -1334,6 +1335,43 @@ test('a new board ID registers itself on its first update, as a copy of home', a
   await s.req('/board/secret123/api/state?b=office', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ station: { mapid: '40100' } }) });
   assert.equal(s.store.get('home').station.mapid, '40380');
   assert.equal(s.store.get('office').station.mapid, '40100');
+  await s.close();
+});
+
+test('a control link\'s simulator gets its radar frames and cloud strips; logos only on boards with baseball', async () => {
+  const frame = new Uint8Array(2048).fill(3);
+  const s = await serve({ radar: fakeRadar(undefined, { '40100/40100-202610041600': frame }), logos: fakeLogos({ CHC: '#142d5a' }) });
+  const J = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await s.req('/board/secret123/api/boards', J({ id: 'gift' }));
+  const key = (await s.req('/board/secret123/api/boards/key?b=gift', { method: 'POST' })).body;
+  const link = `/board/c/${key.link}/`;
+  assert.equal((await fetchRaw(s, `${link}api/radar/40100-202610041600`)).status, 200);
+  assert.equal((await fetchRaw(s, `${link}api/sky/p1`)).status, 200);
+  assert.equal((await fetchRaw(s, `${link}api/logo/CHC-1`)).status, 404, 'a buyer\'s board has no baseball');
+  assert.equal((await fetchRaw(s, '/board/secret123/api/logo/CHC-1')).status, 200);
+  const mine = (await s.req('/board/secret123/api/boards/key?b=gift&mine=1', { method: 'POST' })).body;
+  assert.equal((await fetchRaw(s, `/board/c/${mine.link}/api/logo/CHC-1`)).status, 200, 'one of the maker\'s own');
+  await s.close();
+});
+
+test('a board set up for someone else starts from the defaults, not a copy of the maker\'s board', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-keys-'));
+  const keys = createKeys({ dir, log: quiet });
+  const s = await serve({ keys });
+  const J = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  await s.req('/board/secret123/api/state?b=home', J({ station: { mapid: '40380' }, label: 'Kitchen' }));
+  // The phone's Set up a board: from '' is the defaults.
+  await s.req('/board/secret123/api/boards', J({ id: 'gift', from: '' }));
+  assert.equal(s.store.get('gift').station.mapid, '40100');
+  // A keyed board the server lost registers itself fresh on its first update.
+  const { token } = keys.issue('lost', { now: 1 });
+  assert.equal((await s.req('/board/update?b=lost', { headers: { 'X-Board-Token': token } })).status, 200);
+  assert.equal(s.store.get('lost').station.mapid, '40100');
+  assert.equal(s.store.get('lost').label, '');
+  // One of the maker's own still copies home.
+  const own = keys.issue('den', { now: 2, mine: true });
+  await s.req('/board/update?b=den', { headers: { 'X-Board-Token': own.token } });
+  assert.equal(s.store.get('den').station.mapid, '40380');
   await s.close();
 });
 
