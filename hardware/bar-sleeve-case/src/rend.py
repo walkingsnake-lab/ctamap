@@ -301,10 +301,10 @@ class Scene:
         return key / max(nk, 1), sky * (2.0 / self.n_sky)
 
     # ---------------------------------------------------------------- render
-    def render(self, cam, ss=2, lit=True, crease=1.0, ground=True, flip=False, exposure=1.0, glow=1.0):
+    def render(self, cam, ss=2, lit=True, crease=1.0, ground=True, flip=False, exposure=1.0, glow=None):
         """flip: turn the lights half a turn about the vertical (for views from behind); glow: how much the lit cells bloom
         over what is around them (1: through a white diffuser)"""
-        glow_k = glow
+        glow_k = (0.5 if FACE['style'] == 'dark' else 1.0) if glow is None else glow
         F = np.array((-1.0, -1.0, 1.0)) if flip else np.ones(3)
         W, H = cam.size[0] * ss, cam.size[1] * ss
         parts = list(self.parts)
@@ -356,6 +356,9 @@ class Scene:
                 Nl = N[sel] @ Ti[:3, :3].T.astype(np.float32)
                 a, e, mk = diffuser_face(Pl, Nl, base, lit and p.lit)
                 alb[sel], em[sel], emask[sel] = a, e, mk
+                if lit and p.lit and FACE['style'] == 'dark':
+                    fr = np.where(sel)[0][Nl[:, 1] < -0.7]
+                    spec[fr], gloss[fr], env[fr] = FACE['gloss']
             elif kind == 'bed':
                 alb[sel] = base * bed_tex(Pl)
                 keyv[sel] = 1 - 0.30 * (1 - keyv[sel]); skyE[sel] = 1 - 0.45 * (1 - np.clip(skyE[sel], 0, 1))
@@ -465,51 +468,91 @@ def wood(Pl, axis, seed):
     return tint.astype(np.float32)
 
 
-_PIX = [None]
+# ------------------------------------------------------------------ the lit face
+# Every render of a lit board draws its face here, so there is one look and one grid.
+# - The look ('dark', the default): a glossy near-black sheet, as behind smoke acrylic; each lit LED a solid square with
+#   rounded corners (rounded, not round: what the grid's cells make of an LED); a soft reflection painted across the
+#   sheet. 'white' draws the bare printed diffuser instead: the part's own colour, soft cells. Unlit renders (part
+#   drawings) always show the part's own colour.
+# - The grid: the panel's own pitch and place. The default is the P4 (4 mm, 64 x 32, centred, ZC 76.9). A script for
+#   another panel must call set_face(), or it draws the P4's cells on it: set_face(pitch=3.0, zc=..., x0=...) for a P3.
+# - The screen: a real one from ../site-screens, drawn by the board's own renderer (node scripts/site-screens.js).
+FACE = dict(style='dark', pitch=4.0, rows=32, zc=76.9, zones=None,
+            corner=0.2,                              # a lit cell's corner radius, as a share of the pitch
+            emit=1.3,                                # LED brightness against the screen's colours
+            sheen=0.026,                             # the brightest the painted reflection gets (linear)
+            albedo=(0.010, 0.010, 0.012), gloss=(0.55, 260, 0.012))     # the sheet: colour, then spec, gloss, env
+SCREENS = os.path.join(HERE, '..', 'site-screens')
+_SCR = {}
 
 
-def pixel_frame():
-    if _PIX[0] is None:
-        fn = ImageFont.load(os.path.join(HERE, 'rend-fonts', 'b57.pil'))
-        im = Image.new('RGB', (64, 32))
-        d = ImageDraw.Draw(im)
-        red, amber, blue, green = (235, 30, 50), (255, 150, 20), (40, 140, 255), (70, 215, 110)
-        d.rectangle([1, 2, 6, 8], fill=red)
-        d.text((9, 2), 'Howard', font=fn, fill=amber); d.text((52, 2), '3m', font=fn, fill=amber)
-        d.rectangle([1, 12, 6, 18], fill=red)
-        d.text((9, 12), '95th', font=fn, fill=amber); d.text((52, 12), '7m', font=fn, fill=amber)
-        d.text((1, 23), '48', font=fn, fill=green); d.point((12, 23), fill=green)
-        d.text((40, 23), '7:42', font=fn, fill=blue)
-        _PIX[0] = np.asarray(im).astype(np.float32) / 255.0
-    return _PIX[0]
+def screen(name):
+    """a screen from site-screens/, one pixel per LED: (32, cols, 3) in 0..1. 'off': a dark 64 x 32"""
+    if name == 'off':
+        return np.zeros((32, 64, 3), np.float32)
+    if name not in _SCR:
+        _SCR[name] = np.asarray(Image.open(os.path.join(SCREENS, name + '.png')).convert('RGB')).astype(np.float32) / 255.0
+    return _SCR[name]
 
 
-WIN_W, WIN_H, WIN_ZC = 256.0, 128.0, 76.9
+def set_face(pitch=None, zc=None, x0=None, name='trains', zones=None, style=None):
+    """say where the pixels are and what they show. x0: the left edge of the first column (case frame); name: a screen in
+    site-screens/. Or zones=[(x min, x max, frame, x0), ...] for several boards in one scene, told apart by x."""
+    if pitch is not None: FACE['pitch'] = float(pitch)
+    if zc is not None: FACE['zc'] = float(zc)
+    if style is not None: FACE['style'] = style
+    if zones is None:
+        f = screen(name)
+        zones = [(-1e9, 1e9, f, -f.shape[1] * FACE['pitch'] / 2 if x0 is None else float(x0))]
+    FACE['zones'] = zones
 
 
 def diffuser_face(Pl, Nl, base, lit):
-    """the white face over the cell grid: lit cells glow as soft squares; local frame = the case frame"""
+    """the board's face (see FACE): albedo, emission and how much of it shows, per point; local frame = the case frame"""
+    if FACE['zones'] is None:
+        set_face()
+    P_, rows, zc = FACE['pitch'], FACE['rows'], FACE['zc']
+    dark = lit and FACE['style'] == 'dark'
     x, z = Pl[:, 0], Pl[:, 2]
     front = Nl[:, 1] < -0.7
-    fi = (x + WIN_W / 2) / 4.0; fj = (WIN_ZC + WIN_H / 2 - z) / 4.0
-    i = np.floor(fi).astype(np.int32); j = np.floor(fj).astype(np.int32)
-    inwin = front & (i >= 0) & (i < 64) & (j >= 0) & (j < 32)
-    dx = np.abs(fi - i - 0.5) * 4.0; dz = np.abs(fj - j - 0.5) * 4.0
-    m = np.maximum(dx, dz)
-    cell = np.clip((1.95 - m) / 0.55, 0, 1); cell = cell * cell * (3 - 2 * cell)
     alb = np.tile(base, (len(x), 1)).astype(np.float32)
-    rib = np.where(inwin, 1.0 - 0.035 * (1 - cell), 1.0)
-    alb *= rib[:, None]
+    if dark:
+        alb[front] = s2l(np.array(FACE['albedo']))
     em = np.zeros_like(alb); mask = np.zeros(len(x), np.float32)
-    if lit:
-        px = pixel_frame()
-        ic, jc = np.clip(i, 0, 63), np.clip(j, 0, 31)
-        c = px[jc, ic]
-        on = inwin & (c.max(1) > 0.2)
-        soft = cell * (0.80 + 0.20 * np.clip(1 - m / 1.6, 0, 1))
-        em = s2l(np.clip(0.03 + 0.97 * c, 0, 1)) * 1.0
-        mask = np.where(on, soft * 0.96, 0).astype(np.float32)
-    return alb, em.astype(np.float32), mask
+    for x_lo, x_hi, f, x0 in FACE['zones']:
+        sel = front & (x >= x_lo) & (x < x_hi)
+        if not sel.any():
+            continue
+        xs, zs = x[sel], z[sel]
+        cols = f.shape[1]
+        fi = (xs - x0) / P_; fj = (zc + rows * P_ / 2 - zs) / P_
+        i = np.floor(fi).astype(np.int32); j = np.floor(fj).astype(np.int32)
+        inwin = (i >= 0) & (i < cols) & (j >= 0) & (j < rows)
+        dx = np.abs(fi - i - 0.5) * P_; dz = np.abs(fj - j - 0.5) * P_
+        c = f[np.clip(j, 0, rows - 1), np.clip(i, 0, cols - 1)]
+        if dark:
+            # a lit cell: a square 0.28 mm smaller than the pitch, its corners rounded (distance to a rounded box)
+            h, r = P_ / 2 - 0.14, FACE['corner'] * P_
+            qx, qz = dx - (h - r), dz - (h - r)
+            dist = np.hypot(np.maximum(qx, 0), np.maximum(qz, 0)) + np.minimum(np.maximum(qx, qz), 0) - r
+            cell = np.clip(-dist / 0.10, 0, 1)
+            on = inwin & (c.max(1) > 0.01)
+            # a gloss cue: two soft diagonal bands of reflected light across the sheet, painted on (there is no mirror)
+            t = (xs - x0) / (rows * P_) * 0.5 + (zs - zc) / (rows * P_) * 0.5
+            band = np.exp(-((t - 0.62) / 0.085) ** 2) + 0.45 * np.exp(-((t - 0.86) / 0.03) ** 2)
+            em[sel] = np.where(on[:, None], s2l(np.clip(c, 0, 1)) * FACE['emit'], (FACE['sheen'] * band)[:, None])
+            mask[sel] = np.where(on, cell * 0.97, 0.9 * np.clip(band, 0, 1))
+        else:
+            k = P_ / 4.0
+            m = np.maximum(dx, dz)
+            cell = np.clip((1.95 * k - m) / (0.55 * k), 0, 1); cell = cell * cell * (3 - 2 * cell)
+            alb[sel] *= np.where(inwin, 1.0 - 0.035 * (1 - cell), 1.0)[:, None]
+            if lit:
+                on = inwin & (c.max(1) > 0.2)
+                soft = cell * (0.80 + 0.20 * np.clip(1 - m / (1.6 * k), 0, 1))
+                em[sel] = s2l(np.clip(0.03 + 0.97 * c, 0, 1))
+                mask[sel] = np.where(on, soft * 0.96, 0)
+    return alb, em.astype(np.float32), mask.astype(np.float32)
 
 
 def bed_tex(Pl):

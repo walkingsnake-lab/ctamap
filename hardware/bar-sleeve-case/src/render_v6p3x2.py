@@ -21,6 +21,8 @@ R.MATS.update(
     new=('plain', (0.93, 0.50, 0.10), 0.04, 30, 0.0),
 )
 P = M.build(f'{STL}/frames')
+_pb = P['panel'].bounding_box()
+R.set_face(pitch=3.0, zc=ZC, x0=(_pb[0] + _pb[3]) / 2 - 192.0, name='wide-morse')   # two P3 panels: 128 x 32 at 3 mm
 KX = S.KX + M.PANEL_CX
 here = os.path.dirname(os.path.abspath(__file__))
 t = trimesh.load(os.path.join(here, '..', 'stl', 'bar-knob.stl'))

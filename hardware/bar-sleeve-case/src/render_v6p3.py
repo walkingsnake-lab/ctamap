@@ -24,6 +24,7 @@ R.MATS.update(
 )
 
 P = M.build()
+R.set_face(pitch=3.0, zc=ZC, x0=-96.0)                 # the P3's grid: 64 x 32 at 3 mm (rend.py's default is the P4's)
 here = os.path.dirname(os.path.abspath(__file__))
 t = trimesh.load(os.path.join(here, '..', 'stl', 'bar-knob.stl'))           # V5's 30 mm P3 knob
 KNOB = Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))

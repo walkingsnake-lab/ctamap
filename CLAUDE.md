@@ -86,6 +86,8 @@ PRs use `claude/<feature>-<id>` branch names. Recent work has focused on directi
 
 3D-printed enclosures for the LED board: parametric Python CAD (manifold3d + trimesh) and the STLs generated from it. Not part of the app; excluded from the Docker image. The current case is [`hardware/bar-sleeve-case/`](hardware/bar-sleeve-case/README.md) (build sheet, print settings, assembly). Regenerate STLs from `src/` rather than editing them; check banding changes with `src/layerscan.py`.
 
+**Pictures of a lit board:** for anything that shows what the product looks like (a listing, the marketing page, a mockup for the owner), use `src/render_site.py` (README, CAD sources): plain matte shells with their knob and collar colours, flat backgrounds, real screens from `site-screens/` (`node scripts/site-screens.js`). The other `render_*.py` are build drawings of parts. Every one of them draws the lit face with `rend.py`'s `diffuser_face` (`rend.FACE`): a glossy dark face with rounded-square pixels on the panel's own pitch. Don't draw a white face or the 4 mm grid on a P3; a script for a panel that isn't the P4 must call `rend.set_face()`.
+
 ## LED Board (`server/board/`)
 
 The server fetches and formats everything for a 64x32 LED matrix board (or 128x32, two panels: payloads carry `cols: 128`, and screens without a 128 layout draw at 64 on both panels via `widen` in `draw.js` / `draw.cpp`); the board only draws what it receives. Full design: [`docs/board/design-spec.md`](docs/board/design-spec.md). The API contract (endpoints, `/board/update` JSON, radar frame format) is `docs/board/contract.md`: it is the source of truth, and changes to the API must update it in the same PR.

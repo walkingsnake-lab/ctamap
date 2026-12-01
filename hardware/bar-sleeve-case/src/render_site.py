@@ -9,9 +9,8 @@ them. --small renders 720 x 450 without supersampling, for checking a camera qui
 What differs from the build renders (render_v6p3.py, render_v6p3x2.py):
 - the shell is a plain matte colour from PAL (Bambu PLA Matte's listed hex), not walnut, its collar the same colour and
   its knob the partner colour in KNOB; the grounds come from BRAND, the page's palette;
-- the face is a glossy near-black sheet, darker than any shell, as behind smoke acrylic: lit cells are solid squares
-  on the P3's 3 mm pitch with a little bloom, and a soft reflection is painted across it (rend.py's own diffuser_face
-  draws the P4's 4 mm window on a white face);
+- the face is rend.py's (FACE: a glossy dark sheet, rounded-square pixels, a painted reflection), on the P3's 3 mm
+  pitch, with less bloom than through a white diffuser;
 - the rubber bumpers (3M SJ5312) are on the case's underside and the plinth's;
 - the screens are ../site-screens/*.png, drawn by the board's reference renderer (node scripts/site-screens.js), so
   they are what the board shows for those payloads;
@@ -25,7 +24,6 @@ OUT = ARGS[0] if ARGS else '.'
 WHICH = ARGS[1:]
 HERE = os.path.dirname(os.path.abspath(__file__))
 STL128 = os.path.join(HERE, '..', 'stl', 'p3x2-v6')
-SCREENS = os.path.join(HERE, '..', 'site-screens')
 sys.argv = [sys.argv[0], STL128, '--chassis']       # v6p3x2 reads its stage from argv when it is imported
 
 import numpy as np
@@ -41,8 +39,6 @@ os.makedirs(OUT, exist_ok=True)
 SIZE = (720, 450) if SMALL else (1440, 900)
 SS = 1 if SMALL else 2
 PITCH, ROWS = 3.0, 32
-SHEEN = 0.026                                        # the brightest the painted reflection gets (linear)
-EMIT = 1.3                                           # LED brightness against the reference renderer's colours
 GLOW = 0.5                                           # bloom round lit cells, against rend.py's 1 for a white diffuser
 FOOT_OD, FOOT_H = 12.7, 3.6                          # 3M SJ5312, as in plinth_v6.py
 PROUD = FOOT_H - C.FOOT_DEPTH                        # below the case: 2.1
@@ -70,53 +66,6 @@ R.MATS.update(
 
 def rgb(h):
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
-
-
-_FR = {}
-
-
-def screen(name):
-    """a screen PNG from site-screens/, one pixel per LED: (32, cols, 3) in 0..1"""
-    if name == 'off':
-        return np.zeros((ROWS, 64, 3), np.float32)
-    if name not in _FR:
-        _FR[name] = np.asarray(Image.open(os.path.join(SCREENS, name + '.png')).convert('RGB')).astype(np.float32) / 255.0
-    return _FR[name]
-
-
-ZONES = []                                           # (x min, x max, frame, the frame's left edge): one per board
-
-
-def face(Pl, Nl, base, lit):
-    """rend.diffuser_face for these renders: a glossy dark face, lit cells as solid squares. Each board's meshes are
-    moved in x before meshing, so a point's x says whose face it is."""
-    x, z = Pl[:, 0], Pl[:, 2]
-    alb = np.tile(base, (len(x), 1)).astype(np.float32)
-    em = np.zeros_like(alb); mask = np.zeros(len(x), np.float32)
-    front = Nl[:, 1] < -0.7
-    for x_lo, x_hi, f, x0 in ZONES:
-        sel = front & (x >= x_lo) & (x < x_hi)
-        if not sel.any():
-            continue
-        xs, zs = x[sel], z[sel]
-        cols = f.shape[1]
-        fi = (xs - x0) / PITCH
-        fj = (M.ZC + ROWS * PITCH / 2 - zs) / PITCH
-        i = np.floor(fi).astype(np.int32); j = np.floor(fj).astype(np.int32)
-        inwin = (i >= 0) & (i < cols) & (j >= 0) & (j < ROWS)
-        m = np.maximum(np.abs(fi - i - 0.5), np.abs(fj - j - 0.5)) * PITCH
-        cell = np.clip((1.36 - m) / 0.10, 0, 1)      # 2.7 mm squares, a hair of grid between them
-        c = f[np.clip(j, 0, ROWS - 1), np.clip(i, 0, cols - 1)]
-        on = inwin & (c.max(1) > 0.01) & lit
-        # a gloss cue: two soft diagonal bands of reflected light across the sheet, painted on (rend.py has no mirror)
-        t = (xs - x0) / (ROWS * PITCH) * 0.5 + (zs - M.ZC) / (ROWS * PITCH) * 0.5
-        band = np.exp(-((t - 0.62) / 0.085) ** 2) + 0.45 * np.exp(-((t - 0.86) / 0.03) ** 2)
-        em[sel] = np.where(on[:, None], R.s2l(np.clip(c, 0, 1)) * EMIT, (SHEEN * band)[:, None])
-        mask[sel] = np.where(on, cell * 0.97, 0.9 * np.clip(band, 0, 1))
-    return alb, em.astype(np.float32), mask.astype(np.float32)
-
-
-R.diffuser_face = face
 
 
 def knob_at(kx, ky, h):
@@ -230,14 +179,15 @@ def shot(name, ground, eye, dist, boards, target=(0, 0, 0), off=None, floor=True
     """boards: [(model, shell, screen, dx), ...]. eye: the direction from the target to the camera; target: an offset
     from the first board's centre (mm). off: {part group: (dx, dy, dz)} where it comes apart; floor: a shadow under it."""
     R.BG_LIN = R.s2l(np.array(rgb(BRAND[ground])))     # rend.py paints the background and the floor from this
-    ZONES.clear()
+    zones = []
     ps = []
     for k, (model, shell, scr, dx) in enumerate(boards):
         m = wide() if model == 'p3x2' else single()
         R.MATS[f'shell{k}'] = R.MATS[f'ring{k}'] = ('plain', rgb(PAL[shell]), 0.025, 10, 0.004)
         R.MATS[f'knob{k}'] = ('plain', rgb(KNOB[shell]), 0.025, 10, 0.004)
-        ZONES.append((dx - m['hx'] - 5, dx + m['hx'] + 5, screen(scr), m['x0'] + dx))
+        zones.append((dx - m['hx'] - 5, dx + m['hx'] + 5, R.screen(scr), m['x0'] + dx))
         ps += board(model, dx, k)
+    R.set_face(pitch=PITCH, zc=M.ZC, zones=zones)       # each board's meshes are moved in x, so a point's x says whose face it is
     if off:
         ps = [p.moved(offset=off.get(p.grp, (0, 0, 0))) for p in ps]
     gz = -PROUD - 0.3

@@ -532,3 +532,13 @@ Decided by the owner while planning the boards for sale; nothing has been printe
 - Colours: muted, not the line colours. The working set is about four (Charcoal, Bone White, Dark Green, one warm brown).
 - What drops out: the wood PLA finishing steps (lapping, oil or wax).
 - Not known for PLA Matte: the fits measured on wood PLA (rim gap, seat air, the sleeve-to-chassis scale difference) and how well the labels stick in their recesses (specified for oiled walnut PLA). Print the V6 coupons in PLA Matte before a full sleeve.
+
+## How a lit board is drawn in renders (Nov 30)
+
+Not a change to any part. Until now `rend.py` drew every lit face as a white diffuser with soft cells on the P4's window (256 x 128 mm, 4 mm pitch) and a mock screen, whatever the panel: the P3 V6 and 128 renders in `img/` show a cropped, oversized screen for that reason.
+
+- The owner's description of the real thing, from the marketing page work: a glossy dark surface with the lights coming through, not a fog; the pixels are squares with rounded corners, rounded but not circular.
+- `rend.py` now has one face for every script (`FACE`, `diffuser_face`): a near-black glossy sheet, rounded-square lit cells (corner radius 0.2 of the pitch), a painted reflection, less bloom, and a real screen from `site-screens/` (the board's reference renderer). The grid follows the panel: `render_v6p3.py` and `render_v6p3x2.py` set the P3's 3 mm pitch.
+- The dark face is how the board is to be shown; it assumes the tint sheet (PR #576) or a face that reads as dark. The bare printed diffuser is still available as `FACE['style'] = 'white'`, and unlit renders (part drawings) show the part's own colour as before.
+- Checked: with square corners `render_site.py` gives the same pixels as before the move (shots `hero` and `compare`); `render_v6p3.py closed` and all of `render_v6p3x2.py` run and show the P3 grid.
+- Not done: the committed pictures in `img/` were not regenerated. `render_v6.py` (the P4 V6) was not run after the change.
