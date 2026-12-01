@@ -90,3 +90,20 @@ test('failures back off: 30 s, 60 s, 120 s, ... up to 5 min; a success resets', 
   await run(60);
   assert.deepEqual(times.slice(n).map((t, i) => t - times[n + i - 1]), [30, 30]);
 });
+
+test('peek reads the cache without keeping the station polled; asking again after idle fetches fresh', async () => {
+  const { tracker, calls, advance } = setup();
+  assert.equal(tracker.peek('40100'), null);
+  assert.deepEqual(calls, [], 'peek never fetches');
+  await tracker.get('40100');
+  advance(60);
+  assert.equal(tracker.peek('40100').fetchedAt, 1000);
+  advance(80); tracker.pass(); await new Promise((r) => setImmediate(r));
+  assert.equal(calls.length, 1, 'peeking kept nothing polled: idle after 2 min');
+  assert.equal(tracker.peek('40100').fetchedAt, 1000, 'the last arrivals are still there');
+  // Back on trains: get waits for a fresh fetch rather than answering with
+  // arrivals 2+ minutes old.
+  const r = await tracker.get('40100');
+  assert.equal(calls.length, 2);
+  assert.equal(r.fetchedAt, 1140);
+});
