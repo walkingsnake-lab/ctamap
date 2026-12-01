@@ -125,7 +125,9 @@ const SPEEDS = {
 const LINE_CODES = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
 const ROW_RE = new RegExp(`^(${LINE_CODES.join('|')}):[^:]{1,24}$`);
 const BOARD_ID_RE = /^[a-z0-9-]{1,32}$/;
-const MAX_BOARDS = 8;
+// Boards one server keeps (BOARD_MAX to change it). A guard against a flood
+// of self-registered IDs, not a capacity limit: one JSON file holds them all.
+const MAX_BOARDS = Math.max(1, Math.floor(Number(process.env.BOARD_MAX)) || 64);
 const LABEL_MAX = 24;
 const MAX_ROWS = 24; // Clark/Lake can have 18 destinations
 // OTA updates (firmware.js): a channel, a pinned build (its short commit), or off.
@@ -512,7 +514,7 @@ function validatePatch(patch, stations, cols) {
   return out;
 }
 
-function createStore({ dir = resolveDir(), stations = loadStations(), log = console } = {}) {
+function createStore({ dir = resolveDir(), stations = loadStations(), log = console, maxBoards = MAX_BOARDS } = {}) {
   const file = path.join(dir, FILE_NAME);
   let state;
 
@@ -577,7 +579,7 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
   function create(id, { from = null, label = '' } = {}) {
     validId(id);
     if (has(id)) throw new ValidationError(`board "${id}" already exists`);
-    if (Object.keys(state.boards).length >= MAX_BOARDS) throw new ValidationError(`at most ${MAX_BOARDS} boards`);
+    if (Object.keys(state.boards).length >= maxBoards) throw new ValidationError(`at most ${maxBoards} boards`);
     if (from != null && !has(from)) throw new ValidationError(`unknown board to copy: ${from}`);
     const fields = validatePatch({ label }, stations);
     const board = from != null ? JSON.parse(JSON.stringify(state.boards[from])) : defaultBoard(stations);
@@ -599,11 +601,13 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
     // A board asked for an ID the server doesn't know yet (a newly flashed
     // board): add it as a copy of the default board (else the first one), so
     // it shows what the existing board shows until it's changed on the phone.
+    // `fresh` (a board set up for someone else): the defaults instead, so it
+    // never carries the maker's station, stops, messages or name.
     // Null for an invalid ID or when the board limit is reached.
-    register(id) {
+    register(id, { fresh = false } = {}) {
       if (has(id)) return state.boards[id];
-      if (!BOARD_ID_RE.test(id) || Object.keys(state.boards).length >= MAX_BOARDS) return null;
-      const from = has(DEFAULT_BOARD_ID) ? DEFAULT_BOARD_ID : Object.keys(state.boards)[0] ?? null;
+      if (!BOARD_ID_RE.test(id) || Object.keys(state.boards).length >= maxBoards) return null;
+      const from = fresh ? null : has(DEFAULT_BOARD_ID) ? DEFAULT_BOARD_ID : Object.keys(state.boards)[0] ?? null;
       const board = create(id, { from });
       log.warn(`[board] new board "${id}" registered${from ? ` (settings copied from "${from}")` : ''}`);
       return board;
