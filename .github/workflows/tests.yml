@@ -1,6 +1,8 @@
 # Runs the test suites on every PR and every push to main: npm test (the
 # board server, the reference renderer, the firmware parity and main-loop
-# tests in C++, the setup script) and the frozen M4 firmware's Python tests.
+# tests in C++, the setup script, and the frozen M4 firmware's Python tests),
+# then the esbuild bundles. CI_REQUIRE_ALL=1: a test that would skip for a
+# missing tool (g++, python3, the NVS generator) fails instead.
 name: Tests
 
 on:
@@ -12,19 +14,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22  # as in the Dockerfile
           cache: npm
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -32,11 +38,14 @@ jobs:
         run: |
           npm ci
           # The settings-image test decodes a real NVS image (setup-board.test.js).
-          pip install esp-idf-nvs-partition-gen
-          g++ --version | head -1
+          pip install esp-idf-nvs-partition-gen==0.4.0
+          g++ --version
 
+      # The M4's Python tests run inside npm test (firmware/tests/parity.test.js).
       - name: npm test
+        env:
+          CI_REQUIRE_ALL: '1'
         run: timeout -k 5 600 npm test
 
-      - name: M4 firmware (Python)
-        run: timeout -k 5 300 python3 -m unittest discover -s firmware/tests -p 'test_*.py'
+      - name: Build the bundles (as the Docker image does)
+        run: npm run build

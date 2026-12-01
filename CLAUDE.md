@@ -106,7 +106,7 @@ The server fetches and formats everything for a 64x32 LED matrix board (or 128x3
 - The Fly VM has **256 MB**, shared with the map. Radar processing must stay small: decode only what's needed, crop early, and don't hold full source images between cycles.
 
 ### Tests
-- Every board formatting rule gets a test using Node's built-in `node:test` (no test framework dependency). `npm test` runs every `server/board/**/*.test.js` (and `server/*.test.js`, the firmware suites).
+- Every board formatting rule gets a test using Node's built-in `node:test` (no test framework dependency). `npm test` runs every `server/board/**/*.test.js` (and `server/*.test.js`, the firmware suites). Tests that need g++/clang++, python3 or the NVS generator skip without them locally; CI sets `CI_REQUIRE_ALL=1`, which makes them fail instead (`skipWithout` in `firmware-s3/tests/cxx.js`).
 - Tests run against **recorded fixtures** in `server/board/fixtures/` (real responses from Train Tracker, CTA alerts, NWS, WeatherAPI, MRMS frames). Tests never hit live APIs and never need API keys.
 - When you hit a new real-world case (unknown destination, short-turn, multi-line alert, storm), save the raw response as a fixture and add a test.
 

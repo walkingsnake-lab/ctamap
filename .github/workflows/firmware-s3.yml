@@ -10,7 +10,10 @@
 # build on the beta channel (firmware-s3/README.md, "Signed builds"), the
 # boot image beside it for the control page's Set up a board. It runs in the
 # firmware-release environment, which only main can use and which holds
-# the signing key and the deploy token; without them it skips, with a warning.
+# the signing key and the deploy token. With no public key in the repo yet
+# (firmware-s3/firmware-signing.pub.pem; scripts/firmware-key.js makes it),
+# it skips with a notice: OTA signing isn't set up. With the key committed
+# but either secret missing, it fails.
 name: S3 firmware
 
 on:
@@ -24,6 +27,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,15 +41,15 @@ jobs:
       # enabled, the default TinyUF2 partitions (two 2 MB app slots for OTA).
       FQBN: esp32:esp32:adafruit_matrixportal_esp32s3:CDCOnBoot=cdc,PartitionScheme=tinyuf2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The pushed commit itself (not a PR merge commit), so the stamp
           # names a commit on a branch.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22  # as in the Dockerfile and tests.yml
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -76,7 +83,7 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "Built **$v**: ctaboard.ino.bin, $size bytes (app slot: 2097152)." >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ctaboard-${{ steps.mark.outputs.version }}
           path: |
@@ -94,25 +101,28 @@ jobs:
       FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
       FIRMWARE_DEPLOY_TOKEN: ${{ secrets.FIRMWARE_DEPLOY_TOKEN }}
     steps:
-      - name: Check the secrets
+      - uses: actions/checkout@v7
+
+      - name: Check the key and the secrets
         id: ready
         run: |
-          if [ -z "$FIRMWARE_SIGNING_KEY" ] || [ -z "$FIRMWARE_DEPLOY_TOKEN" ]; then
-            echo "::warning::firmware-release has no signing key or deploy token: not published (run node scripts/firmware-key.js --github)"
+          if [ ! -s firmware-s3/firmware-signing.pub.pem ]; then
+            echo "::notice::OTA signing isn't set up (no firmware-s3/firmware-signing.pub.pem): not published. Run node scripts/firmware-key.js --github on the owner's machine."
+            echo "Not published: OTA signing isn't set up (no public key in the repo)." >> "$GITHUB_STEP_SUMMARY"
             echo "go=0" >> "$GITHUB_OUTPUT"
+          elif [ -z "$FIRMWARE_SIGNING_KEY" ] || [ -z "$FIRMWARE_DEPLOY_TOKEN" ]; then
+            echo "::error::The repo has a signing key, but firmware-release lacks FIRMWARE_SIGNING_KEY or FIRMWARE_DEPLOY_TOKEN: not published (node scripts/firmware-key.js --github sets them)"
+            exit 1
           else
             echo "go=1" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
-        if: steps.ready.outputs.go == '1'
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.ready.outputs.go == '1'
         with:
-          node-version: 20
+          node-version: 22  # as in the Dockerfile and tests.yml
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.ready.outputs.go == '1'
         with:
           name: ctaboard-${{ needs.build.outputs.version }}
@@ -128,7 +138,7 @@ jobs:
           node scripts/sign-firmware.js build/ctaboard.ino.bin
           node scripts/sign-firmware.js build/ctaboard.ino.boot.bin
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.ready.outputs.go == '1'
         with:
           name: ctaboard-${{ needs.build.outputs.version }}-signature

@@ -12,8 +12,10 @@ const { spawnSync } = require('child_process');
 const { build } = require('./scenarios');
 
 const hasPython = spawnSync('python3', ['--version']).status === 0;
+// Skipped without python3 locally; in CI (CI_REQUIRE_ALL=1) they run and fail.
+const skip = hasPython || process.env.CI_REQUIRE_ALL ? false : 'python3 not found';
 
-test('firmware draw.py matches draw.js pixel for pixel', { skip: !hasPython && 'python3 not found' }, async () => {
+test('firmware draw.py matches draw.js pixel for pixel', { skip }, async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), 'scenarios.json');
   fs.writeFileSync(file, JSON.stringify(await build()));
   const r = spawnSync('python3', [path.join(__dirname, 'parity.py'), file], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
@@ -21,14 +23,14 @@ test('firmware draw.py matches draw.js pixel for pixel', { skip: !hasPython && '
   assert.match(r.stdout, /, 0 differ/);
 });
 
-test('the board BoardFrame (palette bitmap) draws the same pixels', { skip: !hasPython && 'python3 not found' }, async () => {
+test('the board BoardFrame (palette bitmap) draws the same pixels', { skip }, async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), 'scenarios.json');
   fs.writeFileSync(file, JSON.stringify(await build()));
   const r = spawnSync('python3', [path.join(__dirname, 'parity.py'), file, '--device'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('board main loop (firmware/tests/test_*.py)', { skip: !hasPython && 'python3 not found' }, () => {
+test('board main loop (firmware/tests/test_*.py)', { skip }, () => {
   const r = spawnSync('python3', ['-m', 'unittest', 'discover', '-s', __dirname, '-p', 'test_*.py'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });

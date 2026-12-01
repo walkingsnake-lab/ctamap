@@ -14,9 +14,9 @@ const { spawnSync } = require('child_process');
 const { build } = require('../../firmware/tests/scenarios');
 const assets = require('../../scripts/build-firmware-assets');
 
-const { compile, CXX } = require('./cxx');
+const { compile, CXX, skipWithout } = require('./cxx');
 
-test('S3 firmware draw.cpp matches draw.js pixel for pixel', { skip: !CXX && 'no C++ compiler' }, async () => {
+test('S3 firmware draw.cpp matches draw.js pixel for pixel', { skip: skipWithout(CXX, 'no C++ compiler') }, async () => {
   const bin = compile('parity.cpp');
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 's3-parity-')), 'scenarios.json');
   fs.writeFileSync(file, JSON.stringify(await build()));
@@ -25,19 +25,19 @@ test('S3 firmware draw.cpp matches draw.js pixel for pixel', { skip: !CXX && 'no
   assert.match(r.stdout, /, 0 differ/);
 });
 
-test('S3 firmware main loop (tests/app_test.cpp)', { skip: !CXX && 'no C++ compiler' }, () => {
+test('S3 firmware main loop (tests/app_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile('app_test.cpp', ['app.cpp', 'player.cpp']);
   const r = spawnSync(bin, [], { encoding: 'utf8', maxBuffer: 1 << 24 });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('S3 firmware settings in flash and OTA status screens (tests/config_test.cpp)', { skip: !CXX && 'no C++ compiler' }, () => {
+test('S3 firmware settings in flash and OTA status screens (tests/config_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile('config_test.cpp', ['config.cpp']);
   const r = spawnSync(bin, [], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test('S3 firmware color pipeline (tests/color_test.cpp)', { skip: !CXX && 'no C++ compiler' }, () => {
+test('S3 firmware color pipeline (tests/color_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile('color_test.cpp', ['color.cpp', 'calibrate.cpp']);
   const r = spawnSync(bin, [], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);

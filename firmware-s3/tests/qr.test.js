@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('child_process');
 const QRCode = require('qrcode');
 const { wifiQrText } = require('../../server/board/setup-image');
-const { compile, CXX } = require('./cxx');
+const { compile, CXX, skipWithout } = require('./cxx');
 
 const TEXTS = [
   wifiQrText('Board-3F9A', 'k7r2p9qdxw'),            // a board with a setup password: version 3
@@ -18,7 +18,7 @@ const TEXTS = [
   ...Array.from({ length: 12 }, (_, i) => wifiQrText(`Board-${(0x1a2b + i * 4099).toString(16).toUpperCase().slice(0, 4)}`, `pw${i}abcdefgh`.slice(0, 10))),
 ];
 
-test('S3 firmware QR codes match the qrcode package (tests/qr_test.cpp)', { skip: !CXX && 'no C++ compiler' }, () => {
+test('S3 firmware QR codes match the qrcode package (tests/qr_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile('qr_test.cpp');
   const r = spawnSync(bin, [...TEXTS, 'q'.repeat(54)], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);

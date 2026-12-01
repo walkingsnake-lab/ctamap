@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 const { headerFor, PUB_FILE, HEADER_FILE } = require('../../scripts/firmware-key');
 const { sign } = require('../../scripts/sign-firmware');
 const { verifySignature } = require('../../server/board/firmware');
-const { CXX } = require('./cxx');
+const { CXX, skipWithout } = require('./cxx');
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -23,7 +23,7 @@ test('signing_key.h matches the repo\'s public key (run node scripts/firmware-ke
   assert.equal(fs.readFileSync(HEADER_FILE, 'utf8'), headerFor(pem));
 });
 
-test('the header holds the PEM exactly, as the board parses it', { skip: !CXX && 'no C++ compiler' }, () => {
+test('the header holds the PEM exactly, as the board parses it', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const { publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const pem = publicKey.export({ type: 'spki', format: 'pem' });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sigkey-'));
