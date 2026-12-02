@@ -13,7 +13,7 @@ const { build } = require('./scenarios');
 
 const hasPython = spawnSync('python3', ['--version']).status === 0;
 // Skipped without python3 locally; in CI (CI_REQUIRE_ALL=1) they run and fail.
-const skip = hasPython || process.env.CI_REQUIRE_ALL ? false : 'python3 not found';
+const skip = hasPython || process.env.CI_REQUIRE_ALL === '1' ? false : 'python3 not found';
 
 test('firmware draw.py matches draw.js pixel for pixel', { skip }, async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'parity-')), 'scenarios.json');

@@ -127,7 +127,7 @@ const ROW_RE = new RegExp(`^(${LINE_CODES.join('|')}):[^:]{1,24}$`);
 const BOARD_ID_RE = /^[a-z0-9-]{1,32}$/;
 // Boards one server keeps (BOARD_MAX to change it). A guard against a flood
 // of self-registered IDs, not a capacity limit: one JSON file holds them all.
-const MAX_BOARDS = Math.max(1, Math.floor(Number(process.env.BOARD_MAX)) || 64);
+const MAX_BOARDS = Math.floor(Number(process.env.BOARD_MAX)) >= 1 ? Math.floor(Number(process.env.BOARD_MAX)) : 64;
 const LABEL_MAX = 24;
 const MAX_ROWS = 24; // Clark/Lake can have 18 destinations
 // OTA updates (firmware.js): a channel, a pinned build (its short commit), or off.

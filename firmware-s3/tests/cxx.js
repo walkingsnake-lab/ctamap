@@ -16,7 +16,7 @@ const CXX = ['g++', 'clang++'].find((c) => spawnSync(c, ['--version']).status ==
 // A test's `skip` when a tool is missing: the reason locally, false in CI
 // (CI_REQUIRE_ALL=1), so the test runs and fails instead of passing
 // silently (the draw.cpp parity check is the only one there is).
-const skipWithout = (have, why) => (have || process.env.CI_REQUIRE_ALL ? false : why);
+const skipWithout = (have, why) => (have || process.env.CI_REQUIRE_ALL === '1' ? false : why);
 
 // Compiles the given test sources with the platform-independent firmware
 // sources into a temp binary. Returns its path.

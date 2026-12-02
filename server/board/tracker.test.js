@@ -107,3 +107,32 @@ test('peek reads the cache without keeping the station polled; asking again afte
   assert.equal(calls.length, 2);
   assert.equal(r.fetchedAt, 1140);
 });
+
+test('a station boards still peek at keeps its last arrivals past `forget`, unpolled', async () => {
+  const { tracker, calls, advance } = setup();
+  await tracker.get('40100');
+  const tick = async () => { advance(60); tracker.peek('40100'); tracker.pass(); await new Promise((r) => setImmediate(r)); };
+  for (let i = 0; i < 3; i++) await tick(); // polled for 2 min after the get
+  const polled = calls.length;
+  for (let i = 0; i < 12; i++) await tick();
+  assert.equal(calls.length, polled, 'never polled while only peeked at');
+  assert.ok(tracker.peek('40100'), '12 minutes on, the last arrivals are still there');
+  advance(601); tracker.pass();
+  assert.equal(tracker.cache.has('40100'), false, 'forgotten once nobody reads it');
+});
+
+test('a polled station that is failing answers from the cache at once (no wait)', async () => {
+  let fail = false;
+  const { tracker, calls, advance } = setup(() => (fail ? new Promise(() => {}) : { status: 200, body: morse }));
+  await tracker.get('40100');
+  advance(100);
+  await tracker.get('40100'); // a board still on transit
+  fail = true; // CTA hangs from now on
+  advance(30); tracker.pass(); // a refresh is in flight and never lands
+  advance(60); // the arrivals are 190 s old, but the station has been wanted all along
+  const t0 = Date.now();
+  const r = await tracker.get('40100', { wait: 2000 });
+  assert.ok(Date.now() - t0 < 500, 'no wait');
+  assert.equal(r.fetchedAt, 1000);
+  assert.equal(calls.length, 2);
+});

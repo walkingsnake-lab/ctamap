@@ -36,27 +36,40 @@ function writeJsonFile(file, value, { mode } = {}) {
 
 // The parsed file, or null when there is none (or nothing usable).
 // valid(value): whether the contents have the expected shape.
+// Only a file that won't parse (or has the wrong shape) counts as damaged;
+// any other read error (EACCES, EIO, ...) is thrown: moving a good file
+// aside for it would drop its newest entries.
 function readJsonFile(file, { valid = () => true, log = console, label = path.basename(file), mode } = {}) {
+  const bak = `${file}.bak`;
   const parse = (f) => {
     const v = JSON.parse(fs.readFileSync(f, 'utf8'));
-    if (!valid(v)) throw new Error('unexpected contents');
+    if (!valid(v)) throw Object.assign(new Error('unexpected contents'), { damaged: true });
     return v;
   };
   try {
     return parse(file);
   } catch (e) {
-    if (e.code === 'ENOENT') return null;
-    const aside = `${file}.corrupt-${Date.now()}`;
-    try { fs.renameSync(file, aside); } catch (_) { /* nothing to move */ }
-    log.error(`[board] ${label} unreadable (${e.message}); moved to ${aside}`);
+    if (e.code === 'ENOENT') {
+      // None, or a crash between moving a damaged one aside and restoring
+      // the .bak: then the .bak is still there.
+      if (!fs.existsSync(bak)) return null;
+      log.error(`[board] ${label} missing beside its ${path.basename(bak)}`);
+    } else if (e instanceof SyntaxError || e.damaged) {
+      const aside = `${file}.corrupt-${Date.now()}`;
+      try { fs.renameSync(file, aside); } catch (_) { /* nothing to move */ }
+      log.error(`[board] ${label} unreadable (${e.message}); moved to ${aside}`);
+    } else {
+      throw e;
+    }
   }
   try {
-    const v = parse(`${file}.bak`);
+    const v = parse(bak);
     writeJsonFile(file, v, { mode });
-    log.error(`[board] ${label}: restored the previous version from ${path.basename(file)}.bak`);
+    log.error(`[board] ${label}: restored the previous version from ${path.basename(bak)}`);
     return v;
   } catch (e) {
-    log.error(`[board] ${label}: no usable ${path.basename(file)}.bak (${e.code || e.message}); starting empty`);
+    if (!(e instanceof SyntaxError) && !e.damaged && e.code !== 'ENOENT') throw e;
+    log.error(`[board] ${label}: no usable ${path.basename(bak)} (${e.code || e.message}); starting empty`);
     return null;
   }
 }
