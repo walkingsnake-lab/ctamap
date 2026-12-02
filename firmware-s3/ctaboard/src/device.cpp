@@ -236,8 +236,8 @@ void Panel::show(const std::function<void(draw::Frame &)> &fn) {
   // The panels' columns from the frame's: a frame as wide as the chain
   // fills it (status screens draw at the chain's width; render() widens a
   // 64-wide screen for a 128 payload); a narrower one (a 64 payload on two
-  // panels) shows on each panel. Upside down, the
-  // whole chain turns: column 0 lands at the far end.
+  // panels) shows on each panel. Upside down, the whole chain turns:
+  // column 0 lands at the far end.
   const int W = panels_ * 64, fw = frame_.w > 0 ? frame_.w : 64;
   for (int y = 0; y < 32; y++) {
     int dy = flip ? 31 - y : y;

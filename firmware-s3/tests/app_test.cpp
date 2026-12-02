@@ -2,8 +2,9 @@
 // display, and buttons: the C++ twin of firmware/tests/test_app.py, with the
 // same scenarios. Requests take simulated time on a simulated worker, so
 // these check the scheduling the board depends on: animations never wait
-// for a request, data stays fresh, settings changes show up fast, radar frames and logos are
-// fetched only when needed, and buttons follow "last action wins".
+// for a request, data stays fresh, settings changes show up fast, radar
+// frames and logos are fetched only when needed, and buttons follow "last
+// action wins".
 //   app_test   (exit status 0 when every test passes)
 
 #include <math.h>

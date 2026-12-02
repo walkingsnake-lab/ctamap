@@ -775,8 +775,8 @@ void Board::do_buttons(long long ms) {
 void Board::do_knob(long long ms) {
   // Clicks are read even before the first payload so they don't pile up.
   // While a choice (or a setting from the menu) is being sent they wait in
-  // the encoder, as they would behind a blocking request. The push button: a debounced press, and its
-  // release.
+  // the encoder, as they would behind a blocking request. The push button:
+  // a debounced press, and its release.
   if (!knob) return;
   bool raw = knob->pressed();
   bool down = knob_press_.update(raw, (double)ms), up = false;
@@ -906,9 +906,8 @@ void Board::open_peek(long long ms) {
 }
 
 void Board::send_peek() {
-  // The choice, with its variant: the server answers with the update for
-  // the new screen.
-  // The choice as the chooser closed on it (peek_cat_, peek_var_).
+  // The choice as the chooser closed on it (peek_cat_, peek_var_), with
+  // its variant: the server answers with the update for the new screen.
   Flight f;
   f.id = peek_cat_;
   f.variant = peek_var_;

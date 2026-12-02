@@ -304,8 +304,8 @@ class PeekChooser {
 // The knob menu (spec §10, "Knob menu"): holding the knob down for
 // MENU_HOLD_MS without turning it opens the menu over the whole panel (and
 // closes it again). A turn moves along its five items (draw::MENU_*),
-// stopping at either end with a bump; a
-// press, on its release, acts on the chosen one. A restart or WiFi setup
+// stopping at either end with a bump; a press, on its release, acts on
+// the chosen one. A restart or WiFi setup
 // asks first (confirm): a second press within MENU_CONFIRM_MS does it, a
 // turn or the wait cancels. Untouched for MENU_REST_MS, it closes. `busy`:
 // a setting (off, the unit) is on its way to the server; the knob waits.
