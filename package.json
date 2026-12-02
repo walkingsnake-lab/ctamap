@@ -4,6 +4,7 @@
   "scripts": {
     "build": "node build.js",
     "start": "node server.js",
+    "dev": "node --env-file-if-exists=.env server.js",
     "test": "node --test \"server/*.test.js\" \"server/board/**/*.test.js\" \"firmware/tests/*.test.js\" \"firmware-s3/tests/*.test.js\"",
     "build-fonts": "node scripts/build-fonts.js"
   },
