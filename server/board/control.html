@@ -782,6 +782,9 @@
   // An owner link's page (/board/c/<link>/) is for one board; the server sets
   // BOARD_SCOPE and forces every request to that board.
   const SCOPE = window.BOARD_SCOPE || null;
+  // The address a board is set up to call: the server's BOARD_PUBLIC_URL, or
+  // this page's own (control links always use this page's).
+  const BOARD_URL = window.BOARD_URL || location.origin;
   if (SCOPE) document.body.classList.add('owner');
   let boardId = SCOPE || params.get('b') || lastBoard();
   let board = null, boards = [], stations = [], dests = [], pay = null, health = null, healthAll = {};
@@ -1890,7 +1893,7 @@
       const name = `Board-${randomText(4).toUpperCase()}`;
       const pass = randomText(10);
       $('keyOut').hidden = false;
-      $('keyOut').textContent = ['// secrets.h for this board (the token is shown only now)', `#define BOARD_URL "${location.origin}"`, `#define BOARD_ID "${boardId}"`, `#define BOARD_TOKEN "${k.token}"`,
+      $('keyOut').textContent = ['// secrets.h for this board (the token is shown only now)', `#define BOARD_URL "${BOARD_URL}"`, `#define BOARD_ID "${boardId}"`, `#define BOARD_TOKEN "${k.token}"`,
         `#define SETUP_NAME "${name}"`, `#define SETUP_PASSWORD "${pass}"`, '#define WIFI_NETWORKS {}', '', `Control link: ${location.origin}/board/c/${k.link}/`, `Setup WiFi QR: WIFI:T:WPA;S:${name};P:${pass};;`].join('\n');
       await loadBoards();
       toast('Key issued. Copy the block now: the token isn\'t shown again.');
@@ -2244,7 +2247,7 @@
       const net = (retry && retry.net) || BoardSetup.setupNetwork();
       setup.pending = { id, key, net, who: setup.who, label };
       const panel = BoardSetup.panelOptions({ rotation: setup.rot, colorOrder: setup.colors });
-      const cfg = BoardSetup.boardConfig({ id, token: key.token, url: location.origin, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: setup.cols } });
+      const cfg = BoardSetup.boardConfig({ id, token: key.token, url: BOARD_URL, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: setup.cols } });
       slog(`Panel: ${panel.rotation === 180 ? 'upside down' : 'upright'}, colors ${panel.color_order}${setup.cols === 128 ? ', two panels' : ''}.`);
       const plan = BoardSetup.flashPlan(img, BoardSetup.nvsImage({ value: cfg, size: info.nvs.size }), info.nvs, info.end);
       const total = plan.reduce((n, p) => n + p.data.length, 0);

@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: firmware-release
     env:
-      BOARD_URL: https://ctamap.fly.dev
+      BOARD_URL: https://api.trkside.co
       FIRMWARE_SIGNING_KEY: ${{ secrets.FIRMWARE_SIGNING_KEY }}
       FIRMWARE_DEPLOY_TOKEN: ${{ secrets.FIRMWARE_DEPLOY_TOKEN }}
     steps:

@@ -26,7 +26,7 @@ namespace device {
 
 struct Settings {
   app::Networks networks;
-  std::string url = "https://ctamap.fly.dev";
+  std::string url = "https://api.trkside.co";
   std::string board_id = "home";
   std::string token;
   int rotation = 0;     // 0, or 180 when the panel is mounted upside down

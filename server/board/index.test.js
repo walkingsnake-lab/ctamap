@@ -1650,6 +1650,27 @@ test('baseball is the maker\'s only: a keyed board gets no games, screen, logos,
   await s.close();
 });
 
+test('BOARD_PUBLIC_URL: the control page gives a board that address, not its own', async () => {
+  // Unset: the page is served as it is, and uses its own address.
+  let s = await serve();
+  assert.doesNotMatch(await (await fetch(`http://127.0.0.1:${s.port}/board/secret123/`)).text(), /window\.BOARD_URL =/);
+  await s.close();
+  // Set: the maker's page and a per-board link's page both learn it, as an origin.
+  s = await serve({ boardUrl: 'https://api.example.test/' });
+  s.store.create('kitchen', { from: 'home', label: 'Kitchen' });
+  const { body: key } = await s.req('/board/secret123/api/boards/key?b=kitchen', { method: 'POST' });
+  assert.match(await (await fetch(`http://127.0.0.1:${s.port}/board/secret123/`)).text(), /<script>window\.BOARD_URL = "https:\/\/api\.example\.test";<\/script>/);
+  const scoped = await (await fetch(`http://127.0.0.1:${s.port}/board/c/${key.link}/`)).text();
+  assert.match(scoped, /window\.BOARD_SCOPE = "kitchen"; window\.BOARD_URL = "https:\/\/api\.example\.test";/);
+  await s.close();
+  // Not a URL, or not http(s): ignored (it would end up in boards' flash).
+  for (const bad of ['api.example.test', 'javascript:alert(1)//</script>']) {
+    s = await serve({ boardUrl: bad });
+    assert.doesNotMatch(await (await fetch(`http://127.0.0.1:${s.port}/board/secret123/`)).text(), /window\.BOARD_URL =/);
+    await s.close();
+  }
+});
+
 test('per-board link: the control page for that board only, without the owner\'s controls', async () => {
   const s = await serve();
   s.store.create('kitchen', { from: 'home', label: 'Kitchen' });

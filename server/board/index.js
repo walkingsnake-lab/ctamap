@@ -131,10 +131,25 @@ async function readJson(req) {
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
+// BOARD_PUBLIC_URL as an origin ("https://host"), or '' when unset or unusable:
+// it is written into the control page and into boards' flash.
+function publicOrigin(value, log = console) {
+  if (!value) return '';
+  try {
+    const u = new URL(value);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.origin;
+  } catch { /* reported below */ }
+  log.error('[board] BOARD_PUBLIC_URL is not an http(s) URL; the control page uses its own address');
+  return '';
+}
+
 function createBoard({
   store = createStore(),
   token = process.env.BOARD_TOKEN || '',
   controlPath = process.env.BOARD_CONTROL_PATH || '',
+  // The address boards are set up to call (https://api.trkside.co on Fly),
+  // when it isn't the one the control page was opened at. Unset: the page's own.
+  boardUrl = process.env.BOARD_PUBLIC_URL || '',
   capture = require('./capture'),
   tracker = null,
   busTracker = null, // Bus Tracker poller and picker lookups (bus-tracker.js); off without CTA_BUS_KEY
@@ -161,6 +176,7 @@ function createBoard({
   if (token && token.length < 22) log.warn('[board] BOARD_TOKEN is shorter than 22 characters: use a longer random one');
   if (controlPath && controlPath.length < 22) log.warn('[board] BOARD_CONTROL_PATH is shorter than 22 characters: anyone who guesses it controls every board');
   if (!controlPath) log.warn('[board] BOARD_CONTROL_PATH not set; control endpoints are disabled');
+  boardUrl = publicOrigin(boardUrl, log);
   if (controlPath && (RESERVED.has(controlPath) || controlPath.includes('/'))) {
     log.error('[board] BOARD_CONTROL_PATH collides with a board endpoint or contains "/"; control endpoints are disabled');
     controlPath = '';
@@ -991,7 +1007,9 @@ function createBoard({
         }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
         // A per-board link's page knows its board and hides the owner's controls.
-        res.end(scope ? CONTROL_HTML.toString('utf8').replace('<script>', `<script>window.BOARD_SCOPE = ${JSON.stringify(scope)};</script>\n<script>`) : CONTROL_HTML);
+        // It also learns the address to give a board it sets up, when that isn't its own.
+        const globals = [scope && `window.BOARD_SCOPE = ${JSON.stringify(scope)};`, boardUrl && `window.BOARD_URL = ${JSON.stringify(boardUrl)};`].filter(Boolean).join(' ');
+        res.end(globals ? CONTROL_HTML.toString('utf8').replace('<script>', `<script>${globals}</script>\n<script>`) : CONTROL_HTML);
         return;
       }
 

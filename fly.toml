@@ -8,6 +8,8 @@ primary_region = 'ord'
 
 [env]
   PORT = "8080"
+  # The address boards are set up to call (the control page may be opened at another).
+  BOARD_PUBLIC_URL = "https://api.trkside.co"
 
 [http_service]
   internal_port = 8_080
