@@ -83,6 +83,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #   - the collar's flange drops into a recess THICK deep (collar_recess()), so the same collar holds the encoder at the
 #     same height over the chassis's slot, rails and ledges; the flange stands 1.6 - THICK proud.
 #   - the relief behind the S3's buttons keeps its depth from the bore (0.8 + THICK of wall left behind it).
+#   - the light sensor's printed pinhole grows with the wall (2.0 x wall / 4: Ø2.5 drawn, 2.6 printed at 5 mm), so its view
+#     cone stays as wide (owner, Dec 1: the pinhole slightly bigger).
 # The skin stage works in its own frame (z = 0 at the sleeve's new bottom face) and writes its frames THICK lower, in
 # the 4 mm case's frame, where the chassis stage's checks run.
 SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))
@@ -198,10 +200,12 @@ if STAGE == 'skin':
         saved = S.V.FEET, S.V.BTN_WALL
         S.V.FEET = feet()
         S.V.BTN_WALL = saved[1] + THICK     # V5's relief behind the S3's buttons (right end wall) stays as deep from the bore
+        saved_sd, S.V.SENSOR_D = S.V.SENSOR_D, S.V.SENSOR_D * SLEEVE_WALL / 4.0     # the pinhole's view cone kept as the wall grows
         try:
             sh = S.sleeve()
         finally:
             S.V.FEET, S.V.BTN_WALL = saved
+            S.V.SENSOR_D = saved_sd
         s_ = sh - PX.v_groove(sh) - PX.hollow_cuts(sh) - Manifold.batch_boolean(PX.rebate_cuts(), ADD) - label_cuts()
         if THICK:
             s_ = s_ - collar_recess()

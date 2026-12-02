@@ -96,6 +96,7 @@ jobs:
           for f in "$RUNNER_TEMP"/packwall5/*.stl; do cmp "$f" ../stl/p3x2-v6-wall5/"$(basename "$f")"; done
           test "$(ls ../stl/p3x2-v6-wall5 | wc -l)" = 6
 
+      - name: Desk plinths (plinth_v6.py) build, check, and match stl/plinth
         run: |
           timeout -k 5 300 python3 plinth_v6.py "$RUNNER_TEMP/plinth"
           PLINTH=p3x2 timeout -k 5 300 python3 plinth_v6.py "$RUNNER_TEMP/plinth" 12 "$RUNNER_TEMP/p3x2v6/frames"
