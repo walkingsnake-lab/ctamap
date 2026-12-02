@@ -25,6 +25,9 @@ const IDLE_MS = 120000;
 // A CTA request that hasn't answered by now is dropped (ms): polls never
 // overlap, so one that hung would stall the loop.
 const CTA_TIMEOUT_MS = 15000;
+// SSE comment line sent this often (ms) so proxies and load balancers keep
+// an idle stream open.
+const SSE_HEARTBEAT_MS = 15000;
 
 // The map and every board share this process: a stray rejected promise is
 // logged, not allowed to exit it (Node's default since v15).
@@ -67,7 +70,7 @@ fs.readFile(path.join(__dirname, 'data', 'cta-lines.geojson'), (err, buf) => {
 });
 
 // ---- SSE client registry ----
-// Each entry: { res, id }
+// Each entry: { res }
 const sseClients = new Set();
 
 // ---- Processed train payload (latest) ----
@@ -189,9 +192,8 @@ function broadcast(payload) {
 }
 
 // ---- Alerts ----
-
-// Fetched by the shared poller (server/board/cta-alerts.js), every 3 min.
-
+// Real alerts come from the shared poller (server/board/cta-alerts.js).
+// /api/alerts?mock=1 answers with this one instead (the map's ?mock=1).
 const MOCK_ALERTS = JSON.stringify([{
   id: '99999',
   headline: 'Red Line — Major Delays',
@@ -282,11 +284,10 @@ const server = http.createServer(async (req, res) => {
     metrics.updateSseClients(1);
     watchTrains(); // if the poll was idle, its first result goes out by broadcast
 
-    // Heartbeat every 15s to keep connection alive through proxies / load balancers
     const heartbeat = setInterval(() => {
       try { res.write(': heartbeat\n\n'); }
       catch (_) { clearInterval(heartbeat); sseClients.delete(client); metrics.updateSseClients(-1); }
-    }, 15000);
+    }, SSE_HEARTBEAT_MS);
 
     req.on('close', () => {
       clearInterval(heartbeat);
@@ -337,7 +338,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // ---- Raw train positions (REST fallback / debug) ----
+  // ---- Processed train positions, one-shot (the map uses the stream) ----
   if (parsed.pathname === '/api/trains') {
     await watchTrains(); // counts as a viewer, and waits for an idle poll's first result
     if (!processedPayload) {
