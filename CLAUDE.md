@@ -37,7 +37,7 @@ The browser only animates what the server sends: it snaps to the track and moves
 
 | File | Responsibility |
 |------|---------------|
-| `js/config.js` | Constants and line colors (copies of the `server/shared-config.js` values it uses) |
+| `js/config.js` | Constants, line colors and label helpers (the values shared with the server are copies of `server/shared-config.js`'s) |
 | `js/map.js` | SVG init, GeoJSON rendering, D3 line paths |
 | `js/path-follow.js` | Track geometry for animation: snapping, walking along segments, junctions (duplicates `server/track-engine.js`'s geometry: keep in sync) |
 | `js/trains.js` | Train animation: spawn → animate → retire |
@@ -74,7 +74,7 @@ Scripts are bundled via `build.js` (esbuild) into `dist/bundle.min.js`. Run `npm
 
 **Phantom jumps** — Known CTA API glitches where a train teleports between specific stations. `server/shared-config.js` `KNOWN_PHANTOM_JUMPS` lists the per-line patterns; `server/train-state.js` checks each update and holds the train's position instead of passing the jump on.
 
-**Animation loop** — After each poll the server pushes the processed trains; the browser moves each train to its new position with a D3 transition over 2500ms. If a position change exceeds 3.9km (`CORRECTION_SNAP_THRESHOLD`) it snaps instead of animates.
+**Animation loop** — After each poll the server pushes the processed trains; the browser moves each train along the track to its new position over 1.5–10 s, longer for longer moves (`CORRECTION_SPEED_KM_PER_MS`, `CORRECTION_MIN_DURATION` / `CORRECTION_MAX_DURATION`). If a position change exceeds 3.9km (`CORRECTION_SNAP_THRESHOLD`) it snaps instead of animates.
 
 **Terminal retirement** — Trains fade out when within 5.5km of their terminus and have been sitting there for 90 seconds (`TERMINUS_HOLD_MS`).
 
