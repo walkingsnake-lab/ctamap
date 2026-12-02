@@ -16,7 +16,6 @@ const icons = require('../server/board/icons');
 const { WORLD, WORLD_PALETTE, WORLD_WIDE, WORLD_WIDE_PALETTE } = require('../server/board/world');
 const glyphs = require('../server/board/glyphs');
 
-
 // Fonts are packed into one byte array each (the format the M4's assets.py
 // uses, so both firmwares read glyphs the same way). Per glyph record:
 //   dwidth, w, h, xoff + 128, yoff + 128, then h rows of ceil(w / 8) bytes
@@ -50,6 +49,9 @@ function packFont(font, pua) {
 // The S3's C++ firmware (firmware-s3/) gets it as a header that only
 // draw.cpp includes.
 const OUT_CPP = path.join(__dirname, '..', 'firmware-s3', 'ctaboard', 'src', 'assets.h');
+
+// An IconColor entry: {'<letter>', r, g, b} from '#rrggbb'.
+const colorLine = (k, v) => `  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`;
 
 function cppBytes(arr) {
   const out = [];
@@ -100,7 +102,7 @@ function buildCpp() {
   lines.push('');
   // Icons: 8 x 8 palette letters ('.' = none), row by row.
   lines.push('struct IconColor { char code; uint8_t r, g, b; };', 'static const IconColor ICON_PALETTE[] = {');
-  for (const [k, v] of Object.entries(icons.PALETTE)) lines.push(`  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`);
+  for (const [k, v] of Object.entries(icons.PALETTE)) lines.push(colorLine(k, v));
   lines.push('};', `static const int ICON_PALETTE_N = ${Object.keys(icons.PALETTE).length};`, '');
   lines.push('struct Icon { const char *name; const char *px; };', 'static const Icon ICONS[] = {');
   for (const [k, rows] of Object.entries(icons.ICONS)) {
@@ -110,7 +112,7 @@ function buildCpp() {
   lines.push('};', `static const int ICONS_N = ${Object.keys(icons.ICONS).length};`, '');
   // The 16 x 16 icons, in the same order as ICONS so one index serves both, with their own palette.
   lines.push('static const IconColor ICON_PALETTE16[] = {');
-  for (const [k, v] of Object.entries(icons.PALETTE16)) lines.push(`  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`);
+  for (const [k, v] of Object.entries(icons.PALETTE16)) lines.push(colorLine(k, v));
   lines.push('};', `static const int ICON_PALETTE16_N = ${Object.keys(icons.PALETTE16).length};`, '');
   lines.push('static const Icon ICONS16[] = {');
   for (const k of Object.keys(icons.ICONS)) {
@@ -122,7 +124,7 @@ function buildCpp() {
   // Overnight owl (icons.js OWL): its palette and frames (13 x 15, row by
   // row), with how long each shows (ms). S3 only.
   lines.push('static const IconColor OWL_PALETTE[] = {');
-  for (const [k, v] of Object.entries(icons.OWL.palette)) lines.push(`  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`);
+  for (const [k, v] of Object.entries(icons.OWL.palette)) lines.push(colorLine(k, v));
   lines.push('};', `static const int OWL_PALETTE_N = ${Object.keys(icons.OWL.palette).length};`);
   const ow = icons.OWL.frames[0][1][0].length, oh = icons.OWL.frames[0][1].length;
   lines.push(`static const int OWL_W = ${ow}, OWL_H = ${oh};`, 'struct OwlFrame { uint16_t ms; const char *px; };', 'static const OwlFrame OWL_FRAMES[] = {');
@@ -136,13 +138,13 @@ function buildCpp() {
   lines.push(`static const int WORLD_W = ${WORLD[0].length}, WORLD_H = ${WORLD.length};`, 'static const char *const WORLD[] = {');
   for (const r of WORLD) lines.push(`  "${r}",`);
   lines.push('};', 'static const IconColor WORLD_PALETTE[] = {');
-  for (const [k, v] of Object.entries(WORLD_PALETTE)) lines.push(`  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`);
+  for (const [k, v] of Object.entries(WORLD_PALETTE)) lines.push(colorLine(k, v));
   lines.push('};', `static const int WORLD_PALETTE_N = ${Object.keys(WORLD_PALETTE).length};`, '');
   // The wide board's (128 x 32) map: 80 x 32, its own palette.
   lines.push(`static const int WORLD_WIDE_W = ${WORLD_WIDE[0].length}, WORLD_WIDE_H = ${WORLD_WIDE.length};`, 'static const char *const WORLD_WIDE[] = {');
   for (const r of WORLD_WIDE) lines.push(`  "${r}",`);
   lines.push('};', 'static const IconColor WORLD_WIDE_PALETTE[] = {');
-  for (const [k, v] of Object.entries(WORLD_WIDE_PALETTE)) lines.push(`  {'${k}', ${parseInt(v.slice(1, 3), 16)}, ${parseInt(v.slice(3, 5), 16)}, ${parseInt(v.slice(5, 7), 16)}},`);
+  for (const [k, v] of Object.entries(WORLD_WIDE_PALETTE)) lines.push(colorLine(k, v));
   lines.push('};', `static const int WORLD_WIDE_PALETTE_N = ${Object.keys(WORLD_WIDE_PALETTE).length};`, '');
   lines.push(`static const char *const ALERT_BANG[] = {${icons.ALERT_BANG.map((r) => `"${r}"`).join(', ')}};`);
   lines.push(`static const int ALERT_BANG_N = ${icons.ALERT_BANG.length};`, '');

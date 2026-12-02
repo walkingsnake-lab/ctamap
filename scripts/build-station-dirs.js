@@ -84,6 +84,24 @@ function nearest(lines, p) {
 const JOIN_M = 25;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+// At the end of pts (on piece cur): the straightest piece that meets it, as
+// { l, q } with q its points in walking order, or null at a terminal.
+function nextPiece(pts, cur, lines) {
+  const end = pts[pts.length - 1], dir = [end[0] - pts[pts.length - 2][0], end[1] - pts[pts.length - 2][1]];
+  let next = null, best = -Infinity;
+  for (const l of lines) {
+    if (l === cur) continue;
+    for (const flip of [false, true]) {
+      const q = flip ? [...l.pts].reverse() : l.pts;
+      if (q.length < 2 || dist(q[0], end) > JOIN_M) continue;
+      const d2 = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
+      const cos = (dir[0] * d2[0] + dir[1] * d2[1]) / (Math.hypot(...dir) * Math.hypot(...d2) || 1);
+      if (cos > best) { best = cos; next = { l, q }; }
+    }
+  }
+  return best < 0 ? null : next;
+}
+
 // m meters along the track from the nearest point n ({line, i, u}); m < 0
 // walks the other way. Returns the point reached.
 function along(n, m, lines) {
@@ -103,20 +121,8 @@ function along(n, m, lines) {
       }
       left -= L - from;
     }
-    // At the piece's end: carry on into the straightest piece that meets it.
-    const end = pts[pts.length - 1], dir = [end[0] - pts[pts.length - 2][0], end[1] - pts[pts.length - 2][1]];
-    let next = null, best = -Infinity;
-    for (const l of lines) {
-      if (l === cur) continue;
-      for (const flip of [false, true]) {
-        const q = flip ? [...l.pts].reverse() : l.pts;
-        if (q.length < 2 || dist(q[0], end) > JOIN_M) continue;
-        const d2 = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
-        const cos = (dir[0] * d2[0] + dir[1] * d2[1]) / (Math.hypot(...dir) * Math.hypot(...d2) || 1);
-        if (cos > best) { best = cos; next = { l, q }; }
-      }
-    }
-    if (!next || best < 0 || ++guard > 50) return end;
+    const next = nextPiece(pts, cur, lines);
+    if (!next || ++guard > 50) return pts[pts.length - 1];
     cur = next.l; pts = next.q; i = 0; u = 0;
   }
 }
@@ -137,19 +143,8 @@ function trackTo(n, sign, lines, target) {
       if (walked > 0 && dist(pts[k + 1], target) < REACH_M) return walked;
       if (walked > MAX_M) return Infinity;
     }
-    const end = pts[pts.length - 1], dir = [end[0] - pts[pts.length - 2][0], end[1] - pts[pts.length - 2][1]];
-    let next = null, best = -Infinity;
-    for (const l of lines) {
-      if (l === cur) continue;
-      for (const flip of [false, true]) {
-        const q = flip ? [...l.pts].reverse() : l.pts;
-        if (q.length < 2 || dist(q[0], end) > JOIN_M) continue;
-        const d2 = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
-        const cos = (dir[0] * d2[0] + dir[1] * d2[1]) / (Math.hypot(...dir) * Math.hypot(...d2) || 1);
-        if (cos > best) { best = cos; next = { l, q }; }
-      }
-    }
-    if (!next || best < 0 || ++guard > 400) return Infinity;
+    const next = nextPiece(pts, cur, lines);
+    if (!next || ++guard > 400) return Infinity;
     cur = next.l; pts = next.q; i = 0; u = 0;
   }
 }

@@ -5,7 +5,7 @@
 //
 //   node scripts/build-fonts.js
 //
-// Outputs (all BDF; the board build converts them to PCF):
+// Outputs (all BDF; build-firmware-assets.js packs them for the S3):
 //   board-small.bdf  Tom Thumb 3x5, proportional, + bolt, funnel, alert circle, arrows
 //   board-5x7.bdf    X11 5x7, proportional, + "tt" ligature, "min" glyph
 //   board-clock.bdf  X11 9x15 Bold, digits + square-dot colon (monospace)
@@ -54,9 +54,9 @@ function trimCols(g, lo, hi, dw) {
   const rows = g.rows.map((r) => {
     const full = [];
     for (let c = 0; c < g.bbx[0]; c++) full.push(r[c] || 0);
-    // Shift by xoff so column indices are relative to the origin.
     return full;
   });
+  // lo and hi are origin columns: shift by xoff.
   const xo = g.bbx[2];
   const out = rows.map((r) => {
     const row = [];
@@ -117,6 +117,21 @@ function setHeader(font, key, value) {
   const i = font.header.findIndex((l) => l.startsWith(key + ' '));
   const line = `${key} ${value}`;
   if (i >= 0) font.header[i] = line; else font.header.push(line);
+}
+
+// STARTPROPERTIES must count the property lines after headers are added or dropped.
+function fixPropertyCount(font) {
+  const props = font.header.indexOf('ENDPROPERTIES') - font.header.findIndex((l) => l.startsWith('STARTPROPERTIES ')) - 1;
+  setHeader(font, 'STARTPROPERTIES', String(props));
+}
+
+// A clock colon H rows tall: two square dots `dot` px wide, `inner` px apart,
+// centered; dots over 3 px lose their corner pixels.
+function colonRows(H, dot, inner) {
+  const ctop = Math.floor((H - (2 * dot + inner)) / 2);
+  const dotRow = (j) => Array.from({ length: dot }, (_, i) => (dot > 3 && (i === 0 || i === dot - 1) && (j === 0 || j === dot - 1) ? 0 : 1));
+  return Array.from({ length: H }, (_, y) => (y >= ctop && y < ctop + dot ? dotRow(y - ctop)
+    : y >= ctop + dot + inner && y < ctop + 2 * dot + inner ? dotRow(y - ctop - dot - inner) : Array(dot).fill(0)));
 }
 
 function fixBoundingBox(font) {
@@ -398,8 +413,7 @@ function buildVcr() {
     ['AVERAGE_WIDTH', '100'], ['FONT_DESCENT', '0'], ['FONT_ASCENT', '11'], ['X_HEIGHT', '11'], ['CAP_HEIGHT', '11'],
     ['COPYRIGHT', '"Digits after VCR OSD Neue by Elli Sho"']]) setHeader(f, k, v);
   f.header = f.header.filter((l) => !l.startsWith('_XMBDFED_INFO'));
-  const props = f.header.indexOf('ENDPROPERTIES') - f.header.findIndex((l) => l.startsWith('STARTPROPERTIES ')) - 1;
-  setHeader(f, 'STARTPROPERTIES', String(props));
+  fixPropertyCount(f);
   fixBoundingBox(f);
   return f;
 }
@@ -443,10 +457,8 @@ function buildTtypDigits(file, name) {
   });
   // Colon: two dots, each as wide as ttyp0's square dot.
   const dot = ink(src.glyphs.get(58))[0].length;
-  const inner = dot >= 5 ? 5 : dot >= 4 ? 3 : 2, ctop = Math.floor((H - (2 * dot + inner)) / 2);
-  const dotRow = (j) => Array.from({ length: dot }, (_, i) => (dot > 3 && (i === 0 || i === dot - 1) && (j === 0 || j === dot - 1) ? 0 : 1));
-  const colon = Array.from({ length: H }, (_, y) => (y >= ctop && y < ctop + dot ? dotRow(y - ctop)
-    : y >= ctop + dot + inner && y < ctop + 2 * dot + inner ? dotRow(y - ctop - dot - inner) : Array(dot).fill(0)));
+  const inner = dot >= 5 ? 5 : dot >= 4 ? 3 : 2;
+  const colon = colonRows(H, dot, inner);
   f.glyphs.set(58, { name: 'colon', code: 58, dw: dot + DIGIT_GAP, bbx: [dot, H, 0, yoff], rows: colon });
   f.glyphs.set(32, { name: 'space', code: 32, dw: slot + DIGIT_GAP, bbx: [1, 1, 0, 0], rows: [[0]] });
 
@@ -461,8 +473,7 @@ function buildTtypDigits(file, name) {
   for (const [k, v] of [['FOUNDRY', '"ctamap"'], ['FAMILY_NAME', `"${fam}"`], ['PIXEL_SIZE', String(H)], ['POINT_SIZE', String(H * 10)],
     ['AVERAGE_WIDTH', String((slot + DIGIT_GAP) * 10)], ['FONT_DESCENT', '0'], ['FONT_ASCENT', String(H)], ['SPACING', '"C"']]) setHeader(f, k, v);
   setHeader(f, 'SIZE', `${H} 75 75`);
-  const props = f.header.indexOf('ENDPROPERTIES') - f.header.findIndex((l) => l.startsWith('STARTPROPERTIES ')) - 1;
-  setHeader(f, 'STARTPROPERTIES', String(props));
+  fixPropertyCount(f);
   fixBoundingBox(f);
   return f;
 }
@@ -525,10 +536,7 @@ function buildRoundDigits(name, W, H, s, r, dot, inner) {
     const w = rows[0].length;
     f.glyphs.set(0x30 + d, { name: `digit${d}`, code: 0x30 + d, dw: slot + DIGIT_GAP, bbx: [w, H, Math.floor((slot - w) / 2), 0], rows });
   });
-  const ctop = Math.floor((H - (2 * dot + inner)) / 2);
-  const dotRow = (j) => Array.from({ length: dot }, (_, i) => (dot > 3 && (i === 0 || i === dot - 1) && (j === 0 || j === dot - 1) ? 0 : 1));
-  const colon = Array.from({ length: H }, (_, y) => (y >= ctop && y < ctop + dot ? dotRow(y - ctop)
-    : y >= ctop + dot + inner && y < ctop + 2 * dot + inner ? dotRow(y - ctop - dot - inner) : Array(dot).fill(0)));
+  const colon = colonRows(H, dot, inner);
   f.glyphs.set(58, { name: 'colon', code: 58, dw: dot + DIGIT_GAP, bbx: [dot, H, 0, 0], rows: colon });
   f.glyphs.set(32, { name: 'space', code: 32, dw: slot + DIGIT_GAP, bbx: [1, 1, 0, 0], rows: [[0]] });
   const fam = `Board${name.toUpperCase()}`;
@@ -540,8 +548,7 @@ function buildRoundDigits(name, W, H, s, r, dot, inner) {
     ['CAP_HEIGHT', String(H)], ['COPYRIGHT', '"Drawn for ctamap"']]) setHeader(f, k, v);
   setHeader(f, 'SIZE', `${H} 75 75`);
   f.header = f.header.filter((l) => !l.startsWith('_XMBDFED_INFO'));
-  const props = f.header.indexOf('ENDPROPERTIES') - f.header.findIndex((l) => l.startsWith('STARTPROPERTIES ')) - 1;
-  setHeader(f, 'STARTPROPERTIES', String(props));
+  fixPropertyCount(f);
   fixBoundingBox(f);
   return f;
 }

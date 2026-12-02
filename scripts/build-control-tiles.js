@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 // The control page's picker tiles and screen thumbnails: one 64x32 render per
-// option (Rows, Ticker, Buses, Metra, the two transit layouts, each weather view, each
-// clock face), and a 128x32 one (`w:<tile>`) for wide boards, drawn by the reference renderer from fixed sample payloads
-// (the parity scenarios in firmware/tests/scenarios.js), so a tile looks the
+// option (Rows, Ticker, Buses, Metra, each weather view, each clock face), and
+// a 128x32 one (`w:<tile>`) for wide boards, drawn by the reference renderer
+// from fixed sample payloads (the parity scenarios in
+// firmware/tests/scenarios.js), so a tile looks the
 // same whatever the board is doing. Saved as PNGs (one pixel per LED; the page
 // scales them up square) in server/board/control-tiles.json, served at
 // `tiles.json`.
