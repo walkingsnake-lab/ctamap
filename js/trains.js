@@ -1,133 +1,4 @@
 /**
- * Finds the nearest station name for a given position and optional legend filter.
- * Uses a spatial grid index (stations._index) when available for faster lookup.
- * Returns the station name string, or null if no station is found.
- */
-function nearestStationName(lon, lat, stations, legend) {
-  const idx = stations._index;
-  if (!idx) {
-    // Fallback: linear scan
-    let bestName = null, bestDist = Infinity;
-    for (const s of stations) {
-      if (legend && !s.legends.includes(legend)) continue;
-      const d = geoDist(lon, lat, s.lon, s.lat);
-      if (d < bestDist) { bestDist = d; bestName = s.name; }
-    }
-    return bestName;
-  }
-
-  // Spatial index: expand search ring by ring until best candidate is
-  // definitively closer than the nearest unchecked cell boundary.
-  const { cells, CELL } = idx;
-  const cx0 = Math.floor(lon / CELL);
-  const cy0 = Math.floor(lat / CELL);
-  let bestName = null, bestDist = Infinity;
-
-  for (let r = 0; r <= 60; r++) {
-    // Once the best found distance is less than the inner edge of this ring,
-    // no outer cell can improve on it.
-    if (r > 0 && bestDist < (r - 1) * CELL) break;
-    for (let dcx = -r; dcx <= r; dcx++) {
-      for (let dcy = -r; dcy <= r; dcy++) {
-        if (Math.abs(dcx) !== r && Math.abs(dcy) !== r) continue; // ring only
-        const bucket = cells.get((cx0 + dcx) + ',' + (cy0 + dcy));
-        if (!bucket) continue;
-        for (const s of bucket) {
-          if (legend && !s.legends.includes(legend)) continue;
-          const d = geoDist(lon, lat, s.lon, s.lat);
-          if (d < bestDist) { bestDist = d; bestName = s.name; }
-        }
-      }
-    }
-  }
-  return bestName;
-}
-
-/**
- * Returns the name of the nearest station within `radius` degrees, or null.
- * Uses spatial index (stations._index) when available — only checks cells
- * overlapping the search circle, typically 9 cells vs. full linear scan.
- */
-function nearestStationWithinRadius(lon, lat, stations, legend, radius) {
-  const idx = stations._index;
-  if (!idx) {
-    let bestName = null, bestDist = Infinity;
-    for (const s of stations) {
-      if (legend && !s.legends.includes(legend)) continue;
-      const d = geoDist(lon, lat, s.lon, s.lat);
-      if (d < bestDist) { bestDist = d; bestName = s.name; }
-    }
-    return bestDist < radius ? bestName : null;
-  }
-
-  const { cells, CELL } = idx;
-  const cx0 = Math.floor(lon / CELL);
-  const cy0 = Math.floor(lat / CELL);
-  const cellR = Math.ceil(radius / CELL);
-  let bestName = null, bestDist = radius; // use radius as upper bound
-
-  for (let dcx = -cellR; dcx <= cellR; dcx++) {
-    for (let dcy = -cellR; dcy <= cellR; dcy++) {
-      const bucket = cells.get((cx0 + dcx) + ',' + (cy0 + dcy));
-      if (!bucket) continue;
-      for (const s of bucket) {
-        if (legend && !s.legends.includes(legend)) continue;
-        const d = geoDist(lon, lat, s.lon, s.lat);
-        if (d < bestDist) { bestDist = d; bestName = s.name; }
-      }
-    }
-  }
-  return bestName;
-}
-
-/**
- * Checks whether a position update matches a known phantom jump pattern.
- * Returns the matching rule, or null.
- */
-function matchesKnownPhantomJump(legend, prevLon, prevLat, newLon, newLat, stations) {
-  const rules = PHANTOM_JUMP_BY_LEGEND.get(legend);
-  if (!rules) return null;
-  for (const rule of rules) {
-    const prevStation = nearestStationName(prevLon, prevLat, stations, legend);
-    const newStation  = nearestStationName(newLon, newLat, stations, legend);
-    if (!prevStation || !newStation) continue;
-    // Check if nearest stations match any from→to combination in the rule,
-    // and also verify the train is actually close to those stations (not just
-    // "nearest" from 5km away).
-    const fromMatch = rule.fromStations.some(s => prevStation === s) &&
-      stations.some(s => s.name === prevStation && geoDist(prevLon, prevLat, s.lon, s.lat) < PHANTOM_STATION_RADIUS);
-    const toMatch = rule.toStations.some(s => newStation === s) &&
-      stations.some(s => s.name === newStation && geoDist(newLon, newLat, s.lon, s.lat) < PHANTOM_STATION_RADIUS);
-    if (fromMatch && toMatch) return rule;
-  }
-  return null;
-}
-
-
-
-/**
- * Fetches processed train state from the server REST endpoint.
- * Used as a one-shot fetch for the initial load and as a fallback when
- * the SSE stream is unavailable.  The server already applies snapping,
- * direction inference, and all hold logic — fields like `direction`,
- * `trackPos`, `effectiveDest`, and `held` are ready to use directly.
- */
-async function fetchTrains() {
-  if (!API_KEY) {
-    return null;
-  }
-
-  try {
-    const data = await d3.json(API_BASE);
-    if (!data.trains || data.trains.length === 0) return null;
-    return mapServerTrains(data.trains);
-  } catch (e) {
-    console.warn('Failed to fetch trains:', e);
-    return null;
-  }
-}
-
-/**
  * Maps a server-processed trains array to client train objects.
  * Server provides pre-computed direction, trackPos, effectiveDest, and held flag.
  */
@@ -165,7 +36,7 @@ function mapServerTrains(serverTrains) {
  *
  * prevTrainMap: Map<rn, previousTrainObject> from before this refresh.
  */
-function initRealTrainAnimation(trains, lineSegments, prevTrainMap, stations, lineNeighborMaps) {
+function initRealTrainAnimation(trains, lineSegments, prevTrainMap) {
   const now = Date.now();
 
   for (const train of trains) {
@@ -253,11 +124,8 @@ function initRealTrainAnimation(trains, lineSegments, prevTrainMap, stations, li
         console.warn(`[CTA] Snap: rn=${train.rn} (${train.legend}→${train.destNm || '?'}) ${(drift * 111000).toFixed(0)}m`);
       }
     }
-
   }
 }
-
-
 
 /**
  * Advances retiring trains toward their terminal station each frame.
@@ -388,4 +256,3 @@ function advanceRealTrains(trains, lineSegments, dt) {
     train._animLat = train.lat;
   }
 }
-

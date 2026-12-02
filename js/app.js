@@ -58,14 +58,6 @@
   // lineOwnSegments: line's own colored segments only (for retiring train animation)
   const { segments: lineSegments, ownSegments: lineOwnSegments } = buildLineSegments(geojson);
 
-  // Precompute segment neighbor maps per line for affinity snapping.
-  // This avoids trains snapping to topologically distant but geographically
-  // close segments at corners, crossings, and junctions.
-  const lineNeighborMaps = {};
-  for (const [legend, segs] of Object.entries(lineSegments)) {
-    lineNeighborMaps[legend] = buildSegmentNeighborMap(segs);
-  }
-
   // Build unique stations list for the overlay
   const stations = buildUniqueStations(geojson);
 
@@ -1270,7 +1262,7 @@
         }
 
         // Initialize track position and drift correction
-        initRealTrainAnimation(realTrains, lineSegments, prevMap, stations, lineNeighborMaps);
+        initRealTrainAnimation(realTrains, lineSegments, prevMap);
 
         // Spawn animation for new trains: slide from start-of-line to tracked position,
         // but only if the train is close to the start terminal (same threshold as retirement).
