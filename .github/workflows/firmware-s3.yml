@@ -27,8 +27,10 @@ on:
 permissions:
   contents: read
 
+# A PR's newer push cancels its older run; every push to main gets its own
+# group (by commit), so no main run is ever cancelled or dropped.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

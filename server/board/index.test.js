@@ -2500,8 +2500,10 @@ test('Train Tracker is asked only while a board shows the transit family; the re
   const tracker = fakeTracker({ arrivals: [], fetchedAt: now });
   const s = await serve({ tracker });
   const H = { headers: { 'X-Board-Token': 'tok' } };
+  // An S3 that draws the clock and announce screens (hk).
   const asks = async (q) => {
     const before = tracker.asked.length;
+    if (q.startsWith('/board/update')) q += '&hk=skyline:announce';
     assert.equal((await s.req(q, H)).status, 200);
     return tracker.asked.length > before;
   };
@@ -2520,6 +2522,14 @@ test('Train Tracker is asked only while a board shows the transit family; the re
   s.store.update('home', { screen: 'weather' });
   assert.equal(await asks('/board/update?b=home'), false);
   assert.equal(await asks('/board/secret123/api/update?b=home'), true);
+  // A board that can't draw its screen shows transit, so it asks: the M4
+  // (no hk) on the clock, or a Cycle of screens it can't draw.
+  s.store.update('home', { screen: 'clock' });
+  const m4 = async () => { const before = tracker.asked.length; await s.req('/board/update?b=home', H); return tracker.asked.length > before; };
+  assert.equal(await m4(), true, 'the M4 on the clock shows transit');
+  s.store.update('home', { screen: 'auto', cycle: ['clock', 'announce'] });
+  assert.equal(await m4(), true, 'a Cycle the M4 can draw none of');
+  assert.equal(await asks('/board/update?b=home'), false, 'the same Cycle on an S3 that draws them');
   // The knob choosing transit asks, in the select's own answer.
   const before = tracker.asked.length;
   assert.equal((await s.req('/board/select?b=home&s=transit', { method: 'POST', ...H })).status, 200);
@@ -2532,13 +2542,17 @@ test('night mode: a dark panel or a clock overnight asks Train Tracker nothing',
   const s = await serve({ tracker });
   const H = { headers: { 'X-Board-Token': 'tok' } };
   // A window covering the whole day, so it's on whenever the test runs.
+  const S3 = '/board/update?b=home&hk=skyline:announce';
   s.store.update('home', { screen: 'transit', night: true, nightFrom: 0, nightTo: 1439, nightScreen: 'off' });
-  await s.req('/board/update?b=home', H);
+  await s.req(S3, H);
   s.store.update('home', { nightScreen: 'clock' });
-  await s.req('/board/update?b=home', H);
+  await s.req(S3, H);
   assert.deepEqual(tracker.asked, []);
-  s.store.update('home', { night: false });
+  // The M4 draws no clock: its night clock is transit, so it asks.
   await s.req('/board/update?b=home', H);
   assert.equal(tracker.asked.length, 1);
+  s.store.update('home', { night: false });
+  await s.req(S3, H);
+  assert.equal(tracker.asked.length, 2);
   await s.close();
 });

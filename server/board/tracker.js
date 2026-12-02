@@ -18,12 +18,12 @@ function createTracker({
   now = () => Date.now() / 1000,
   log = console,
 } = {}) {
-  const cache = new Map(); // mapid -> { arrivals, fetchedAt, wantedAt, inflight, failures, retryAt }
+  const cache = new Map(); // mapid -> { arrivals, fetchedAt, wantedAt, peekedAt, inflight, failures, retryAt }
   const unknown = new Set(); // destinations already logged
   let timer = null;
 
   function entry(mapid) {
-    if (!cache.has(mapid)) cache.set(mapid, { arrivals: null, fetchedAt: 0, wantedAt: 0, inflight: null, failures: 0, retryAt: 0 });
+    if (!cache.has(mapid)) cache.set(mapid, { arrivals: null, fetchedAt: 0, wantedAt: 0, peekedAt: 0, inflight: null, failures: 0, retryAt: 0 });
     return cache.get(mapid);
   }
 
@@ -56,7 +56,9 @@ function createTracker({
   function pass() {
     const t = now();
     for (const [mapid, e] of cache) {
-      if (t - e.wantedAt > forget) { cache.delete(mapid); continue; }
+      // Kept while boards still read it (peek), so the last arrivals stay
+      // available; polled only while wanted.
+      if (t - Math.max(e.wantedAt, e.peekedAt) > forget) { cache.delete(mapid); continue; }
       if (t - e.wantedAt <= idle && t - e.fetchedAt >= interval && t >= e.retryAt) refresh(mapid);
     }
   }
@@ -67,17 +69,24 @@ function createTracker({
     // briefly for a fetch; returns null if there's no data yet.
     async get(mapid, { wait = 5000 } = {}) {
       const e = entry(mapid);
+      // Unpolled until now (no board wanted it for `idle`): its arrivals are
+      // old, so wait for a fresh fetch as on a first request. A station
+      // that's polled but failing (CTA down) answers at once from the cache.
+      const wasIdle = now() - e.wantedAt > idle;
       e.wantedAt = now();
-      if ((!e.arrivals || now() - e.fetchedAt > idle) && (e.inflight || now() >= e.retryAt)) {
+      if ((!e.arrivals || wasIdle) && (e.inflight || now() >= e.retryAt)) {
         await Promise.race([refresh(mapid), new Promise((r) => setTimeout(r, wait))]);
       }
       return e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
     },
     // The last arrivals fetched for a station (null if none are kept),
-    // without asking for it: the station isn't polled on this account.
+    // without asking for it: the station isn't polled on this account, but
+    // its entry isn't forgotten while boards keep reading it.
     peek(mapid) {
       const e = cache.get(mapid);
-      return e && e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
+      if (!e) return null;
+      e.peekedAt = now();
+      return e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
     },
     start() {
       if (!timer) {

@@ -592,10 +592,16 @@ function createBoard({
     // shared by every board). A board's switch back to trains (knob, phone,
     // Cycle) asks again, and waits briefly for a fresh fetch (tracker.get).
     // The simulator and the phone's previews always ask.
-    // `shows`: a button press's screen (`s`), over the chosen one.
+    // `shows`: a button press's screen (`s`), over the chosen one. Decided on
+    // the screen the board will draw: one its firmware can't (the clock or
+    // announce on the M4) shows transit (forBoard), and so does a Cycle with
+    // nothing it can draw (resolveScreen; cycleOf, defaults included).
     const showing = preview.shows || board.screen;
-    const asksTrains = !preview.shownOnly || (!nightDark && (TRAIN_SCREENS.includes(showing)
-      || (showing === 'auto' && Array.isArray(board.cycle) && board.cycle.some((sc) => TRAIN_SCREENS.includes(sc)))));
+    const cycNow = showing === 'auto' ? cycleOf(board, caps, sports) : null;
+    const drawn = cycNow ? (cycNow.length ? null : 'transit') : canDraw(showing, caps) ? showing : 'transit';
+    const asksTrains = !preview.shownOnly || (!nightDark && (drawn
+      ? TRAIN_SCREENS.includes(drawn)
+      : cycNow.some((sc) => TRAIN_SCREENS.includes(sc))));
     const trains = demo ? null : asksTrains ? tracker.get(board.station.mapid) : (tracker.peek ? tracker.peek(board.station.mapid) : null);
     const [live, base, nwsAlerts, fc, busData] = await Promise.all([
       trains,
@@ -1347,7 +1353,8 @@ function createBoard({
       // Raw MLB schedule (as the poller last fetched it) for recording fixtures.
       if (sub === 'api/raw/mlb') {
         if (method !== 'GET') return send(res, 405, { err: 'method' });
-        const raw = mlb.raw ? mlb.raw() : null;
+        const live = mlbLive();  // the owner asking for it starts the poller (it's lazy)
+        const raw = live.raw ? live.raw() : null;
         if (!raw) return send(res, 503, { err: 'not_ready' });
         return send(res, 200, raw);
       }

@@ -332,7 +332,7 @@ test('boards: create copies or defaults, register copies home, remove keeps one'
   assert.deepEqual(fresh.rows, []);
   store.remove('gift');
   // Limit (64 by default; BOARD_MAX changes it).
-  assert.equal(MAX_BOARDS, 64);
+  if (!process.env.BOARD_MAX) assert.equal(MAX_BOARDS, 64);
   const small = createStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'board-max-')), log: quiet, maxBoards: 3 });
   small.create('b1'); small.create('b2');
   assert.equal(small.register('one-more'), null);
