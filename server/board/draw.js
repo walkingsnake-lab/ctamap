@@ -4,7 +4,7 @@
 // chronological list), including its animations (per-digit roll, fades and
 // slides, ticker slide, alert blink). Runs unchanged in Node (render.js, tests, previews)
 // and in the browser (the simulator), and has no dependencies; fonts and
-// icons are passed in. The CircuitPython board code mirrors this file.
+// icons are passed in. The S3 firmware's draw.cpp mirrors it pixel for pixel.
 //
 // Layout rules: docs/board/design-spec.md §3–8.
 
@@ -309,7 +309,7 @@
     // the digits' rows while the new one moves up into place; with the same
     // left edge, length, and character widths, only the changed characters
     // move (12:59 -> 1:00 rolls the whole text). Returns x after the last
-    // advance, like f.text. Mirrors roll_text() in draw.py.
+    // advance, like f.text. Mirrored by roll_text_at() in draw.cpp.
     function rollTextWith(f, font, roll, text, xOf, base, color) {
       let x = xOf(text);
       if (!roll) return f.text(font, text, x, base, color);
@@ -1493,8 +1493,7 @@
 
     // opts: now, idx (frame index into p.radar.frames; default the newest),
     // frames ({id: Uint8Array(2048)}; missing frames draw as empty radar),
-    // visit (a Rain nearby visit is showing: frames marked `vo`, for the
-    // visits only, draw then and not on the weather screen's own view)
+    // visit (dormant, Rain nearby: frames marked `vo` draw only while true)
     // The weather screen: the radar loop while there are frames (rain in the
     // box), current conditions (or the 5-day layout) otherwise.
     function renderWeather(p, opts) {
@@ -1507,8 +1506,7 @@
       const idx = !ids.length ? -1 : o.peek ? newestOnHand() : o.idx != null ? Math.max(0, Math.min(ids.length - 1, o.idx)) : ids.length - 1;
       const f = newFrame();
       // No frames (no rain in the box, or none processed yet), or none
-      // downloaded yet: the weather screen. (The rain bars were cut, Nov
-      // 2026: a payload's wx.rain is ignored.)
+      // downloaded yet: the weather screen.
       // A peek never falls back for frames still downloading: it shows the
       // empty radar, its frame indicator filling in as they land.
       if ((!ids.length || (!o.peek && o.frames && !radarOnHand(ids, o.frames))) && r.wx) {
@@ -1551,7 +1549,7 @@
       // The radar (shoreline included) can reach into the clock box; each
       // piece of the corner gets a 1px black margin so nothing touches it.
       const clear = (b) => { if (b[1] <= b[3]) f.fill(b[0] - 1, b[1] - 1, b[2] - b[0] + 3, b[3] - b[1] + 3, '#000000'); };
-      // The frame indicator: one 1x1 dot per frame, 2 px apart (Nov 26, 2026; 2x2 before).
+      // The frame indicator: one 1x1 dot per frame, 2 px apart.
       const segW = 1, segH = 1, segGap = 1;
       const indX = right - (ids.length * (segW + segGap) - segGap) + 1;
       if (ids.length) clear([indX, top, right, top + segH - 1]);
@@ -1575,7 +1573,7 @@
       if (r.showTime === false && r.temp != null) {
         // Time off: the temperature right-aligned right under the indicator,
         // its digits starting 2 rows below the dots as on two panels (no
-        // weather icon or gap since Nov 26, 2026: the radar shows the rain), and the
+        // weather icon or gap: the radar shows the rain), and the
         // warning tag (icon + WATCH/WARN) at the screen's bottom right on a
         // black backing. With no weather data yet, the time shows instead.
         const t = `${r.temp}°`;
@@ -2215,8 +2213,8 @@
     const peekColor = (p, cat) => (cat === 'transit' ? LINE.RD : PEEK_COLORS[cat] || C.label);
     // Ease-out cubic, 0..1.
     const peekEase = (k) => { const c = Math.max(0, Math.min(1, k)); return 1 - (1 - c) * (1 - c) * (1 - c); };
-    // A turn past the end of the knob's lists (they stop at their ends, Nov
-    // 26, 2026): {t ms in, dir +1 past the last, -1 past the first}. The
+    // A turn past the end of the knob's lists (they stop at their ends):
+    // {t ms in, dir +1 past the last, -1 past the first}. The
     // marker goes out px in that direction over KNOB_BUMP.rise ms and eases
     // back by KNOB_BUMP.ms. Signed whole pixels; 0 outside it.
     const KNOB_BUMP = { ms: 240, rise: 70 };
@@ -2909,7 +2907,7 @@
     // the bottom rows.
     const DN = {
       rows: 26, deg: 5.625, top: 84.375,
-      sea: '#1e4f80', nightSea: '#0c2440', // darkened Nov 8: the panel pushed the old blues (#2c70b0, #143a5c) to cyan
+      sea: '#1e4f80', nightSea: '#0c2440', // dark on purpose: the panel pushes lighter blues (#2c70b0) to cyan
       // Night land: each channel x k / 256 (dimmer, a little bluer).
       nightK: [104, 116, 140],
       here: '#ffffff',
@@ -3417,7 +3415,7 @@
       // strip has been fetched (o.clouds: {id: bytes}).
       const cb = s.cl && o.clouds && o.clouds[s.cl.id];
       if (cb) {
-        // cl.step: ms per pixel of drift (0: still; absent: the original 4 s).
+        // cl.step: ms per pixel of drift (0: still; absent: CLOUD_STEP, 4 s).
         // Sub-pixel, like the ripples: each pixel mixes its two strip columns
         // (each laid over the sky) by the fraction of the step gone, so the
         // clouds glide instead of jumping a pixel at a time.
@@ -3666,7 +3664,7 @@
     // text) compares each named text with what the last frame showed and
     // starts a roll when it changed, so the change rolls from its first frame.
     // A text that wasn't on the last frame (a new screen or layout) just
-    // appears. reset() on a screen change. Mirrors NumRoller in draw.py.
+    // appears. reset() on a screen change. Mirrored by NumRoller in draw.cpp.
     function createNumRoller() {
       let prev = {}, cur = {}, live = {}, t = 0;
       return {
@@ -3716,10 +3714,10 @@
   // In the Cycle, `rot` takes turns through its screens every `every` s,
   // and (radar.visit set: Rain nearby) the weather screen is visited for
   // `for` seconds at the start of every `every`-second cycle while rain is
-  // in the box (or always, visit.always), on any base screen but weather.
+  // in the box (or always, visit.always), on any base screen in VISITED.
   // Both are epoch-aligned. `skipUntil` (epoch s): no visit before then (the
-  // knob ended one). Mirrored by the S3's Player::auto_screen(); the frozen
-  // player.py visits only transit, ticker and baseball.
+  // knob ended one). Mirrored by the S3's Player::auto_screen().
+  // Rain nearby is dormant: the server always sends radar.visit null.
   const VISITED = ['transit', 'ticker', 'baseball', 'clock', 'announce'];
   // The Cycle's turn alone (no visit).
   function turnScreen(p, now) {
@@ -3729,7 +3727,7 @@
     }
     return p.screen;
   }
-  // A Rain nearby visit is showing (the weather screen, where the turn is another).
+  // A Rain nearby visit is showing (dormant: never, with radar.visit null).
   function visiting(p, now, skipUntil = 0) {
     return autoScreen(p, now, skipUntil) === 'weather' && turnScreen(p, now) !== 'weather';
   }

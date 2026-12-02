@@ -129,9 +129,9 @@ class Chooser {
   }
 };
 
-// The end of a knob list (Nov 26, 2026: the ring, the variants and the
-// menu stop at their ends rather than wrap, so a quick flick can't carry
-// the choice round to the other end unseen). A turn past an end bumps: the
+// The end of a knob list (the ring, the variants and the menu stop at
+// their ends rather than wrap, so a quick flick can't carry the choice
+// round to the other end unseen). A turn past an end bumps: the
 // marker overshoots and springs back (draw::knob_bump; KNOB_BUMP_MS and
 // _RISE_MS follow draw.js KNOB_BUMP). A bump that's still on its way out
 // isn't restarted by more clicks into the same end; a turn back off the end
@@ -304,8 +304,8 @@ class PeekChooser {
 // The knob menu (spec §10, "Knob menu"): holding the knob down for
 // MENU_HOLD_MS without turning it opens the menu over the whole panel (and
 // closes it again). A turn moves along its five items (draw::MENU_*),
-// stopping at either end with a bump; a
-// press, on its release, acts on the chosen one. A restart or WiFi setup
+// stopping at either end with a bump; a press, on its release, acts on
+// the chosen one. A restart or WiFi setup
 // asks first (confirm): a second press within MENU_CONFIRM_MS does it, a
 // turn or the wait cancels. Untouched for MENU_REST_MS, it closes. `busy`:
 // a setting (off, the unit) is on its way to the server; the knob waits.

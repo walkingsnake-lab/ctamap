@@ -2169,7 +2169,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   const Value *warnp = p["warn"].truthy() ? &p["warn"] : nullptr;
   // A peek never falls back for frames still downloading: it shows the
   // empty radar, its frame indicator filling in as they land.
-  // (The rain bars were cut, Nov 2026: wx.rain is ignored.)
   if ((!ids.truthy() || (!peek && frames && !radar_on_hand(ids, frames))) && wx.truthy()) {
     bool shadow = r["tempShadow"].truthy();
     // Wide: 24 hours, the week, or the wide conditions; hours or days
@@ -2224,7 +2223,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   };
   auto clear4 = [&](int x0, int y0, int x1, int y1) { clear(Box{x0, true, y0, x1, y1}); };
 
-  // The frame indicator: one 1x1 dot per frame, 2 px apart (draw.js; 2x2 before Nov 26, 2026).
+  // The frame indicator: one 1x1 dot per frame, 2 px apart (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
   if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
@@ -2253,7 +2252,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
 
   if (r["showTime"].is_false() && !r["temp"].is_null()) {
     // The temperature alone, its digits 2 rows below the dots as on two
-    // panels (no weather icon or gap since Nov 26, 2026: the radar shows the rain).
+    // panels (no weather icon or gap: the radar shows the rain).
     ustr ts = vstr(r["temp"]) + U"°";
     int x0 = right + 1 - measure(FONT_SMALL, ts);
     clear(text_box(FONT_SMALL, ts, x0, top + 7));

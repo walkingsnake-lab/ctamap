@@ -236,8 +236,8 @@ void Panel::show(const std::function<void(draw::Frame &)> &fn) {
   // The panels' columns from the frame's: a frame as wide as the chain
   // fills it (status screens draw at the chain's width; render() widens a
   // 64-wide screen for a 128 payload); a narrower one (a 64 payload on two
-  // panels) shows on each panel. Upside down, the
-  // whole chain turns: column 0 lands at the far end.
+  // panels) shows on each panel. Upside down, the whole chain turns:
+  // column 0 lands at the far end.
   const int W = panels_ * 64, fw = frame_.w > 0 ? frame_.w : 64;
   for (int y = 0; y < 32; y++) {
     int dy = flip ? 31 - y : y;
@@ -1118,7 +1118,7 @@ struct LedColor {
 };
 static const LedColor LED_COLORS[] = {
     {"off", 0, 0, 0},
-    {"fetch", 0, 0, 10},       // blue: a request is blocking the loop
+    {"fetch", 0, 0, 10},       // blue: a request is on its way
     {"connecting", 8, 6, 0},   // yellow: joining WiFi
     {"portal", 10, 3, 0},      // amber: captive portal
     {"offline", 12, 0, 0},     // red: no WiFi, or the server isn't answering

@@ -1,5 +1,5 @@
-// Port of firmware/boardlib/app.py (Board); see app.h. MemoryError handling
-// is gone: the S3 has PSRAM and C++ doesn't fragment the heap the way
+// Port of firmware/boardlib/app.py (Board); see app.h. No MemoryError
+// handling: the S3 has PSRAM and C++ doesn't fragment the heap the way
 // CircuitPython's collector did.
 
 #include "app.h"
@@ -307,6 +307,7 @@ std::string Board::health_query(long long ms) {
   }
   // A rain visit the knob ended (`hq`: no visit before then, epoch s) rides
   // on every check while it lasts, so the server and the phone know.
+  // Dormant with Rain nearby (radar.visit null): never set.
   std::string out = health_q_;
   if (player.visit_skip_until > now(ms)) out += "&hq=" + std::to_string(player.visit_skip_until);
   // The light sensor's reading rides on every check (every ~10 s), fresh,
@@ -559,8 +560,8 @@ void Board::step() {
 
   long long n = now(ms);
   if (player.has_p) {
-    // Timed radar visits: follow the server's schedule unless a button
-    // press is overriding it.
+    // The server's screen and the Cycle's turns, unless a button press is
+    // overriding them.
     player.set_screen(override_.resolve(player.auto_screen(n), player.p["v"].num()), (double)ms);
     player.overridden = override_.screen.has_value();
   }
@@ -774,8 +775,8 @@ void Board::do_buttons(long long ms) {
 void Board::do_knob(long long ms) {
   // Clicks are read even before the first payload so they don't pile up.
   // While a choice (or a setting from the menu) is being sent they wait in
-  // the encoder, as they would behind a blocking request. The push button: a debounced press, and its
-  // release.
+  // the encoder, as they would behind a blocking request. The push button:
+  // a debounced press, and its release.
   if (!knob) return;
   bool raw = knob->pressed();
   bool down = knob_press_.update(raw, (double)ms), up = false;
@@ -837,7 +838,7 @@ void Board::do_knob(long long ms) {
     return;
   }
   // A Rain nearby visit (spec §10, "Interruptions"): the first turn or
-  // press only ends it; the next one opens the chooser.
+  // press only ends it; the next one opens the chooser. Dormant (no visits).
   long long nw = now(ms);
   if (idle && (c || down) && !override_.screen && player.visiting(nw)) {
     long long every = (long long)player.p["radar"]["visit"]["every"].num(60);
@@ -905,9 +906,8 @@ void Board::open_peek(long long ms) {
 }
 
 void Board::send_peek() {
-  // The choice, with its variant: the server answers with the update for
-  // the new screen.
-  // The choice as the chooser closed on it (peek_cat_, peek_var_).
+  // The choice as the chooser closed on it (peek_cat_, peek_var_), with
+  // its variant: the server answers with the update for the new screen.
   Flight f;
   f.id = peek_cat_;
   f.variant = peek_var_;

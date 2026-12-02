@@ -102,7 +102,7 @@ void Player::keep_logos(const std::vector<std::string> &want) {
 
 std::vector<std::string> Player::wanted_logos(long long now) const {
   // The game on screen, then the next one in the rotation (logo layout
-  // only). Mirrors draw.pick_game().
+  // only). Mirrors draw::pick_game().
   const Value &gs = games();
   if (!draw::has_games(gs)) return {};
   bool all_games = p["mlb"]["all"].is_true();
@@ -177,7 +177,7 @@ Screen Player::auto_screen(long long now) const {
   // screen is visited for `for` s at the start of every `every`-s cycle
   // while rain is in the box (or always), on any base screen but weather,
   // unless the knob ended one (visit_skip_until). Both epoch-aligned.
-  // Mirrors autoScreen() in draw.js.
+  // Mirrors autoScreen() in draw.js. Visits are dormant (radar.visit null).
   static const std::string TRANSIT = "transit";
   const Value &ps = p["screen"];
   const std::string &base_name = has_p && ps.is_str() && ps.truthy() ? ps.s : TRANSIT;
@@ -369,7 +369,7 @@ int Player::loop_len() const {
 
 bool Player::awaiting_drop(long long now) const {
   // True while a train on the transit or ticker screen is past its drop
-  // time but the payload predates that moment (draw.is_shown holds it):
+  // time but the payload predates that moment (draw::is_shown holds it):
   // fetch now so the server says whether it's gone or held.
   if (!has_p || (screen != Screen::Transit && screen != Screen::Ticker)) return false;
   const Value &pnow_v = p["now"];
