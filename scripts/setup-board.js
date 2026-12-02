@@ -43,7 +43,7 @@ const DEFAULT_SERVER = 'https://ctamap.fly.dev';
 // The settings, the settings image, the build checks and the label are
 // shared with the control page's Set up a board (server/board/setup-image.js).
 const S = require('../server/board/setup-image');
-const { boardConfig, panelOptions, COLOR_ORDERS, randomText, setupNetwork, partitions, appImageEnd, inspectMerged, flashPlan, PANEL_DEFAULTS, FIELDS, hex, BOARD_ID_RE } = S;
+const { boardConfig, panelOptions, COLOR_ORDERS, randomText, setupNetwork, partitions, inspectMerged, flashPlan, FIELDS, hex, BOARD_ID_RE } = S;
 
 // "ssid=password" (password may be empty for an open network); WiFi limits as on the setup page.
 function parseWifi(s) {
@@ -255,7 +255,7 @@ function ask(q) {
   return new Promise((resolve) => rl.question(q, () => { rl.close(); resolve(); }));
 }
 
-module.exports = { boardConfig, panelOptions, COLOR_ORDERS, parseWifi, randomText, setupNetwork, partitions, appImageEnd, inspectMerged, flashPlan, labelHtml, PANEL_DEFAULTS, FIELDS };
+module.exports = { boardConfig, panelOptions, COLOR_ORDERS, parseWifi, randomText, setupNetwork, partitions, inspectMerged, flashPlan, labelHtml, FIELDS };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(`setup-board: ${e.message}`); process.exitCode = 1; });
