@@ -590,3 +590,15 @@ Decided by the owner from renders of the P3 V6 (a scratch script on `render_v6p3
 - If knobs loosen in service: an M3 set screw onto the flat through a heat-set insert.
 
 Open: print the knob fit set and a collar in PLA Matte; decide whether a knob ships on the board or loose in the box (the packing caps, PR #578, assume it on).
+
+## 128 P3 V6: a 5 mm sleeve wall to try (Dec 1)
+- The owner, with the 4 mm halves printed: the sleeve "may be a little too thin and needs more for rigidity", felt in the halves off the chassis; ideally without reprinting the chassis. He chose 5 mm to try.
+- Not the slicer: with three wall loops a 4 mm wall is already about 95% as stiff in bending as a solid one (the skins carry it). Not ribs inside the bore: the diffuser's flange and the chassis slide through it (the top-snap notes above). Taller pads would take up the 0.1 of air on the chassis, which is a different complaint and a chassis reprint.
+- `V6P3X2_WALL` (v6p3x2.py): the wall grows outward, the chassis stage stays at 4.0. Three things were measured from the outside and had to be pinned to the chassis: the knob and sensor x (45 mm from the end), the screw heads underneath (sunk by the difference) and the collar's height (its flange let into a recess). The first try without them moved the knob 1 mm and put the encoder 1 mm up into the chassis (11 mm3 of overlap in the checks).
+- Considered for the collar: a collar for the 5 mm wall (the encoder rises 1 mm against the chassis's slot and ledges), or a deeper deck in the collar (1 mm less of the bushing's thread for the nut, and the knob 1 mm nearer the flange). The recess keeps every fit already printed.
+- 6 mm (about 3.4x) was offered and not chosen. - Owner, Dec 1, after seeing it: not a fan of the recess round the collar. A new collar was looked at: the knob seats on the shaft's tip with its skirt 1 mm over the flange, so a collar on the 5 mm face with the 1.6 flange touches it; either a 0.6 flange, or the knob's skirt 1 mm shorter (a knob reprint, 0.5 over the nut, no washer).
+- Why the V5 pair's 5 mm wall never raised this: V5's encoder hung from the collar and nothing under it set its height, so it followed the face. V6's chassis holds it too (the ledges, for the P4's knob-press creak), and this chassis was printed for a 4 mm face.
+- Chosen (owner, Dec 1): reprint chassis B only. The old collar and knob sit on the 5 mm face as on the 4 mm sleeve; chassis B's rails and ledges follow the encoder 1 mm up, and its top wall gets the V5 pair's 1.2 pocket over the board (p3x2.py, the same 0.05 overlap at the same wall), run on to the front edge: the first try, with the pocket only over the seated board, hit the board's sides as the chassis slid in (4.9 mm3).
+- The light sensor's pinhole: slightly bigger (owner, Dec 1). It is printed round; through 5 mm a Ø2.1 hole narrows its view from about 55 to 45 deg, so it grows with the wall: Ø2.5 drawn, 2.6 printed.
+- The desk plinth turned out not to follow the wall (checked against the 5 mm frames: same file); the shipping caps and ring do and were rebuilt. If 5 is kept, the single P3 V6 has the same wall.
+

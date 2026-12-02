@@ -73,7 +73,26 @@ back, four flat heads from below (B's inner one first), then the knob. Service: 
 import json, math, os, subprocess, sys
 STAGE = 'chassis' if '--chassis' in sys.argv else 'skin'
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ['CASE_WALL'] = '4.0'
+# V6P3X2_WALL (Dec 1): the sleeve's wall, 4.0 unless set. The owner found the printed 4 mm halves too flexible off the
+# chassis and asked for 5 to try. A thicker wall grows OUTWARD only: the bore, the seat, the key rebates and everything
+# inside stay where they are, and the chassis stage below runs at 4.0, so chassis A, the collar, knob, keys, diffusers
+# and cleats are the 4 mm set's, byte for byte. What follows the outside:
+#   - the knob and sensor holes stay at x 161 / 121 (they were 45 mm from the END, which moves);
+#   - the countersinks underneath sink by THICK (v6p3.CSK_SINK): the screw heads stay where they were, THICK under the
+#     face, and the M3 x 10s reach as far into the inserts;
+#   - the collar sits on the face as before, so it, the encoder hung from it and the knob are THICK higher against the
+#     chassis: chassis B's encoder slot, rails and ledges move up with them (v6p3.ENC_UP, sensor.EB_TOP / EB_BOT). Only
+#     chassis B changes, with the V5 pair's 1.2 pocket over the board in its top wall (p3x2.py: DR.ENC_RECESS). (Tried
+#     first: the flange let into a recess in the face, chassis B unchanged. Owner: no.)
+#   - the relief behind the S3's buttons keeps its depth from the bore (0.8 + THICK of wall left behind it).
+#   - the light sensor's printed pinhole grows with the wall (2.0 x wall / 4: Ø2.5 drawn, 2.6 printed at 5 mm), so its view
+#     cone stays as wide (owner, Dec 1: the pinhole slightly bigger).
+# The skin stage works in its own frame (z = 0 at the sleeve's new bottom face) and writes its frames THICK lower, in
+# the 4 mm case's frame, where the chassis stage's checks run.
+SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))
+THICK = round(SLEEVE_WALL - 4.0, 4)
+assert 0.0 <= THICK <= 1.0, 'V6P3X2_WALL: 4.0 to 5.0 (only 5.0 has been checked)'
+os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEVE_WALL:g}'
 # The walnut is one sleeve once its seam keys are glued (Nov 27), so it cannot be pinned at four cones: wood PLA and PETG
 # shrink differently over the 284 mm between the outer screws. One round countersink locates it along the bar, half B's
 # inner one (x +50: B has the knob, the sensor and the USB-C opening); the other three are slots along x, (toward -x,
@@ -100,6 +119,8 @@ if STAGE == 'skin':
     os.environ['KNOB_X'] = '161'   # 45 from the right end at the 4 mm wall (412 wide); p3x2's 162 was its 5 mm wall's
     import numpy as np
     from manifold3d import Manifold
+    if THICK:
+        os.environ['V6P3_KNOB_X'] = os.environ['KNOB_X']   # v6p3 counts 45 from the end, which a thicker wall moves
     import p3x2 as PX              # the 128 profile and its diffuser halves, the screws from below at +/-50, +/-142
     PX.V.set_seat()                # ... but the single P3 V6's rim and seat (45 deg), not the 128 V5's 55 deg (see the docstring)
     PX._DF.BEV = 0.6
@@ -109,6 +130,7 @@ if STAGE == 'skin':
     import drawer as DR
 
     PX.SPLICE_T = SPLICE_T
+    S.CSK_SINK = THICK
     S.LABELS = False                # the single's centred label recesses would cross the seam: label_cuts() below
     PX.JP_L = 96.0                  # 48 into each half (100 put the ends' edges on the countersinks' x, 50: a bad weld)
     PX.JP_Y1 = DR.Y1 - 5.0          # the keys' rebates end 3 mm in front of the back rebate's seat (p3x2's ran to 63)
@@ -119,9 +141,9 @@ if STAGE == 'skin':
         """v6p3.csk_under, or its slot along x for the three screws in SLOTS (cone and hole each hulled over the slot)"""
         if round(x) not in SLOTS:
             return _csk_round(x, y)
-        e, bb = 0.02, S.UNDER_BIAS
+        e, bb = 0.02, S.UNDER_BIAS + S.CSK_SINK
         cone = lambda dx: (Manifold.cylinder(S.CSK_K + e, S.CSK_D / 2 + e, S.SKIN_CL_D / 2, 64).translate([0, 0, bb - e])
-                           + Manifold.cylinder(bb + e, S.CSK_D / 2 + e, S.CSK_D / 2 + e, 64).translate([0, 0, -e])).translate([x + dx, y - bb, 0])
+                           + Manifold.cylinder(bb + e, S.CSK_D / 2 + e, S.CSK_D / 2 + e, 64).translate([0, 0, -e])).translate([x + dx, y - S.UNDER_BIAS, 0])
         hole = lambda dx: C.cyl_z(x + dx, y, -1, C.WALL + 1, S.SKIN_CL_D, 48)
         lo, hi = SLOTS[round(x)]
         return Manifold.batch_hull([cone(lo), cone(hi)]) + Manifold.batch_hull([hole(lo), hole(hi)])
@@ -169,12 +191,15 @@ if STAGE == 'skin':
         """the sleeve cut at x = 0, butted: p3x2's V-groove (0.5 x 45 deg a side) and hollowed seam faces (0.3 off except a
         2 mm land along the edges you see, so two not-quite-flat faces close where it shows), and the keys' rebates. Bumper
         recesses at +/-FEET_X; one label recess under each half"""
-        saved = S.V.FEET
+        saved = S.V.FEET, S.V.BTN_WALL
         S.V.FEET = feet()
+        S.V.BTN_WALL = saved[1] + THICK     # V5's relief behind the S3's buttons (right end wall) stays as deep from the bore
+        saved_sd, S.V.SENSOR_D = S.V.SENSOR_D, S.V.SENSOR_D * SLEEVE_WALL / 4.0     # the pinhole's view cone kept as the wall grows
         try:
             sh = S.sleeve()
         finally:
-            S.V.FEET = saved
+            S.V.FEET, S.V.BTN_WALL = saved
+            S.V.SENSOR_D = saved_sd
         s_ = sh - PX.v_groove(sh) - PX.hollow_cuts(sh) - Manifold.batch_boolean(PX.rebate_cuts(), ADD) - label_cuts()
         a = s_ ^ box(-C.HW - 1, 0.0, -50, C.D + 1, -1, C.H + 1)
         b = s_ ^ box(0.0, C.HW + 1, -50, C.D + 1, -1, C.H + 1)
@@ -224,7 +249,7 @@ if STAGE == 'skin':
                      ('keys', PX.joint_plate(True, PX.JP_L) + PX.joint_plate(False, PX.JP_L)),
                      ('splice-top', PX.splice_in_case(True).translate([0, S.RIM_GAP, 0])),
                      ('splice-bot', PX.splice_in_case(False).translate([0, S.RIM_GAP, 0]))):
-            PX.tm(m).export(f'{fr}/{n}.stl')
+            PX.tm(m.translate([0, 0, -THICK]) if THICK else m).export(f'{fr}/{n}.stl')   # in the 4 mm case's frame
         down = trimesh.transformations.rotation_matrix(-math.pi / 2, [1, 0, 0])
         for m, n in ((a, 'A'), (b, 'B')):
             t = PX.tm(m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sleeve-{n}-walnut.stl')
@@ -261,13 +286,15 @@ if STAGE == 'skin':
         if os.environ.get('V6P3X2_PREVIEW'):                        # the underside as marks.py draws it (render_v6p3x2.py's 8th image)
             import marks as MK
             MK.preview(a + b, os.environ['V6P3X2_PREVIEW'], px=0.12, stickers=True, title='128 P3 V6, underneath (front edge at the top)')
-        json.dump(dict(hw=C.HW, h=C.H, d=C.D, zc=C.ZC, yf=DR.YF, y1=DR.Y1, kx=S.KX, sensor_x=S.V.SENSOR_X,
+        json.dump(dict(hw=C.HW, h=C.H, d=C.D, zc=C.ZC - THICK, yf=DR.YF, y1=DR.Y1, kx=S.KX, sensor_x=S.V.SENSOR_X,
                        under=[list(q) for q in S.UNDER_XY], seam_walls=seam_walls(h), joint_wall=PX.JOINT_WALL,
                        seam_walls3=seam_walls(h3, PX.TINT_SKIN, PX.TINT_GRID),
                        tint=dict(gray=PX.TINT_GRAY, white=PX.TINT_WHITE, grid=PX.TINT_GRID, deeper=round(tint_deeper(), 4)),
                        split=True, underside=underside()), open(f'{fr}/skin.json', 'w'), indent=1)
         print('diffuser seam walls (solid fraction, A / B):', seam_walls(h))
         env = dict(os.environ); env.pop('PANEL', None); env.pop('KNOB_X', None)
+        if THICK:
+            env.pop('V6P3_KNOB_X', None)
         sys.exit(subprocess.run([sys.executable, __file__, out, '--chassis'], env=env).returncode)
 
 # ==================================================================== the chassis stage (PANEL=p3: one panel's frame)
@@ -277,6 +304,13 @@ import trimesh
 from manifold3d import Manifold, Mesh
 import v6p3 as S                   # the P3 V6, knob at x 65 in panel B's frame = 161 in the case
 from v6p3 import DR, P3, CO, SN, box, cyl_y, cyl_z, ADD, ZC, H, D, KY, BORE_HX, BORE_HZ, BORE_R, along_x, along_y, along_z
+if THICK:                          # V6P3X2_WALL: the collar on the thicker sleeve's face, the encoder and knob THICK higher;
+    S.ENC_UP = THICK                # chassis B's slot, rails and ledges follow the encoder board (drawer.enc_board, v6p3.ledges)
+    SN.EB_TOP += THICK
+    SN.EB_BOT += THICK
+    DR.ENC_RECESS = 1.2             # ... and the board's top face would sit 0.05 into chassis B's top wall: the V5 pair's pocket over
+                                    # the board (p3x2.py, same 5 mm wall, same 0.05), 1.3 of wall left over it
+    DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
 import panel
 
 INS = panel.P['inserts']           # panel A, un-turned (the P3's own list); B's (turned) are DR.INSERTS
@@ -632,14 +666,14 @@ def check(P, sk):
         for x0, x1 in ((max(q[1], -u['key_hx']) + 1, min(q[3], u['key_hx']) - 1), (max(q[1], u['key_hx']) + 1, q[3] - 1), (q[1] + 1, min(q[3], -u['key_hx']) - 1)):
             if x1 - x0 < 2:
                 continue
-            t = (box(x0, x1, q[2] + 2, q[4] - 2, -1, 3.2) ^ sl).volume() / ((x1 - x0) * (q[4] - q[2] - 4))
+            t = (box(x0, x1, q[2] + 2, q[4] - 2, -1 - THICK, 3.2) ^ sl).volume() / ((x1 - x0) * (q[4] - q[2] - 4))
             thin = t if thin is None else min(thin, t)
     rows.append((f'walnut left under the label recesses: {thin:.2f} at its thinnest, over the seam key ({LABEL_WALL} or more)', 0.0 if thin >= LABEL_WALL - 0.01 else 1.0))
-    lab = [box(q[1] + 2, q[3] - 2, q[2] + 2, q[4] - 2, 0.05, 0.3) for q in u['labels']]
+    lab = [box(q[1] + 2, q[3] - 2, q[2] + 2, q[4] - 2, 0.05 - THICK, 0.3 - THICK) for q in u['labels']]
     rows.append(('label recesses are cut (a 0.3 slab in each, clear of walnut)', v(Manifold.batch_boolean(lab, ADD), sl)))
-    ft = [cyl_z(fx, fy, 0.05, 1.3, 12.7, 32) for fx, fy in u['feet']]
+    ft = [cyl_z(fx, fy, 0.05 - THICK, 1.3 - THICK, 12.7, 32) for fx, fy in u['feet']]
     rows.append(('bumper recesses are cut (a 12.7 peg in each, clear of walnut)', v(Manifold.batch_boolean(ft, ADD), sl)))
-    under_sh = Manifold.batch_boolean([cyl_z(sx * x, DR.BOT_Y, -1, S.WALL + 1, 3.0, 32) for sx in (-1, 1) for x in (50.0, 142.0)], ADD)
+    under_sh = Manifold.batch_boolean([cyl_z(sx * x, DR.BOT_Y, -1 - THICK, S.WALL + 1, 3.0, 32) for sx in (-1, 1) for x in (50.0, 142.0)], ADD)
     worst = 0.0
     for shrink in (0.0, SHRINK_MAX):
         for shim in (0.0, SHIM_MAX):                                # B about its locator; A about its seam face, against B's less the shim

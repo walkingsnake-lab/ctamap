@@ -137,6 +137,8 @@ END_RELIEF = 0.2                 # on the end walls' flats the lip's face is thi
                                  # seat bears on the top and bottom walls and the corners, so a sleeve printed small across its
                                  # 212 mm width sets the depth by half as much as one small across its 105 mm height
 UNDER_BIAS = 0.15                # the countersinks underneath are drawn this far in front of their screws (see above)
+CSK_SINK = 0.0                   # ... and this much deeper than flush: v6p3x2.py's thicker wall (V6P3X2_WALL) sinks them by what the wall
+                                 # grew, so the same M3 x 10 reaches as far into the same chassis
 LEDGE_GAP = 0.2                  # the ledges: this far under the encoder board, as hung from its collar ...
 LEDGE_W, LEDGE_T = 1.2, 1.2      # ... this far in under its side edges, this thick ...
 LEDGE_Y0 = 3.5                   # ... from this far behind the board's centre (its QT sockets and the plug, at +/-3, pass over
@@ -211,9 +213,9 @@ def csk_under(x, y):
     """a countersunk M3 clearance hole up through the bottom wall for the screw at (x, y) (v6.csk, axis z, s = -1): the hole on
     the screw's axis, the cone UNDER_BIAS in front of it and as much deeper (the draw-bore; the head, pulled that far off the
     cone's axis, ends level with the face). With the hole moved too, a sleeve 0.05 short of its seat already met the shank"""
-    e, b = 0.02, UNDER_BIAS
+    e, b = 0.02, UNDER_BIAS + CSK_SINK
     cone = Manifold.cylinder(CSK_K + e, CSK_D / 2 + e, SKIN_CL_D / 2, 64).translate([0, 0, b - e]) + Manifold.cylinder(b + e, CSK_D / 2 + e, CSK_D / 2 + e, 64).translate([0, 0, -e])
-    return cone.translate([x, y - b, 0]) + cyl_z(x, y, -1, WALL + 1, SKIN_CL_D, 48)
+    return cone.translate([x, y - UNDER_BIAS, 0]) + cyl_z(x, y, -1, WALL + 1, SKIN_CL_D, 48)
 
 
 def rebate():
@@ -472,9 +474,13 @@ def chassis():
 
 
 # ---------------------------------------------------------------- the collar
+ENC_UP = 0.0                     # v6p3x2.py's thicker sleeve (V6P3X2_WALL): its top face, the collar on it and the encoder hung
+                                 # from that, this much higher in the 4 mm case's frame (it also moves sensor.EB_TOP / EB_BOT)
+
+
 def collar():
     """V5's encoder collar (collar.py, for this wall), in place"""
-    return at_knob(CO.collar().translate([0, KY, H]))
+    return at_knob(CO.collar().translate([0, KY, H + ENC_UP]))
 
 
 def plain_collar():
@@ -523,7 +529,7 @@ def encoder(dz=0.0):
     """the 5880 as seated (sensor.py's envelopes) with its bushing, a QT plug (PLUG_SIDE) and its NeoPixel, in place"""
     e = SN.envelopes()
     m = e['enc_pcb'] + e['enc_body'] + e['enc_qt'] + e['enc_pins']
-    m = m + cyl_z(0, KY, H + CO.DECK_BOT, H + 6.0, 7.0, 48)
+    m = m + cyl_z(0, KY, H + ENC_UP + CO.DECK_BOT, H + ENC_UP + 6.0, 7.0, 48)
     m = m + plug()
     return at_knob(m).translate([0, 0, dz]) + pixel().translate([0, 0, dz])
 

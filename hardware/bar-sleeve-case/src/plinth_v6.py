@@ -127,6 +127,10 @@ if __name__ == '__main__':
             q = trimesh.load(f'{fr}/{n}.stl')
             return Manifold(Mesh(vert_properties=np.asarray(q.vertices, np.float32), tri_verts=np.asarray(q.faces, np.uint32)))
         P = dict(sleeve=load('sleeve-A') + load('sleeve-B'))       # the chassis is inside it; the case cleats start 30 mm up the back
+        thick = float(os.environ.get('V6P3X2_WALL', '4.0')) - 4.0    # v6p3x2.py writes a thicker sleeve's frames in the 4 mm case's
+        if thick:                                                   # frame, its bottom face `thick` under z = 0: the plinth works
+            P['sleeve'] = P['sleeve'].translate([0, 0, thick])      # from that face. Nothing in the plinth follows the wall: the
+            assert abs(P['sleeve'].bounding_box()[2]) < 0.01        # bumpers, the back edge and the depth are where they were.
         assert not P['sleeve'].is_empty()
     else:
         P = {k: v for k, v in M.build().items() if k in ('sleeve', 'chassis')}
