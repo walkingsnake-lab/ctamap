@@ -66,3 +66,15 @@ test('json file: only damage moves a file aside; other read errors are thrown', 
   assert.deepEqual(readJsonFile(file, { log: quiet }), { n: 1 });
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { n: 1 });
 });
+
+test('json file: damaged copies moved aside in the same millisecond keep separate names', (t) => {
+  const dir = tmp(t);
+  const file = path.join(dir, 'a.json');
+  for (let i = 0; i < 5; i++) {
+    fs.writeFileSync(file, `{bad ${i}`);
+    readJsonFile(file, { log: quiet });
+  }
+  const aside = fs.readdirSync(dir).filter((f) => f.startsWith('a.json.corrupt-'));
+  assert.equal(aside.length, 5);
+  assert.deepEqual(aside.map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).sort(), [0, 1, 2, 3, 4].map((i) => `{bad ${i}`));
+});

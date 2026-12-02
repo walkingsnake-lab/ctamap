@@ -55,7 +55,10 @@ function readJsonFile(file, { valid = () => true, log = console, label = path.ba
       if (!fs.existsSync(bak)) return null;
       log.error(`[board] ${label} missing beside its ${path.basename(bak)}`);
     } else if (e instanceof SyntaxError || e.damaged) {
-      const aside = `${file}.corrupt-${Date.now()}`;
+      // A name no earlier damaged copy has (two in one millisecond would
+      // otherwise share it, and the second rename would replace the first).
+      let aside = `${file}.corrupt-${Date.now()}`;
+      for (let n = 1; fs.existsSync(aside); n++) aside = `${file}.corrupt-${Date.now()}-${n}`;
       try { fs.renameSync(file, aside); } catch (_) { /* nothing to move */ }
       log.error(`[board] ${label} unreadable (${e.message}); moved to ${aside}`);
     } else {
