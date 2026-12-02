@@ -590,3 +590,11 @@ Decided by the owner from renders of the P3 V6 (a scratch script on `render_v6p3
 - If knobs loosen in service: an M3 set screw onto the flat through a heat-set insert.
 
 Open: print the knob fit set and a collar in PLA Matte; decide whether a knob ships on the board or loose in the box (the packing caps, PR #578, assume it on).
+
+## 128 P3 V6: a 5 mm sleeve wall to try (Dec 1)
+- The owner, with the 4 mm halves printed: the sleeve "may be a little too thin and needs more for rigidity", felt in the halves off the chassis; ideally without reprinting the chassis. He chose 5 mm to try.
+- Not the slicer: with three wall loops a 4 mm wall is already about 95% as stiff in bending as a solid one (the skins carry it). Not ribs inside the bore: the diffuser's flange and the chassis slide through it (the top-snap notes above). Taller pads would take up the 0.1 of air on the chassis, which is a different complaint and a chassis reprint.
+- `V6P3X2_WALL` (v6p3x2.py): the wall grows outward, the chassis stage stays at 4.0. Three things were measured from the outside and had to be pinned to the chassis: the knob and sensor x (45 mm from the end), the screw heads underneath (sunk by the difference) and the collar's height (its flange let into a recess). The first try without them moved the knob 1 mm and put the encoder 1 mm up into the chassis (11 mm3 of overlap in the checks).
+- Considered for the collar: a collar for the 5 mm wall (the encoder rises 1 mm against the chassis's slot and ledges), or a deeper deck in the collar (1 mm less of the bushing's thread for the nut, and the knob 1 mm nearer the flange). The recess keeps every fit already printed.
+- 6 mm (about 3.4x) was offered and not chosen. If 5 is kept: the plinth and shipping caps need rebuilding for the outside, and the single P3 V6 has the same wall.
+
