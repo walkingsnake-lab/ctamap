@@ -1493,8 +1493,7 @@
 
     // opts: now, idx (frame index into p.radar.frames; default the newest),
     // frames ({id: Uint8Array(2048)}; missing frames draw as empty radar),
-    // visit (a Rain nearby visit is showing: frames marked `vo`, for the
-    // visits only, draw then and not on the weather screen's own view)
+    // visit (dormant, Rain nearby: frames marked `vo` draw only while true)
     // The weather screen: the radar loop while there are frames (rain in the
     // box), current conditions (or the 5-day layout) otherwise.
     function renderWeather(p, opts) {
@@ -3716,10 +3715,10 @@
   // In the Cycle, `rot` takes turns through its screens every `every` s,
   // and (radar.visit set: Rain nearby) the weather screen is visited for
   // `for` seconds at the start of every `every`-second cycle while rain is
-  // in the box (or always, visit.always), on any base screen but weather.
+  // in the box (or always, visit.always), on any base screen in VISITED.
   // Both are epoch-aligned. `skipUntil` (epoch s): no visit before then (the
-  // knob ended one). Mirrored by the S3's Player::auto_screen(); the frozen
-  // player.py visits only transit, ticker and baseball.
+  // knob ended one). Mirrored by the S3's Player::auto_screen().
+  // Rain nearby is dormant: the server always sends radar.visit null.
   const VISITED = ['transit', 'ticker', 'baseball', 'clock', 'announce'];
   // The Cycle's turn alone (no visit).
   function turnScreen(p, now) {
@@ -3729,7 +3728,7 @@
     }
     return p.screen;
   }
-  // A Rain nearby visit is showing (the weather screen, where the turn is another).
+  // A Rain nearby visit is showing (dormant: never, with radar.visit null).
   function visiting(p, now, skipUntil = 0) {
     return autoScreen(p, now, skipUntil) === 'weather' && turnScreen(p, now) !== 'weather';
   }

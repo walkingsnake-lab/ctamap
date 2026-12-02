@@ -1704,7 +1704,7 @@ static void test_knob_twist_and_rest_selects_once() {
 static void test_knob_first_turn_only_ends_a_rain_visit() {
   // Rain nearby (spec §10, "Interruptions"): during a visit the first turn
   // ends it (back to the chosen screen until the next visit); the next turn
-  // opens the chooser.
+  // opens the chooser. Dormant: the server sends radar.visit null.
   std::unique_ptr<Rig> r(knob_rig());
   r->server.radar_on = true;
   r->server.visit = "{\"every\":240,\"for\":60}";
@@ -2501,7 +2501,7 @@ static void test_without_a_worker_requests_block_but_still_run() {
 
 static void test_unknown_screen_names_draw_as_transit_without_visits() {
   // A screen this build doesn't know draws as transit, but (as in draw.js)
-  // only transit, ticker and baseball by name get weather visits.
+  // only the screens in VISITED, by name, get weather visits.
   long long now = T0 - draw::fmod_floor(T0, 240);  // inside a visit
   const std::string tail = ",\"radar\":{\"on\":true,\"visit\":{\"every\":240,\"for\":60}}}";
   player::Player pl;

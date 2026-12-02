@@ -177,7 +177,7 @@ Screen Player::auto_screen(long long now) const {
   // screen is visited for `for` s at the start of every `every`-s cycle
   // while rain is in the box (or always), on any base screen but weather,
   // unless the knob ended one (visit_skip_until). Both epoch-aligned.
-  // Mirrors autoScreen() in draw.js.
+  // Mirrors autoScreen() in draw.js. Visits are dormant (radar.visit null).
   static const std::string TRANSIT = "transit";
   const Value &ps = p["screen"];
   const std::string &base_name = has_p && ps.is_str() && ps.truthy() ? ps.s : TRANSIT;
