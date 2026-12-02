@@ -67,9 +67,9 @@ function send(res, status, body) {
 // The board's /board/update carries only what one screen draws (contract:
 // "Sections"): less JSON to parse on a heap that fragments. `for` names that
 // screen: the payload's `screen`, or `s` when a button press overrides it.
-// While the Cycle takes turns (rot), all its screens' sections ride along;
-// radar goes whole only when weather is among them, else just `on`. The
-// simulator's copy (api/update) stays whole.
+// While the Cycle takes turns (rot), all its screens' sections ride along.
+// Radar goes whole when weather is shown or among the Cycle's screens, else
+// just `on`. The simulator's copy (api/update) stays whole.
 const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'];
 // The transit family, which keeps Train Tracker asked (update(): asksTrains).
 // 'bus' and 'metra' count: two panels draw trains beside the buses, and the
