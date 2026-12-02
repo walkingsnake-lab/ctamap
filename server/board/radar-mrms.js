@@ -133,4 +133,4 @@ function createMrmsSource({ get }) {
   };
 }
 
-module.exports = { createMrmsSource, openGrib, parseHeader, gray16Lut, wldOf, fileKey, fileUrl, PRODUCT, BUCKET };
+module.exports = { createMrmsSource, openGrib, fileKey, fileUrl };

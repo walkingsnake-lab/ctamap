@@ -135,4 +135,4 @@ function createAlertsPoller({ fetch = () => fetchText(ALERTS_URL), interval = 18
   };
 }
 
-module.exports = { ALERTS_URL, parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords };
+module.exports = { parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords };

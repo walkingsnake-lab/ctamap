@@ -40,4 +40,4 @@ function rawBus(fn, params = {}, { key = process.env.CTA_BUS_KEY, get = getText 
   return get(`${BUS_API}/${fn}?key=${encodeURIComponent(key)}&format=json${q}`);
 }
 
-module.exports = { rawArrivals, rawBus, BUS_CALLS };
+module.exports = { rawArrivals, rawBus };

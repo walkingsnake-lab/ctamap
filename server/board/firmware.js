@@ -263,4 +263,4 @@ function createFirmware({ dir, log = console, publicKey = loadPublicKey(), stabl
   };
 }
 
-module.exports = { createFirmware, inStableWindow, STABLE_HOURS, inspect, inspectBoot, loadPublicKey, verifySignature, PUBLIC_KEY_FILE, FirmwareError, CHANNELS, MAX_BYTES, MAX_BUILDS, VERSION_RE };
+module.exports = { createFirmware, inStableWindow, inspect, inspectBoot, loadPublicKey, verifySignature, PUBLIC_KEY_FILE, FirmwareError, CHANNELS, MAX_BYTES, MAX_BUILDS };

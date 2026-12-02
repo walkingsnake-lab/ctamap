@@ -607,4 +607,4 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
   return [split, dest, byline, cols2, cfg.busyView === 'chrono' ? chrono : soonest2];
 }
 
-module.exports = { soonest, SWAP_MARGIN, halfRow, normalize, latchDue, splitTrue, splitAxis, terminalHere, HALVES, SPLIT_LABELS, WIDE_TIMES, WIDE_TICKER_DEST_PX, WIDE_TICKER_ALERT_GAP, DUE_LATCH_MAX, SLIP_S, format, maxRows, fitBars, chooseView, timeText, worstTimesWidth, widestTimesWidth, alertLabel, TICKER_DEST_PX, CHRONO_EXTRA, CHRONO_HOLD, WIDE_VIEW_HOLD };
+module.exports = { soonest, SWAP_MARGIN, halfRow, normalize, latchDue, splitTrue, splitAxis, HALVES, SPLIT_LABELS, WIDE_TIMES, WIDE_TICKER_DEST_PX, WIDE_TICKER_ALERT_GAP, DUE_LATCH_MAX, SLIP_S, format, maxRows, fitBars, chooseView, timeText, worstTimesWidth, widestTimesWidth, alertLabel, TICKER_DEST_PX, CHRONO_EXTRA, CHRONO_HOLD, WIDE_VIEW_HOLD };

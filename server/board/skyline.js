@@ -256,4 +256,4 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
   };
 }
 
-module.exports = { toSkyline, weatherKind, clearSky, mixSky, sample, cloudsFor, KEYS, LOOKS, STRIPS, RAIN_N, SNOW_N };
+module.exports = { toSkyline, weatherKind, clearSky, mixSky, sample, KEYS };

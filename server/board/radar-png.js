@@ -149,4 +149,4 @@ function decodeRows(source, { y0 = 0, y1 = Infinity, onRow, rgbIndex = null, gra
   });
 }
 
-module.exports = { decodeRows, unfilter };
+module.exports = { decodeRows };

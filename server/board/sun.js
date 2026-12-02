@@ -71,4 +71,4 @@ function sunTime(t, lat, lon, target, dir = -1) {
   return best;
 }
 
-module.exports = { sunPos, subsolar, moonPhase, sunTime, SYNODIC };
+module.exports = { sunPos, subsolar, moonPhase, sunTime };

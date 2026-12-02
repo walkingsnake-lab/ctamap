@@ -381,4 +381,4 @@ function createMetraSchedule({
   };
 }
 
-module.exports = { parseCsv, gtfsSeconds, parseSchedule, servicesOn, departures, daysLeft, ymdAt, addDays, serviceStart, createMetraSchedule, getBuffer, FILES };
+module.exports = { parseCsv, gtfsSeconds, parseSchedule, servicesOn, departures, daysLeft, createMetraSchedule, FILES };

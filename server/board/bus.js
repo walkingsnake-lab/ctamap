@@ -116,4 +116,4 @@ function busHalfRows(buses, preds, now, h) {
   });
 }
 
-module.exports = { MAX_BUSES, BUS_TIMES, LABEL_PX, HEADER, BusError, dirShort, cleanLabel, autoLabel, labelOf, cleanBuses, stamp, normalize, busRows, busHalfRows };
+module.exports = { MAX_BUSES, LABEL_PX, HEADER, BusError, dirShort, cleanLabel, autoLabel, labelOf, cleanBuses, stamp, normalize, busRows, busHalfRows };

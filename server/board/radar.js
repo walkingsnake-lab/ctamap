@@ -430,6 +430,6 @@ function packFrame(bytes) {
 }
 
 module.exports = { packFrame,
-  parseWld, geometry, accumulator, modeFor, toFrame, crops, createRadar, fetchFrame,
-  ledCenter, loadLocation, stampOf, timeOf, dbzOf, W, H, WIDE_W, WIDE_MX, wideKey, SPLIT_W, SPLIT_TIME_BOX, FULL_TIME_BOX, SHORE, ON_PX, OFF_PX, RAIN_DBZ, SNOW_DBZ, MARKER,
+  parseWld, geometry, accumulator, modeFor, toFrame, crops, createRadar,
+  ledCenter, loadLocation, stampOf, timeOf, dbzOf, W, H, WIDE_W, WIDE_MX, wideKey, SPLIT_W, SPLIT_TIME_BOX, FULL_TIME_BOX, SHORE, ON_PX, MARKER,
 };

@@ -3,11 +3,13 @@
 // linescore hydrated, which carries everything the screen draws (score,
 // inning, count, outs, runners, records), so there's no per-game live feed.
 //
-// Shown games: every Cubs game and every postseason game. Two sets of windows:
-//   auto   (baseball takes over transit): from 30 min before first pitch
-//          until 15 min after the final.
-//   forced (the board is set to Baseball): today's games all day from
-//          midnight, finals until 3 AM the next morning (Chicago time).
+// Shown games: every Cubs and Sox game and every postseason game. Two sets
+// of windows:
+//   forced (the board shows Baseball; the server's only mode): today's
+//          games all day from midnight, finals until 3 AM the next morning
+//          (Chicago time).
+//   auto   (tests only since the baseball takeover was retired): from 30 min
+//          before first pitch until 15 min after the final.
 // Polled every 15 s while any game is live or about to start, every 5 min
 // otherwise. Keeps the last good response on failure.
 
@@ -236,4 +238,4 @@ function prioritize(games, priority, teams = ALL_TEAMS) {
   return fav.length ? fav : games;
 }
 
-module.exports = { createMlb, dayStart, FORCED_FINAL_HOUR, shown, lineScore, trackScores, nextDelay, url, qualifies, qualifiesFor, prioritize, CUBS, SOX, TEAMS, PRE_S, FINAL_S, FAST_S, SLOW_S };
+module.exports = { createMlb, dayStart, shown, trackScores, nextDelay, url, prioritize, PRE_S, FINAL_S, FAST_S, SLOW_S };
