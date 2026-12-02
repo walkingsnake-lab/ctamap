@@ -1,11 +1,10 @@
 # The case's own checks, on any PR or push to main that touches hardware/:
-# v6.py builds the V6 parts and runs v6.check() (overlaps, each part's way
-# in, screws, the cleat; exits 1 on any HIT), then meshcheck.py checks the
-# V6 parts and the P4 files V6 prints (cleats, diffusers, knob), and those
-# committed STLs are checked against a fresh p4.py build, and the V6 print
-# set in stl/p4-v6 against a fresh v6.py build.
-# The V5 checks (check_p4_fit.py and the rest) are retired: V5 is not
-# printed again.
+# each build (V6 P4, P3 and 128 P3, the tint and grid options, plinths,
+# shipping caps) runs its own checks and exits 1 on a failure (v6.check():
+# overlaps, each part's way in, screws, the cleat), meshcheck.py checks the
+# parts, and every committed STL set must match a fresh build. V5 isn't
+# printed again, so its checks (check_p4_fit.py and the rest) don't run; only
+# the trays from drawer.py, which v6p3.py shares, are held unchanged.
 name: Hardware
 
 on:
