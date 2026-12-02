@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const http = require('http');
 const fs   = require('fs');
 const path = require('path');
@@ -187,9 +188,7 @@ function broadcast(payload) {
   }
 }
 
-// ---- Follow (ETA) cache — unchanged ----
-
-// ---- Alerts cache ----
+// ---- Alerts ----
 
 // Fetched by the shared poller (server/board/cta-alerts.js), every 3 min.
 
@@ -203,15 +202,18 @@ const MOCK_ALERTS = JSON.stringify([{
   start: '2026-04-01T08:00:00',
 }]);
 
-// ---- Follow (ETA) cache — unchanged ----
+// ---- Follow (ETA) cache ----
 
+// /api/train/<rn> spends the CTA key the boards share, so it follows only
+// trains the map is showing (onMap), shares one fetch among concurrent asks,
+// and drops expired entries instead of keeping every run number ever asked.
 const FOLLOW_CACHE_TTL = 5000;
-const followCache = new Map();
+const followCache = new Map();   // rn -> { body, time }
+const followInflight = new Map(); // rn -> Promise<body>
 
-async function getCachedFollow(rn) {
-  const now    = Date.now();
-  const cached = followCache.get(rn);
-  if (cached && now - cached.time < FOLLOW_CACHE_TTL) return cached.body;
+const onMap = (rn) => !!processedPayload && processedPayload.trains.some((t) => String(t.rn) === rn);
+
+async function fetchFollow(rn) {
   const followUrl = `${CTA_FOLLOW}?key=${CTA_KEY}&runnumber=${rn}&outputType=JSON`;
   const data = await fetchJSON(followUrl);
   const ctatt = data.ctatt;
@@ -223,8 +225,19 @@ async function getCachedFollow(rn) {
     if (!Array.isArray(etas)) etas = [etas];
     body = JSON.stringify({ eta: etas, position: ctatt.position || null });
   }
-  followCache.set(rn, { body, time: Date.now() });
+  const now = Date.now();
+  for (const [k, v] of followCache) if (now - v.time >= FOLLOW_CACHE_TTL) followCache.delete(k);
+  followCache.set(rn, { body, time: now });
   return body;
+}
+
+function getCachedFollow(rn) {
+  const cached = followCache.get(rn);
+  if (cached && Date.now() - cached.time < FOLLOW_CACHE_TTL) return Promise.resolve(cached.body);
+  if (!followInflight.has(rn)) {
+    followInflight.set(rn, fetchFollow(rn).finally(() => followInflight.delete(rn)));
+  }
+  return followInflight.get(rn);
 }
 
 // ---- Static file serving ----
@@ -340,9 +353,14 @@ const server = http.createServer(async (req, res) => {
   // ---- Follow a specific train ----
   if (parsed.pathname.startsWith('/api/train/')) {
     const rn = parsed.pathname.split('/').pop();
-    if (!rn || !/^\d+$/.test(rn)) {
+    if (!rn || !/^\d{1,4}$/.test(rn)) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Invalid run number' }));
+      return;
+    }
+    if (!onMap(rn)) {
+      res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+      res.end(JSON.stringify({ error: 'Train not on the map' }));
       return;
     }
     try {
@@ -388,7 +406,9 @@ const server = http.createServer(async (req, res) => {
   let filePath = parsed.pathname === '/' ? '/index.html' : parsed.pathname;
   filePath = path.join(__dirname, filePath);
 
-  if (!filePath.startsWith(__dirname)) {
+  // Inside the app directory: a sibling such as /app-old shares the prefix.
+  const rel = path.relative(__dirname, filePath);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
@@ -399,15 +419,27 @@ const server = http.createServer(async (req, res) => {
 
   fs.readFile(filePath, (err, content) => {
     if (err) {
-      res.writeHead(err.code === 'ENOENT' ? 404 : 500);
-      res.end(err.code === 'ENOENT' ? 'Not found' : 'Server error');
+      // A directory (EISDIR) is a missing page, not a server error.
+      const missing = err.code === 'ENOENT' || err.code === 'EISDIR' || err.code === 'ENOTDIR';
+      res.writeHead(missing ? 404 : 500);
+      res.end(missing ? 'Not found' : 'Server error');
       return;
     }
-    const cacheHeader = (ext === '.js' && filePath.includes('dist'))
-      ? 'public, max-age=31536000, immutable'
-      : ext === '.html' ? 'no-cache'
-      : 'public, max-age=3600';
-    res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': cacheHeader });
+    // The bundles keep their names across deploys (dist/bundle.min.js), so
+    // they're revalidated by ETag rather than cached for good: a returning
+    // browser picks up a new bundle on its next load.
+    const bundle = ext === '.js' && rel.split(path.sep)[0] === 'dist';
+    const headers = { 'Content-Type': contentType, 'Cache-Control': bundle || ext === '.html' ? 'no-cache' : 'public, max-age=3600' };
+    if (bundle) {
+      const etag = `"${crypto.createHash('sha1').update(content).digest('base64url')}"`;
+      headers.ETag = etag;
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304, headers);
+        res.end();
+        return;
+      }
+    }
+    res.writeHead(200, headers);
     res.end(content);
   });
 });

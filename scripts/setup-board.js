@@ -8,8 +8,8 @@
 //
 // 1. Gets the generic build (the CI artifact matching the server's stable
 //    build, else the newest on main; or --firmware <merged.bin>).
-// 2. On the server: adds the board if it's new (a copy of --from, default
-//    home) and gives it its own token and owner link (keys.js). --shared
+// 2. On the server: adds the board if it's new (a copy of --from; default
+//    home with --shared, else the defaults) and gives it its own token and owner link (keys.js). --shared
 //    uses the shared BOARD_TOKEN instead (your own boards).
 // 3. Builds the board's settings (src/config.h: board ID, token, server,
 //    setup network name and password, optional --wifi, the panel's
@@ -124,7 +124,8 @@ const USAGE = `node scripts/setup-board.js --id <board-id> [options]
 
   --id <id>             board ID (a-z, 0-9, -)
   --label <name>        a name for people, shown on the control page
-  --from <id>           settings to copy for a new board (default: home)
+  --from <id>           settings to copy for a new board (default: home with --shared,
+                        else the defaults, so a board for someone else carries none of yours)
   --shared              no key of its own: the shared BOARD_TOKEN (your own boards)
   --rekey               give a board that already has a key a new one (the old token stops working)
   --wifi "ssid=pass"    save a network (repeatable); without it, WiFi is set on the board's setup network
@@ -145,7 +146,7 @@ async function main(argv) {
   const { values: o } = parseArgs({
     args: argv,
     options: {
-      id: { type: 'string' }, label: { type: 'string' }, from: { type: 'string', default: 'home' },
+      id: { type: 'string' }, label: { type: 'string' }, from: { type: 'string' },
       shared: { type: 'boolean' }, rekey: { type: 'boolean' }, wifi: { type: 'string', multiple: true, default: [] },
       firmware: { type: 'string' }, port: { type: 'string' }, server: { type: 'string', default: DEFAULT_SERVER },
       rotate: { type: 'string', default: '0' }, colors: { type: 'string', default: 'RGB' },
@@ -190,7 +191,8 @@ async function main(argv) {
     // 2. The server: the board and its key.
     const boards = await api('api/boards');
     const known = boards.find((b) => b.id === o.id);
-    if (!known) console.log(`Server: adding board ${o.id} (a copy of ${o.from})`);
+    const from = o.from ?? (o.shared ? 'home' : null);
+    if (!known) console.log(`Server: adding board ${o.id} (${from ? `a copy of ${from}` : 'the default settings'})`);
     if (known && known.link && !o.shared && !o.rekey) {
       throw new Error(`${o.id} already has its own key. --rekey gives it a new one (a board still running the old token stops connecting until it's set up again).`);
     }
@@ -200,7 +202,7 @@ async function main(argv) {
       if (!o.shared) token = 'dry-run-placeholder-token';
       console.log('Dry run: the server is not changed.');
     } else {
-      if (!known) await api('api/boards', { method: 'POST', body: JSON.stringify({ id: o.id, from: o.from, label: o.label ?? '' }) });
+      if (!known) await api('api/boards', { method: 'POST', body: JSON.stringify({ id: o.id, from, label: o.label ?? '' }) });
       else if (o.label != null) await api(`api/state?b=${encodeURIComponent(o.id)}`, { method: 'POST', body: JSON.stringify({ label: o.label }) });
       if (o.shared) {
         if (known && known.link) await api(`api/boards/key?b=${encodeURIComponent(o.id)}`, { method: 'DELETE' });
