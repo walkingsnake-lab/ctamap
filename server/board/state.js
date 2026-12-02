@@ -52,8 +52,7 @@ const RAIN_SPEEDS = ['slow', 'normal', 'fast'];
 const BASEBALL_LAYOUTS = ['classic', 'logos', 'bands'];
 // The knob's ring (design spec §10, "Knob"): categories, each opening one
 // screen. TRANSIT opens the transit-family screen last chosen (transitScreen:
-// rows, ticker or buses); CYCLE opens the auto screen (the rotation; to be rebuilt
-// as Cycle). CLOCK (the clock screen) and ANNOUNCE (the owner's message)
+// rows, buses, Metra or the ticker); CYCLE opens the Cycle (screen 'auto'). CLOCK (the clock screen) and ANNOUNCE (the owner's message)
 // join on boards that can draw them (knobOf's `clock`, `announce`). Sports
 // is chosen on the phone only.
 const KNOB_RING = ['transit', 'weather', 'cycle'];
@@ -85,17 +84,16 @@ const knobOf = (board, { clock = false, announce = false, peek = false, faces = 
   const sel = ring.map((c, i) => Math.max(0, vars[i].indexOf(variantOf(board, c))));
   return { ring, at, vars, sel };
 };
-// Auto mode and screen options (design spec §10). Defaults reproduce the
-// behavior before these were settings.
+// Retired autoScreens' values (still accepted, see defaultBoard).
 const AUTO_SCREENS = ['transit', 'ticker'];
-const AUTO_EVERY = [30, 60, 120, 300, 600];   // s per screen when Auto alternates
+const AUTO_EVERY = [30, 60, 120, 300, 600];   // s per Cycle screen
 // Night mode's screen: any screen choice, or 'off' (a dark panel).
 const NIGHT_SCREENS = ['off', ...SCREENS];
 // Cycle (screen 'auto'; design spec §10): the screens it takes turns
 // between, each for autoEvery s, in this order.
 const CYCLE_SCREENS = ['transit', 'ticker', 'weather', 'clock', 'announce', 'baseball'];
 const CYCLE_MAX = 6;
-const ALERT_JUMPS = ['off', 'warning', 'all']; // jump to weather: never, NWS warnings, watches too
+const ALERT_JUMPS = ['off', 'warning', 'all']; // retired alertJump's values (still accepted)
 const BB_TEAMS = ['cubs', 'sox', 'post'];
 const BB_PRIORITIES = ['live', 'favorite', 'all'];
 const LINE_NAMES = ['white', 'line'];
@@ -108,11 +106,8 @@ const RADAR_CLOCKS = ['frame', 'now', 'age', 'none']; // the radar corner: frame
 const WX_VIEWS = ['now', '5day', 'hourly', 'radar'];
 const TEMP_UNITS = ['F', 'C'];  // temperatures on every weather display
 // Retired settings, dropped from saved state on load: per-layout animated
-// weather icons (removed Nov 2026; icons are always static), the rain
-// bars' settings (the bars were cut, Nov 2026), the transit key layout and
-// the old weather row's divider (Nov 8, 2026: one bar layout, one divider
-// setting), and Rain nearby, the one interruption (removed Nov 30, 2026),
-// with its hold.
+// weather icons, the rain bars, the transit key layout, the old weather
+// row's divider, and Rain nearby with its hold.
 const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold'];
 // Speed settings: the allowed values (defaults in defaultBoard).
 const SPEEDS = {
@@ -182,8 +177,7 @@ function defaultBoard(stations) {
     // Auto brightness's night level, percent (full from sunrise to sunset). On
     // a board with a light sensor, its dark-room level (a bright room is full).
     brightMin: 40,
-    // Retired (Nov 2026): Auto's main screens, replaced by `cycle`. Still
-    // accepted; nothing reads it.
+    // Retired: replaced by `cycle` (load() migrates it). Still accepted.
     autoScreens: ['transit'],
     // Cycle (screen 'auto'): its screens in order, each shown autoEvery s.
     cycle: ['transit', 'weather'],
@@ -196,12 +190,11 @@ function defaultBoard(stations) {
     nightFrom: 1380,
     nightTo: 360,
     nightScreen: 'off',
-    // Retired (Nov 2026): jump to the weather screen for NWS alerts. Still
-    // accepted; nothing reads it.
+    // Retired: still accepted; nothing reads it.
     alertJump: 'off',
-    // Baseball: which games take over Auto, their windows, and which
-    // games rotate while one is live ('live': live only; 'favorite': live
-    // Cubs/Sox only when one is on; 'all': every shown game).
+    // Baseball: the teams, pregame and final windows (min), and which games
+    // rotate while one is live ('live': live only; 'favorite': live games of
+    // bbTeams only when one is on; 'all': every shown game).
     bbTeams: ['cubs', 'sox', 'post'],
     bbPre: 30,
     bbFinal: 15,
@@ -219,8 +212,8 @@ function defaultBoard(stations) {
     timeSteps: false,
     // Radar screen: show a clock and AM/PM (off: current conditions instead).
     radarTime: true,
-    // The radar clock: 'frame' (the frame's time, dim) or 'now' (the current
-    // time, white).
+    // The radar clock (RADAR_CLOCKS): 'frame' (the frame's time, dim), 'now'
+    // (the current time, white), 'age' or 'none'.
     radarClock: 'frame',
     // The temperature under the radar clock (A/P on the clock line).
     radarCond: false,
@@ -235,9 +228,9 @@ function defaultBoard(stations) {
     tempUnit: 'F',
     // Clock digits roll when the time changes (every clock: header, radar, faces).
     clockRoll: true,
-    // Weather screen without rain: 'now' (current conditions), '5day'
-    // (today on top, the next five days in columns), or 'hourly' (today on
-    // top, 3/6/9/12 hours ahead in columns).
+    // Weather screen view: 'now' (current conditions), '5day' (today on top,
+    // the next five days in columns), 'hourly' (today on top, 3/6/9/12 hours
+    // ahead in columns), or 'radar'.
     wxView: 'now',
     // Announce screen (design spec §15): the message on it ({text, style,
     // id}; null: none yet, the screen asks for one) and saved presets
@@ -303,9 +296,6 @@ function validMessage(m, where, cols) {
   return { text, style: m.style };
 }
 
-// Validate a partial update and return the fields to apply. Throws
-// ValidationError with a short message on anything unexpected. `cols`: the
-// board's width (128 or absent), for the messages.
 // A board's Metra setting: null (none), or {stop, dir, to}. Stop ids as
 // Metra's GTFS writes them (ROGERPK, 103RD-BEV); whether the stop exists is
 // checked against the schedule when it's drawn (metra.js), since the
@@ -324,6 +314,9 @@ function cleanMetra(val) {
   return { stop, dir, to };
 }
 
+// Validate a partial update and return the fields to apply. Throws
+// ValidationError with a short message on anything unexpected. `cols`: the
+// board's width (128 or absent), for the messages.
 function validatePatch(patch, stations, cols) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new ValidationError('body must be an object');
   const out = {};
@@ -532,7 +525,7 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
       // The radar screen was renamed weather.
       for (const b of Object.values(state.boards)) if (b && b.screen === 'radar') b.screen = 'weather';
       for (const b of Object.values(state.boards)) if (b) for (const k of RETIRED_KEYS) delete b[k];
-      // Auto became Cycle (Nov 2026). Auto alternating transit and the ticker
+      // Auto became Cycle. Auto alternating transit and the ticker
       // is a cycle of the two; Auto on one screen is that screen chosen.
       for (const b of Object.values(state.boards)) {
         if (!b || Object.hasOwn(b, 'cycle')) continue;
@@ -546,14 +539,14 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
         if (!b) continue;
         for (const [k, v] of Object.entries(defaults)) if (!Object.hasOwn(b, k)) b[k] = Array.isArray(v) ? [...v] : v;
       }
-      // The split-flap message style was removed (Nov 2026): saved ones load as notes.
+      // The split-flap message style was removed: saved ones load as notes.
       const unflap = (m) => (m && m.style === 'flap' ? { ...m, style: 'note' } : m);
       for (const b of Object.values(state.boards)) {
         if (!b) continue;
         b.msg = unflap(b.msg);
         if (Array.isArray(b.msgPresets)) b.msgPresets = b.msgPresets.map(unflap);
       }
-      // 54th/Cermak's short name was 54th; Ashland/63rd's was 63rd (Nov 28, 2026).
+      // 54th/Cermak's short name was 54th; Ashland/63rd's was 63rd.
       const RENAMED = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashland' };
       for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = b.rows.map((r) => RENAMED[r] || r);
     } catch (e) {
@@ -701,7 +694,7 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
       return this.update(id, fields);
     },
 
-    // Night mode held off until `until` (epoch s; index.js nightOf): a
+    // Night mode held off until `until` (epoch s; index.js holdNight): a
     // screen was chosen during the night window, and stays until the window
     // ends. Null clears it. Not a setting: v stays (the choice that set it
     // bumped v already), and copies and new owners start without one.
@@ -743,4 +736,4 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
   };
 }
 
-module.exports = { TRANSIT_SCREENS, createStore, validatePatch, defaultBoard, ValidationError, resolveDir, DEFAULT_BOARD_ID, MAX_BOARDS, SCREENS, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS, KNOB_RING, knobOf, MAX_PRESETS, BASEBALL_LAYOUTS, SPEEDS, AUTO_SCREENS, AUTO_EVERY, NIGHT_SCREENS, ALERT_JUMPS, BB_TEAMS, BB_PRIORITIES, LINE_NAMES, RADAR_CLOCKS, CYCLE_SCREENS, LINE_CODES };
+module.exports = { TRANSIT_SCREENS, createStore, validatePatch, ValidationError, resolveDir, MAX_BOARDS, SCREENS, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS, KNOB_RING, knobOf, MAX_PRESETS, LINE_CODES };

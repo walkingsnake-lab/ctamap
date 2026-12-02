@@ -260,4 +260,4 @@ function stopsByLine(model) {
   return out;
 }
 
-module.exports = { metraView, stopsByLine, fit, stationName, dirOf, infoOf, COLOR_FIX, SHORT, STATION_SHORT, LONG, DAY_AFTER, HALVES };
+module.exports = { metraView, stopsByLine, fit, stationName, dirOf, infoOf, COLOR_FIX, STATION_SHORT, HALVES };

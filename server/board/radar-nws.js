@@ -161,4 +161,4 @@ function createNwsSource({ get, now = () => Date.now() / 1000, log = console } =
   };
 }
 
-module.exports = { createNwsSource, dbzOfColor, rgbIndex, windowOf, nearest, parseCatalog, catalogUrl, exportUrl, RAMP, ANCHORS, GRID, NEAR_S, SERVICE };
+module.exports = { createNwsSource, dbzOfColor, rgbIndex, windowOf, nearest, parseCatalog, catalogUrl, exportUrl, RAMP, ANCHORS, GRID };

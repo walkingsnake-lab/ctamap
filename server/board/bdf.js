@@ -50,11 +50,6 @@ function loadBDF(file) {
   return parseBDF(fs.readFileSync(file, 'utf8'));
 }
 
-function headerValue(font, key) {
-  const line = font.header.find((l) => l.startsWith(key + ' '));
-  return line ? line.slice(key.length + 1).trim() : null;
-}
-
 function rowHex(row) {
   const nbytes = Math.max(1, Math.ceil(row.length / 8));
   let v = 0n;
@@ -85,4 +80,4 @@ function writeBDF(font) {
   return out.join('\n');
 }
 
-module.exports = { parseBDF, loadBDF, writeBDF, headerValue };
+module.exports = { loadBDF, writeBDF };

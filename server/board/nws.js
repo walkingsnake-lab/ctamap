@@ -72,4 +72,4 @@ function createNws({ fetch = (lat, lon) => fetchJson(url(lat, lon), { headers: {
   return createLocationPoller({ name: 'nws', fetch, parse, interval, ...opts });
 }
 
-module.exports = { url, parse, pickWarn, warnUntil, createNws, EVENTS };
+module.exports = { url, parse, pickWarn, warnUntil, createNws };

@@ -136,4 +136,4 @@ function createNwsForecast({ fetch = createFetch(), interval = 900, ...opts } = 
   return createLocationPoller({ name: 'nws-forecast', fetch, parse, interval, maxAge: 12 * 3600, ...opts });
 }
 
-module.exports = { pointsUrl, iconFor, parse, withForecast, createFetch, createNwsForecast, NWS_ICONS };
+module.exports = { pointsUrl, iconFor, parse, withForecast, createFetch, createNwsForecast };

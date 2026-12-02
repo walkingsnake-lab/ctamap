@@ -3,7 +3,7 @@
 // else in the app knows about the board. API: docs/board/contract.md.
 
 const crypto = require('crypto');
-const { createStore, ValidationError, resolveDir, knobOf, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS } = require('./state');
+const { createStore, ValidationError, resolveDir, knobOf, LINE_CODES, CLOCK_FACES, WIDE_FACES, ANALOG_ACCENTS, DIGIT_COLORS, DIGIT_SHADOWS } = require('./state');
 const { createTracker } = require('./tracker');
 const { createBusTracker } = require('./bus-tracker');
 const { busRows, busHalfRows, HEADER: BUS_HEADER } = require('./bus');
@@ -11,7 +11,7 @@ const { createMetraSchedule } = require('./metra-schedule');
 const { metraView, stopsByLine } = require('./metra');
 const { format } = require('./arrivals');
 const { stationDestinations } = require('./destinations');
-const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, autoBright, NIGHT_BRIGHT } = require('./weather');
+const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, autoBright } = require('./weather');
 const { boardAlertLines, boardAlertWords } = require('./cta-alerts');
 const { createNws, pickWarn, warnUntil } = require('./nws');
 const { createNwsForecast, withForecast } = require('./nws-forecast');
@@ -67,14 +67,13 @@ function send(res, status, body) {
 // The board's /board/update carries only what one screen draws (contract:
 // "Sections"): less JSON to parse on a heap that fragments. `for` names that
 // screen: the payload's `screen`, or `s` when a button press overrides it.
-// radar rides along whole on the weather screen and whenever the weather
-// screen takes a turn in the Cycle; otherwise only `on`. While Cycle takes turns (rot),
-// every one of its screens' sections ride along. The simulator's copy
-// (api/update) stays whole.
+// While the Cycle takes turns (rot), all its screens' sections ride along.
+// Radar goes whole when weather is shown or among the Cycle's screens, else
+// just `on`. The simulator's copy (api/update) stays whole.
 const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'];
-// The transit family, which keeps Train Tracker asked (update(): asksTrains):
-// 'bus' and 'metra' too (two panels draw trains beside the buses, and the
-// family's views switch with a press).
+// The transit family, which keeps Train Tracker asked (update(): asksTrains).
+// 'bus' and 'metra' count: two panels draw trains beside the buses, and the
+// family's views switch with a press.
 const TRAIN_SCREENS = ['transit', 'ticker', 'bus', 'metra'];
 const SECTIONS = {
   transit: ['header', 'hidden', 'view', 'halves', 'rows', 'wx', 'tv', 'metra'],
@@ -124,21 +123,10 @@ function sameSecret(given, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > MAX_BODY) { reject(new ValidationError('body too large')); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
-      catch (e) { reject(new ValidationError('body is not valid JSON')); }
-    });
-    req.on('error', reject);
-  });
+async function readJson(req) {
+  const body = await readBody(req, MAX_BODY);
+  try { return JSON.parse(body.toString('utf8') || '{}'); }
+  catch (e) { throw new ValidationError('body is not valid JSON'); }
 }
 
 const nowSecs = () => Math.floor(Date.now() / 1000);
@@ -245,24 +233,22 @@ function createBoard({
   // 'auto' brightness: full from sunrise to sunset (and until weather data
   // arrives), the board's brightMin overnight. A board with a light sensor
   // follows the sensor instead, from brightMin in the dark to full (`ab`).
-  const nightOf = (b) => b.brightMin || NIGHT_BRIGHT;
-  const resolveBright = (b, w, now) => (b.bright === 'off' ? 0 : b.bright === 'auto' ? autoBright(w, now, nightOf(b)) : b.bright);
-  const autoBrightOf = (b) => (b.bright === 'auto' ? { min: nightOf(b) } : null);
+  const resolveBright = (b, w, now) => (b.bright === 'off' ? 0 : b.bright === 'auto' ? autoBright(w, now, b.brightMin) : b.bright);
+  const autoBrightOf = (b) => (b.bright === 'auto' ? { min: b.brightMin } : null);
   // 'auto' is the Cycle: the first of its screens this board can draw; the
-  // board takes turns through them (rot) itself. Nothing takes it over
-  // (ballgames and the NWS alert jump are retired).
-  const cycleOf = (b, caps, sports) => (Array.isArray(b.cycle) ? b.cycle : ['transit', 'weather'])
+  // board takes turns through them (rot) itself.
+  const cycleOf = (b, caps, sports) => b.cycle
     .filter((sc) => canDraw(sc, caps) && (sc !== 'baseball' || sports));
   // 'bus' (the board's buses) and 'metra' (its Metra station) are the
   // transit screen to the board: its rows are the buses (update(), busView)
   // or the `metra` object (metraOn).
   const resolveScreen = (b, cyc) => (b.screen === 'auto' ? cyc[0] || 'transit' : b.screen === 'bus' || b.screen === 'metra' ? 'transit' : b.screen);
   const rotOf = (b, screen, cyc) => (b.screen === 'auto' && cyc.length > 1 && cyc.includes(screen)
-    ? { screens: cyc, every: b.autoEvery || 60 } : null);
+    ? { screens: cyc, every: b.autoEvery } : null);
   // Speed settings (contract "anim"): ms, baseball rotation in s.
   const animOf = (b) => ({
-    pageHold: (b.tickerHold || 8) * 1000, slide: b.tickerSlide || 1200,
-    radarFrame: b.radarFrame || 500, radarHold: (b.radarHold || 4) * 1000, game: b.gameEvery || 60,
+    pageHold: b.tickerHold * 1000, slide: b.tickerSlide,
+    radarFrame: b.radarFrame, radarHold: b.radarHold * 1000, game: b.gameEvery,
   });
   // Night mode (design spec §10, "Night mode"): every day from nightFrom
   // to nightTo (minutes after midnight, Chicago time) the board shows
@@ -274,7 +260,7 @@ function createBoard({
   const dayMod = (t) => ((t % 86400) + 86400) % 86400;
   function nightWin(b, now) {
     if (!b.night) return null;
-    const from = b.nightFrom ?? 1380, to = b.nightTo ?? 360;
+    const from = b.nightFrom, to = b.nightTo;
     if (from === to) return null;
     const local = now + tzOffset(now);
     const m = Math.floor(dayMod(local) / 60);
@@ -301,7 +287,6 @@ function createBoard({
   // test that has them runs this long instead, so a shoot isn't cut off.
   const DEMO_S = 7200;
   const DEMO_ARRIVALS = ['loop'];
-  const LINES = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
   const tests = new Map(); // board id -> { lines, warn, game, radar, weather, arrivals, until }
   function activeTest(id, now) {
     const t = tests.get(id);
@@ -339,7 +324,7 @@ function createBoard({
   function validateTest(body) {
     if (!body || typeof body !== 'object') throw new ValidationError('body must be an object');
     const lines = body.lines == null ? [] : body.lines;
-    if (!Array.isArray(lines) || !lines.every((l) => LINES.includes(l))) throw new ValidationError(`lines must be codes from ${LINES.join(' ')}`);
+    if (!Array.isArray(lines) || !lines.every((l) => LINE_CODES.includes(l))) throw new ValidationError(`lines must be codes from ${LINE_CODES.join(' ')}`);
     const warn = body.warn == null ? null : body.warn;
     if (warn && !(['svr', 'tor'].includes(warn.kind) && ['watch', 'warning'].includes(warn.lvl))) {
       throw new ValidationError('warn must be {kind: svr|tor, lvl: watch|warning}');
@@ -358,9 +343,6 @@ function createBoard({
     return { lines: [...new Set(lines)], warn: warn && { kind: warn.kind, lvl: warn.lvl }, game, radar: rad, weather: kind || tod ? { kind, tod } : null, arrivals: arr };
   }
 
-  // `preview` (simulator only): {mapid, showHeader, showWeather} shown
-  // without changing the board's config. The board's row list is
-  // station-specific, so it's ignored while previewing another station.
   // Board health, sent with the version check about once a minute
   // (contract: /board/version). In memory only: it's a live view.
   const healthOf = new Map(); // board id -> latest report + history bits
@@ -389,7 +371,7 @@ function createBoard({
     // note while that build is still the one this board should get.
     if (!h.ota && prev && /^(rolledback|unsigned|nokey):/.test(prev.ota || '')) {
       const b = store.get(id);
-      const t = b ? firmware.target(b.fw || 'stable') : null;
+      const t = b ? firmware.target(b.fw) : null;
       if (t && prev.ota.split(':')[1] === t.v && h.firmware !== t.v) h.ota = prev.ota;
     }
     // What the firmware can draw beyond the original screens, colon-separated
@@ -409,33 +391,26 @@ function createBoard({
     healthOf.set(id, h);
   }
 
-  // The clock screen needs firmware that draws it. The S3 says so on every
-  // update and select (`hk=skyline`), so each request decides for itself:
-  // no flapping after a server restart (health lives in memory) or when
-  // another board under the same ID reports without it. Health's `hk` is
-  // the fallback for the simulator and control page. Others get transit
-  // instead, and no CLOCK on the knob's ring.
-  // Each other face works the same way (`hk=skyline:seventies:analog:daynight:gradient:digits:daydate`);
-  // a board without the chosen face gets the skyline face.
+  // What the firmware draws: this request's `hk` (the S3 sends it on every
+  // update and select), else the last health report's (the simulator and
+  // control page). Per request, so there's no flapping after a server restart
+  // (health lives in memory) or when another board under the same ID reports
+  // without it. Without the clock or announce screen a board gets transit
+  // (and no entry on the knob's ring); without the chosen face, the skyline.
   const capOk = (id, q, cap) => {
     if (typeof q.hk === 'string' && q.hk.split(':').includes(cap)) return true;
     const h = healthOf.get(id);
     return !!(h && h.caps && h.caps.includes(cap));
   };
   const clockOk = (id, q = {}) => capOk(id, q, 'skyline');
-  // The announce screen likewise (`hk=...:announce`); others get transit.
   const announceOk = (id, q = {}) => capOk(id, q, 'announce');
   const canDraw = (screen, caps) => (screen === 'clock' ? caps.clock : screen === 'announce' ? caps.announce : true);
   const forBoard = (body, caps) => (canDraw(body.screen, caps) ? body : { ...body, screen: 'transit' });
-  // caps.face(name): whether the firmware draws that clock face.
-  // `peek` (`hk=...:peek`): the firmware draws the peek chooser, so it gets
-  // every screen's sections and every variant's data (`pv`).
   // The board's width (contract "Width"): `w=128` on every update and
-  // select from a board of two chained panels; no `w` is 64 (the M4, and
-  // S3 builds from before it). Kept in the board's state so the simulator,
-  // the control page and the next payload know it.
-  // Returns the request's width, which that payload is laid out for (two
-  // boards flashed with one ID but different widths each get theirs). A
+  // select from two chained panels; no `w` is 64 (the M4, and older S3
+  // builds). Saved so the simulator, the control page and the next payload
+  // know it. Returns the request's width, which that payload is laid out for
+  // (two boards flashed with one ID but different widths each get theirs). A
   // width that flips back within COLS_SETTLE_S isn't saved again (no state
   // write on every update), just logged once.
   const COLS_SETTLE_S = 600;
@@ -459,6 +434,9 @@ function createBoard({
   }
   // A wide-only face (WIDE_FACES: the word clock) counts only on a wide board.
   const wideNow = (id, q) => (typeof q.w === 'string' ? q.w === '128' : (store.get(id) || {}).cols === 128);
+  // caps.face(name): whether the firmware draws that clock face; `peek`: it
+  // draws the peek chooser, so it gets every screen's sections and every
+  // variant's data (`pv`).
   const capsOf = (id, q = {}) => ({ clock: clockOk(id, q), announce: announceOk(id, q), face: (f) => capOk(id, q, f) && (!WIDE_FACES.includes(f) || wideNow(id, q)), peek: capOk(id, q, 'peek'), bus: capOk(id, q, 'bus'), metra: capOk(id, q, 'metra'), menu: capOk(id, q, 'menu') });
 
   // The announce screen's message as the board draws it (draw.js
@@ -485,7 +463,7 @@ function createBoard({
   function boardList() {
     return store.ids().map((id) => {
       const b = store.get(id);
-      return { id, label: b.label || '', station: b.station.name, mapid: b.station.mapid, screen: b.screen, fw: b.fw || 'stable', ...(keys.wipeOf(id) ? { wiping: true } : {}), seen: seenAt.get(id) ?? null, sports: sportsOn(id), ...(b.cols === 128 ? { cols: 128 } : {}), ...(busTracker.enabled ? { bus: capOk(id, {}, 'bus') ? 'on' : 'fw' } : {}), ...(capOk(id, {}, 'metra') ? { metra: 'on' } : b.metra ? { metra: 'fw' } : {}), ...(keys.mine(id) ? { mine: true } : {}), ...(keys.linkOf(id) ? { link: keys.linkOf(id) } : {}) };
+      return { id, label: b.label, station: b.station.name, mapid: b.station.mapid, screen: b.screen, fw: b.fw, ...(keys.wipeOf(id) ? { wiping: true } : {}), seen: seenAt.get(id) ?? null, sports: sportsOn(id), ...(b.cols === 128 ? { cols: 128 } : {}), ...(busTracker.enabled ? { bus: capOk(id, {}, 'bus') ? 'on' : 'fw' } : {}), ...(capOk(id, {}, 'metra') ? { metra: 'on' } : b.metra ? { metra: 'fw' } : {}), ...(keys.mine(id) ? { mine: true } : {}), ...(keys.linkOf(id) ? { link: keys.linkOf(id) } : {}) };
     });
   }
   // A removed board's live state (health, test alerts, chrono views).
@@ -516,7 +494,7 @@ function createBoard({
   const accentOf = (board) => (board.analogAccent && board.analogAccent !== 'amber' ? ANALOG_ACCENTS[board.analogAccent] || null : null);
   const digitOf = (board) => (board.digitColor && board.digitColor !== 'white' ? DIGIT_COLORS[board.digitColor] || null : null);
   // The big digits' drop shadow: the digit color's partner (on unless set false), or null when off.
-  const shadowOf = (board) => (board.digitShadow !== false ? DIGIT_SHADOWS[board.digitColor || 'white'] || null : null);
+  const shadowOf = (board) => (board.digitShadow !== false ? DIGIT_SHADOWS[board.digitColor] || null : null);
   // The analog face's weather (and the wide Seventies face's temperature).
   const cwxOf = (wd) => (wd ? { temp: toWx(wd).temp, icon: toWx(wd).icon } : null);
 
@@ -525,8 +503,8 @@ function createBoard({
     if (!w || !st) return null;
     try { return { face: 'skyline', ...toSkyline(w, {
       lat: st.lat, lon: st.lon, now, temp: wd && board.showTemp !== false ? wd.temp : null,
-      boats: board.boats !== false, drift: board.cloudDrift || 'slow', wheel: board.wheelSpeed || 'normal',
-      ripple: board.rippleSpeed || 'normal', twinkle: board.twinkle !== false, fall: board.rainSpeed || 'normal',
+      boats: board.boats !== false, drift: board.cloudDrift, wheel: board.wheelSpeed,
+      ripple: board.rippleSpeed, twinkle: board.twinkle !== false, fall: board.rainSpeed,
     }) }; }
     catch (e) { log.error('[board] skyline:', e.message); return null; }
   }
@@ -552,6 +530,7 @@ function createBoard({
     // The clock screen's face: one other than the skyline only for firmware that draws it.
     const face = board.clockFace && board.clockFace !== 'skyline' && caps.face(board.clockFace) ? board.clockFace : 'skyline';
     if (boot) board = store.boot(id);
+    // Another station previewed: the board's rows belong to its own station.
     if (preview.mapid && preview.mapid !== board.station.mapid) {
       const st = stationById.get(preview.mapid);
       board = { ...board, station: { mapid: st.mapid, name: st.short }, rows: [] };
@@ -563,13 +542,13 @@ function createBoard({
       if (preview.cols === 128) board.cols = 128;
       else delete board.cols;
     }
-    // A board without baseball that was left on (or copied with) the
-    // baseball screen shows transit instead.
     // Night mode: its screen in place of the chosen one ('off': the chosen
     // screen, dark; see bright below).
     const night = nightOn(board, nowSecs());
     const nightDark = !!night && board.nightScreen === 'off';
     if (night && !nightDark) board = { ...board, screen: board.nightScreen };
+    // A board without baseball left on (or copied with) the baseball screen
+    // shows transit instead.
     const sports = sportsOn(id);
     if (!sports && board.screen === 'baseball') board = { ...board, screen: 'transit' };
     const st = stationById.get(board.station.mapid);
@@ -585,17 +564,13 @@ function createBoard({
     const test = activeTest(id, nowSecs());
     const demo = !!(test && test.arrivals && st);
     // A board asks Train Tracker (and keeps its station polled) only while it
-    // shows the transit family (TRAIN_SCREENS), chosen or taking a Cycle
-    // turn, on a lit panel. Otherwise its payload carries the last arrivals fetched,
-    // unpolled (tracker.peek): a station whose boards all sit on the clock
-    // or are dark overnight costs no CTA calls (the key's daily limit is
-    // shared by every board). A board's switch back to trains (knob, phone,
-    // Cycle) asks again, and waits briefly for a fresh fetch (tracker.get).
-    // The simulator and the phone's previews always ask.
-    // `shows`: a button press's screen (`s`), over the chosen one. Decided on
-    // the screen the board will draw: one its firmware can't (the clock or
-    // announce on the M4) shows transit (forBoard), and so does a Cycle with
-    // nothing it can draw (resolveScreen; cycleOf, defaults included).
+    // shows the transit family (TRAIN_SCREENS), chosen or as a Cycle turn, on
+    // a lit panel; otherwise its payload carries the last arrivals, unpolled
+    // (tracker.peek). Boards on the clock or dark overnight cost no CTA calls:
+    // the key's daily limit is shared by every board. The simulator and the
+    // phone's previews always ask. Decided on the screen the board will draw:
+    // `shows` (a press's `s`) over the chosen one; transit for one its
+    // firmware can't draw (forBoard) or a Cycle with nothing it can.
     const showing = preview.shows || board.screen;
     const cycNow = showing === 'auto' ? cycleOf(board, caps, sports) : null;
     const drawn = cycNow ? (cycNow.length ? null : 'transit') : canDraw(showing, caps) ? showing : 'transit';
@@ -623,11 +598,9 @@ function createBoard({
     const skyNow = tw && tw.tod ? testSkyNow(tw.tod, st, now) : now;
     if (tw) w = testWeather(tw.kind, w, now, tw.tod || !w ? sunPos(skyNow, st.lat, st.lon).el > -0.83 : w.isDay);
     const stale = !data || now - data.fetchedAt > STALE_S;
-    // The row cap only reserves space for the weather row when there's
-    // weather to show.
-    // Temperatures in the board's unit (wd).
-    const wd = inUnit(w, board.tempUnit);
+    const wd = inUnit(w, board.tempUnit); // temperatures in the board's unit
     const wx = board.showWeather && wd ? toWx(wd) : null;
+    // The row cap reserves space for the weather row only when there's weather to show.
     const cfg = { ...board, showWeather: !!wx, lines: st ? st.lines : null };
     let radarState = NO_RADAR;
     // A wide board (cols 128) gets the station's 128-wide frames (contract "Width").
@@ -640,8 +613,7 @@ function createBoard({
     }
     // The weather screen draws the view chosen (wxView): only the radar view
     // draws the loop, and keeps its frames whatever the weather (an empty map
-    // when dry). Conditions, 5-day and hourly stay put while it rains (Nov 26,
-    // 2026: the loop no longer takes them over), and get no frames.
+    // when dry). The other views get no frames.
     const radarView = board.wxView === 'radar';
     // Every kept frame, rain or not, for the peek chooser's radar view.
     const allFrames = { frames: radarState.frames, ft: radarState.ft };
@@ -674,15 +646,14 @@ function createBoard({
     // Games only for a board that shows baseball (chosen, or a Cycle turn);
     // they never take over another screen.
     let games = [];
-    const bbTeams = board.bbTeams || ['cubs', 'sox', 'post'];
     const showsBaseball = board.screen === 'baseball' || (board.screen === 'auto' && Array.isArray(board.cycle) && board.cycle.includes('baseball'));
     if (sports && showsBaseball) try {
       games = mlbLive().get('forced', {
         teams: ['cubs', 'sox', 'post'],
-        pre: (board.bbPre != null ? board.bbPre : 30) * 60, final: (board.bbFinal != null ? board.bbFinal : 15) * 60,
+        pre: board.bbPre * 60, final: board.bbFinal * 60,
         line: board.cols === 128,
       });
-      games = prioritize(games, board.bbPriority, bbTeams);
+      games = prioritize(games, board.bbPriority, board.bbTeams);
     } catch (e) { log.error('[board] mlb:', e.message); }
     if (sports && test && test.game) games = [testGame(test.game, now, board.cols === 128), ...games];
     let warn = (test && test.warn) || pickWarn(nwsAlerts, now);
@@ -790,10 +761,9 @@ function createBoard({
       wx: tv.wx,
       warn,
       anim: animOf(board),
-      tickerFill: board.tickerFill || 55,
+      tickerFill: board.tickerFill,
       radar: {
-        // `visit`: always null since Rain nearby went (Nov 30, 2026); kept for
-        // the frozen M4's payload.
+        // `visit`: always null; kept for the frozen M4.
         ...radarState, visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
         // Radar clock: the current time instead of the frame's; conditions under it.
         ...(board.radarClock && board.radarClock !== 'frame' ? { clock: board.radarClock } : {}),
@@ -828,7 +798,7 @@ function createBoard({
       // Baseball: on the maker's boards only (sportsOn); absent on the others.
       ...(sports ? {
         mlb: board.baseballLayout === 'logos' || board.baseballLayout === 'bands'
-          ? { layout: board.baseballLayout, dim: (board.logoBright || 90) / 100, games: games.map((g) => withLogos(g, board.baseballLayout === 'logos')), ...(board.bbPriority === 'all' ? { all: true } : {}) }
+          ? { layout: board.baseballLayout, dim: board.logoBright / 100, games: games.map((g) => withLogos(g, board.baseballLayout === 'logos')), ...(board.bbPriority === 'all' ? { all: true } : {}) }
           : { layout: 'classic', games, ...(board.bbPriority === 'all' ? { all: true } : {}) },
       } : {}),
     };
@@ -1031,7 +1001,7 @@ function createBoard({
         if (method !== 'GET') return send(res, 405, { err: 'method' });
         const st = stationById.get(String(parsed.query.mapid || ''));
         if (!st) return send(res, 400, { err: 'invalid', detail: `unknown mapid: ${parsed.query.mapid}` });
-        const keys = stationDestinations(st);
+        const dests = stationDestinations(st);
         const live = new Set();
         try {
           const data = await tracker.get(st.mapid);
@@ -1039,8 +1009,8 @@ function createBoard({
         } catch (e) { log.warn('[board] destinations: no live data:', e.message); }
         const board = store.get(String(parsed.query.b || ''));
         const chosen = board && board.station.mapid === st.mapid ? board.rows : [];
-        for (const k of [...live, ...chosen]) if (!keys.includes(k)) keys.push(k);
-        return send(res, 200, keys.map((key) => {
+        for (const k of [...live, ...chosen]) if (!dests.includes(k)) dests.push(k);
+        return send(res, 200, dests.map((key) => {
           const i = key.indexOf(':');
           return { key, ln: key.slice(0, i), name: key.slice(i + 1), live: live.has(key) ? 1 : 0 };
         }));
@@ -1456,4 +1426,4 @@ function createBoard({
   };
 }
 
-module.exports = { sectionsFor, SECTIONS, createBoard };
+module.exports = { createBoard };

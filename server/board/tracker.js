@@ -64,14 +64,12 @@ function createTracker({
   }
 
   return {
-    // Latest arrivals for a station, marking it as wanted. On the first
-    // request, or the first after the station went unpolled (idle), waits
-    // briefly for a fetch; returns null if there's no data yet.
+    // Latest arrivals for a station (null if there's no data yet), marking
+    // it as wanted. The first request, or the first after the station went
+    // unpolled (idle: its arrivals are old), waits briefly for a fetch; a
+    // station polled but failing (CTA down) answers at once from the cache.
     async get(mapid, { wait = 5000 } = {}) {
       const e = entry(mapid);
-      // Unpolled until now (no board wanted it for `idle`): its arrivals are
-      // old, so wait for a fresh fetch as on a first request. A station
-      // that's polled but failing (CTA down) answers at once from the cache.
       const wasIdle = now() - e.wantedAt > idle;
       e.wantedAt = now();
       if ((!e.arrivals || wasIdle) && (e.inflight || now() >= e.retryAt)) {

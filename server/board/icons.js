@@ -144,7 +144,7 @@ const ICONS = {
 // rows shaded), rain as dashes on a 4 px grid, an eight-arm flake with forked
 // tips, a 2 px bolt. Same names as ICONS; their own palette (PALETTE16), since
 // the larger shapes want lighter clouds and a paler moon. Used where an icon
-// gets a 16 px slot (the wide board's conditions screen). Decided Nov 8, 2026.
+// gets a 16 px slot (the wide board's conditions screen).
 const PALETTE16 = {
   Y: '#ffc800', // sun
   y: '#ffb000', // sun rays

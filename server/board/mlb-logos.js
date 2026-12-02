@@ -234,4 +234,4 @@ function createLogos({ dir, log = console } = {}) {
   };
 }
 
-module.exports = { createLogos, prepSheet, prepOne, readSheet, limitColors, SHEET, OFFSET, SIZE, ROWS, LOGO_BYTES, MAX_COLORS };
+module.exports = { createLogos, prepSheet, prepOne, limitColors, SHEET, OFFSET, LOGO_BYTES, MAX_COLORS };
