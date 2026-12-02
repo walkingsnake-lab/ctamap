@@ -17,13 +17,21 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-// Placeholders, and template interpolations (`${...}`: a variable, not a value).
-const PLACEHOLDER = /^(?:your|example|placeholder|dummy|test|fake|changeme|xxx|\$\{)/i;
+// Placeholders (the word anywhere: dry-run-placeholder-token), and template
+// interpolations (`${...}`: a variable, not a value).
+const PLACEHOLDER = /^\$\{|^test|your|example|placeholder|dummy|fake|changeme|xxx/i;
 
+// A value: 16+ characters of a key, token or base64 (with its `=` padding).
+const V = '[A-Za-z0-9_\\-+/.=]';
+const NAME = '[A-Za-z0-9_]*(?:KEY|Key|key|TOKEN|Token|token|SECRET|Secret|secret|PASSWORD|Password|password)';
 const RULES = [
   { name: 'a key in a URL', re: /[?&](?:key|api_key|apikey|token)=([A-Za-z0-9_-]{16,})/gi },
-  { name: 'a secret as an environment variable\'s fallback', re: /process\.env\.[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS(?:WORD)?)[A-Z0-9_]*\s*(?:\|\||\?\?)\s*(['"`])([^'"`]+)\1/g, value: 2 },
-  { name: 'a long literal assigned to a key, token or secret', re: /\b[A-Z0-9_]*(?:API_KEY|_KEY|TOKEN|SECRET)\b\s*[:=]\s*(['"`])([A-Za-z0-9_\-+/]{20,})\1/g, value: 2 },
+  { name: 'a secret as an environment variable\'s fallback', re: /process\.env(?:\.|\[\s*['"])[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASS(?:WORD)?)[A-Z0-9_]*(?:['"]\s*\])?\s*(?:\|\||\?\?)\s*(['"`])([^'"`]+)\1/g, value: 2 },
+  // NAME = "value", NAME: 'value', "name": "value" (JS, JSON, YAML).
+  { name: 'a long literal assigned to a key, token or secret', re: new RegExp(`\\b${NAME}\\b['"]?\\s*[:=]\\s*(['"\`])(${V}{20,})\\1`, 'g'), value: 2 },
+  // NAME=value unquoted: a .env line, `export NAME=...`, `fly secrets set NAME=...`.
+  { name: 'a key, token or secret set unquoted', re: new RegExp(`\\b[A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)=(${V}{16,})`, 'g') },
+  { name: 'a board token header', re: /X-(?:Board|Deploy)-Token:\s*([A-Za-z0-9_\-+/=]{16,})/gi },
   { name: 'a private key', re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/g, value: null },
 ];
 
@@ -52,6 +60,18 @@ test('the scanner catches the shapes a leaked key takes, and lets placeholders t
   assert.equal(findSecrets('`${CTA_BASE}?key=${CTA_KEY}&mapid=${mapid}`').length, 0);
   assert.equal(findSecrets('CTA_KEY=your_cta_api_key_here').length, 0);
   assert.equal(findSecrets('fly secrets set CTA_KEY=<your_key>').length, 0);
+  // Unquoted (.env lines, shells), other spellings, JSON, base64, headers.
+  assert.equal(findSecrets('CTA_KEY=' + k).length, 1);
+  assert.equal(findSecrets('export CTA_KEY=' + k).length, 1);
+  assert.equal(findSecrets('fly secrets set BOARD_TOKEN=' + k).length, 1);
+  assert.equal(findSecrets('const ctaKey = "' + k + '";').length, 1);
+  assert.equal(findSecrets('{"token": "' + k + '"}').length, 1);
+  assert.equal(findSecrets('process.env[\'CTA_KEY\'] || \'' + k + '\'').length, 1);
+  assert.equal(findSecrets('const SIGNING_SECRET = "' + Buffer.from(k).toString('base64') + '";').length, 1);
+  assert.equal(findSecrets('curl -H "X-Board-Token: ' + k + '"').length, 1);
+  assert.equal(findSecrets('BOARD_TOKEN=').length, 0);
+  assert.equal(findSecrets('CTA_KEY=your_cta_train_tracker_key_here').length, 0);
+  assert.equal(findSecrets('-H "X-Board-Token: $BOARD_TOKEN"').length, 0);
 });
 
 test('no secrets in the repo', { skip: !tracked && 'not a git checkout' }, () => {
