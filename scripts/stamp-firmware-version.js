@@ -1,7 +1,7 @@
 'use strict';
 // Writes firmware-s3/ctaboard/version.h with the commit the S3 firmware is
 // built from, so the board reports it in health (`hv`, contract:
-// /board/version) and the control page's Health tab shows it. Run before each
+// /board/version) and the control page's Status shows it. Run before each
 // Arduino build: node scripts/stamp-firmware-version.js
 //
 // The short commit, plus `_dirty` when the working tree has uncommitted

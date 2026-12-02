@@ -30,7 +30,6 @@ const PICK = {
     const d = 30400, now = p.now + d, at = (...m) => m.map((x) => now + Math.round(x * 60));
     return { ...p, now, rows: [{ ...p.rows[0], t: at(7.6, 16.6, 25.6), s: [0, 0, 0] }, { ...p.rows[1], t: at(3.6, 13.6), s: [0, 0] }] };
   }],
-  // a Red Line alert only: the Brown Line rows unmarked
   // the same Morse screen with a major Red Line alert: the mark beside both rows (both are Red Line trains)
   alerts: ['transit morse-2026-10-03-2316.json header=true wx=true', 0, (p) => ({
     ...p, rows: [{ ...p.rows[0], t: min(p, 7.6, 16.6, 25.6), s: [0, 0, 0], a: 1, al: p.rows[0].lbl }, { ...p.rows[1], t: min(p, 3.6, 13.6), s: [0, 0], a: 1, al: p.rows[1].lbl }] })],
