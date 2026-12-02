@@ -49,7 +49,7 @@
     return { rotation: r, color_order: c };
   }
 
-  const DEFAULT_URL = 'https://ctamap.fly.dev';
+  const DEFAULT_URL = 'https://api.trkside.co';
   function boardConfig({ id, token, url = DEFAULT_URL, networks = [], setupName = '', setupPass = '', panel = {} }) {
     const c = { networks, url, board_id: id, token, ...PANEL_DEFAULTS, ...panel, setup_name: setupName, setup_pass: setupPass };
     return JSON.stringify(Object.fromEntries(FIELDS.map((k) => [k, c[k]])));

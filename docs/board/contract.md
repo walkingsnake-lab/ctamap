@@ -8,7 +8,7 @@ Status: **draft v0**. Items marked **(decide)** are open.
 
 ## Conventions
 
-- **Base URL:** `https://ctamap.fly.dev`
+- **Base URL:** `https://api.trkside.co` for boards (the firmware's default, and what a board is set up with: `BOARD_PUBLIC_URL`, or the control page's own address when unset). The control page is opened at `https://app.trkside.co`. Both names and `https://ctamap.fly.dev` reach the same server; boards set up before the change keep calling `ctamap.fly.dev`, which stays.
 - **Times:** all timestamps are **epoch seconds (UTC)**. The server converts CTA's zone-less Chicago local times before sending. With `outputType=JSON`, `arrT`, `prdt`, and `tmst` look like `2026-10-03T23:16:07` (ISO without an offset), not the `yyyyMMdd HH:mm:ss` the API docs show for XML.
 - **Clock sync:** every JSON response includes `now`, the server's epoch time. The board keeps `offset = now - time.monotonic()` and uses it for countdowns and clocks. No NTP on the board.
 - **Board ID:** query param `b` (e.g. `b=home`). State is keyed by board ID. Each physical board gets its own ID (`BOARD_ID` in the S3's `secrets.h`, the M4's `settings.toml`); two boards with the same ID share one config and show the same thing. A board with an ID the server doesn't know adds itself on its first `/board/update` (see there).
