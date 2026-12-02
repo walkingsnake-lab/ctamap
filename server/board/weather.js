@@ -4,8 +4,7 @@
 // adds feels-like, wind, and the next 6 hours' rain chance), and auto
 // brightness from sunrise/sunset. The weather screen's 5-day and hourly
 // layouts get a fallback forecast here; NWS (nws-forecast.js) lays its own
-// over it. (The rain bars, which needed 15-minute precipitation WeatherAPI
-// doesn't have, were cut in Nov 2026.)
+// over it.
 // Rules: docs/board/design-spec.md §4–5, contract "Weather row".
 //
 // Terms (weatherapi.com/terms.aspx): the free plan credits WeatherAPI.com by

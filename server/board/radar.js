@@ -44,7 +44,7 @@ const SHORE = 6;
 const STEP = 360;
 const LOOP = 6;                          // frames in the loop
 const KEEP = 8;                          // frames kept per location (a late frame doesn't evict a slot)
-const ON_PX = 30, OFF_PX = 10;           // radar.on hysteresis (colored px); provisional
+const ON_PX = 30, OFF_PX = 10;           // radar.on hysteresis (colored px); `on` is kept for the frozen M4
 
 const RAIN_DBZ = [15, 25, 35, 45, 55];   // -> values 1..5
 const SNOW_DBZ = [10, 15, 20];   // -> values 8..10 (provisional; the Feb 2, 2022 storm averaged 11-18 dBZ)
@@ -359,9 +359,8 @@ function createRadar({
       }
     })();
     // Clear after assigning: a pass with nothing to do finishes synchronously,
-    // and clearing inside it ran before `busy` was set, which left the poller
-    // stuck "busy" forever (radar froze after the first slot missing from the
-    // archive).
+    // so clearing inside it would run before `busy` is set and leave the
+    // poller stuck "busy" forever.
     busy = run;
     run.then(() => { if (busy === run) busy = null; });
     return run;
@@ -370,8 +369,7 @@ function createRadar({
   return {
     // Marks the station wanted and returns the payload's `radar` object.
     // wide (a 128-wide board): the frames are the station's 128-wide crops
-    // (`wide: 1`); `on` still comes from the 64 crop, so Rain nearby means
-    // the same on every board.
+    // (`wide: 1`); `on` still comes from the 64 crop.
     want(mapid, lat, lon, { wide = false } = {}) {
       const loop = (key) => {
         if (!locs.has(key)) locs.set(key, { lat, lon, wantedAt: 0, frames: new Map(), on: false });

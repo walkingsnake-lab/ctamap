@@ -405,8 +405,8 @@ function halfOf(mapid, g, axis) {
 
 // One 64-style row in column range [x0, right]: short name, up to 3 times.
 // The name stays whole and times drop (to one) when they'd come within
-// LABEL_GAP of it, as in a full-width row (Nov 8, 2026: a half is 2 px
-// narrower than the 64 board, so KIMBALL lost its last L to `DUE 12 27`).
+// LABEL_GAP of it, as in a full-width row (a half is 2 px narrower than the
+// 64 board).
 function halfRow(g, h, now, alerted) {
   const [x0, right] = HALVES[h];
   const name = g.dest.toUpperCase();
