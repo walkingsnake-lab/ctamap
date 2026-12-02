@@ -17,35 +17,43 @@ Open `http://localhost:3000` in a browser.
 ## Architecture
 
 ### Server (`server.js`)
-Plain Node.js HTTP server (no framework). Proxies CTA Transit Tracker API calls and serves static files.
+Plain Node.js HTTP server (no framework). Polls CTA, processes the trains server-side, pushes them to the browser over SSE, and serves static files.
 
 The map polls CTA **only while someone is watching** (`server/watch-poll.js`): the loop starts when a viewer opens the stream or asks for `/api/trains`, and stops 2 minutes after the last one has gone, dropping the per-train state. The boards share the CTA key's daily limit, and the map is the optional part: around the clock its poll cost 23,040 calls a day. `/health` answers for the process, not for the map's poll (Fly routes the boards' traffic by it).
 
+Each poll (every 30 s) fetches `ttpositions` for every line and runs `processTrains` (`server/train-state.js`): snapping, direction, phantom jumps and holds, on the geometry `server/geo-state.js` builds from the GeoJSON once at startup (`server/track-engine.js` for the geometry, `server/shared-config.js` for the constants). The result goes to every SSE client.
+
 API endpoints:
-- `GET /api/trains` — all train positions across all lines (parallel fetches via `Promise.allSettled`)
+- `GET /api/trains/stream` — SSE: the processed trains after each poll (and the last one on connect); what the map uses
+- `GET /api/trains` — the last processed payload (starts the poll if it isn't running)
 - `GET /api/train/<rn>` — ETA data for a specific run number (for live tracking); only for a train on the map (1–4 digits, in the last poll's payload; else 400 / 404, with no CTA call), one shared fetch per run number, cached 5 s
+- `GET /api/alerts` — CTA alerts for the map (the shared poller, below; `?mock=1` for a made-up one)
 - `GET /api/geojson` — serves `data/cta-lines.geojson`
+- `GET /health`, `GET /metrics` (Prometheus text), `GET /api/debug/trains` (per-train state)
 
 ### Frontend Modules (load order matters)
 
+The browser only animates what the server sends: it snaps to the track and moves trains along it, but direction, phantom jumps and holds are decided server-side.
+
 | File | Responsibility |
 |------|---------------|
-| `js/config.js` | Constants, line colors, route code mappings, phantom jump rules, terminal definitions |
+| `js/config.js` | Constants and line colors (copies of the `server/shared-config.js` values it uses) |
 | `js/map.js` | SVG init, GeoJSON rendering, D3 line paths |
-| `js/path-follow.js` | Path snapping, segment navigation, direction derivation |
-| `js/trains.js` | Train state machine: spawn → animate → retire |
-| `js/app.js` | Main loop, API polling, zoom, user interactions |
+| `js/path-follow.js` | Track geometry for animation: snapping, walking along segments, junctions (duplicates `server/track-engine.js`'s geometry: keep in sync) |
+| `js/trains.js` | Train animation: spawn → animate → retire |
+| `js/alerts.js` | Alert labels on the affected lines (polls `/api/alerts`) |
+| `js/app.js` | Main loop, the SSE stream, zoom, user interactions |
 
 Scripts are bundled via `build.js` (esbuild) into `dist/bundle.min.js`. Run `npm run build` after editing JS files.
 
 ### Data
-`data/cta-lines.geojson` — CTA line geometry and station coordinates. Referenced by `map.js` and `path-follow.js` for snapping train positions to actual track segments.
+`data/cta-lines.geojson` — CTA line geometry and station coordinates. Loaded by `server/geo-state.js` for processing and by `map.js` / `path-follow.js` for drawing and animating.
 
 ## Key Concepts
 
-**Route codes** — The CTA API uses lowercase names (`red`, `blue`, `brn`); internally the app uses legend codes (`RD`, `BL`, `BR`, etc.). Mapping lives in `config.js` `ROUTE_TO_LEGEND`.
+**Route codes** — The CTA API uses lowercase names (`red`, `blue`, `brn`); internally the app uses legend codes (`RD`, `BL`, `BR`, etc.). Mapping lives in `server/shared-config.js` `ROUTE_TO_LEGEND`.
 
-**Direction inference** — Trains don't report direction. It is derived in `path-follow.js` / `trains.js` via a priority cascade:
+**Direction inference** — Trains don't report direction. It is derived server-side (`server/track-engine.js`, called from `server/train-state.js`) via a priority cascade:
 
 1. **Next-station probe** (`directionByNextStation`) — preferred method. Advances the train a short distance (~300m) in both directions from its snapped track position and picks whichever direction gets closer to the reported next station. Reliable on straight segments and at junctions because it follows actual track geometry.
 
@@ -53,7 +61,7 @@ Scripts are bundled via `build.js` (esbuild) into `dist/bundle.min.js`. Run `npm
 
 3. **Heading fallback** (`directionFromHeading`) — last resort. Converts the CTA API's clockwise-from-north heading to a vector and dot-products it against the current track segment vector. Unreliable for stopped trains.
 
-**`LINE_NORTH_DESTS`** (in `trains.js`) maps each legend code to the destination substring that identifies the northern terminus — this is the single source of truth for all direction derivation and suspect-backward classification.
+**`LINE_NORTH_DESTS`** (in `server/shared-config.js`) maps each legend code to the destination substring that identifies the northern terminus — this is the single source of truth for all direction derivation and suspect-backward classification.
 
 **Junction handling** — `findConnectedSegment` selects the next segment when a train crosses a segment boundary. At junctions (e.g. downtown Loop entry) where multiple segments share an endpoint, ties are broken by:
 - Preferring the segment whose entry direction best aligns with the arrival direction (continuation heuristic).
@@ -64,11 +72,11 @@ Scripts are bundled via `build.js` (esbuild) into `dist/bundle.min.js`. Run `npm
 - When both terminal walks reach the same dead-end (the loop circled back), the code falls back to local segment geometry (`dy/dx` slope), then a short probe walk, to determine which way is north.
 - `findConnectedSegment` uses the target hint (set to the next station) to pick the right ML exit segment at loop junctions.
 
-**Phantom jumps** — Known CTA API glitches where a train teleports between specific stations. `config.js` `PHANTOM_JUMPS` lists ~20 per-line patterns. `trains.js` checks each update and holds/snaps position instead of animating the jump.
+**Phantom jumps** — Known CTA API glitches where a train teleports between specific stations. `server/shared-config.js` `KNOWN_PHANTOM_JUMPS` lists the per-line patterns; `server/train-state.js` checks each update and holds the train's position instead of passing the jump on.
 
-**Animation loop** — Every 30 seconds while someone is watching: fetch positions → update train objects → D3 transition over 2500ms. If a position change exceeds 3.9km it snaps instead of animates.
+**Animation loop** — After each poll the server pushes the processed trains; the browser moves each train to its new position with a D3 transition over 2500ms. If a position change exceeds 3.9km (`CORRECTION_SNAP_THRESHOLD`) it snaps instead of animates.
 
-**Terminal retirement** — Trains fade out when within 5.5km of their terminus and have been sitting there for >120 seconds.
+**Terminal retirement** — Trains fade out when within 5.5km of their terminus and have been sitting there for 90 seconds (`TERMINUS_HOLD_MS`).
 
 **Train tracking** — Clicking a train zooms in and polls `/api/train/<rn>` for ETA data to display upcoming stops in the label. D3 zoom re-centers on the train each refresh.
 
