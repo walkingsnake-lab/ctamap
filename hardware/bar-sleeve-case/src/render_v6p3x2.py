@@ -26,7 +26,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 t = trimesh.load(os.path.join(here, '..', 'stl', 'bar-knob.stl'))
 KNOB = Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
 b = KNOB.bounding_box()
-KNOB = KNOB.translate([KX - (b[0] + b[3]) / 2, KY - (b[1] + b[4]) / 2, H + KN.SKIRT_Z - b[2]])
+KNOB = KNOB.translate([KX - (b[0] + b[3]) / 2, KY - (b[1] + b[4]) / 2, H + S.ENC_UP + KN.SKIRT_Z - b[2]])   # ENC_UP: V6P3X2_WALL
 
 
 def parts(sleeve=True, chassis=True, inside=True, knob=True, screws=True, clip=None, tongue_new=False):

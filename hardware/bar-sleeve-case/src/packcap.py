@@ -49,8 +49,8 @@ FRAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl', '
 
 THICK = float(os.environ.get('V6P3X2_WALL', '4.0')) - 4.0 if WIDE else 0.0   # the 128's thicker sleeve (v6p3x2.py V6P3X2_WALL): it
 H, D = C.H + 2 * THICK, C.D                                                  # grows outward, THICK a side; pass that build's frames
-KNOB_IN = 45.0 + THICK                                                       # the knob stays on the chassis, so the end moves away
-KNOB_UP = 15.3 - THICK                                                       # ... and its collar sits THICK into the top face
+KNOB_IN = 45.0 + THICK                                                       # the knob stays at x 161, so the end moves away
+KNOB_UP = 15.3                                                               # the collar sits on the face as on the 4 mm sleeve
 CL_SIDE = POUCH_T + FIT
 CL_TB = max(EAR * POUCH_T + FIT, PROUD + POUCH_T + 0.5)
 RING_CL = max(2 * POUCH_T + FIT, PROUD + POUCH_T + 0.5)     # two pouches overlap in the middle; it slides on over the bumpers

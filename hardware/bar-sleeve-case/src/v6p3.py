@@ -474,9 +474,13 @@ def chassis():
 
 
 # ---------------------------------------------------------------- the collar
+ENC_UP = 0.0                     # v6p3x2.py's thicker sleeve (V6P3X2_WALL): its top face, the collar on it and the encoder hung
+                                 # from that, this much higher in the 4 mm case's frame (it also moves sensor.EB_TOP / EB_BOT)
+
+
 def collar():
     """V5's encoder collar (collar.py, for this wall), in place"""
-    return at_knob(CO.collar().translate([0, KY, H]))
+    return at_knob(CO.collar().translate([0, KY, H + ENC_UP]))
 
 
 def plain_collar():
@@ -525,7 +529,7 @@ def encoder(dz=0.0):
     """the 5880 as seated (sensor.py's envelopes) with its bushing, a QT plug (PLUG_SIDE) and its NeoPixel, in place"""
     e = SN.envelopes()
     m = e['enc_pcb'] + e['enc_body'] + e['enc_qt'] + e['enc_pins']
-    m = m + cyl_z(0, KY, H + CO.DECK_BOT, H + 6.0, 7.0, 48)
+    m = m + cyl_z(0, KY, H + ENC_UP + CO.DECK_BOT, H + ENC_UP + 6.0, 7.0, 48)
     m = m + plug()
     return at_knob(m).translate([0, 0, dz]) + pixel().translate([0, 0, dz])
 

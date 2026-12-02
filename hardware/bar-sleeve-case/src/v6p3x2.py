@@ -75,13 +75,15 @@ STAGE = 'chassis' if '--chassis' in sys.argv else 'skin'
 HERE = os.path.dirname(os.path.abspath(__file__))
 # V6P3X2_WALL (Dec 1): the sleeve's wall, 4.0 unless set. The owner found the printed 4 mm halves too flexible off the
 # chassis and asked for 5 to try. A thicker wall grows OUTWARD only: the bore, the seat, the key rebates and everything
-# inside stay where they are, and the chassis stage below always runs at 4.0, so the chassis, collar, keys, diffusers
-# and cleats are the 4 mm set's, byte for byte. What follows the outside is put back where the chassis expects it:
+# inside stay where they are, and the chassis stage below runs at 4.0, so chassis A, the collar, knob, keys, diffusers
+# and cleats are the 4 mm set's, byte for byte. What follows the outside:
 #   - the knob and sensor holes stay at x 161 / 121 (they were 45 mm from the END, which moves);
 #   - the countersinks underneath sink by THICK (v6p3.CSK_SINK): the screw heads stay where they were, THICK under the
 #     face, and the M3 x 10s reach as far into the inserts;
-#   - the collar's flange drops into a recess THICK deep (collar_recess()), so the same collar holds the encoder at the
-#     same height over the chassis's slot, rails and ledges; the flange stands 1.6 - THICK proud.
+#   - the collar sits on the face as before, so it, the encoder hung from it and the knob are THICK higher against the
+#     chassis: chassis B's encoder slot, rails and ledges move up with them (v6p3.ENC_UP, sensor.EB_TOP / EB_BOT). Only
+#     chassis B changes, with the V5 pair's 1.2 pocket over the board in its top wall (p3x2.py: DR.ENC_RECESS). (Tried
+#     first: the flange let into a recess in the face, chassis B unchanged. Owner: no.)
 #   - the relief behind the S3's buttons keeps its depth from the bore (0.8 + THICK of wall left behind it).
 #   - the light sensor's printed pinhole grows with the wall (2.0 x wall / 4: Ø2.5 drawn, 2.6 printed at 5 mm), so its view
 #     cone stays as wide (owner, Dec 1: the pinhole slightly bigger).
@@ -89,7 +91,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # the 4 mm case's frame, where the chassis stage's checks run.
 SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))
 THICK = round(SLEEVE_WALL - 4.0, 4)
-assert 0.0 <= THICK <= 1.2, 'V6P3X2_WALL: 4.0 to 5.2 (past 1.2 the collar\'s 1.6 flange is under the face)'
+assert 0.0 <= THICK <= 1.0, 'V6P3X2_WALL: 4.0 to 5.0 (only 5.0 has been checked)'
 os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEVE_WALL:g}'
 # The walnut is one sleeve once its seam keys are glued (Nov 27), so it cannot be pinned at four cones: wood PLA and PETG
 # shrink differently over the 284 mm between the outer screws. One round countersink locates it along the bar, half B's
@@ -185,14 +187,6 @@ if STAGE == 'skin':
         MK.layout = label_layout
         return MK.cuts()
 
-    RECESS_CL = 0.25                # round the collar's flange (r 17.5) at the recess's floor
-
-    def collar_recess():
-        """V6P3X2_WALL: the collar's flange let THICK into the top face, so the 4 mm collar sits as deep as it did and the
-        encoder with it. A cone, 45 deg: the sleeve prints back-down, so a square pocket's front arc would be a ceiling"""
-        e, r = 0.02, S.CO.FL_R + RECESS_CL
-        return Manifold.cylinder(THICK + e, r, r + THICK + e, 128).translate([S.KX, C.KY, C.H - THICK])
-
     def halves():
         """the sleeve cut at x = 0, butted: p3x2's V-groove (0.5 x 45 deg a side) and hollowed seam faces (0.3 off except a
         2 mm land along the edges you see, so two not-quite-flat faces close where it shows), and the keys' rebates. Bumper
@@ -207,8 +201,6 @@ if STAGE == 'skin':
             S.V.FEET, S.V.BTN_WALL = saved
             S.V.SENSOR_D = saved_sd
         s_ = sh - PX.v_groove(sh) - PX.hollow_cuts(sh) - Manifold.batch_boolean(PX.rebate_cuts(), ADD) - label_cuts()
-        if THICK:
-            s_ = s_ - collar_recess()
         a = s_ ^ box(-C.HW - 1, 0.0, -50, C.D + 1, -1, C.H + 1)
         b = s_ ^ box(0.0, C.HW + 1, -50, C.D + 1, -1, C.H + 1)
         big = lambda m: max(m.decompose(), key=lambda q: q.volume())
@@ -312,6 +304,13 @@ import trimesh
 from manifold3d import Manifold, Mesh
 import v6p3 as S                   # the P3 V6, knob at x 65 in panel B's frame = 161 in the case
 from v6p3 import DR, P3, CO, SN, box, cyl_y, cyl_z, ADD, ZC, H, D, KY, BORE_HX, BORE_HZ, BORE_R, along_x, along_y, along_z
+if THICK:                          # V6P3X2_WALL: the collar on the thicker sleeve's face, the encoder and knob THICK higher;
+    S.ENC_UP = THICK                # chassis B's slot, rails and ledges follow the encoder board (drawer.enc_board, v6p3.ledges)
+    SN.EB_TOP += THICK
+    SN.EB_BOT += THICK
+    DR.ENC_RECESS = 1.2             # ... and the board's top face would sit 0.05 into chassis B's top wall: the V5 pair's pocket over
+                                    # the board (p3x2.py, same 5 mm wall, same 0.05), 1.3 of wall left over it
+    DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
 import panel
 
 INS = panel.P['inserts']           # panel A, un-turned (the P3's own list); B's (turned) are DR.INSERTS
