@@ -413,6 +413,13 @@ const server = http.createServer(async (req, res) => {
     res.end('Forbidden');
     return;
   }
+  // No dotfiles or dot-directories (.env, .git, ...): a local .env holds the
+  // keys, and `npm run dev` keeps it in the app directory.
+  if (rel.split(path.sep).some((seg) => seg.startsWith('.'))) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
 
   const ext = path.extname(filePath);
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
