@@ -2,7 +2,7 @@
 
 **Status: built (Nov 5, 2026); not yet checked on hardware.** How each screen looks on a board of two 64 × 32 panels chained (128 × 32). Every screen below has its 128 layout, and so do the board's own status screens (§11); a screen without one would draw at 64 on both panels (contract: "Width"). §10 lists what's still open. Anything this plan doesn't mention works as in [`design-spec.md`](design-spec.md) (fonts, colors, row anatomy, animations, fitting rules).
 
-Mockups: `docs/board/mockups/w128/`, rendered by `scripts/mock-128-screens.js`, `mock-128-clocks.js` and `mock-128-worldmap.js` with the board's fonts and LED preview. Decisions from the review of Nov 4, 2026; each section says whether it's **decided**, **liked**, a **first pass**, or **open**.
+Mockups: `docs/board/mockups/w128/`, rendered by `scripts/mock-128-screens.js` and `mock-128-worldmap.js` with the board's fonts and LED preview. Decisions from the review of Nov 4, 2026; each section says whether it's **decided**, **liked**, a **first pass**, or **open**.
 
 ---
 
