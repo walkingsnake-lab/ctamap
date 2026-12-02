@@ -47,7 +47,10 @@ DENSITY = 1.27                   # PETG, g/cm3
 SEG = 64
 FRAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl', 'p3x2-v6', 'frames')
 
-H, D = C.H, C.D
+THICK = float(os.environ.get('V6P3X2_WALL', '4.0')) - 4.0 if WIDE else 0.0   # the 128's thicker sleeve (v6p3x2.py V6P3X2_WALL): it
+H, D = C.H + 2 * THICK, C.D                                                  # grows outward, THICK a side; pass that build's frames
+KNOB_IN = 45.0 + THICK                                                       # the knob stays on the chassis, so the end moves away
+KNOB_UP = 15.3 - THICK                                                       # ... and its collar sits THICK into the top face
 CL_SIDE = POUCH_T + FIT
 CL_TB = max(EAR * POUCH_T + FIT, PROUD + POUCH_T + 0.5)
 RING_CL = max(2 * POUCH_T + FIT, PROUD + POUCH_T + 0.5)     # two pouches overlap in the middle; it slides on over the bumpers
@@ -63,6 +66,7 @@ def board(frames=FRAMES):
     """the assembled board in case coordinates (x along it, y front to back, z up), and its half length"""
     if WIDE:
         b = load(f'{frames}/sleeve-A.stl') + load(f'{frames}/sleeve-B.stl')      # the chassis is inside the sleeve
+        b = b.translate([0, 0, THICK]) if THICK else b                          # those frames have the sleeve's bottom THICK under z = 0
     else:
         P = M.build()
         b = P['sleeve'] + P['chassis']
@@ -215,8 +219,8 @@ def drawing(path, sym, raw, c, r, hx):
     L0 = -BOX[0] / 2
     box(ax[1], L0, a0 - BOX_CL, -L0, a1 + BOX_CL)
     ax[1].fill([-hx, hx, hx, -hx], [0, 0, H, H], '#c9c9c9')
-    kx = hx - 45.0
-    ax[1].fill([kx - KNOB_R, kx + KNOB_R, kx + KNOB_R, kx - KNOB_R], [H, H, H + 15.3, H + 15.3], '#9a9a9a')
+    kx = hx - KNOB_IN
+    ax[1].fill([kx - KNOB_R, kx + KNOB_R, kx + KNOB_R, kx - KNOB_R], [H, H, H + KNOB_UP, H + KNOB_UP], '#9a9a9a')
     for fx, _ in bumpers(hx):
         ax[1].fill([fx - FOOT_OD / 2, fx + FOOT_OD / 2, fx + FOOT_OD / 2, fx - FOOT_OD / 2], [-PROUD, -PROUD, 0, 0], '#555555')
     ba0, _, ba1, _ = c[1]['bore'].bounds()
@@ -242,7 +246,7 @@ if __name__ == '__main__':
     b, hx = board(sys.argv[2] if len(sys.argv) > 2 else FRAMES)
     raw, sym = outline(b, hx)
     a0, b0, a1, b1 = envelope()
-    tag = ('p3x2' if WIDE else 'p3') + ('' if abs(POUCH_T - 3.2) < 1e-6 else f'-pouch{POUCH_T:g}')
+    tag = ('p3x2' if WIDE else 'p3') + (f'-wall{4 + THICK:g}' if THICK else '') + ('' if abs(POUCH_T - 3.2) < 1e-6 else f'-pouch{POUCH_T:g}')
     c = cap(sym, hx)
     r = ring(sym) if WIDE else None
     rows = []
@@ -255,26 +259,26 @@ if __name__ == '__main__':
     turn = lambda m: m.rotate([0, 0, 180]).translate([0, D, 0])    # the other end: the same cap turned round about the vertical
     hits = [(c[0] ^ place(b)).volume(), (c[0] ^ place(turn(b))).volume()]
     feet = Manifold.batch_boolean([Manifold.cylinder(PROUD, FOOT_OD / 2, FOOT_OD / 2, 32).translate([fx, fy, -PROUD]) for fx, fy in bumpers(hx)], OpType.Add)
-    knob = Manifold.cylinder(15.3, KNOB_R, KNOB_R, 48).translate([hx - 45.0, KNOB_Y, H])
+    knob = Manifold.cylinder(KNOB_UP, KNOB_R, KNOB_R, 48).translate([hx - KNOB_IN, KNOB_Y, H])
     hits += [(c[0] ^ place(feet + knob)).volume(), (c[0] ^ place(turn(feet + knob))).volume()]
     ba0, bb0, ba1, bb1 = bore.bounds()
     foot_in = min(hx - abs(fx) - FOOT_OD / 2 for fx, _ in bumpers(hx)) < SOCKET
     cb = c[0].bounding_box()
     print(dict(model='128' if WIDE else 'single', box_in=[round(v / IN, 2) for v in BOX], pouch=POUCH_T, standoff=round(so, 2), socket=SOCKET,
                clear_front_back=round(CL_SIDE, 2), clear_top_bottom=round(CL_TB, 2), ring_clear=round(RING_CL, 2) if WIDE else None,
-               over_knob=round(a1 + BOX_CL - H - 15.3, 1), under_bumpers=round(BOTTOM_GAP - PROUD, 1),
-               knob_edge_past_socket=round(45.0 - KNOB_R - SOCKET, 1), bumper_in_socket=foot_in,
+               over_knob=round(a1 + BOX_CL - H - KNOB_UP, 1), under_bumpers=round(BOTTOM_GAP - PROUD, 1),
+               knob_edge_past_socket=round(KNOB_IN - KNOB_R - SOCKET, 1), bumper_in_socket=foot_in,
                length_stack=round(2 * (so + END_PAD) + 2 * hx, 1), box_len=round(BOX[0], 1)))
     print('overlap mm3 (board right, board left, bumpers and knob right, left):', [round(v, 3) for v in hits])
     rows += [('the caps clear the board, its bumpers and its knob at both ends', max(hits) < 0.01),
              ('the socket holds the pouched board: the outline plus the pouch is inside it', (raw.offset(POUCH_T + 0.3, JoinType.Round, circular_segments=SEG) - bore).area() < 0.01
               and (raw.mirror([0, 1]).translate([0, D]).offset(POUCH_T + 0.3, JoinType.Round, circular_segments=SEG) - bore).area() < 0.01),
              ('top and bottom room covers a bumper under the pouch', CL_TB >= PROUD + POUCH_T + 0.5),
-             ('the socket stops short of the knob (3 mm or more)', 45.0 - KNOB_R - SOCKET >= 3.0),
+             ('the socket stops short of the knob (3 mm or more)', KNOB_IN - KNOB_R - SOCKET >= 3.0),
              ('the cap is inside the box, BOX_CL a side', cb[0] >= a0 - 0.01 and cb[3] <= a1 + 0.01 and cb[1] >= b0 - 0.01 and cb[4] <= b1 + 0.01),
              ('the fins reach all four box walls', max(abs(cb[0] - a0), abs(cb[3] - a1), abs(cb[1] - b0), abs(cb[4] - b1)) < 0.01),
              ('the stack along the box: two caps, two pouch ends, the board, SLACK left', abs(BOX[0] - SLACK - 2 * (so + END_PAD) - 2 * hx) < 0.01 and so >= 15.0),
-             ('room over the knob and under the bumpers (20 mm or more)', min(a1 + BOX_CL - H - 15.3, BOTTOM_GAP - PROUD) >= 20.0)]
+             ('room over the knob and under the bumpers (20 mm or more)', min(a1 + BOX_CL - H - KNOB_UP, BOTTOM_GAP - PROUD) >= 20.0)]
     if r:
         rb = r[0].bounding_box()
         mid = b.rotate([0, 90, 0]).translate([0, 0, RING_H / 2])

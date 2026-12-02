@@ -85,7 +85,16 @@ jobs:
           V6P3X2_WALL=5.0 timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6wall5"
           for s in A B; do cmp "$RUNNER_TEMP/p3x2v6wall5/p3x2-v6-sleeve-$s-walnut.stl" ../stl/p3x2-v6-wall5/p3x2-v6-sleeve-$s-walnut.stl; done
           for f in chassis-A-black chassis-B-black encoder-collar-pla knob-pla; do cmp "$RUNNER_TEMP/p3x2v6wall5/p3x2-v6-$f.stl" ../stl/p3x2-v6/p3x2-v6-$f.stl; done
-          timeout -k 5 300 python3 meshcheck.py ../stl/p3x2-v6-wall5/*.stl
+          timeout -k 5 300 python3 meshcheck.py ../stl/p3x2-v6-wall5/p3x2-v6-sleeve-*.stl
+          # the desk plinth does not follow the wall: the committed one must pass against the 5 mm sleeve and come out the same
+          V6P3X2_WALL=5.0 PLINTH=p3x2 timeout -k 5 300 python3 plinth_v6.py "$RUNNER_TEMP/plinthwall5" 12 "$RUNNER_TEMP/p3x2v6wall5/frames"
+          cmp "$RUNNER_TEMP/plinthwall5/p3x2-v6-plinth-12deg-black.stl" ../stl/plinth/p3x2-v6-plinth-12deg-black.stl
+          # the shipping caps and ring do: rebuilt round the 5 mm sleeve
+          for t in 3.2 1; do
+            V6P3X2_WALL=5.0 POUCH_T=$t PACK=p3x2 timeout -k 5 300 python3 packcap.py "$RUNNER_TEMP/packwall5" "$RUNNER_TEMP/p3x2v6wall5/frames"
+          done
+          for f in "$RUNNER_TEMP"/packwall5/*.stl; do cmp "$f" ../stl/p3x2-v6-wall5/"$(basename "$f")"; done
+          test "$(ls ../stl/p3x2-v6-wall5 | wc -l)" = 6
 
         run: |
           timeout -k 5 300 python3 plinth_v6.py "$RUNNER_TEMP/plinth"
