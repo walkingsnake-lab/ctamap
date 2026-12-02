@@ -1118,7 +1118,7 @@ struct LedColor {
 };
 static const LedColor LED_COLORS[] = {
     {"off", 0, 0, 0},
-    {"fetch", 0, 0, 10},       // blue: a request is blocking the loop
+    {"fetch", 0, 0, 10},       // blue: a request is on its way
     {"connecting", 8, 6, 0},   // yellow: joining WiFi
     {"portal", 10, 3, 0},      // amber: captive portal
     {"offline", 12, 0, 0},     // red: no WiFi, or the server isn't answering

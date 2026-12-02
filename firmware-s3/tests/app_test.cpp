@@ -2141,8 +2141,8 @@ static void test_peek_hold_and_turn_steps_variants_both_ways() {
 }
 
 static void test_peek_ring_stops_at_its_ends() {
-  // Nov 26, 2026: the ring doesn't wrap, so a flick can't carry the choice
-  // round to the other end unseen. Past an end the underline bumps.
+  // The ring doesn't wrap, so a flick can't carry the choice round to the
+  // other end unseen. Past an end the underline bumps.
   std::unique_ptr<Rig> r(peek_rig());
   r->knob.pending = -1;  // back from TRANSIT, the first: opens it, stays
   r->run_for(400);       // (the bar up)
