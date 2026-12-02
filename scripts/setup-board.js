@@ -39,12 +39,11 @@ const { parseArgs } = require('util');
 const REPO = 'walkingsnake-lab/ctamap';
 const WORKFLOW = 'firmware-s3.yml';
 const DEFAULT_SERVER = 'https://ctamap.fly.dev';
-const { BOARD_ID_RE } = require('../server/board/setup-image');
 
 // The settings, the settings image, the build checks and the label are
 // shared with the control page's Set up a board (server/board/setup-image.js).
 const S = require('../server/board/setup-image');
-const { boardConfig, panelOptions, COLOR_ORDERS, randomText, setupNetwork, partitions, appImageEnd, inspectMerged, flashPlan, PANEL_DEFAULTS, FIELDS, hex } = S;
+const { boardConfig, panelOptions, COLOR_ORDERS, randomText, setupNetwork, partitions, appImageEnd, inspectMerged, flashPlan, PANEL_DEFAULTS, FIELDS, hex, BOARD_ID_RE } = S;
 
 // "ssid=password" (password may be empty for an open network); WiFi limits as on the setup page.
 function parseWifi(s) {
