@@ -92,7 +92,6 @@
   {
     let lpTimer = null;
     let lpOrigin = null;
-    // LP_THRESHOLD and LONG_PRESS_MS defined in config.js
     svgEl.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
       lpOrigin = { x: event.clientX, y: event.clientY };
@@ -208,7 +207,6 @@
 
   let lastETAs = null;
   let lastRenderedStopNames = null;
-  // TRACK_ZOOM_SCALE defined in config.js
   let trackingScale = TRACK_ZOOM_SCALE;
   let lastLineK = -1; // tracks last zoom k at which line stroke-widths were updated
 
@@ -220,7 +218,6 @@
   // ---- Train spreading (overlap disambiguation) ----
   // When a train is clicked, nearby overlapping trains fan out perpendicular to
   // the track so they become individually visible and clickable.
-  // SPREAD_SVG_THRESHOLD defined in config.js
 
   /**
    * Detect trains overlapping the selected train and assign spread target offsets.
@@ -1332,7 +1329,6 @@
   }
 
   // ---- Keyboard shortcuts ----
-  // LOOP_CENTER and LOOP_ZOOM_SCALE defined in config.js
   let isZoomedToLoop = false;
 
   document.addEventListener('keydown', (event) => {
