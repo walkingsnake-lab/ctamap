@@ -1,8 +1,6 @@
 /**
- * Server-side train state machine.
- *
- * Replaces the client-side initRealTrainAnimation() logic for everything that
- * requires persistent per-train state across polls:
+ * Server-side train state machine: everything that needs per-train state
+ * across polls:
  *   - track snapping with affinity
  *   - direction inference (nextStation → terminalWalk → heading cascade)
  *   - phantom-jump detection (known rules)
@@ -85,7 +83,6 @@ function processTrains(rawTrains, geo) {
     const rawLat = parseFloat(raw.lat);
     const heading = parseInt(raw.heading, 10) || 0;
 
-    // Build a working train object similar to what the client used to build
     const train = {
       rn:       raw.rn,
       rt:       raw.rt,
@@ -262,7 +259,7 @@ function processTrains(rawTrains, geo) {
             //
             // directionByNextStation is preferred: it uses track-following geometry to
             // the reported next station and works correctly on E/W segments and loop lines
-            // where directionByTerminalWalk (the old approach) was unreliable.
+            // where directionByTerminalWalk is unreliable.
             //
             // directionFromHeading fills in when next-station lookup fails (e.g. station
             // name mismatch — "O'Hare" vs "O'Hare Airport", "Harlem" vs "Harlem-O'Hare")
