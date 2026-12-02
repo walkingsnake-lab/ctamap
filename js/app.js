@@ -58,14 +58,6 @@
   // lineOwnSegments: line's own colored segments only (for retiring train animation)
   const { segments: lineSegments, ownSegments: lineOwnSegments } = buildLineSegments(geojson);
 
-  // Precompute segment neighbor maps per line for affinity snapping.
-  // This avoids trains snapping to topologically distant but geographically
-  // close segments at corners, crossings, and junctions.
-  const lineNeighborMaps = {};
-  for (const [legend, segs] of Object.entries(lineSegments)) {
-    lineNeighborMaps[legend] = buildSegmentNeighborMap(segs);
-  }
-
   // Build unique stations list for the overlay
   const stations = buildUniqueStations(geojson);
 
@@ -100,7 +92,6 @@
   {
     let lpTimer = null;
     let lpOrigin = null;
-    // LP_THRESHOLD and LONG_PRESS_MS defined in config.js
     svgEl.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
       lpOrigin = { x: event.clientX, y: event.clientY };
@@ -216,7 +207,6 @@
 
   let lastETAs = null;
   let lastRenderedStopNames = null;
-  // TRACK_ZOOM_SCALE defined in config.js
   let trackingScale = TRACK_ZOOM_SCALE;
   let lastLineK = -1; // tracks last zoom k at which line stroke-widths were updated
 
@@ -228,7 +218,6 @@
   // ---- Train spreading (overlap disambiguation) ----
   // When a train is clicked, nearby overlapping trains fan out perpendicular to
   // the track so they become individually visible and clickable.
-  // SPREAD_SVG_THRESHOLD defined in config.js
 
   /**
    * Detect trains overlapping the selected train and assign spread target offsets.
@@ -1270,7 +1259,7 @@
         }
 
         // Initialize track position and drift correction
-        initRealTrainAnimation(realTrains, lineSegments, prevMap, stations, lineNeighborMaps);
+        initRealTrainAnimation(realTrains, lineSegments, prevMap);
 
         // Spawn animation for new trains: slide from start-of-line to tracked position,
         // but only if the train is close to the start terminal (same threshold as retirement).
@@ -1340,7 +1329,6 @@
   }
 
   // ---- Keyboard shortcuts ----
-  // LOOP_CENTER and LOOP_ZOOM_SCALE defined in config.js
   let isZoomedToLoop = false;
 
   document.addEventListener('keydown', (event) => {

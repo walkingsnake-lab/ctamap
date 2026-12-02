@@ -1,8 +1,7 @@
 /**
- * Server-side constants — keep in sync with js/config.js.
- * These are CommonJS exports of the values that the server-side train
- * processing engine needs.  The browser bundle still loads js/config.js
- * as globals; this file is only ever required by server/ modules.
+ * Constants for the server-side train processing (train-state, track-engine).
+ * The browser bundle has its own copies of the ones it also uses, as globals
+ * in js/config.js: keep those in sync.
  */
 'use strict';
 
@@ -70,7 +69,6 @@ const LINE_NORTH_DESTS = {
 };
 
 const LOOP_LINE_CODES = ['BR', 'OR', 'PK', 'PR', 'GR'];
-const LOOP_LINE_SET   = new Set(LOOP_LINE_CODES);
 
 const LOOP_CENTER = { lon: -87.629, lat: 41.882 };
 const LOOP_INNER_RADIUS = 0.016;
@@ -93,6 +91,9 @@ const BACKWARD_CONFIRM_POLLS      = 6;
 const FORWARD_CONFIRM_POLLS       = 4;
 const FORWARD_SNAP_CONFIRM_POLLS  = 5;
 
+// Known CTA API glitches: a train that moves from beside one of fromStations
+// to beside one of toStations (within PHANTOM_STATION_RADIUS) is held at once,
+// without waiting for the confirm polls. Matched by matchesKnownPhantomJump.
 const KNOWN_PHANTOM_JUMPS = [
   { legend: 'PR', fromStations: ['Wilson', 'Jarvis'], toStations: ['South Blvd'],
     description: 'Purple Express Wilson/Jarvis → South Blvd phantom' },
@@ -160,13 +161,11 @@ module.exports = {
   LINE_COLORS,
   ROUTE_TO_LEGEND,
   LINE_NAME_TO_LEGEND_STATION,
-  STATION_NAME_OVERRIDES,
   cleanStationName,
   normalizeStationName,
   BRANCH_SUFFIXES,
   LINE_NORTH_DESTS,
   LOOP_LINE_CODES,
-  LOOP_LINE_SET,
   LOOP_CENTER,
   LOOP_INNER_RADIUS,
   PROBE_DIST,
@@ -180,7 +179,6 @@ module.exports = {
   BACKWARD_CONFIRM_POLLS,
   FORWARD_CONFIRM_POLLS,
   FORWARD_SNAP_CONFIRM_POLLS,
-  KNOWN_PHANTOM_JUMPS,
   PHANTOM_JUMP_BY_LEGEND,
   TERMINUS_HOLD_MS,
   TERMINAL_PROXIMITY_THRESHOLD,

@@ -1,7 +1,6 @@
 /**
- * Path-following animation: snaps intermediate waypoints to the nearest
- * point on a train line's track geometry so trains follow curves instead
- * of cutting corners during position transitions.
+ * Track geometry for the animation: per-line segments, snapping to the track,
+ * walking along it (across junctions), and the station list.
  */
 
 /**
@@ -30,8 +29,6 @@ function collectLineCoords(geojson, legend) {
  *   ownSegments  — only the line's own colored segments (for terminal detection)
  */
 function buildLineSegments(geojson) {
-  // LOOP_LINE_CODES defined in config.js
-
   // Reverse map: legend code → human-readable name for ML segment filtering
   const legendToLineName = {};
   for (const [name, code] of Object.entries(LINE_NAME_TO_LEGEND_STATION)) {
@@ -116,66 +113,6 @@ function collectMLCoordsForLine(geojson, lineName) {
   return coords;
 }
 
-/**
- * Finds the nearest point on any segment of a line to the given coordinate.
- * Uses point-to-line-segment projection.
- * Returns [lon, lat] of the closest point.
- */
-function nearestPointOnLine(lon, lat, segments) {
-  let bestDist = Infinity;
-  let bestPoint = [lon, lat];
-
-  for (const seg of segments) {
-    for (let i = 0; i < seg.length - 1; i++) {
-      const ax = seg[i][0], ay = seg[i][1];
-      const bx = seg[i + 1][0], by = seg[i + 1][1];
-
-      // Project point onto the line segment [a, b]
-      const dx = bx - ax;
-      const dy = by - ay;
-      const lenSq = dx * dx + dy * dy;
-
-      let t = 0;
-      if (lenSq > 0) {
-        t = ((lon - ax) * dx + (lat - ay) * dy) / lenSq;
-        t = Math.max(0, Math.min(1, t));
-      }
-
-      const px = ax + t * dx;
-      const py = ay + t * dy;
-      const dist = (lon - px) * (lon - px) + (lat - py) * (lat - py);
-
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestPoint = [px, py];
-      }
-    }
-  }
-
-  return bestPoint;
-}
-
-/**
- * Generates intermediate waypoints between old and new positions,
- * each snapped to the nearest point on the line's track.
- * Returns array of [lon, lat] coordinates.
- */
-function computeWaypoints(oldLon, oldLat, newLon, newLat, segments, count) {
-  if (!segments || segments.length === 0) return [[oldLon, oldLat], [newLon, newLat]];
-
-  count = count || 8;
-  const waypoints = [];
-
-  for (let i = 0; i <= count; i++) {
-    const frac = i / count;
-    const lon = oldLon + frac * (newLon - oldLon);
-    const lat = oldLat + frac * (newLat - oldLat);
-    waypoints.push(nearestPointOnLine(lon, lat, segments));
-  }
-
-  return waypoints;
-}
-
 // ---- Real-time animation helpers ----
 
 /**
@@ -185,15 +122,6 @@ function geoDist(lon1, lat1, lon2, lat2) {
   const dx = lon2 - lon1;
   const dy = lat2 - lat1;
   return Math.sqrt(dx * dx + dy * dy);
-}
-
-/**
- * Squared Euclidean distance — avoids sqrt when only comparisons are needed.
- */
-function geoDistSq(lon1, lat1, lon2, lat2) {
-  const dx = lon2 - lon1;
-  const dy = lat2 - lat1;
-  return dx * dx + dy * dy;
 }
 
 /**
@@ -239,130 +167,6 @@ function snapToTrackPosition(lon, lat, segments) {
 }
 
 /**
- * Builds a precomputed neighbor map for a set of segments.
- * For each segment index, stores the set of segment indices whose endpoints
- * are within SEGMENT_CONNECT_THRESHOLD of this segment's endpoints.
- * Returns: Map<segIdx, Set<segIdx>>
- */
-function buildSegmentNeighborMap(segments) {
-  const threshold = SEGMENT_CONNECT_THRESHOLD;
-  const threshSq = threshold * threshold;
-  const map = new Map();
-  for (let i = 0; i < segments.length; i++) {
-    map.set(i, new Set());
-  }
-  for (let i = 0; i < segments.length; i++) {
-    const si = segments[i];
-    if (si.length < 2) continue;
-    const iStart = si[0], iEnd = si[si.length - 1];
-    for (let j = i + 1; j < segments.length; j++) {
-      const sj = segments[j];
-      if (sj.length < 2) continue;
-      const jStart = sj[0], jEnd = sj[sj.length - 1];
-      // Use squared distance to avoid sqrt — only need to compare, not measure.
-      if (geoDistSq(iStart[0], iStart[1], jStart[0], jStart[1]) < threshSq ||
-          geoDistSq(iStart[0], iStart[1], jEnd[0],   jEnd[1])   < threshSq ||
-          geoDistSq(iEnd[0],   iEnd[1],   jStart[0], jStart[1]) < threshSq ||
-          geoDistSq(iEnd[0],   iEnd[1],   jEnd[0],   jEnd[1])   < threshSq) {
-        map.get(i).add(j);
-        map.get(j).add(i);
-      }
-    }
-  }
-  return map;
-}
-
-/**
- * Snaps a point to the track with segment affinity: prefers the current segment
- * and its direct neighbors (connected segments) over distant segments.
- * Falls back to the global best only when no nearby segment is within
- * SNAP_AFFINITY_MARGIN of the global best.
- *
- * prevTrackPos: the train's previous { segIdx, ptIdx, t } (or null for first snap).
- * neighborMap: precomputed Map<segIdx, Set<segIdx>> (or null to skip affinity).
- *
- * This prevents trains from snapping to a topologically distant but geographically
- * close segment at corners, crossings, and junctions.
- */
-function snapToTrackWithAffinity(lon, lat, segments, prevTrackPos, neighborMap) {
-  // No previous position or no neighbor map — fall back to global snap
-  if (!prevTrackPos || !neighborMap) {
-    return snapToTrackPosition(lon, lat, segments);
-  }
-
-  // Collect the set of "nearby" segment indices: current + neighbors + neighbors-of-neighbors
-  const nearby = new Set();
-  nearby.add(prevTrackPos.segIdx);
-  const directNeighbors = neighborMap.get(prevTrackPos.segIdx);
-  if (directNeighbors) {
-    for (const n of directNeighbors) {
-      nearby.add(n);
-      // Include 2nd-degree neighbors so we can look one junction ahead.
-      // This covers cases where the train crosses two segment boundaries
-      // in a single poll interval (e.g., short segments near junctions).
-      const nn = neighborMap.get(n);
-      if (nn) for (const n2 of nn) nearby.add(n2);
-    }
-  }
-
-  // Find best snap among nearby segments
-  let nearbyBestDist = Infinity;
-  let nearbyBest = null;
-
-  for (const s of nearby) {
-    const seg = segments[s];
-    if (!seg) continue;
-    for (let i = 0; i < seg.length - 1; i++) {
-      const ax = seg[i][0], ay = seg[i][1];
-      const bx = seg[i + 1][0], by = seg[i + 1][1];
-
-      const dx = bx - ax;
-      const dy = by - ay;
-      const lenSq = dx * dx + dy * dy;
-
-      let t = 0;
-      if (lenSq > 0) {
-        t = ((lon - ax) * dx + (lat - ay) * dy) / lenSq;
-        t = Math.max(0, Math.min(1, t));
-      }
-
-      const px = ax + t * dx;
-      const py = ay + t * dy;
-      const dist = (lon - px) * (lon - px) + (lat - py) * (lat - py);
-
-      if (dist < nearbyBestDist) {
-        nearbyBestDist = dist;
-        nearbyBest = { segIdx: s, ptIdx: i, t: t, lon: px, lat: py };
-      }
-    }
-  }
-
-  // When the affinity snap is very close (train is essentially on the track),
-  // skip the full O(n) global scan — no other segment can realistically beat it.
-  // Threshold: squared distance < (0.0002°)² ≈ 22 m linear, well below typical
-  // position noise, so the global scan would almost always return the same result.
-  const SNAP_SKIP_GLOBAL_SQ = 4e-8; // (0.0002°)²
-  if (nearbyBest && nearbyBestDist < SNAP_SKIP_GLOBAL_SQ) {
-    return nearbyBest;
-  }
-
-  // Compute global best for comparison
-  const globalBest = snapToTrackPosition(lon, lat, segments);
-  const globalDist = (lon - globalBest.lon) * (lon - globalBest.lon) +
-                     (lat - globalBest.lat) * (lat - globalBest.lat);
-
-  // Use nearby snap unless the global snap is dramatically closer.
-  // SNAP_AFFINITY_MARGIN (e.g. 1.5) means: only abandon affinity if the global
-  // snap distance is less than 1/1.5 of the nearby snap distance (in squared
-  // distance terms, so effectively sqrt(1.5) ≈ 1.22× closer in linear distance).
-  if (nearbyBest && nearbyBestDist < globalDist * SNAP_AFFINITY_MARGIN) {
-    return nearbyBest;
-  }
-
-  return globalBest;
-}
-
-/**
  * Determines direction (+1 or -1) along a segment that best matches a heading.
  * heading: degrees clockwise from north (0-360), as CTA API provides.
  */
@@ -405,7 +209,6 @@ function advanceOnTrack(trackPos, distanceDeg, direction, segments, opts) {
 
   if (!seg) return { ...trackPos, direction: dir, stopped: true };
 
-  // ADVANCE_MAX_ITER defined in config.js
   let iter = 0;
 
   // Cache current segment and its pre-computed edge lengths outside the loop.
@@ -669,119 +472,6 @@ function findConnectedSegment(curSegIdx, boundaryPtIdx, curSeg, direction, segme
 }
 
 /**
- * Builds station position lookups from GeoJSON segment endpoint descriptions.
- * Returns { byLine: Map<"LEGEND:name", [lon,lat]>, byName: Map<"name", [lon,lat]> }
- */
-function buildStationPositions(geojson) {
-  const byLine = new Map();
-  const byName = new Map();
-
-  for (const feature of geojson.features) {
-    const desc = feature.properties.description || '';
-    const coords = feature.geometry.coordinates;
-    const line = feature.geometry.type === 'MultiLineString' ? coords[0] : coords;
-    if (!line || line.length < 2) continue;
-
-    const match = desc.match(/^(.+?)\s+to\s+(.+)$/i);
-    if (!match) continue;
-
-    const nameA = match[1].trim();
-    const nameB = match[2].trim();
-    const startCoord = line[0];
-    const endCoord = line[line.length - 1];
-
-    // Determine which legend codes this feature serves
-    const legends = [];
-    const featureLegend = feature.properties.legend;
-    if (featureLegend && featureLegend !== 'ML') {
-      legends.push(featureLegend);
-    }
-    // Also parse the "lines" property for multi-line segments and ML
-    const linesProp = feature.properties.lines || '';
-    for (const [lineName, code] of Object.entries(LINE_NAME_TO_LEGEND_STATION)) {
-      if (linesProp.includes(lineName)) {
-        if (!legends.includes(code)) legends.push(code);
-      }
-    }
-
-    const pairs = [
-      [nameA, startCoord],
-      [nameB, endCoord],
-    ];
-
-    for (const [name, coord] of pairs) {
-      const norm = normalizeStationName(name);
-
-      // Line-specific keys
-      for (const legend of legends) {
-        const key = legend + ':' + norm;
-        if (!byLine.has(key)) byLine.set(key, coord);
-      }
-
-      // Name-only fallback
-      if (!byName.has(norm)) byName.set(norm, coord);
-    }
-  }
-
-  return { byLine, byName };
-}
-
-/**
- * Looks up a station position by name and line.
- * Returns [lon, lat] or null.
- */
-function lookupStation(stationName, legend, stationPositions) {
-  if (!stationName) return null;
-  const norm = normalizeStationName(stationName);
-
-  // Try line-specific first
-  const lineKey = legend + ':' + norm;
-  if (stationPositions.byLine.has(lineKey)) {
-    return stationPositions.byLine.get(lineKey);
-  }
-
-  // For loop lines, the station might be in ML segments keyed under a different legend
-  // Try all legends for this station
-  for (const [key, coord] of stationPositions.byLine) {
-    if (key.endsWith(':' + norm)) return coord;
-  }
-
-  // Name-only fallback
-  if (stationPositions.byName.has(norm)) {
-    return stationPositions.byName.get(norm);
-  }
-
-  // Partial / substring match — line-specific only to avoid cross-line
-  // mismatches (e.g. "Cermak" matching Red's Cermak-Chinatown instead of Pink's 54th/Cermak)
-  let bestPartial = null;
-  let bestLenDiff = Infinity;
-  for (const [key, coord] of stationPositions.byLine) {
-    const colonIdx = key.indexOf(':');
-    const keyLegend = key.substring(0, colonIdx);
-    const keyName = key.substring(colonIdx + 1);
-    if (keyLegend !== legend) continue;
-    if (keyName.includes(norm) || norm.includes(keyName)) {
-      const lenDiff = Math.abs(keyName.length - norm.length);
-      if (lenDiff < bestLenDiff) {
-        bestLenDiff = lenDiff;
-        bestPartial = coord;
-      }
-    }
-  }
-  if (bestPartial) return bestPartial;
-
-  return null;
-}
-
-/**
- * Normalize station names for fuzzy matching.
- * Lowercases, replaces slashes and hyphens with spaces, collapses whitespace.
- */
-function normalizeStationName(name) {
-  return name.toLowerCase().replace(/[\/\-''`]/g, ' ').replace(/\s+/g, ' ').trim();
-}
-
-/**
  * Returns true if a name looks like an infrastructure point rather than
  * a passenger station (junctions, towers, portals, connectors, etc.).
  */
@@ -794,8 +484,6 @@ function isInfrastructureName(name) {
  * share a street name on different lines (e.g. "Addison-O'Hare" vs
  * "Addison-Ravenswood"). Strip these for display to match real CTA signage.
  */
-// BRANCH_SUFFIXES defined in config.js
-
 function displayStationName(name) {
   for (const suffix of BRANCH_SUFFIXES) {
     if (name.endsWith('-' + suffix)) {
@@ -923,27 +611,6 @@ function buildUniqueStations(geojson) {
     legends: Array.from(stationLegends.get(name)),
     isTerminus: terminusNames.has(name),
   }));
-  // Attach spatial index for O(1) nearest-station lookups
-  stations._index = buildStationIndex(stations);
   return stations;
-}
-
-/**
- * Builds a spatial grid index over a stations array.
- * Cell size ~1.1 km (0.01 degrees).  Attached as stations._index by
- * buildUniqueStations so lookup functions can use it automatically.
- * Returns { cells: Map<"cx,cy", station[]>, CELL: number }.
- */
-function buildStationIndex(stations) {
-  const CELL = 0.01;
-  const cells = new Map();
-  for (const s of stations) {
-    const cx = Math.floor(s.lon / CELL);
-    const cy = Math.floor(s.lat / CELL);
-    const k = cx + ',' + cy;
-    if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push(s);
-  }
-  return { cells, CELL };
 }
 

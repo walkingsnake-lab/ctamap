@@ -13,7 +13,6 @@ function recordPoll(trains, durationMs, errorCount = 0) {
   pollDuration.ms = durationMs;
   pollErrors.total += errorCount;
 
-  // Reset per-line gauges
   for (const key of Object.keys(perLine)) {
     perLine[key] = { active: 0, delayed: 0, held: 0 };
   }

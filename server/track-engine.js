@@ -1,7 +1,7 @@
 /**
- * Server-side port of the pure geometry and direction inference functions.
- * Source: js/path-follow.js and js/trains.js (pure functions only — no DOM).
- * Keep in sync with those files when logic changes.
+ * Track geometry, station lookups, phantom-jump rules and direction inference
+ * for the server-side train processing. The geometry functions are duplicated
+ * in js/path-follow.js for the browser's animation: keep the two in sync.
  */
 'use strict';
 
@@ -370,26 +370,6 @@ function advanceOnTrack(trackPos, distanceDeg, direction, segments, opts) {
   const ax = finalSeg[ptIdx][0], ay = finalSeg[ptIdx][1];
   const bx = finalSeg[ptIdx + 1][0], by = finalSeg[ptIdx + 1][1];
   return { segIdx, ptIdx, t, lon: ax + t * (bx - ax), lat: ay + t * (by - ay), direction: dir, stopped: false };
-}
-
-function trackDistanceBetween(from, to, direction, segments) {
-  const straightDist = geoDist(from.lon, from.lat, to.lon, to.lat);
-  if (straightDist < 1e-7) return 0;
-  const step = Math.max(straightDist / 40, 1e-5);
-  let pos = from, totalDist = 0, minDistToTarget = straightDist;
-  const targetHint = { targetLon: to.lon, targetLat: to.lat };
-  for (let i = 0; i < 2000; i++) {
-    const newPos = advanceOnTrack(pos, step, direction, segments, targetHint);
-    totalDist += step;
-    const distToTarget = geoDist(newPos.lon, newPos.lat, to.lon, to.lat);
-    if (distToTarget < step * 0.5) return totalDist + distToTarget;
-    if (distToTarget < minDistToTarget) minDistToTarget = distToTarget;
-    const cornerSlack = Math.max(step * 2, 0.002);
-    if (distToTarget > minDistToTarget + cornerSlack) return straightDist;
-    if (newPos.stopped) return totalDist + distToTarget;
-    pos = newPos;
-  }
-  return straightDist;
 }
 
 function directionFromHeading(heading, segIdx, ptIdx, segments) {
@@ -774,14 +754,12 @@ function effectiveDestForDirection(train, northDest, stations) {
 
 module.exports = {
   geoDist,
-  geoDistSq,
   buildLineSegments,
   buildSegmentNeighborMap,
   snapToTrackPosition,
   snapToTrackWithAffinity,
   advanceOnTrack,
   findConnectedSegment,
-  trackDistanceBetween,
   directionFromHeading,
   buildLineTerminals,
   buildUniqueStations,
