@@ -123,21 +123,10 @@ function sameSecret(given, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > MAX_BODY) { reject(new ValidationError('body too large')); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
-      catch (e) { reject(new ValidationError('body is not valid JSON')); }
-    });
-    req.on('error', reject);
-  });
+async function readJson(req) {
+  const body = await readBody(req, MAX_BODY);
+  try { return JSON.parse(body.toString('utf8') || '{}'); }
+  catch (e) { throw new ValidationError('body is not valid JSON'); }
 }
 
 const nowSecs = () => Math.floor(Date.now() / 1000);

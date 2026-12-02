@@ -1,15 +1,15 @@
 'use strict';
 // Metra's static schedule (GTFS), the timetable under the Metra screen
-// (design spec §5, "Metra"; decided, not built). Metra publishes it without a
-// key at schedules.metrarail.com, with a small published.txt that changes
-// whenever the schedule does (planned updates at 3 AM, others any time).
-// The poller checks published.txt every few minutes and downloads the zip
-// only when it has changed, keeping the last good schedule on any failure.
+// (design spec §5, "Metra"). Metra publishes it without a key at
+// schedules.metrarail.com, with a small published.txt that changes whenever
+// the schedule does (planned updates at 3 AM, others any time). The poller
+// (started the first time a board needs it: index.js) checks published.txt
+// every few minutes and downloads the zip only when it has changed, keeping
+// the last good schedule on any failure.
 //
-// Not wired into /board/update yet: nothing starts the poller until the
-// Metra screen exists. Realtime (trip updates: delays, cancellations,
-// tracked trains) is laid over this later; with no update for a trip, Metra
-// says to treat it as running on schedule.
+// Realtime (trip updates: delays, cancellations, tracked trains) isn't
+// built; with no update for a trip, Metra says to treat it as running on
+// schedule.
 //
 // What the schedule looks like (fixtures/metra, Nov 14, 2026): 11 lines,
 // 241 stations, 3,371 trips, 63,291 stop times (5 MB of text, 394 KB zipped).

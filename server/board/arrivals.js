@@ -77,15 +77,13 @@ function alertLabel(name, px) {
   return cut ? cut + CUT : '';
 }
 
-// The header, weather strip, and key are the most the board shows. When the
-// live destinations don't fit as rows, the weather strip goes first, then
-// the header (in the key layout, the station line), then the key, so up to 5
-// destinations stay as rows. Past 5 the board lists one train per row
-// (chooseView): the header (or the key) comes back if it's on, the weather
-// strip and the station line stay off. Re-evaluated on every update, so a station
-// like Merchandise Mart gains and loses the weather strip as rush-only
-// Purple service comes and goes. Returns the bars to show and which were
-// hidden.
+// The header and weather strip are the most the board shows. When the live
+// destinations don't fit as rows, the weather strip goes first, then the
+// header, so up to 5 destinations stay as rows. Past 5 the board lists one
+// train per row (chooseView): the header comes back if it's on, the weather
+// strip stays off. Re-evaluated on every update, so a station like
+// Merchandise Mart gains and loses the weather strip as rush-only Purple
+// service comes and goes. Returns the bars to show and which were hidden.
 function fitBars(n, showHeader, showWeather) {
   const hidden = [];
   let h = showHeader, w = showWeather;
