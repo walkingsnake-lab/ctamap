@@ -2901,13 +2901,14 @@
     // ---- clock screen: day/night map face (design spec §18; contract "Day/night") ----
     // The world (world.js, 5.625° pixels, 84.4° N to 61.9° S, land in Blue
     // Marble colors) lit by the sun: day colors where the sun is up, fading
-    // through twilight to the night side (each color dimmed toward blue) 12°
+    // through twilight to the night side (land dimmed toward blue, sea black) 12°
     // below the horizon. Integer math throughout (whole degrees,
     // SIN1E4), so the firmware matches pixel for pixel. The time and date on
     // the bottom rows.
     const DN = {
       rows: 26, deg: 5.625, top: 84.375,
-      sea: '#1e4f80', nightSea: '#0c2440', // dark on purpose: the panel pushes lighter blues (#2c70b0) to cyan
+      sea: '#1e4f80', // dark on purpose: the panel pushes lighter blues (#2c70b0) to cyan
+      nightSea: '#000000', // unlit: the night side's sea is black, its land still shows
       // Night land: each channel x k / 256 (dimmer, a little bluer).
       nightK: [104, 116, 140],
       here: '#ffffff',

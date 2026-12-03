@@ -520,6 +520,8 @@ test('clock screen, day/night face: lit where the sun is up, dark on the far sid
   const day = WORLD_PALETTE[WORLD[10][50]];
   const night = [1, 3, 5].map((i, k) => Math.floor(parseInt(day.slice(i, i + 2), 16) * [104, 116, 140][k] / 256));
   assert.deepEqual(f.get(50, 10), night, 'Asia at midnight: its land color, dimmed toward blue');
+  assert.equal(WORLD[18][47], '.');
+  assert.equal(hex(f.get(47, 18)), '#000000', 'the Indian Ocean at midnight: night sea is black');
 });
 
 test('clock screen, gradient face: the colors move slowly with the clock, the giant time is knocked out', () => {
