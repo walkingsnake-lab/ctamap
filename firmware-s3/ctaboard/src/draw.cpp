@@ -3924,8 +3924,9 @@ static void render_words(const Value &p, Frame &f, std::optional<double> now_o) 
 // Mirrors renderDayNight() and DN in draw.js.
 static const int DN_ROWS = 26;
 static const long long DN_NIGHT12 = -2079LL * 10000;
-static const RGB DN_SEA = hexc(0x1e4f80), DN_NIGHT_SEA = hexc(0x0c2440), DN_HERE = hexc(0xffffff);
+static const RGB DN_SEA = hexc(0x1e4f80), DN_NIGHT_SEA = hexc(0x000000), DN_HERE = hexc(0xffffff);
 static const int DN_NIGHT_K[] = {104, 116, 140};
+static const int DN_DATE_GAP = 2;
 static RGB world_color(const assets::IconColor *pal, int n, char code) {
   for (int i = 0; i < n; i++)
     if (pal[i].code == code) return RGB{pal[i].r, pal[i].g, pal[i].b};
@@ -4016,8 +4017,9 @@ static void render_daynight(const Value &p, Frame &f, std::optional<double> now_
   }
   LocalDate t = local_date((double)now, p["tzo"].num(0));
   int x = roll_named(f, FONT_SMALL, "dn.clock", clock_text((double)now, p["tzo"].num(0)), LEFT, 0, 32, C::label);
-  f.text(FONT_SMALL, t.h < 12 ? U"AM" : U"PM", x + 2, 32, C::wxText);
+  int end = f.text(FONT_SMALL, t.h < 12 ? U"AM" : U"PM", x + 2, 32, C::wxText);
   ustr date = U(std::string(DAY_NAMES[t.wd]).substr(0, 3) + " " + MONTH_NAMES[t.m - 1] + " " + std::to_string(t.d));
+  if (64 - measure(FONT_SMALL, date) - end + 1 < DN_DATE_GAP) date = U(std::string(MONTH_NAMES[t.m - 1]) + " " + std::to_string(t.d));
   f.text(FONT_SMALL, date, 64 - measure(FONT_SMALL, date), 32, C::wxText);
 }
 

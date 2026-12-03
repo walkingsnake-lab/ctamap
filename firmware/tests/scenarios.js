@@ -768,6 +768,8 @@ async function build() {
     add('daynight noon', face('2026-11-01T18:00:00Z', 'daynight'), [{ screen: 'clock' }], undefined, undefined, { s3only: true });
     add('daynight June solstice', face('2026-06-21T13:30:00Z', 'daynight'), [{ screen: 'clock' }], undefined, undefined, { s3only: true });
     add('daynight December solstice dimmed', face('2026-12-21T23:59:00Z', 'daynight', { bright: 40 }), [{ screen: 'clock' }], undefined, undefined, { s3only: true });
+    // 12:00 AM on a Wednesday with a two-digit day: the date drops its weekday; 9:00 keeps it.
+    add('daynight weekday dropped', face('2029-01-10T06:00:00Z', 'daynight'), [{ screen: 'clock' }, { screen: 'clock', now: Date.parse('2029-01-10T15:00:00Z') / 1000 }], undefined, undefined, { s3only: true });
     add('daynight no sun data', face('2026-11-01T18:00:00Z', 'daynight', { dn: null }), [{ screen: 'clock' }], undefined, undefined, { s3only: true });
     const gms = Date.parse('2026-11-02T01:15:00Z');
     add('gradient over the hour', face('2026-11-02T01:15:00Z', 'gradient'), [0, 43210, 360000, 1234567, 2160000, 3599999].map((d) => ({ screen: 'clock', ms: gms + d })), undefined, undefined, { s3only: true });

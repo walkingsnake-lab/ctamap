@@ -2901,16 +2901,21 @@
     // ---- clock screen: day/night map face (design spec §18; contract "Day/night") ----
     // The world (world.js, 5.625° pixels, 84.4° N to 61.9° S, land in Blue
     // Marble colors) lit by the sun: day colors where the sun is up, fading
-    // through twilight to the night side (each color dimmed toward blue) 12°
+    // through twilight to the night side (land dimmed toward blue, sea black) 12°
     // below the horizon. Integer math throughout (whole degrees,
     // SIN1E4), so the firmware matches pixel for pixel. The time and date on
     // the bottom rows.
     const DN = {
       rows: 26, deg: 5.625, top: 84.375,
-      sea: '#1e4f80', nightSea: '#0c2440', // dark on purpose: the panel pushes lighter blues (#2c70b0) to cyan
+      sea: '#1e4f80', // dark on purpose: the panel pushes lighter blues (#2c70b0) to cyan
+      nightSea: '#000000', // unlit: the night side's sea is black, its land still shows
       // Night land: each channel x k / 256 (dimmer, a little bluer).
       nightK: [104, 116, 140],
       here: '#ffffff',
+      // Fewest blank columns between the time's AM/PM and the date; closer
+      // than this (10-12 o'clock beside WED and a two-digit day) the date
+      // drops its weekday.
+      dateGap: 2,
       // sin(-12°) x 1e8: full night at or below it.
       night12: -2079 * 10000,
     };
@@ -2985,11 +2990,13 @@
         // The board's own spot.
         if (dn.here && dn.here[1] < DN.rows) f.fill(dn.here[0], dn.here[1], 1, 1, DN.here);
       }
-      // Bottom rows: the time (rolling) left, the date right.
+      // Bottom rows: the time (rolling) left, the date right; the date
+      // without its weekday when the two would run together (DN.dateGap).
       const t = localDate(now, p.tzo);
       const x = rollText(f, 'small', 'dn.clock', clockText(now), () => 0, 32, C.label);
-      f.text('small', t.h < 12 ? 'AM' : 'PM', x + 2, 32, C.wxText);
-      const date = `${DAY_NAMES[t.wd].slice(0, 3)} ${MONTHS[t.m - 1]} ${t.d}`;
+      const end = f.text('small', t.h < 12 ? 'AM' : 'PM', x + 2, 32, C.wxText);
+      let date = `${DAY_NAMES[t.wd].slice(0, 3)} ${MONTHS[t.m - 1]} ${t.d}`;
+      if (64 - measure('small', date) - end + 1 < DN.dateGap) date = `${MONTHS[t.m - 1]} ${t.d}`;
       f.text('small', date, 64 - measure('small', date), 32, C.wxText);
       return f;
     }
