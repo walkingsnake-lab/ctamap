@@ -79,6 +79,12 @@ jobs:
           PANEL=p3x2 TINT_T=1.6 python3 tint_sheet.py "$RUNNER_TEMP/tint"
           for f in tint-sheet-p3 tint-sheet-p3x2; do cmp "$RUNNER_TEMP/tint/$f.dxf" ../tint/$f.dxf; cmp "$RUNNER_TEMP/tint/$f-standin.stl" ../tint/$f-standin.stl; done
 
+      - name: No-white P3 V6 diffuser (diffuser.py --gray) matches stl/p3-v6-gray and passes the mesh check
+        run: |
+          python3 diffuser.py --gray "$RUNNER_TEMP/p3v6gray"
+          diff -rq "$RUNNER_TEMP/p3v6gray" ../stl/p3-v6-gray || { echo "::error::stl/p3-v6-gray is out of date: rebuild with python3 diffuser.py --gray ../stl/p3-v6-gray"; exit 1; }
+          timeout -k 5 300 python3 meshcheck.py ../stl/p3-v6-gray/*.stl
+
       - name: 128 P3 V6, 5 mm sleeve wall (V6P3X2_WALL=5.0), checks pass, only the sleeves and chassis B change, the committed set matches
         run: |
           V6P3X2_WALL=5.0 timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6wall5"

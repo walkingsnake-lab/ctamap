@@ -125,6 +125,34 @@ def split(skin):
     return d ^ cut, d - cut
 
 
+# No-white build (the owner, Dec 2; not printed): translucent gray only. The face (one first layer, GRAY_FACE) and the
+# first GRAY_FILL of every cell behind it (two 0.2 layers) are one gray part; the ribs, frame, flange and skirt stay
+# black, so layers 2-3 are gray squares inside the black grid and the grid runs on alone above them. The outline and
+# stack (face to grid tips, 0.2 + 1.5) are the two-colour diffuser's, so it fits the standard set unchanged.
+GRAY_FACE, GRAY_FILL = 0.2, 0.4
+
+
+def split_gray(skin=GRAY_FACE, fill=GRAY_FILL):
+    d = diffuser(skin=skin)
+    lo = d.bounding_box()
+    front = box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, 0, skin)   # from z 0, so its top is skin exactly (from -1 it came
+    gx, gy = PW / 2, PH / 2                                              # to 0.19999..., leaving a film of face on the black)
+    black = d - front
+    cells = box(-gx + 0.3, gx - 0.3, -gy + 0.3, gy - 0.3, skin - 0.05, skin + fill) - black   # the open cells, run 0.05 into
+    return (d ^ front) + cells, black                                                       # the face so the gray is one body
+
+
+def export_gray(outdir, prefix='p3-v6-'):
+    import os, trimesh
+    os.makedirs(outdir, exist_ok=True)
+    for part, m in zip(('gray-translucent', 'gray-grid-black'), split_gray()):
+        me = m.to_mesh()
+        t = trimesh.Trimesh(me.vert_properties[:, :3], me.tri_verts, process=True)
+        path = f'{outdir}/{prefix}diffuser-{part}.stl'
+        t.export(path)
+        print(path.split('/')[-1], t.is_watertight, round(t.volume, 1), np.round(t.bounds, 2).tolist())
+
+
 def export_split(outdir, suffix=''):
     import trimesh
     for name, skin in VARIANTS.items():
@@ -139,6 +167,9 @@ def export_split(outdir, suffix=''):
 import manifold3d
 if __name__ == '__main__':
     out = sys.argv[1]
+    if out == '--gray':                                  # python3 diffuser.py --gray <folder> [prefix]: the no-white set
+        export_gray(sys.argv[2].rstrip('/'), sys.argv[3] if len(sys.argv) > 3 else 'p3-v6-')
+        sys.exit()
     if out.endswith('/') or not out.endswith('.stl'):    # a folder: the two-colour sets
         export_split(out.rstrip('/'), sys.argv[2] if len(sys.argv) > 2 else '')
         sys.exit()
