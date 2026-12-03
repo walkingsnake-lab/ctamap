@@ -119,7 +119,11 @@ function createBusTracker({
         else if (t >= e.retryAt) need.push(id);
       }
       for (const b of batches(need)) flights.add(refresh(b));
-      if (flights.size) await Promise.race([Promise.all(flights), new Promise((r) => setTimeout(r, wait))]);
+      if (flights.size) {
+        let timer;
+        await Promise.race([Promise.all(flights), new Promise((r) => { timer = setTimeout(r, wait); })]);
+        clearTimeout(timer); // or it keeps the process alive for `wait` after the fetch
+      }
       const have = ids.map(entry).filter((e) => e.preds);
       if (!have.length) return null;
       return {

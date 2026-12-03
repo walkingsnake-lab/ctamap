@@ -54,7 +54,7 @@ function mergedImage({ mark = 'CTABOARD-BUILD:a1b2c3d:generic;', chip = 9, pad =
 test('settings: the firmware reads back exactly what the script writes', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const json = s.boardConfig({ id: 'kitchen', token: 'tok"en\\x', networks: [['Joe\'s "wifi"', 'pässword1']], setupName: 'Board-QX4P', setupPass: 'abcdefghjk' });
   assert.deepEqual(Object.keys(JSON.parse(json)), s.FIELDS);
-  const bin = compile('config_roundtrip.cpp', ['config.cpp']);
+  const bin = compile('config_roundtrip.cpp', ['json.cpp', 'config.cpp']);
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-')), 'cfg.json');
   fs.writeFileSync(file, json);
   const r = spawnSync(bin, [file], { encoding: 'utf8' });
@@ -63,7 +63,7 @@ test('settings: the firmware reads back exactly what the script writes', { skip:
 });
 
 test('settings: the panel options (rotation, color order) read back in the firmware', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
-  const bin = compile('config_roundtrip.cpp', ['config.cpp']);
+  const bin = compile('config_roundtrip.cpp', ['json.cpp', 'config.cpp']);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-'));
   for (const [rotation, colorOrder] of [[180, 'RBG'], ['0', 'bgr'], ['180', 'GBR']]) {
     const json = s.boardConfig({ id: 'kitchen', token: 't', panel: s.panelOptions({ rotation, colorOrder }) });

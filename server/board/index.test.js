@@ -47,7 +47,7 @@ async function serve(opts = {}) {
     const r = await fetch(base + p, init);
     return { status: r.status, body: await r.json(), headers: r.headers };
   };
-  return { req, store, radar, port: server.address().port, close: () => new Promise((r) => { openServers.delete(server); server.close(r); }) };
+  return { req, store, radar, port: server.address().port, close: () => new Promise((r) => { openServers.delete(server); server.closeAllConnections(); server.close(r); }) };
 }
 
 test('ping needs no token', async () => {

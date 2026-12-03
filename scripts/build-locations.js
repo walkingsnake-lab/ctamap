@@ -30,9 +30,29 @@ function inRing(x, y, ring) {
 }
 const isWater = (lon, lat) => rings.some(([outer, ...holes]) => inRing(lon, lat, outer) && !holes.some((h) => inRing(lon, lat, h)));
 
+// isWater for every point on one latitude: inRing's crossings, worked out
+// once for the row (the same arithmetic, so the same answers). An LED row
+// has one latitude, and the drift test builds every station's masks.
+function rowWater(y) {
+  const crossings = (ring) => {
+    const xs = [];
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y)) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
+    }
+    return xs;
+  };
+  const odd = (xs, x) => { let n = 0; for (const c of xs) if (x < c) n++; return (n & 1) === 1; };
+  const polys = rings.map(([outer, ...holes]) => [crossings(outer), holes.map(crossings)]);
+  return (x) => polys.some(([outer, holes]) => odd(outer, x) && !holes.some((h) => odd(h, x)));
+}
+
 function masks(st, width, mx = Math.floor(width / 2)) {
   const water = new Uint8Array(width * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < width; x++) water[y * width + x] = isWater(...ledCenter(st.lat, st.lon, x, y, width, mx)) ? 1 : 0;
+  for (let y = 0; y < H; y++) {
+    const inLake = rowWater(ledCenter(st.lat, st.lon, 0, y, width, mx)[1]); // latitude depends on the row only
+    for (let x = 0; x < width; x++) water[y * width + x] = inLake(ledCenter(st.lat, st.lon, x, y, width, mx)[0]) ? 1 : 0;
+  }
   const shore = new Uint8Array(width * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < width; x++) {
     if (!water[y * width + x]) continue;

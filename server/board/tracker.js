@@ -73,7 +73,9 @@ function createTracker({
       const wasIdle = now() - e.wantedAt > idle;
       e.wantedAt = now();
       if ((!e.arrivals || wasIdle) && (e.inflight || now() >= e.retryAt)) {
-        await Promise.race([refresh(mapid), new Promise((r) => setTimeout(r, wait))]);
+        let timer;
+        await Promise.race([refresh(mapid), new Promise((r) => { timer = setTimeout(r, wait); })]);
+        clearTimeout(timer); // or it keeps the process alive for `wait` after the fetch
       }
       return e.arrivals ? { arrivals: e.arrivals, fetchedAt: e.fetchedAt } : null;
     },
