@@ -2912,6 +2912,10 @@
       // Night land: each channel x k / 256 (dimmer, a little bluer).
       nightK: [104, 116, 140],
       here: '#ffffff',
+      // Fewest blank columns between the time's AM/PM and the date; closer
+      // than this (10-12 o'clock beside WED and a two-digit day) the date
+      // drops its weekday.
+      dateGap: 2,
       // sin(-12°) x 1e8: full night at or below it.
       night12: -2079 * 10000,
     };
@@ -2986,11 +2990,13 @@
         // The board's own spot.
         if (dn.here && dn.here[1] < DN.rows) f.fill(dn.here[0], dn.here[1], 1, 1, DN.here);
       }
-      // Bottom rows: the time (rolling) left, the date right.
+      // Bottom rows: the time (rolling) left, the date right; the date
+      // without its weekday when the two would run together (DN.dateGap).
       const t = localDate(now, p.tzo);
       const x = rollText(f, 'small', 'dn.clock', clockText(now), () => 0, 32, C.label);
-      f.text('small', t.h < 12 ? 'AM' : 'PM', x + 2, 32, C.wxText);
-      const date = `${DAY_NAMES[t.wd].slice(0, 3)} ${MONTHS[t.m - 1]} ${t.d}`;
+      const end = f.text('small', t.h < 12 ? 'AM' : 'PM', x + 2, 32, C.wxText);
+      let date = `${DAY_NAMES[t.wd].slice(0, 3)} ${MONTHS[t.m - 1]} ${t.d}`;
+      if (64 - measure('small', date) - end + 1 < DN.dateGap) date = `${MONTHS[t.m - 1]} ${t.d}`;
       f.text('small', date, 64 - measure('small', date), 32, C.wxText);
       return f;
     }

@@ -524,6 +524,19 @@ test('clock screen, day/night face: lit where the sun is up, dark on the far sid
   assert.equal(hex(f.get(47, 18)), '#000000', 'the Indian Ocean at midnight: night sea is black');
 });
 
+test('clock screen, day/night face: the date drops its weekday rather than run into the time', () => {
+  const { measure } = require('./render');
+  const at = (iso) => { const t = Date.parse(iso) / 1000; return render({ now: t, tzo: -21600, screen: 'clock', cface: 'daynight', bright: 100 }); };
+  const litCol = (f, x) => [26, 27, 28, 29, 30, 31].some((y) => f.get(x, y).some((v) => v > 0));
+  // WED JAN 10 starts at column 27, right against 12:00 AM (ending on 26).
+  assert.equal(64 - measure('small', 'WED JAN 10'), 27);
+  const midnight = at('2029-01-10T06:00:00Z');
+  for (let x = 27; x < 64 - measure('small', 'JAN 10'); x++) assert.ok(!litCol(midnight, x), `12:00 AM: column ${x} clear (no WED)`);
+  assert.ok(litCol(at('2029-01-10T15:00:00Z'), 27), '9:00 AM: room for WED, kept');
+  const sunday = at('2029-01-14T06:58:00Z'); // 12:58 AM, SUN JAN 14: two blank columns, kept
+  assert.ok(litCol(sunday, 26) && !litCol(sunday, 27) && !litCol(sunday, 28) && litCol(sunday, 29), 'SUN kept two columns clear');
+});
+
 test('clock screen, gradient face: the colors move slowly with the clock, the giant time is knocked out', () => {
   const t = Date.parse('2026-11-02T01:15:00Z') / 1000;
   const p = { now: t, tzo: -21600, screen: 'clock', cface: 'gradient', bright: 100 };

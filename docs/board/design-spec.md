@@ -757,7 +757,7 @@ Built Nov 1, 2026, after Tidbyt's day/night map, S3 only.
 
 - **Map:** the world at 5.625° a pixel (64 x 26: 84° N to 62° S, Antarctica left off), land from Natural Earth 110m (`scripts/build-world.js`) colored from NASA's Blue Marble (lifted for the panel, snow capped at a soft grey-white, 24 colors). Blue sea (`#1e4f80`; darkened Nov 8, 2026, since the panel showed the first blues as cyan), black on the night side (Dec 2, 2026; was `#0c2440`). The night side keeps the land visible, dimmed and shifted toward blue; twilight fades over the 12° below the horizon.
 - **Here:** a white dot on the board's station (Chicago is x 16, y 7). No sun marker (removed Nov 1: it read as a speck of land).
-- **Bottom rows:** the time (rolling) with AM/PM, and the date.
+- **Bottom rows:** the time (rolling) with AM/PM, and the date (`WED DEC 2`) at the right. When fewer than two blank columns would separate them (10-12 o'clock beside a Wednesday with a two-digit day), the date drops its weekday (`JAN 10`; Dec 2, 2026).
 - **Math:** whole degrees and a sine table, all integer, so the S3 matches `draw.js` pixel for pixel. The server sends the sun's position with each update; the board moves it on with the clock in between.
 - **Motion:** the terminator moves one pixel about every 22 minutes.
 
