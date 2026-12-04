@@ -44,13 +44,14 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
-- **Three-part diffuser halves** (Nov 29, an option beside the two-colour ones; not printed): p3x2-v6-diffuser3-{A,B}-
-  {gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)). Front 0.2 translucent gray
-  (one layer: the tint), white 0.12 (one layer, behind it: the scatter), black grid 1.4 (seven 0.2 layers; tips at 1.72 on
-  a layer line). The stack is 0.02 deeper than the two-colour 1.70, and the diffuser rides on the panel, so the face sits
-  0.02 nearer the rim: 0.084 from it at the closest (two-colour: 0.098); the "sleeve 0.1 further back" row still passes.
-  Nothing else in the build changes. Slicing: 0.2 layers, a height-range modifier 0.20-0.32 at 0.12 on each half, and
-  ironing on the white (the P4 thin-white coupon, Nov 28: a 0.12 white gapped as printed and ironing closed it; see
+- **Three-part diffuser halves** (Nov 29, an option beside the two-colour ones; white 0.08 since Dec 3; not printed):
+  p3x2-v6-diffuser3-{A,B}-{gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)).
+  Front 0.2 translucent gray (one layer: the tint), white 0.08 (one layer, the 0.4 nozzle's smallest, behind it: the
+  scatter; as the P3 V6's diffuser3, which worked well without ironing), black grid 1.4 (seven 0.2 layers; tips at 1.68 on
+  a layer line). The stack is 0.02 shallower than the two-colour 1.70, and the diffuser rides on the panel, so the face
+  sits 0.02 further back from the rim. Nothing else in the build changes. Slicing: 0.2 layers and a height-range modifier
+  0.20-0.28 at 0.08 on each half; ironing optional (the 0.12 white on the P4 coupon gapped until ironed, the 0.08 on the P3
+  did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).

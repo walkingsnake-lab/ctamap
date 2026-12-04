@@ -36,9 +36,9 @@
  },
  "tint": {
   "gray": 0.2,
-  "white": 0.12,
+  "white": 0.08,
   "grid": 1.4,
-  "deeper": 0.02
+  "deeper": -0.02
  },
  "split": true,
  "underside": {
