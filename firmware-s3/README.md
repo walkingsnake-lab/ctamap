@@ -41,9 +41,42 @@ Each region is read back and checked after writing. Unlike the script below,
 the page gives your own boards (**Me**) their own token too, instead of the
 shared `BOARD_TOKEN`.
 
-It needs a build with a **boot image**, which CI publishes with every build
-of `main` (`scripts/split-merged.js`); older builds can only be flashed with
-the script below.
+**Firmware** offers the server's builds that have a **boot image**, which CI
+publishes with every build of `main` (`scripts/split-merged.js`) once
+signing is set up ("Signed builds" below), and **From a file…**.
+
+### Flashing from a file
+
+Without signing, CI publishes nothing, so the server has no build to flash.
+Pick **From a file…** and choose a CI build's merged image from your computer:
+
+1. On GitHub, open the repo's **Actions** tab, then **firmware-s3** in the
+   list on the left
+   (`https://github.com/walkingsnake-lab/ctamap/actions/workflows/firmware-s3.yml?query=branch%3Amain`;
+   signed in: downloads need an account).
+2. Click the newest run (green check, "Merge pull request #… "). At the
+   bottom of its Summary, under **Artifacts**, click `ctaboard-<commit>`.
+3. Unzip it and pick `ctaboard.ino.merged.bin` (not `ctaboard.ino.bin`).
+   GitHub deletes artifacts after 90 days: keep a copy.
+
+The page checks the file as the script below does (built for the ESP32-S3,
+two app slots, a CI build of a clean commit, not a `secrets.h` build). The
+server's signature check is skipped: the file comes from your computer over
+USB. Builds from before signing carry no key, so a board flashed with one
+doesn't update itself over WiFi: update it over USB (below), and once more
+after signing is set up.
+
+### Updating a board over USB
+
+Board tab → All boards → **Update a board over USB**: the firmware only, for
+a board that's already set up. Pick the build (a server build or a file, as
+above), put the board in upload mode, click **Update**. The page reads the
+board's settings back first (it says which board it is) and stops, writing
+nothing, if the board has none or keeps them elsewhere than the build
+expects. It then writes everything up to the app's end except the settings
+partition: the board keeps its ID, token and owner link, WiFi and panel
+settings, and starts the new build after RESET. The server isn't involved;
+the board shows its new build on the page when it next checks in.
 
 ## Setting up a board (one command)
 

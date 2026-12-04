@@ -8,7 +8,9 @@
 //     what ESP-IDF's nvs_partition_gen makes,
 //   - checking a merged image (bootloader + partition table + app) and the
 //     flash plan: everything up to the app's end, the settings in their
-//     partition, never the 0xFF padding (TinyUF2 sits at 0x410000),
+//     partition, never the 0xFF padding (TinyUF2 sits at 0x410000), and
+//     the update plan (the same without the settings, which the board keeps,
+//     read back from it with readNvsString),
 //   - the label's text and layout (the caller makes the QR codes).
 // Plain Uint8Array / DataView, no Node APIs: the server also serves this
 // file to the control page as is (window.BoardSetup).
@@ -143,11 +145,12 @@
 
   // ---- the build ----
 
-  // Partition table at 0x8000 of a merged image (esp_partition_info_t, 32 bytes each).
-  function partitions(img) {
+  // Partition table at 0x8000 of a merged image (esp_partition_info_t, 32
+  // bytes each); `base` 0 for the table on its own (read off a board).
+  function partitions(img, base = 0x8000) {
     img = u8(img);
     const v = dv(img), out = [];
-    for (let at = 0x8000; at + 32 <= img.length && at < 0x9000; at += 32) {
+    for (let at = base; at + 32 <= img.length && at < base + 0x1000; at += 32) {
       if (img[at] !== 0xaa || img[at + 1] !== 0x50) break; // end (0xFF) or the MD5 entry (0xEB 0xEB)
       let label = '';
       for (let i = at + 12; i < at + 28 && img[i]; i++) label += String.fromCharCode(img[i]);
@@ -229,6 +232,77 @@
     ].filter((p) => p.data.length);
   }
 
+  // Updating a board already set up (the control page's Update a board):
+  // the same image up to the app's end, minus the settings partition, so the
+  // board keeps its settings (ID, token, WiFi, panel). The bootloader,
+  // partition table and initial OTA data are written too: the board then
+  // starts the new app in the first slot, whichever slot it ran before.
+  function updatePlan(img, nvs, end) {
+    img = u8(img);
+    return [
+      { offset: 0, data: img.subarray(0, nvs.offset), name: 'bootloader + partition table' },
+      { offset: nvs.offset + nvs.size, data: img.subarray(nvs.offset + nvs.size, end), name: 'boot slot + app' },
+    ].filter((p) => p.data.length);
+  }
+
+  // Before an update: the board's own partition table (the 4 KB at 0x8000)
+  // must put the settings where the new build looks for them, or the update
+  // would leave them behind.
+  function checkUpdateTable(table, info) {
+    const nvs = partitions(table, 0).find((p) => p.type === 1 && p.subtype === 2);
+    if (!nvs) throw new Error('this board has no partition table: it was never set up (use Set up a board)');
+    if (nvs.offset !== info.nvs.offset || nvs.size !== info.nvs.size) {
+      throw new Error(`this board keeps its settings at ${hex(nvs.offset)} (${nvs.size} bytes), this build at ${hex(info.nvs.offset)} (${info.nvs.size}): updating would lose them (use Set up a board)`);
+    }
+  }
+
+  // The string `key` in namespace `ns` of an NVS partition read off a board
+  // (ESP-IDF format version 2), or null: the newest written copy whose CRCs
+  // check. Pages: a 32-byte header (state, sequence number), a 2-bit-per-entry
+  // state bitmap (11 empty, 10 written, 00 erased), 126 32-byte entries.
+  const FULL = 0xfffffffc, FREEING = 0xfffffff8;
+  function readNvsString(img, { ns = 'ctaboard', key = 'cfg' } = {}) {
+    img = u8(img);
+    const pages = [];
+    for (let at = 0; at + PAGE <= img.length; at += PAGE) {
+      const v = dv(img.subarray(at, at + PAGE));
+      const state = v.getUint32(0, true);
+      if (state === ACTIVE || state === FULL || state === FREEING) pages.push({ at, seq: v.getUint32(4, true) });
+    }
+    const name = (e) => { let s = ''; for (let i = 8; i < 24 && e[i]; i++) s += String.fromCharCode(e[i]); return s; };
+    const entryOk = (e) => {
+      const c = new Uint8Array(28);
+      c.set(e.subarray(0, 4), 0);
+      c.set(e.subarray(8, 32), 4);
+      return dv(e).getUint32(4, true) === crc32(c, 0xffffffff);
+    };
+    // Each page's written entries (header + the data entries after it).
+    const items = [];
+    for (const p of pages.sort((a, b) => a.seq - b.seq)) {
+      const bitmap = img.subarray(p.at + 32, p.at + 64);
+      const state = (i) => (bitmap[(i * 2) >> 3] >> ((i * 2) & 7)) & 3;
+      for (let i = 0; i < MAX_ENTRIES;) {
+        if (state(i) !== 2) { i++; continue; }
+        const at = p.at + FIRST_ENTRY + i * ENTRY;
+        const e = img.subarray(at, at + ENTRY);
+        const span = Math.max(1, e[2]);
+        if (entryOk(e)) items.push({ e, data: img.subarray(at + ENTRY, at + span * ENTRY) });
+        i += span;
+      }
+    }
+    const nsItem = items.filter((it) => it.e[0] === 0 && it.e[1] === U8 && name(it.e) === ns).pop();
+    if (!nsItem) return null;
+    const idx = nsItem.e[24];
+    // Oldest page first, so the last match is the newest copy.
+    const str = items.filter((it) => it.e[0] === idx && it.e[1] === SZ && name(it.e) === key).reverse().find((it) => {
+      const v = dv(it.e), len = v.getUint16(24, true);
+      return len >= 1 && len <= it.data.length && crc32(it.data.subarray(0, len), 0xffffffff) === v.getUint32(28, true);
+    });
+    if (!str) return null;
+    const len = dv(str.e).getUint16(24, true);
+    return new TextDecoder().decode(str.data.subarray(0, len - 1)); // without its NUL
+  }
+
   // ---- the label ----
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -264,7 +338,7 @@ ${items.map((it) => labelBody(it, it.qr)).join('\n')}
 
   return {
     BOARD_ID_RE, PANEL_DEFAULTS, FIELDS, COLOR_ORDERS, panelOptions, boardConfig, checkWifi, randomText, setupNetwork,
-    crc32, nvsImage, partitions, appImageEnd, buildMark, inspectMerged, flashPlan,
+    crc32, nvsImage, readNvsString, partitions, appImageEnd, buildMark, inspectMerged, flashPlan, updatePlan, checkUpdateTable,
     wifiQrText, labelBody, labelPage, LABEL_CSS, hex,
   };
 }));

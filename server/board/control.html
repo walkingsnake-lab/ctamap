@@ -558,6 +558,7 @@
     <div class="grp">
       <a class="c" href="#fleet"><span>Boards</span><span class="v" id="fleetV"></span><span data-icon="chev"></span></a>
       <button class="c" id="setupOpen"><span>Set up a board</span><span class="v">On a computer</span><span data-icon="chev"></span></button>
+      <button class="c" id="updOpen"><span>Update a board over USB</span><span class="v">On a computer</span><span data-icon="chev"></span></button>
     </div>
   </div>
   <p class="sh">This board</p>
@@ -605,6 +606,7 @@
   <div class="grp" style="margin-top:24px">
     <button class="c" id="fleetAdd"><span class="grow">Add a board by ID</span></button>
     <button class="c" id="setupOpen2" style="min-height:48px"><span class="grow" style="font-weight:600">Set up a board</span><span class="v">On a computer</span></button>
+    <button class="c" id="updOpen2" style="min-height:48px"><span class="grow">Update a board over USB</span><span class="v">On a computer</span></button>
   </div>
   <p class="ft">Stable builds install overnight (2–5 AM); Beta and pinned builds right away. Setting up a board needs Chrome or Edge on a computer, and USB.</p>
 </section>
@@ -680,6 +682,7 @@
 <dialog id="setup" aria-labelledby="setupTitle">
   <div class="nav"><button class="nb" id="setupClose">Close</button><strong id="setupTitle">Set up a board</strong><span></span></div>
   <p class="ft err-t" id="setupNoSerial" hidden>This browser can't reach USB devices. Use Chrome or Edge on a computer (not a phone or Safari).</p>
+  <input type="file" id="sFile" accept=".bin" hidden>
   <div class="cols">
     <div id="sBoard">
       <p class="sh">1 · The board</p>
@@ -710,12 +713,20 @@
       </div>
       <p class="ft" id="sBuildHint"></p>
     </div>
+    <div id="sUpd" hidden>
+      <p class="sh">1 · The firmware</p>
+      <div class="grp">
+        <label class="c sel"><span>Firmware</span><span class="v"></span><span data-icon="chev"></span><select id="uBuild"></select></label>
+      </div>
+      <p class="ft">For a board that's already set up: only the firmware changes. It keeps its ID, token and owner link, its WiFi and its panel settings. A new board needs Set up a board.</p>
+      <p class="ft" id="uBuildHint"></p>
+    </div>
     <div id="sFlash">
-      <p class="sh">2 · Flash it</p>
+      <p class="sh" id="sFlashHead">2 · Flash it</p>
       <ol class="steps">
         <li>Plug the board into this computer by USB.</li>
         <li>Hold <b>BOOT</b>, tap <b>RESET</b>, release <b>BOOT</b>.</li>
-        <li>Click <b>Flash</b> and pick the board's port.</li>
+        <li>Click <b class="goWord">Flash</b> and pick the board's port.</li>
       </ol>
       <div class="grp" style="margin-top:14px"><div class="c"><button class="act" id="sGo">Flash</button></div></div>
       <progress id="sProgress" max="1" value="0" hidden></progress>
@@ -726,7 +737,7 @@
       <p class="ft" id="sDoneText" style="font-size:15px;color:var(--fg)"></p>
       <div class="labelbox" id="sLabelBox"></div>
       <div class="grp" style="margin-top:14px">
-        <div class="c"><button class="act" id="sPrint">Print label</button></div>
+        <div class="c" id="sPrintRow"><button class="act" id="sPrint">Print label</button></div>
         <div class="c" id="sPrintAllRow"><button class="act" style="font-weight:400" id="sPrintAll">Print all labels</button></div>
         <div class="c"><button class="act" style="font-weight:400" id="sOpen">Open the board</button></div>
         <div class="c"><button class="act" id="sNext">Set up another</button></div>
@@ -2101,9 +2112,12 @@
   // ---- Set up a board (maker only): flash a new board from the browser ----
   // Web Serial + esptool-js (window.SetupTools) and the shared setup code
   // (setup-image.js, window.BoardSetup): the same settings, settings image,
-  // flash plan and label as scripts/setup-board.js.
+  // flash plan and label as scripts/setup-board.js. The same dialog updates a
+  // board already set up (mode 'update'): the firmware only, its settings
+  // left on the board. Either flashes a server build with a boot image, or a
+  // CI merged image picked from this computer (setup.file).
   const setupDlg = $('setup');
-  const setup = { who: 'other', cols: 64, done: [], last: null, pending: null, busy: false, rot: '0', colors: 'RGB' };
+  const setup = { mode: 'setup', file: null, who: 'other', cols: 64, done: [], last: null, pending: null, busy: false, rot: '0', colors: 'RGB' };
   // The panel options are remembered on this computer: a batch of boards usually shares its case and panel.
   try { Object.assign(setup, JSON.parse(localStorage.getItem('setupPanel')) || {}); } catch (e) { /* private mode */ }
   const COLOR_ORDERS = ['RGB', 'RBG', 'GRB', 'GBR', 'BRG', 'BGR'];   // BoardSetup.COLOR_ORDERS
@@ -2151,18 +2165,113 @@
       ? 'Your own board: its own token, your features, on your page. No owner link on the label.'
       : 'Its own token and owner link (on the label). It joins the owner\'s WiFi on its setup network; their page reaches only this board.';
   }
-  function setupBuilds() {
+  // The firmware to flash: the server's builds that have a boot image, the
+  // file picked on this computer, and "From a file…" to pick one.
+  const buildSel = () => (setup.mode === 'update' ? 'uBuild' : 'sBuild');
+  function setupBuilds(keep) {
+    const id = buildSel();
     const ch = (fwStatus && fwStatus.channels) || {};
     const ok = ((fwStatus && fwStatus.builds) || []).filter((b) => b.boot);
-    $('sBuild').replaceChildren(...ok.map((b) => new Option(`${b.v}${b.v === ch.stable ? ' (Stable)' : b.v === ch.beta ? ' (Beta)' : ''}`, b.v)));
-    const pick = ok.find((b) => b.v === ch.stable) || ok[0];
-    if (pick) selVal('sBuild', pick.v);
-    $('sBuildHint').textContent = ok.length ? 'The board updates itself over WiFi after this.' : 'No build can be flashed from here yet: CI adds what this needs (a boot image) with each build of main.';
-    $('sGo').disabled = !ok.length || !('serial' in navigator);
+    const opts = ok.map((b) => new Option(`${b.v}${b.v === ch.stable ? ' (Stable)' : b.v === ch.beta ? ' (Beta)' : ''}`, b.v));
+    if (setup.file) opts.push(new Option(`${setup.file.info.version} · ${setup.file.name}`, 'file'));
+    if (!opts.length) opts.push(new Option('None yet', ''));
+    opts.push(new Option(setup.file ? 'Another file…' : 'From a file…', 'pick'));
+    $(id).replaceChildren(...opts);
+    const def = (ok.find((b) => b.v === ch.stable) || ok[0] || {}).v;
+    selVal(id, keep && [...$(id).options].some((o) => o.value === keep) ? keep : setup.file ? 'file' : def || '');
+    renderBuildHint();
   }
-  for (const id of ['sStation', 'sFrom', 'sBuild']) $(id).addEventListener('change', () => selVal(id, $(id).value));
-  async function openSetup() {
+  function renderBuildHint() {
+    const id = buildSel(), v = $(id).value;
+    const ok = ((fwStatus && fwStatus.builds) || []).some((b) => b.boot);
+    const ota = fwStatus && fwStatus.signing
+      ? 'The board updates itself over WiFi after this.'
+      : 'Builds aren\'t signed yet, so the board won\'t update itself over WiFi: update it here for a new build (and once more after the signing key is set up).';
+    $(id === 'uBuild' ? 'uBuildHint' : 'sBuildHint').textContent = v === 'file'
+      ? `From ${setup.file.name} on this computer: build ${setup.file.info.version}. ${ota}`
+      : v ? ota
+      : ok ? '' : 'No build on the server can be flashed yet. Pick From a file… and choose ctaboard.ino.merged.bin from a CI build (GitHub, Actions, firmware-s3, a run on main, Artifacts).';
+    $('sGo').disabled = !v || v === 'pick' || !('serial' in navigator);
+  }
+  for (const id of ['sStation', 'sFrom']) $(id).addEventListener('change', () => selVal(id, $(id).value));
+  for (const id of ['sBuild', 'uBuild']) {
+    let prev = '';
+    $(id).addEventListener('focus', () => { prev = $(id).value; });
+    $(id).addEventListener('change', () => {
+      if ($(id).value !== 'pick') { prev = $(id).value; selVal(id, prev); renderBuildHint(); return; }
+      selVal(id, prev);   // until a file is picked (or if the picker is cancelled)
+      renderBuildHint();
+      $('sFile').value = '';
+      $('sFile').click();
+    });
+  }
+  // A CI build's merged image from this computer: checked as scripts/setup-board.js checks it.
+  $('sFile').addEventListener('change', async () => {
+    const f = $('sFile').files[0];
+    if (!f) return;
+    try {
+      await loadScript('setup-image.js');
+      const img = new Uint8Array(await f.arrayBuffer());
+      const info = BoardSetup.inspectMerged(img);
+      setup.file = { img, info, name: f.name };
+      if (!setup.busy) { $('sLog').textContent = ''; $('sLog').hidden = true; }
+      setupBuilds('file');
+    } catch (e) {
+      slog(`${f.name}: ${e.message}`);
+    }
+  });
+  // The image to flash, from the server or the file, checked.
+  async function setupImage(id) {
+    const v = $(id).value;
+    if (v === 'file') { slog(`Build ${setup.file.info.version} from ${setup.file.name}.`); return setup.file; }
+    slog(`Getting build ${v}…`);
+    const r = await fetch(`api/firmware/image?v=${enc(v)}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `the build: HTTP ${r.status}`);
+    const img = new Uint8Array(await r.arrayBuffer());
+    return { img, info: BoardSetup.inspectMerged(img) };
+  }
+  // Connects to the board on `port` (in upload mode) and checks it's an S3.
+  async function connectBoard(port) {
+    slog('Connecting to the board…');
+    const transport = new SetupTools.Transport(port, false);
+    const loader = new SetupTools.ESPLoader({ transport, baudrate: 115200, terminal: { clean() {}, writeLine: (l) => { if (/warn|error|unable|fail/i.test(l)) slog(l); }, write() {} } });
+    try {
+      const chip = await loader.main();
+      if (!/ESP32-S3/i.test(chip)) throw new Error(`that's an ${chip}, not the Matrix Portal S3`);
+      slog(`Found ${chip}.`);
+    } catch (e) { e.transport = transport; throw e; }
+    return { transport, loader };
+  }
+  // Writes a flash plan with progress, checks it (MD5 read back) and restarts the board.
+  async function writePlan(loader, plan) {
+    const prog = $('sProgress');
+    const total = plan.reduce((n, p) => n + p.data.length, 0);
+    const before = plan.map((p, i) => plan.slice(0, i).reduce((n, q) => n + q.data.length, 0));
+    prog.hidden = false; prog.value = 0;
+    slog(`Flashing ${(total / 1024).toFixed(0)} KB…`);
+    await loader.writeFlash({
+      fileArray: plan.map((p) => ({ data: p.data, address: p.offset })),
+      flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true,
+      calculateMD5Hash: SetupTools.md5,
+      reportProgress: (i, written, of) => { prog.value = (before[i] + (of ? Math.min(1, written / of) : 1) * plan[i].data.length) / total; },
+    });
+    prog.value = 1;
+    try { await loader.after('hard_reset'); } catch (e) { /* native USB: RESET by hand */ }
+    slog('Flashed and checked.');
+  }
+  const pickPort = async () => {
+    try { return await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); }
+    catch (e) { slog(e.name === 'NotFoundError' ? `No port picked. Not in the list? Put the board in upload mode (hold BOOT, tap RESET, let go of BOOT) and click ${$('sGo').textContent} again.` : `Couldn't open the port picker: ${e.message}`); return null; }
+  };
+  async function openSetup(mode) {
+    setup.mode = mode === 'update' ? 'update' : 'setup';
+    const upd = setup.mode === 'update';
     await loadFirmware();
+    $('setupTitle').textContent = upd ? 'Update a board over USB' : 'Set up a board';
+    $('sFlashHead').textContent = upd ? '2 · Update it' : '2 · Flash it';
+    $('sGo').textContent = upd ? 'Update' : 'Flash';
+    for (const e of qa('#setup .goWord')) e.textContent = $('sGo').textContent;
+    $('sUpd').hidden = !upd;
     $('setupNoSerial').hidden = 'serial' in navigator;
     $('sStation').replaceChildren(...stations.map((s) => new Option(s.desc, s.mapid)));
     selVal('sStation', board ? board.station.mapid : stations[0].mapid);
@@ -2170,18 +2279,20 @@
     setupFrom();
     $('sLabel').value = ''; $('sId').value = ''; $('sId').dataset.auto = '1';
     $('sLog').textContent = ''; $('sLog').hidden = true; $('sProgress').hidden = true;
-    $('sDone').hidden = true; $('sBoard').hidden = false; $('sFlash').hidden = false;
+    $('sDone').hidden = true; $('sBoard').hidden = upd; $('sFlash').hidden = false;
     setup.pending = null; setup.knownFor = null;
     $('sKnownRow').hidden = true;
     renderSetupWho();
     renderSetupPanel();
     setupBuilds();
     setupDlg.showModal();
-    $('sLabel').focus();
+    $(upd ? 'uBuild' : 'sLabel').focus();
     loadScript('setup-image.js').catch((e) => slog(e.message));
   }
-  $('setupOpen').addEventListener('click', openSetup);
-  $('setupOpen2').addEventListener('click', openSetup);
+  $('setupOpen').addEventListener('click', () => openSetup('setup'));
+  $('setupOpen2').addEventListener('click', () => openSetup('setup'));
+  $('updOpen').addEventListener('click', () => openSetup('update'));
+  $('updOpen2').addEventListener('click', () => openSetup('update'));
   $('setupClose').addEventListener('click', () => { if (!setup.busy) setupDlg.close(); });
   setupDlg.addEventListener('cancel', (e) => { if (setup.busy) e.preventDefault(); });
   $('sWho').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v && !setup.busy) { setup.who = v; renderSetupWho(); setupFrom(); renderKnown(); } });
@@ -2214,29 +2325,18 @@
     if (setup.who === 'mine' && $('sSsid').value) {
       try { await loadScript('setup-image.js'); networks = [BoardSetup.checkWifi($('sSsid').value, $('sPass').value)]; } catch (e) { return slog(e.message); }
     }
-    let port;
-    try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }); }
-    catch (e) { return slog(e.name === 'NotFoundError' ? 'No port picked. Not in the list? Put the board in upload mode (hold BOOT, tap RESET, let go of BOOT) and click Flash again.' : `Couldn't open the port picker: ${e.message}`); }
+    const port = await pickPort();
+    if (!port) return;
     setup.busy = true;
     $('sGo').disabled = true; $('setupClose').disabled = true;
     $('sLog').textContent = '';
-    const prog = $('sProgress');
     let transport = null;
     try {
       slog('Loading the flashing tools…');
       await Promise.all([loadScript('setup-tools.js'), loadScript('setup-image.js')]);
-      const v = $('sBuild').value;
-      slog(`Getting build ${v}…`);
-      const r = await fetch(`api/firmware/image?v=${enc(v)}`, { cache: 'no-store' });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `the build: HTTP ${r.status}`);
-      const img = new Uint8Array(await r.arrayBuffer());
-      const info = BoardSetup.inspectMerged(img);
-      slog('Connecting to the board…');
-      transport = new SetupTools.Transport(port, false);
-      const loader = new SetupTools.ESPLoader({ transport, baudrate: 115200, terminal: { clean() {}, writeLine: (l) => { if (/warn|error|unable|fail/i.test(l)) slog(l); }, write() {} } });
-      const chip = await loader.main();
-      if (!/ESP32-S3/i.test(chip)) throw new Error(`that's an ${chip}, not the Matrix Portal S3`);
-      slog(`Found ${chip}.`);
+      const { img, info } = await setupImage('sBuild');
+      let loader;
+      ({ transport, loader } = await connectBoard(port).catch((e) => { transport = e.transport; throw e; }));
       let key = retry && retry.key;
       if (!boards.some((b) => b.id === id)) await post('api/boards', { id, from: $('sFrom').value || null, label });
       await post(`api/state?b=${enc(id)}`, { label, station: { mapid: $('sStation').value } });
@@ -2249,20 +2349,7 @@
       const panel = BoardSetup.panelOptions({ rotation: setup.rot, colorOrder: setup.colors });
       const cfg = BoardSetup.boardConfig({ id, token: key.token, url: BOARD_URL, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: setup.cols } });
       slog(`Panel: ${panel.rotation === 180 ? 'upside down' : 'upright'}, colors ${panel.color_order}${setup.cols === 128 ? ', two panels' : ''}.`);
-      const plan = BoardSetup.flashPlan(img, BoardSetup.nvsImage({ value: cfg, size: info.nvs.size }), info.nvs, info.end);
-      const total = plan.reduce((n, p) => n + p.data.length, 0);
-      const before = plan.map((p, i) => plan.slice(0, i).reduce((n, q) => n + q.data.length, 0));
-      prog.hidden = false; prog.value = 0;
-      slog(`Flashing ${(total / 1024).toFixed(0)} KB…`);
-      await loader.writeFlash({
-        fileArray: plan.map((p) => ({ data: p.data, address: p.offset })),
-        flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep', eraseAll: false, compress: true,
-        calculateMD5Hash: SetupTools.md5,
-        reportProgress: (i, written, of) => { prog.value = (before[i] + (of ? Math.min(1, written / of) : 1) * plan[i].data.length) / total; },
-      });
-      prog.value = 1;
-      try { await loader.after('hard_reset'); } catch (e) { /* native USB: RESET by hand */ }
-      slog('Flashed and checked.');
+      await writePlan(loader, BoardSetup.flashPlan(img, BoardSetup.nvsImage({ value: cfg, size: info.nvs.size }), info.nvs, info.end));
       const ownerUrl = setup.who === 'other' ? `${location.origin}/board/c/${key.link}/` : null;
       const svg = (text) => SetupTools.QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
       const qr = { wifi: await svg(BoardSetup.wifiQrText(net.name, net.pass)), owner: ownerUrl ? await svg(ownerUrl) : null };
@@ -2278,10 +2365,57 @@
     } finally {
       try { if (transport) await transport.disconnect(); } catch (e) { /* already closed */ }
       setup.busy = false;
-      $('sGo').disabled = false; $('setupClose').disabled = false;
+      $('setupClose').disabled = false;
+      renderBuildHint();
     }
   }
-  $('sGo').addEventListener('click', runSetup);
+
+  // Update a board already set up: read its settings back (which board it
+  // is, and that it has them), then flash the firmware without the settings
+  // partition. The server isn't involved: the board reports its new build
+  // when it next checks in.
+  async function runUpdate() {
+    if (setup.busy) return;
+    const port = await pickPort();
+    if (!port) return;
+    setup.busy = true;
+    $('sGo').disabled = true; $('setupClose').disabled = true;
+    $('sLog').textContent = '';
+    let transport = null, writing = false;
+    try {
+      slog('Loading the flashing tools…');
+      await Promise.all([loadScript('setup-tools.js'), loadScript('setup-image.js')]);
+      const { img, info } = await setupImage('uBuild');
+      let loader;
+      ({ transport, loader } = await connectBoard(port).catch((e) => { transport = e.transport; throw e; }));
+      slog('Reading its settings…');
+      BoardSetup.checkUpdateTable(await loader.readFlash(0x8000, 0x1000), info);
+      const text = BoardSetup.readNvsString(await loader.readFlash(info.nvs.offset, info.nvs.size));
+      let cfg = null;
+      try { cfg = text && JSON.parse(text); } catch (e) { /* not JSON: treated as none */ }
+      if (!cfg || !cfg.board_id) throw new Error('this board has no settings: it was never set up, so use Set up a board');
+      const known = boards.find((b) => b.id === cfg.board_id);
+      const name = known && known.label && known.label !== cfg.board_id ? `${known.label} (${cfg.board_id})` : cfg.board_id;
+      slog(`It's ${name}${known ? '' : ', not a board on this server'}; its settings stay.`);
+      writing = true;
+      await writePlan(loader, BoardSetup.updatePlan(img, info.nvs, info.end));
+      setup.last = { id: cfg.board_id, known: !!known, version: info.version };
+      $('sUpd').hidden = true; $('sFlash').hidden = true; $('sDone').hidden = false;
+      $('sLabelBox').hidden = true; $('sPrintRow').hidden = true; $('sPrintAllRow').hidden = true;
+      $('sOpen').closest('.c').hidden = !known;
+      $('sNext').textContent = 'Update another';
+      $('sDoneText').textContent = `Press RESET on the board. ${cfg.board_id} starts build ${info.version} with its settings as they were, and shows the new build on this page when it next checks in.`;
+    } catch (e) {
+      slog(`Stopped: ${e.message || e}`);
+      slog(writing ? 'It stopped while flashing: update it again before unplugging it (its settings are still there).' : 'Nothing was written: the board still runs what it had.');
+    } finally {
+      try { if (transport) await transport.disconnect(); } catch (e) { /* already closed */ }
+      setup.busy = false;
+      $('setupClose').disabled = false;
+      renderBuildHint();
+    }
+  }
+  $('sGo').addEventListener('click', () => (setup.mode === 'update' ? runUpdate() : runSetup()));
   function labelStyle() {
     if (document.getElementById('labelCss')) return;
     const st = document.createElement('style');
@@ -2293,6 +2427,8 @@
     const d = setup.last;
     labelStyle();
     $('sBoard').hidden = true; $('sFlash').hidden = true; $('sDone').hidden = false;
+    $('sLabelBox').hidden = false; $('sPrintRow').hidden = false; $('sOpen').closest('.c').hidden = false;
+    $('sNext').textContent = 'Set up another';
     $('sDoneText').textContent = `Press RESET on the board. ${wifi ? `It joins ${wifi}.` : `It shows SETUP WIFI and ${d.setupName}: ${d.ownerUrl ? 'the owner joins' : 'join'} that to enter WiFi.`} Print the label now: it's the only copy of the setup password${d.ownerUrl ? ' and the owner link' : ''}.`;
     $('sLabelBox').innerHTML = BoardSetup.labelBody(d, d.qr);
     $('sPrintAllRow').hidden = setup.done.length < 2;
@@ -2311,15 +2447,16 @@
   $('sOpen').addEventListener('click', () => { setupDlg.close(); go(setup.last.id); });
   $('sNext').addEventListener('click', () => {
     const prev = setup.last;
-    $('sDone').hidden = true; $('sBoard').hidden = false; $('sFlash').hidden = false;
     $('sLog').textContent = ''; $('sLog').hidden = true; $('sProgress').hidden = true;
+    if (setup.mode === 'update') { $('sDone').hidden = true; $('sUpd').hidden = false; $('sFlash').hidden = false; return; }
+    $('sDone').hidden = true; $('sBoard').hidden = false; $('sFlash').hidden = false;
     $('sLabel').value = '';
     $('sId').value = nextId(prev.id);
     $('sId').dataset.auto = '1';
     renderKnown();
     $('sLabel').focus();
   });
-  setupDlg.addEventListener('close', () => { if (setup.done.length) loadBoards(); });
+  setupDlg.addEventListener('close', () => { if (setup.done.length || setup.mode === 'update') loadBoards(); });
 
   init().catch((e) => toast('Could not load: ' + e.message, true));
 })();

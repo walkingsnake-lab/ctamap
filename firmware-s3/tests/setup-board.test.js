@@ -142,6 +142,38 @@ test('flash plan: the settings in their partition, nothing past the app (TinyUF2
   assert.throws(() => s.flashPlan(img, Buffer.alloc(100), info.nvs, info.end), /settings image/);
 });
 
+test('update plan: everything up to the app\'s end except the settings, which stay on the board', () => {
+  const { img } = mergedImage();
+  const info = S.inspectMerged(img);
+  const plan = S.updatePlan(img, info.nvs, info.end);
+  assert.deepEqual(plan.map((p) => [p.offset, p.data.length]), [[0, 0x9000], [0xe000, info.end - 0xe000]]);
+  assert.ok(plan[0].data.equals(img.subarray(0, 0x9000)));
+  assert.ok(plan[1].data.equals(img.subarray(0xe000, info.end)));
+  // Nothing written in the settings partition or past the app (TinyUF2 stays).
+  for (const p of plan) {
+    const end = p.offset + p.data.length;
+    assert.ok(end <= info.nvs.offset || p.offset >= info.nvs.offset + info.nvs.size);
+    assert.ok(end < 0x410000);
+  }
+  // The same pieces as setting up, minus the settings.
+  const setup = S.flashPlan(img, new Uint8Array(info.nvs.size), info.nvs, info.end);
+  assert.deepEqual(setup.filter((p) => p.name !== 'settings').map((p) => [p.offset, p.data.length]), plan.map((p) => [p.offset, p.data.length]));
+});
+
+test('update: the board\'s partition table must keep the settings where the build reads them', () => {
+  const { img } = mergedImage();
+  const info = S.inspectMerged(img);
+  const table = img.subarray(0x8000, 0x9000);
+  S.checkUpdateTable(table, info); // the same layout: fine
+  assert.throws(() => S.checkUpdateTable(new Uint8Array(0x1000).fill(0xff), info), /never set up/);
+  const moved = Buffer.from(table);
+  moved.writeUInt32LE(0xa000, 4); // the NVS entry is first
+  assert.throws(() => S.checkUpdateTable(moved, info), /would lose them/);
+  const smaller = Buffer.from(table);
+  smaller.writeUInt32LE(0x3000, 8);
+  assert.throws(() => S.checkUpdateTable(smaller, info), /would lose them/);
+});
+
 // ---- the settings image: read it the way the firmware's NVS would ----
 
 // Minimal NVS reader (ESP-IDF page format): 4 KB pages, 32-byte header, a
@@ -185,6 +217,32 @@ test('settings image: Preferences finds ctaboard/cfg with the exact JSON', () =>
   assert.throws(() => S.nvsImage({ value: CFG, size: 0x1000 }), /multiple of 4096/);
 });
 
+test('reading the settings back: the newest written copy, erased and broken copies skipped', () => {
+  const size = 0x5000;
+  assert.equal(S.readNvsString(S.nvsImage({ value: CFG, size })), CFG);
+  assert.equal(S.readNvsString(S.nvsImage({ value: '', size })), '');
+  assert.equal(S.readNvsString(new Uint8Array(size).fill(0xff)), null); // never set up
+  assert.equal(S.readNvsString(S.nvsImage({ ns: 'other', value: CFG, size })), null);
+  assert.equal(S.readNvsString(S.nvsImage({ key: 'other', value: CFG, size })), null);
+  // The firmware saved new settings (WiFi from the setup page) on a later page and erased the old copy.
+  const older = Buffer.from(S.nvsImage({ value: '{"old":1}', size }));
+  const newer = Buffer.from(S.nvsImage({ value: CFG, size }));
+  const both = Buffer.alloc(size, 0xff);
+  older.copy(both, 0, 0, 0x1000);
+  newer.copy(both, 0x1000, 0, 0x1000);
+  both.writeUInt32LE(1, 0x1000 + 4); // sequence number 1
+  both.writeUInt32LE(S.crc32(both.subarray(0x1000 + 4, 0x1000 + 28), 0xffffffff), 0x1000 + 28);
+  assert.equal(S.readNvsString(both), CFG);
+  // Erased (bitmap 00) copies don't count, even on the newest page.
+  const erased = Buffer.from(both);
+  erased[0x1000 + 32] &= 0b11110011; // entry 1, the string's header
+  assert.equal(S.readNvsString(erased), '{"old":1}');
+  // A copy whose data doesn't match its CRC doesn't count either.
+  const broken = Buffer.from(both);
+  broken[0x1000 + 64 + 2 * 32] ^= 1; // the first byte of the newer JSON
+  assert.equal(S.readNvsString(broken), '{"old":1}');
+});
+
 test('settings image: byte for byte what ESP-IDF\'s nvs_partition_gen makes', { skip: skipWithout(nvsGen, 'no esp-idf-nvs-partition-gen') }, () => {
   assert.ok(nvsGen, 'esp-idf-nvs-partition-gen is not installed (pip install esp-idf-nvs-partition-gen)');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nvs-'));
@@ -195,6 +253,7 @@ test('settings image: byte for byte what ESP-IDF\'s nvs_partition_gen makes', { 
     const r = spawnSync(nvsGen, ['-m', 'esp_idf_nvs_partition_gen', 'generate', csv, path.join(dir, `${name}.bin`), '0x5000'], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.ok(fs.readFileSync(path.join(dir, `${name}.bin`)).equals(Buffer.from(S.nvsImage({ value, size: 0x5000 }))), name);
+    assert.equal(S.readNvsString(fs.readFileSync(path.join(dir, `${name}.bin`))), value, name);
   }
 });
 
