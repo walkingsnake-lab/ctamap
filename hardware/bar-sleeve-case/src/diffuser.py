@@ -153,6 +153,39 @@ def export_gray(outdir, prefix='p3-v6-'):
         print(path.split('/')[-1], t.is_watertight, round(t.volume, 1), np.round(t.bounds, 2).tolist())
 
 
+# Three-part build (the owner, Dec 3; not printed): one 0.2 layer of translucent gray in front (the tint), one thin white
+# layer behind it (the scatter; 0.08, the 0.4 nozzle's smallest layer), then the plain black grid, with no colour in the
+# cells. Grid 1.4 = seven 0.2 layers, so the tips land on a layer line at 1.68: 0.02 short of the two-colour diffuser's
+# 1.70, so the face sits 0.02 further back from the rim (RIM_GAP 0.17) and the flange 0.02 nearer the chassis (0.28 left).
+# Slice the white with a height-range modifier (0.20-0.28 at 0.08) and iron it: on the P4 thin-white coupon (Nov 28) a
+# 0.12 white left gaps between its lines until flow went up and ironing closed them; 0.08 is thinner still.
+D3_GRAY, D3_WHITE, D3_GRID = 0.2, 0.08, 1.4
+
+
+def split3(gray=D3_GRAY, white=D3_WHITE, grid=D3_GRID):
+    global GRID_H
+    keep, GRID_H = GRID_H, grid
+    try:
+        d = diffuser(skin=gray + white)
+    finally:
+        GRID_H = keep
+    lo = d.bounding_box()
+    a = box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, 0, gray)            # both from z 0, so their tops are exact
+    b = box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, 0, gray + white)
+    return d ^ a, (d ^ b) - a, d - b
+
+
+def export3(outdir, prefix='p3-v6-'):
+    import os, trimesh
+    os.makedirs(outdir, exist_ok=True)
+    for part, m in zip(('gray', 'white', 'black'), split3()):
+        me = m.to_mesh()
+        t = trimesh.Trimesh(me.vert_properties[:, :3], me.tri_verts, process=True)
+        path = f'{outdir}/{prefix}diffuser3-{part}.stl'
+        t.export(path)
+        print(path.split('/')[-1], t.is_watertight, round(t.volume, 1), np.round(t.bounds, 3).tolist())
+
+
 def export_split(outdir, suffix=''):
     import trimesh
     for name, skin in VARIANTS.items():
@@ -167,6 +200,9 @@ def export_split(outdir, suffix=''):
 import manifold3d
 if __name__ == '__main__':
     out = sys.argv[1]
+    if out == '--three':                                 # python3 diffuser.py --three <folder> [prefix]: gray / white / grid
+        export3(sys.argv[2].rstrip('/'), sys.argv[3] if len(sys.argv) > 3 else 'p3-v6-')
+        sys.exit()
     if out == '--gray':                                  # python3 diffuser.py --gray <folder> [prefix]: the no-white set
         export_gray(sys.argv[2].rstrip('/'), sys.argv[3] if len(sys.argv) > 3 else 'p3-v6-')
         sys.exit()

@@ -85,6 +85,12 @@ jobs:
           diff -rq "$RUNNER_TEMP/p3v6gray" ../stl/p3-v6-gray || { echo "::error::stl/p3-v6-gray is out of date: rebuild with python3 diffuser.py --gray ../stl/p3-v6-gray"; exit 1; }
           timeout -k 5 300 python3 meshcheck.py ../stl/p3-v6-gray/*.stl
 
+      - name: Three-part P3 V6 diffuser (diffuser.py --three) matches stl/p3-v6-diffuser3 and passes the mesh check
+        run: |
+          python3 diffuser.py --three "$RUNNER_TEMP/p3v6d3"
+          diff -rq "$RUNNER_TEMP/p3v6d3" ../stl/p3-v6-diffuser3 || { echo "::error::stl/p3-v6-diffuser3 is out of date: rebuild with python3 diffuser.py --three ../stl/p3-v6-diffuser3"; exit 1; }
+          timeout -k 5 300 python3 meshcheck.py ../stl/p3-v6-diffuser3/*.stl
+
       - name: 128 P3 V6, 5 mm sleeve wall (V6P3X2_WALL=5.0), checks pass, only the sleeves and chassis B change, the committed set matches
         run: |
           V6P3X2_WALL=5.0 timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6wall5"
