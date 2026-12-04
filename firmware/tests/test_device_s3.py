@@ -81,20 +81,20 @@ class TestS3(unittest.TestCase):
         self.assertIs(radio.radio, r)
 
     def test_joins_the_visible_network(self):
-        r = FakeRadio(['JakeAtHome2.4'])
+        r = FakeRadio(['HomeNet2.4'])
         net = make_net(r)
-        nets = [('Jacob’s iPhone', 'pw'), ('JakeAtHome2.4', 'pw')]
-        self.assertEqual(net.connect(nets, lambda *a: None), ('ok', 'JakeAtHome2.4'))
-        self.assertEqual(r.joins, ['JakeAtHome2.4'])
+        nets = [('Sam’s Phone', 'pw'), ('HomeNet2.4', 'pw')]
+        self.assertEqual(net.connect(nets, lambda *a: None), ('ok', 'HomeNet2.4'))
+        self.assertEqual(r.joins, ['HomeNet2.4'])
         self.assertEqual(net.rssi(), -48)
         self.assertEqual(net.mac, '01:02:03:04:05:06')
 
     def test_still_connected_skips_the_join(self):
-        r = FakeRadio(['JakeAtHome2.4'])
-        r.connect('JakeAtHome2.4', 'pw')
+        r = FakeRadio(['HomeNet2.4'])
+        r.connect('HomeNet2.4', 'pw')
         r.joins = []
         net = make_net(r)
-        self.assertEqual(net.connect([('JakeAtHome2.4', 'pw')], lambda *a: None), ('ok', 'JakeAtHome2.4'))
+        self.assertEqual(net.connect([('HomeNet2.4', 'pw')], lambda *a: None), ('ok', 'HomeNet2.4'))
         self.assertEqual(r.joins, [])
 
     def test_no_network_power_cycles_the_radio(self):

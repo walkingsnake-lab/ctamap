@@ -40,6 +40,7 @@ class Server:
         self.calls = []
         self.fail_next = 0
         self.radar_oom = 0
+        self.radar_step = 360  # s between frames, as on the server (6 min)
         self.health = []
         self.update_screens = []
         self.games = None  # fn(now) -> mlb games, replacing the one live game
@@ -78,7 +79,8 @@ class Server:
         ]
         if self.rows_fn:
             rows = self.rows_fn(now)
-        frames = ['40100-%d' % (now // 360 * 360 - k * 360) for k in range(player.RADAR_SLOTS - 1, -1, -1)] if self.radar_on else []
+        step = self.radar_step
+        frames = ['40100-%d' % (now // step * step - k * step) for k in range(player.RADAR_SLOTS - 1, -1, -1)] if self.radar_on else []
         return {
             'v': self.v, 'now': now, 'tzo': -18000, 'age': 3, 'screen': 'weather' if self.radar_on and not self.visit else self.screen,
             'bright': 100, 'header': 'MORSE', 'view': 'dest', 'rows': rows,
@@ -263,8 +265,9 @@ class TestBoardLoop(unittest.TestCase):
         pool = {id(b) for b in board.player.radar_free}
         self.assertEqual(len(pool), player.RADAR_SLOTS)
         server.radar_on = True
+        server.radar_step = 60  # a new frame a minute, so the loop turns over quickly
         board.connect()
-        run_for(board, clock, 40 * 60 * 1000)  # the loop turns over 3+ times
+        run_for(board, clock, 12 * 60 * 1000)  # 2+ times
         got = [c['name'] for c in server.calls if c['name'].startswith('radar')]
         self.assertGreaterEqual(len(got), 2 * player.RADAR_SLOTS)
         self.assertEqual(board.player.missing_frames(), [])
