@@ -719,13 +719,12 @@ if __name__ == '__main__':
     for m, name, rot in ((cc, 'cleat-case-black', -90), (wc, 'cleat-wall-black', 90)):   # case cleat wall face down; wall cleat front face down
         me = m.rotate([rot, 0, 0]).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
-    # reused unchanged: V5's knob, diffuser and Boot key
+    # reused unchanged: V5's knob and Boot key. The diffuser is built here (since Dec 4; it was V5's files, copied): the
+    # P3 rib is 0.7 now (panel.py), V5's files are 0.6, and GRID_H builds another grid depth
     here = os.path.dirname(os.path.abspath(__file__))
-    reused = [('bar-knob', 'knob-pla'), ('bar-diffuser-white-face', 'diffuser-face-white'),
-              ('bar-diffuser-white-grid-black', 'diffuser-grid-black'), ('bar-boot-key', 'boot-key')]
-    if os.environ.get('GRID_H'):         # another grid depth (panel.py): V5's diffuser files are the 1.5 one, so build this one
+    reused = [('bar-knob', 'knob-pla'), ('bar-boot-key', 'boot-key')]
+    if True:
         import diffuser as DF
-        reused = [r for r in reused if 'diffuser' not in r[0]]
         for m, name in zip(DF.split(DF.VARIANTS['white']), ('diffuser-face-white', 'diffuser-grid-black')):
             me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts), process=True)
             t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: grid {DF.GRID_H:g}, {np.round(t.extents, 2).tolist()}, watertight {t.is_watertight}')

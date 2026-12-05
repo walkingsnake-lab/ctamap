@@ -603,6 +603,13 @@ Open: print the knob fit set and a collar in PLA Matte; decide whether a knob sh
 - The desk plinth turned out not to follow the wall (checked against the 5 mm frames: same file); the shipping caps and ring do and were rebuilt. If 5 is kept, the single P3 V6 has the same wall.
 
 
+## P3 diffusers: no white, three-part, and a 0.7 grid rib (Dec 2-4)
+- Dec 2, no white (`diffuser.py --gray`): layer 1 translucent gray, layers 2-3 gray squares in every cell inside the black grid, then the black grid alone. Printed once: the face came out splotchy where it touched the smooth plate (bed contact, which matte white had hidden; one translucent layer shows it).
+- Dec 3, three-part (`diffuser.py --three`): 0.2 translucent gray, 0.08 white (the 0.4 nozzle's smallest layer), then the plain black grid, 1.4. The owner printed it without ironing and found it worked well. The 128's three-part halves went from a 0.12 white to 0.08 to match.
+- Dec 4, the grid printed with uneven rib widths, some cell corners round and some square. The cause was the 0.6 rib, which the slicer lays as one wide bead broken at every crossing (the same finding as the P4 joint walls, Nov). A 0.3 line width on the grid part made each 0.6 rib two lines and the cells square, but it also applied to the skirt and snap bumps, and the diffuser stopped gripping the panel (the bumps' 0.05 mm of interference is easily lost). A height-range modifier (0.3 only up to the grid tips) would fix both, but the owner wanted no per-print settings: "Repeatability is part of the concern ... I'm ok with all the tradeoffs."
+- So the P3 rib is 0.7 (panel.py), which is two lines of about 0.37 at the 0.4 nozzle's default width. Each cell prints as its own square loop with no modifier. Costs, accepted: cells 2.3 (were 2.4), about 8% less lit area per pixel; each rib edge 0.05 nearer the LED packages (not measured on the P3: with 2.1 mm packages that leaves 0.1 a side). Not checked here: that Bambu Studio lays 0.7 as two lines (PrusaSlicer's Arachne did in the Nov joint-wall tests; the P4's 0.7 joint wall printed well).
+- Changes with it: every P3 V6 diffuser (64 and 128, two-colour and three-part, the gray-fill and grid12 trials, the 128's coupons); the 128's seam walls follow the rib (0.7 a half), which the same tests showed is laid as two lines where 0.6 broke at every cell. v6p3.py now builds the standard diffuser rather than copying V5's files, which stay 0.6 for the V5 build. The skirt, bumps and stack are unchanged; plinth and shipping caps unchanged.
+
 ## 128 P4 V6: two P4 panels as one bar (planned Nov 25-26, modelled Dec 4)
 `src/v6p4x2.py`, `stl/p4x2-v6/`. A one-off for the owner, who prefers the P4's size on a wall; not one of the boards to be sold. Nothing printed.
 

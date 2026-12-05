@@ -10,7 +10,10 @@ PROFILES = {
     'p3': dict(                          # Waveshare RGB-Matrix-P3-64x32, SKU 20117 (the current build)
         name='Waveshare P3 64x32',
         w=192.0, h=96.0, t=14.5,         # outline, thickness (measured)
-        pitch=3.0, rib=0.6,              # diffuser grid: LED pitch, rib width (0.4 nozzle)
+        pitch=3.0, rib=0.7,              # diffuser grid: LED pitch, rib width. 0.7 since Dec 4 (was 0.6): the slicer lays 0.6 as
+                                         # one wide bead broken at every crossing (uneven ribs, some cell corners round); 0.7
+                                         # is two lines (~0.37) at the 0.4 nozzle's default width, so each cell prints as its own
+                                         # square loop with no modifier. Cells 2.3 (were 2.4). Owner chose it for repeatability
         faces={'white': 0.2, 'translucent': 0.4},   # diffuser face = one first layer: 0.2 (0.4 nozzle), 0.4 (0.6 nozzle)
         # brass M3 inserts on the panel back (x, z - ZC). Corners confirmed Oct 31 with check_corners.py: the v3 frame
         # fits all four (v2 at +/-88 / +86.5 only took one end's pair at a time). x +/-87.25 on both rows (174.5 mm end
