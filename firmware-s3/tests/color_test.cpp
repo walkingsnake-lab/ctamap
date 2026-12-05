@@ -25,7 +25,27 @@ struct Case {
   uint8_t r, g, b, lr, lg, lb;
 };
 
+// map() with a level sum gives the same driver inputs, and adds what levels() gives (the current limiter, power.h).
+static void map_with_sum() {
+  for (int curve = 0; curve < color::N_CURVES; curve++) {
+    color::Pipeline p(curve);
+    uint64_t sum = 0, want = 0;
+    for (int v = 0; v < 256; v += 5) {
+      for (int fl = 0; fl < 2; fl++) {
+        uint8_t r = v, g = 255 - v, b = v / 2, r2 = r, g2 = g, b2 = b, r3 = r, g3 = g, b3 = b;
+        p.map(r, g, b, fl);
+        p.map(r2, g2, b2, fl, sum);
+        p.levels(r3, g3, b3, fl);
+        want += (uint64_t)r3 + g3 + b3;
+        CHECK(r == r2 && g == g2 && b == b2, "curve %d value %d: the same inputs", curve, v);
+      }
+    }
+    CHECK(sum == want, "curve %d: sum %llu, levels %llu", curve, (unsigned long long)sum, (unsigned long long)want);
+  }
+}
+
 int main() {
+  map_with_sum();
   // The driver's lumConvTab_8bit (cie_luts.h), spot checks: 0-4 dark, 5 the
   // first visible step, 14 the second, full scale at 255; and monotonic.
   CHECK(color::cie8(4) == 0 && color::cie8(5) == 1 && color::cie8(13) == 1 && color::cie8(14) == 2, "");

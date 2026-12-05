@@ -16,6 +16,7 @@
 
 #include "app.h"
 #include "color.h"
+#include "power.h"
 #include "config.h"
 #include "draw.h"
 #include "ota.h"
@@ -48,6 +49,9 @@ struct Settings {
   // which panel is which at startup, and the board sends `w=128` with every
   // update and select so the server draws for the width.
   int cols = 64;
+  // Current limiter (power.h, config max_ma / panel_ma): 0 is off.
+  int max_ma = 0;
+  int panel_ma = 4000;
 };
 
 // The runtime settings from the saved ones (config.h).
@@ -66,6 +70,11 @@ class Panel : public app::Display {
   void show(const std::function<void(draw::Frame &)> &fn) override;
   int cols() const override { return panels_ * 64; }
   long last_ms = 0, max_ms = 0;  // draw time, for the serial report
+  // The current limiter (power.h): the last frame's estimate (mA, as shown),
+  // the highest since the last report, and how many frames it dimmed.
+  double est_ma = 0, peak_ma = 0;
+  long limited = 0;
+  const power::Limiter &limiter() const { return limiter_; }
   int refresh_rate() const;
   double set_brightness(double k) override;
   // Brightness k (0-1) with the day curve at full brightness and the night
@@ -92,7 +101,11 @@ class Panel : public app::Display {
   color::Pipeline scene_pipe_;
   int day_curve_, night_curve_;
   bool hw_dim_;
-  int oe_ = 255;  // the driver's brightness (output-enable window), 0-255
+  int oe_ = 255;  // the driver's brightness (output-enable window), 0-255, as the brightness asks
+  int shown_oe_ = 255;  // the window the driver has: oe_, or less under the current limiter
+  int cap_oe_ = 255;    // the limiter's last cap
+  power::Limiter limiter_;
+  void apply_oe();
   bool clk_phase_, double_buffer_;
   std::string color_order_;
   int panels_;

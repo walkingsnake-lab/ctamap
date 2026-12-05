@@ -70,6 +70,8 @@ std::string to_json(const Config &c) {
   put_str(o, c.color_order);
   flag("knob_reverse", c.knob_reverse);
   num("cols", c.cols);
+  num("max_ma", c.max_ma);
+  num("panel_ma", c.panel_ma);
   key(o, "setup_name");
   put_str(o, c.setup_name);
   key(o, "setup_pass");
@@ -114,6 +116,10 @@ bool from_json(const std::string &text, Config &out, std::string *err) {
   flag("knob_reverse", c.knob_reverse);
   num("cols", c.cols);
   if (c.cols != 128) c.cols = 64;  // one panel or two; anything else reads as one
+  num("max_ma", c.max_ma);
+  num("panel_ma", c.panel_ma);
+  if (c.max_ma < 0) c.max_ma = 0;
+  if (c.panel_ma <= 0) c.panel_ma = 4000;
   str("setup_name", c.setup_name);
   str("setup_pass", c.setup_pass);
   out = c;
