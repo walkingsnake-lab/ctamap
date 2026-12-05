@@ -489,6 +489,11 @@ def check(P):
     rows.append(('wall cleat / chassis, skin, case cleat, back screws, hung', seated()))
     rows.append((f'lifted straight off the wall cleat (0.5 to {hk + 6:.0f} mm; hook {hk:.1f})', max(seated(dz=q) for q in np.arange(0.5, hk + 6.01, 0.5))))
     rows.append(('a plug in the pocket / wall cleat, hung (the cable leaves below the cleat)', v(P['plug'], wc)))
+    rows.append(('hanging: above the hook, pushed to the wall from 10 mm off, then lowered', max([seated(dy=-q, dz=hk + 1.0) for q in (10, 5, 2, 1, 0.5, 0)] + [seated(dz=q) for q in np.arange(hk + 1.0, 0, -0.5)])))
+    free = min(q for q in np.arange(0, hk + 8, 0.25) if all(seated(dy=-d, dz=q) == 0 for d in np.arange(1.0, CLT.T + 2.01, 1.0)))
+    rows.append((f'it must be lifted {free:.2f} mm before it pulls off the wall (the hook, {hk:.1f}; info)', 0.0 if abs(free - hk) < 1.5 else free))
+    slide = max(q for q in np.arange(0, 3.01, 0.1) if seated(dx=q) == 0 and seated(dx=-q) == 0)
+    rows.append((f'hung, it slides {slide:.1f} mm each way before a stop (info)', 0.0 if slide <= p4.CLEAT_STOPS[0] + 0.11 else slide))
     fit = {}
     for k, m in list(P['skin'].items()) + [('chassis_left', L), ('chassis_middle', M), ('chassis_right', R), ('wall_cleat', wc)]:
         fit[k] = bed_fit(m)
