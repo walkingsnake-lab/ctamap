@@ -347,12 +347,12 @@ JOINT_WALL = float(os.environ.get('JOINT_WALL', panel.P['rib'] if not TRAYS else
 # The three-part diffuser (Nov 29; the P4's since Nov 20, p4.diffuser_halves(tint=True)): a translucent gray front (the tint,
 # which darkens the face when the panel is off), one thin white layer behind it (the scatter), then the black grid.
 # TINT_GRAY: one 0.2 layer (the owner, Nov 29: "The gray should only be .2mm. Give that height back to the grid"; the
-# P4's is 0.4). TINT_WHITE: one 0.12 layer, which needs a height-range modifier (0.20-0.32 at 0.12) and ironing: on
-# the P4 thin-white coupon (Nov 28) a 0.12 white left gaps between its lines as printed, more flow helped and ironing
-# closed them. TINT_GRID: seven 0.2 layers above the white, so the tips land on a layer line at 1.72. That is 0.02 past
-# the two-colour diffuser's 1.70 (0.2 + 1.5): the face sits 0.02 nearer the rim, the LEDs where they were.
+# P4's is 0.4). TINT_WHITE: one 0.08 layer, the 0.4 nozzle's smallest (the owner, Dec 3: the P3 V6's 0.08 white,
+# diffuser.split3, worked well without ironing; it was 0.12, never printed here). It needs a height-range modifier (0.20-0.28
+# at 0.08). TINT_GRID: seven 0.2 layers above the white, so the tips land on a layer line at 1.68. That is 0.02 short of
+# the two-colour diffuser's 1.70 (0.2 + 1.5): the face sits 0.02 further back from the rim, the LEDs where they were.
 TINT_GRAY = float(os.environ.get('P3X2_TINT_GRAY', '0.2'))
-TINT_WHITE = float(os.environ.get('P3X2_TINT_WHITE', '0.12'))
+TINT_WHITE = float(os.environ.get('P3X2_TINT_WHITE', '0.08'))
 TINT_GRID = float(os.environ.get('P3X2_TINT_GRID', '1.4'))
 TINT_SKIN = TINT_GRAY + TINT_WHITE
 
