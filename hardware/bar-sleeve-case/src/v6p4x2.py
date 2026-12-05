@@ -53,7 +53,8 @@ from v6 import KY, XE, ZIN0, ZIN1, ZO0, ZO1, along_x, cyl_x
 KNOB_X = 228.0                   # the knob: 231 is where the trim ring meets the corner round
 JOINTS = (-95.0, 95.0)           # the chassis's two joints (the left piece of each carries the tongues and blocks)
 SEAMS = (-80.0, 80.0)            # the diffuser's two seams: on grid lines, 20 cells from the centre
-S3_XU = 117.65                   # the S3's USB edge (its left): the 2x8 connector lands 34 mm from panel B's data in
+S3_XU = 175.0                    # the S3's USB edge (its left), as far right as panel B's data-in plug allows: 76 mm from the jack, so
+                                 # the extension's cable runs up out of the jack and across in one easy bend (at 117.65, 18 mm, it had to loop)
 S3_MID = 8.0                     # the board's middle above the case's: at centre height the USB plug meets panel B's power wires
 HOLLOW, LAND = 0.3, 2.0          # the skin's centre joint: faces relieved, except a land along their edges
 KEY_HX, KEY_T, KEY_CL = 60.0, 1.2, 0.1     # seam key: half length along the bar (the 128 P3's is 48), thickness, under the bore
