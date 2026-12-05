@@ -629,3 +629,12 @@ Open: print the knob fit set and a collar in PLA Matte; decide whether a knob sh
   - One 240 mm case cleat across all three chassis pieces. A 150 mm one on the middle piece alone was drawn first: it left 195 mm of bar free at each end.
   - No label recesses (not a board to be sold) and no cable channel in the wall cleat (the cable leaves below it).
 - **Not known:** the jack's size and current rating (not in hand); whether the panels need a splice plate at the seam as the P3 and P2.5 pairs have; the STEMMA QT and power leads' routes are not modelled; how the centre joint's V reads beside the 0.7 mm lines at the ends.
+- **Independent review (Dec 4, of `0cd0582`):** every check row had passed; it found six errors they could not see, all fixed and measured since:
+  - The sensor sled's screw hole was at the single's x 48, in the middle chassis piece: now 7 mm left of the chip (x 181). check() gained a row for it.
+  - The encoder pocket was cut out to the rails' outer faces and left each rail a loose strand, and undercut both M2.5 bosses (one screw had about 1.5 mm of thread on part of its turn): the pocket now stops at the rails' inner faces.
+  - Both cleats were exported upside down (a 60 deg overhang of about 5300 mm2 each).
+  - The diffuser's snap bumps came from the 512 mm width: none on the middle piece, and the outer pieces' inner ones on the bars' bosses. Now two a piece, at x +/-40, 120, 200.
+  - A pad strip lay over half of four tongue-screw countersinks as a 0.24 mm film.
+  - The seam key's rebate had its 45 deg end at the back: printed back-down, the square front end was a 60 mm ceiling where the key seats.
+  - Also: the USB pocket 1.5 mm deeper (a plug had 0.5 mm to the pocket's sagging bridge); V5's bosses for screws from below left out.
+- **The review's notes, not acted on:** the jack-to-S3 cable must loop (27 mm apart, exits at right angles) and is not modelled; panel B's power wires pass 2-3 mm from the S3's Up and Down buttons; a 10 cm ribbon would suit S3 -> panel B better than 30 cm; a brim or ears at the joint end of each quarter; blind insert bosses near x = 0 for the fallback centre screw; the Boot funnel sits behind the wall cleat when hung.

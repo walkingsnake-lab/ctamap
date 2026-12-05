@@ -26,7 +26,8 @@ file sets them up, moves the knob and the S3, and cuts the parts to fit the X2D'
   down: the plug goes up into it from the pocket and the cable leaves down the back, on a wall or a desk. The jack's
   size is ASSUMED (JACK: SparkFun CAB-15455, not in hand): measure it and set V6P4X2_JACK before printing the middle piece.
 - **Panels** in their normal orientation (data in on the right seen from the front): S3 -> panel B in -> B out -> A in.
-  The firmware needs a panel order setting.
+  That is the firmware's natural chain order (S3 -> right panel first): check with the identify screen before
+  adding a setting.
 - **Diffuser**: p4's three-colour stack in three pieces, seams at SEAMS (on grid lines), each seam p4's two solid
   walls and its bars. The middle piece bridges the panel seam.
 - **Cleats**: the P4 V6's case cleat on the middle piece; a wall cleat WALL_CLEAT_HW long, its outer holes slotted for
@@ -57,7 +58,7 @@ S3_MID = 8.0                     # the board's middle above the case's: at centr
 HOLLOW, LAND = 0.3, 2.0          # the skin's centre joint: faces relieved, except a land along their edges
 KEY_HX, KEY_T, KEY_CL = 60.0, 1.2, 0.1     # seam key: half length along the bar (the 128 P3's is 48), thickness, under the bore
 KEY_Y = (DR.YF + 6.0, D - 6.0)   # ... front to back: behind the rim's seat, short of the back edge
-ENC_RECESS = 1.2                 # pocket in the top wall over the encoder's board (1.3 of the 2.5 left), as p3x2's
+ENC_RECESS = 1.2                 # pocket in the top wall over the encoder's board (1.3 of the 2.5 left), between the rails
 CASE_CLEAT_HW, CASE_CLEAT_XS = 120.0, (-110.0, -50.0, 50.0, 110.0)   # the case cleat: 240 mm, on all three chassis pieces (it lies over each joint's top knuckle screw)
 WALL_CLEAT_HW, WALL_CLEAT_XS, WALL_SLOT = 150.0, (-140.0, 0.0, 140.0), 2.5   # 300 mm, three screws; the outer two in slots +/-2.5
 # the USB-C jack (ASSUMED until measured): body width across the ears, thickness, length; the nose that goes through the
@@ -65,13 +66,15 @@ WALL_CLEAT_HW, WALL_CLEAT_XS, WALL_SLOT = 150.0, (-140.0, 0.0, 140.0), 2.5   # 3
 JACK = tuple(float(q) for q in os.environ.get('V6P4X2_JACK', '26,11,28,13,7,18').split(','))
 JACK_X = 71.0                    # the jack's axis: between panel B's data out (46.8) and the right joint's knuckles (from 87)
 JACK_Y = 61.0                    # ... front to back: the body ends 0.5 inside the back plate, the plug sits inside the pocket
-POCKET_D, POCKET_Z0, POCKET_H = 12.0, 32.0, 48.0    # the pocket: depth from the back face, its floor (over the bottom louvers), height (a 30 mm plug and 8 of travel)
+POCKET_D, POCKET_Z0, POCKET_H = 13.5, 32.0, 48.0    # the pocket: depth from the back face, its floor (over the bottom louvers), height (a 30 mm plug and 8 of travel)
 POCKET_WT, SHELF_T, JACK_CL = 1.6, 2.5, 0.5
 
 # ---------------------------------------------------------------- the modules, set up for this bar
 DR.HEADERS = [(float(x), float(z)) for x, z in panel.P['headers']]   # not turned: A in -47.2, A out -209.2, B in 208.8, B out 46.8
 A_IN, A_OUT, B_IN, B_OUT = (h[0] for h in DR.HEADERS)
 DR.ENC_X = KNOB_X
+DR.SLED_SCREW = (V.SENSOR_X - 7.0, DR.SLED_SCREW[1])   # the P4 sled's front screw, 7 mm left of the chip as on the single (48 for 55)
+DF.BUMP_XS = (-200.0, -120.0, -40.0, 40.0, 120.0, 200.0)   # two on each piece, clear of the bars' bosses (p4.py's rule)
 DR.CLEAT_HW, DR.CLEAT_SCREWS = CASE_CLEAT_HW, [(x, DR.CLEAT_SCREWS[0][1]) for x in CASE_CLEAT_XS]
 _ts_xy = p4.top_screw_xy
 p4.top_screw_xy = lambda: [(KNOB_X - p4.TS_X, KY), (KNOB_X + p4.TS_X, KY)]
@@ -154,11 +157,12 @@ def shell():
 
 
 def key_rebate(sz):
-    """the seam key's rebate in the top (sz +1) or bottom wall's inner face; its back end at 45 deg (the print's up)"""
+    """the seam key's rebate in the top (sz +1) or bottom wall's inner face; its front end at 45 deg: printed back-down
+    that end is the rebate's ceiling"""
     d = KEY_T + KEY_CL
     zi = H - WALL if sz > 0 else WALL
     y0, y1 = KEY_Y[0] - 0.2, KEY_Y[1] + 0.2
-    return along_x([(y0, zi - sz * 0.01), (y1 + d, zi - sz * 0.01), (y1, zi + sz * d), (y0, zi + sz * d)], -KEY_HX - 0.2, KEY_HX + 0.2)
+    return along_x([(y0 - d, zi - sz * 0.01), (y1, zi - sz * 0.01), (y1, zi + sz * d), (y0, zi + sz * d)], -KEY_HX - 0.2, KEY_HX + 0.2)
 
 
 def seam_keys():
@@ -212,7 +216,9 @@ def pads(t):
     out = v6.pads(t)
     for s in (-220.0, 220.0):
         out = out + (v6.pads(t.translate([-s, 0, 0])) ^ xs(-112.0, 112.0)).translate([s, 0, 0])
-    return out - u(box(x - 4.5, x + 4.5, KY - 4.5, KY + 4.5, -5, H + 5) for x in BOT_XS)
+    keep = [box(x - 4.5, x + 4.5, KY - 4.5, KY + 4.5, -5, H + 5) for x in BOT_XS]
+    keep += [box(xj + v6.TONGUE / 2 - 4.5, xj + v6.TONGUE / 2 + 4.5, y - 4.5, y + 4.5, -5, H + 5) for xj in JOINTS for y in v6.LEG_SCREW_Y]   # the tongue screws' countersinks
+    return out - u(keep)
 
 
 def jack():
@@ -238,12 +244,14 @@ def tray():
     saved = DR.FASTEN, DR.INSERT_D, DR.INSERT_L, DR.tray, p4.TOP_SCREWS
     DR.FASTEN, DR.INSERT_D, DR.INSERT_L = v6.FASTEN, v6.INS_D, v6.INS_DEPTH
     p4.TOP_SCREWS = False                                       # the knob's M2.5 bosses are added below
+    saved_sx, C.SCREW_XS = C.SCREW_XS, ()                       # no V5 screws from below: no bosses for them
     if not KNOB:
         DR.tray = lambda **kw: saved[3](encoder=False, **kw)
     try:
         t = T.tray(extra_dy=v6.BOSS_Y - v6.WASHER_REC[1] - (T.P3.FOOT_Y + T.FOOT_DY))
     finally:
         DR.FASTEN, DR.INSERT_D, DR.INSERT_L, DR.tray, p4.TOP_SCREWS = saved
+        C.SCREW_XS = saved_sx
     if KNOB:                                                    # p4.tray_top_bosses() tells left from right by the sign of x:
         with knob_at_origin():                                  # built at the origin, then moved
             b_add, b_cut = p4.tray_top_bosses()
@@ -262,7 +270,8 @@ def tray():
         with knob_at_origin():
             tw_add, tw_cut = v6.tower()
         hw, (by0, by1), _ = DR.enc_board()
-        rec = box(KNOB_X - hw - DR.RAIL_CL - DR.RAIL_W, KNOB_X + hw + DR.RAIL_CL + DR.RAIL_W, by0 - 1.0, by1 + 1.0, ZIN1 - 0.01, ZIN1 + ENC_RECESS)
+        rec = box(KNOB_X - hw - DR.RAIL_CL, KNOB_X + hw + DR.RAIL_CL,     # between the rails' inner faces: rails and M2.5 bosses keep the wall
+                   by0 - 1.0, by1 + 1.0, ZIN1 - 0.01, ZIN1 + ENC_RECESS)
         t = (t + at_knob(tw_add)) - at_knob(tw_cut) - rec
     j_add, j_cut, _, _ = jack()
     t = (t + j_add) - j_cut
@@ -458,6 +467,8 @@ def check(P):
         rows.append((f'{name} (glued, with its key) lifted straight off (0.3-80 mm) / chassis, diffuser, panels, encoder, S3, sensor, the other half',
                      round(max(v(half.translate([0, 0, d * s]), rest + other) for s in (0.3, 0.5, 1, 2, 4, 8, 16, 32, 64, 80)), 2)))
     rows.append((f'top half lowered {v6.SKIN_GAP - 0.02:.2f} (the line shut) / bottom half', v(top.translate([0, 0, -(v6.SKIN_GAP - 0.02)]), bot)))
+    sx_, sy_ = DR.SLED_SCREW
+    rows.append((f'the sensor sled\'s screw hole at x {sx_:g}: chassis in it, mm3', v(cyl_z(sx_, sy_, ZIN1 - 0.5, ZO1 + 0.5, 2.4, 24), ch)))
     rows.append(('top half shifted 0.3 left or right / bottom half', round(max(v(top.translate([q, 0, 0]), bot) for q in (-0.3, 0.3)), 2)))
     # openings: seen from above (below), the holes through each glued half are the ones meant, and no more
     holes = lambda m: sum(1 for q in m.project().to_polygons() if sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q))) < 0)
@@ -529,7 +540,7 @@ if __name__ == '__main__':
         for (piece, part), m in diffuser(printed=True).items():
             print(save(m, f'{pre}diffuser3-{piece}-{part}', 'flat', frame=u(q for (pc, _), q in diffuser(printed=True).items() if pc == piece)))
         cc, wc = cleats()
-        print(save(cc.rotate([180, 0, 0]), f'{pre}cleat-case-black')); print(save(wc, f'{pre}cleat-wall-black', deg=bed_fit(wc)[1]))
+        print(save(cc, f'{pre}cleat-case-black')); print(save(wc.rotate([180, 0, 0]), f'{pre}cleat-wall-black', deg=bed_fit(wc)[1]))
         for k, m in coupons(P).items():
             print(save(m, f'coupons/coupon-{pre}{k}', 'flat' if 'key' in k else 'back'))
         # the parts taken unchanged from the P4 builds, under this set's names (CI holds those folders to their code)
