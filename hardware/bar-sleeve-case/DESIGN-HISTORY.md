@@ -602,3 +602,30 @@ Open: print the knob fit set and a collar in PLA Matte; decide whether a knob sh
 - The light sensor's pinhole: slightly bigger (owner, Dec 1). It is printed round; through 5 mm a Ø2.1 hole narrows its view from about 55 to 45 deg, so it grows with the wall: Ø2.5 drawn, 2.6 printed.
 - The desk plinth turned out not to follow the wall (checked against the 5 mm frames: same file); the shipping caps and ring do and were rebuilt. If 5 is kept, the single P3 V6 has the same wall.
 
+
+## 128 P4 V6: two P4 panels as one bar (planned Nov 25-26, modelled Dec 4)
+`src/v6p4x2.py`, `stl/p4x2-v6/`. A one-off for the owner, who prefers the P4's size on a wall; not one of the boards to be sold. Nothing printed.
+
+- **Planned in a chat, Nov 25-26 (no code then):**
+  - The walnut in four L-shaped quarters with one line at the centre. One-piece end caps with planks between them were preferred first and dropped: a cap cannot go on over a knob on top, and the owner wanted the knob top-right ("I really want top-right to work"). A side knob was the other way out; not wanted.
+  - The S3 moved inboard and a panel-mount USB-C extension taken to the back, so the port serves a wall and a desk (the owner did not want desk use ruled out). An end port would show its cable on a wall.
+  - One USB-C for both panels, with a brightness cap in the firmware (the gradient clock face was estimated at 2.5-3.6 A for the pair from mockups).
+  - The diffuser in three, so no seam falls on the panel seam. The owner: the panels butt fully.
+- **Dec 4, the owner:**
+  - The centre joint keyed and glued, as the 128 P3's halves (his glue-up of those "worked great", done off the chassis). It replaces a 3 mm lap with one screw, which left two free wall ends to meet flush.
+  - A 5 mm wall, for stiffness: the 128 P3's 4 mm halves had felt too flexible (Dec 1), and a quarter here has one end wall. 6 mm (about 3.4x a 4 mm wall, against about 2x) was offered and not taken.
+  - A no-knob version that is easy to build, since the board is for a wall: `V6P4X2_KNOB=0`, two parts differ.
+  - Walnut, "likely".
+- **How it is modelled:** panel.py gained a `p4x2` profile (as `p3x2`, `p25x2`), and v6.py, p4.py, p4v55.py and drawer.py build the single P4 V6 at double width from it as they stand (39 of v6's 41 rows pass at once; the two that fail are the encoder against the thicker wall and the single's cable routes). v6p4x2.py sets those modules up, moves the knob and the S3, and cuts the parts for the bed.
+- **Bed fit:** a quarter is 270 mm long, but it is an L: turned about 35 deg it fits a 219 mm square. A first estimate treated it as a rectangle and gave 246.
+- **Found while modelling, each now closed:**
+  - The wide shell still had case2's knob hole at x = 0, under the centre joint, and V5's two screw holes underneath. No overlap check sees a hole that should not be there: check() now counts the holes through each glued half.
+  - `p4.tray_top_bosses()` tells the left knob screw from the right by the sign of x, so at x = 228 it put the left boss inside the encoder's board. The knob's parts are built at the origin and moved.
+  - The encoder rises 1 mm with the wall and its board met the chassis's top wall: the pairs' 1.2 mm pocket over the board (the 128 P3's note of Dec 1).
+  - The joint's hollow, first cut as the section inset 2 mm all round, left slivers that failed meshcheck. It is a plain pocket behind the rim now; in front of the rim the whole section is land.
+- **Chosen while modelling (not the owner's; his to overrule):**
+  - The S3 not turned (its USB edge toward the centre) and the panels in their normal orientation: the 2x8 connector lands 34 mm from panel B's data in, B's data out 94 mm from A's in, and the USB plug points at the jack. The single turns both.
+  - The jack on a shelf over a pocket in the back plate, mouth down: the plug goes up into it and the cable leaves down the back, below the cleat. The pocket is 12 deep, so about 22 mm of the case's depth stays free in front of it for ribbons and wires.
+  - One 240 mm case cleat across all three chassis pieces. A 150 mm one on the middle piece alone was drawn first: it left 195 mm of bar free at each end.
+  - No label recesses (not a board to be sold) and no cable channel in the wall cleat (the cable leaves below it).
+- **Not known:** the jack's size and current rating (not in hand); whether the panels need a splice plate at the seam as the P3 and P2.5 pairs have; the STEMMA QT and power leads' routes are not modelled; how the centre joint's V reads beside the 0.7 mm lines at the ends.
