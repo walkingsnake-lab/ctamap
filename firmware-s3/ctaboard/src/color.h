@@ -68,6 +68,8 @@ class Pipeline {
   // The driver inputs for a color: levels() mapped through the inverse
   // CIE curve, so the driver's own curve turns them back into those levels.
   void map(uint8_t &r, uint8_t &g, uint8_t &b, bool floor = true) const;
+  // The same, adding the three levels to level_sum (the current limiter's estimate, power.h).
+  void map(uint8_t &r, uint8_t &g, uint8_t &b, bool floor, uint64_t &level_sum) const;
 
  private:
   int curve_ = CIRCUITPY;

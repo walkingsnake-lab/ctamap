@@ -36,6 +36,11 @@ struct Config {
   // ribbon (128 x 32). Sets the driver's chain length, and the board tells
   // the server with every update (`w=128`; contract "Width").
   int cols = 64;
+  // Current limiter (power.h): the most the panels' LEDs may draw, mA (0: off),
+  // and one panel's LED current at full white with the window full open
+  // (measure it: a USB meter on a full white test screen).
+  int max_ma = 0;
+  int panel_ma = 4000;
   // The board's own setup network (WiFi setup without USB): its name ("":
   // Board-<last 4 hex of the MAC>) and WPA2 password ("": open). Both go on
   // the label, as a WiFi QR code that joins it.

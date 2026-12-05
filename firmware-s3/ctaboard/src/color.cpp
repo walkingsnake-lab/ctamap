@@ -93,4 +93,12 @@ void Pipeline::map(uint8_t &r, uint8_t &g, uint8_t &b, bool floor) const {
   b = inv_[b];
 }
 
+void Pipeline::map(uint8_t &r, uint8_t &g, uint8_t &b, bool floor, uint64_t &level_sum) const {
+  levels(r, g, b, floor);
+  level_sum += (uint64_t)r + g + b;
+  r = inv_[r];
+  g = inv_[g];
+  b = inv_[b];
+}
+
 }  // namespace color
