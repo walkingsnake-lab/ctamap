@@ -1,5 +1,5 @@
 # The case's own checks, on any PR or push to main that touches hardware/:
-# each build (V6 P4, P3 and 128 P3, the tint and grid options, plinths,
+# each build (V6 P4, P3, 128 P3 and 128 P4, the tint and grid options, plinths,
 # shipping caps) runs its own checks and exits 1 on a failure (v6.check():
 # overlaps, each part's way in, screws, the cleat), meshcheck.py checks the
 # parts, and every committed STL set must match a fresh build. V5 isn't
@@ -64,6 +64,18 @@ jobs:
       - name: Committed 128 P3 V6 print set (stl/p3x2-v6) matches the code
         run: |
           diff -rq "$RUNNER_TEMP/p3x2v6" ../stl/p3x2-v6 || { echo "::error::stl/p3x2-v6 is out of date: rebuild with python3 v6p3x2.py ../stl/p3x2-v6"; exit 1; }
+
+      - name: 128 P4 V6 build and v6p4x2 checks, with and without the knob
+        run: |
+          timeout -k 5 900 python3 v6p4x2.py "$RUNNER_TEMP/p4x2v6"
+          V6P4X2_KNOB=0 timeout -k 5 900 python3 v6p4x2.py "$RUNNER_TEMP/p4x2v6"
+
+      - name: Mesh check (128 P4 V6 parts and coupons)
+        run: timeout -k 5 900 python3 meshcheck.py --fast "$RUNNER_TEMP"/p4x2v6/*.stl "$RUNNER_TEMP"/p4x2v6/coupons/*.stl
+
+      - name: Committed 128 P4 V6 print set (stl/p4x2-v6) matches the code
+        run: |
+          diff -rq "$RUNNER_TEMP/p4x2v6" ../stl/p4x2-v6 || { echo "::error::stl/p4x2-v6 is out of date: rebuild with python3 v6p4x2.py ../stl/p4x2-v6 (and again with V6P4X2_KNOB=0)"; exit 1; }
 
       - name: Tint sheet option (TINT_T=1.6), both builds pass, the committed sleeves and cut files match
         run: |

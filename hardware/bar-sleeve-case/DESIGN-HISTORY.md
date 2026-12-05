@@ -609,3 +609,40 @@ Open: print the knob fit set and a collar in PLA Matte; decide whether a knob sh
 - Dec 4, the grid printed with uneven rib widths, some cell corners round and some square. The cause was the 0.6 rib, which the slicer lays as one wide bead broken at every crossing (the same finding as the P4 joint walls, Nov). A 0.3 line width on the grid part made each 0.6 rib two lines and the cells square, but it also applied to the skirt and snap bumps, and the diffuser stopped gripping the panel (the bumps' 0.05 mm of interference is easily lost). A height-range modifier (0.3 only up to the grid tips) would fix both, but the owner wanted no per-print settings: "Repeatability is part of the concern ... I'm ok with all the tradeoffs."
 - So the P3 rib is 0.7 (panel.py), which is two lines of about 0.37 at the 0.4 nozzle's default width. Each cell prints as its own square loop with no modifier. Costs, accepted: cells 2.3 (were 2.4), about 8% less lit area per pixel; each rib edge 0.05 nearer the LED packages (not measured on the P3: with 2.1 mm packages that leaves 0.1 a side). Not checked here: that Bambu Studio lays 0.7 as two lines (PrusaSlicer's Arachne did in the Nov joint-wall tests; the P4's 0.7 joint wall printed well).
 - Changes with it: every P3 V6 diffuser (64 and 128, two-colour and three-part, the gray-fill and grid12 trials, the 128's coupons); the 128's seam walls follow the rib (0.7 a half), which the same tests showed is laid as two lines where 0.6 broke at every cell. v6p3.py now builds the standard diffuser rather than copying V5's files, which stay 0.6 for the V5 build. The skirt, bumps and stack are unchanged; plinth and shipping caps unchanged.
+
+## 128 P4 V6: two P4 panels as one bar (planned Nov 25-26, modelled Dec 4)
+`src/v6p4x2.py`, `stl/p4x2-v6/`. A one-off for the owner, who prefers the P4's size on a wall; not one of the boards to be sold. Nothing printed.
+
+- **Planned in a chat, Nov 25-26 (no code then):**
+  - The walnut in four L-shaped quarters with one line at the centre. One-piece end caps with planks between them were preferred first and dropped: a cap cannot go on over a knob on top, and the owner wanted the knob top-right ("I really want top-right to work"). A side knob was the other way out; not wanted.
+  - The S3 moved inboard and a panel-mount USB-C extension taken to the back, so the port serves a wall and a desk (the owner did not want desk use ruled out). An end port would show its cable on a wall.
+  - One USB-C for both panels, with a brightness cap in the firmware (the gradient clock face was estimated at 2.5-3.6 A for the pair from mockups).
+  - The diffuser in three, so no seam falls on the panel seam. The owner: the panels butt fully.
+- **Dec 4, the owner:**
+  - The centre joint keyed and glued, as the 128 P3's halves (his glue-up of those "worked great", done off the chassis). It replaces a 3 mm lap with one screw, which left two free wall ends to meet flush.
+  - A 5 mm wall, for stiffness: the 128 P3's 4 mm halves had felt too flexible (Dec 1), and a quarter here has one end wall. 6 mm (about 3.4x a 4 mm wall, against about 2x) was offered and not taken.
+  - A no-knob version that is easy to build, since the board is for a wall: `V6P4X2_KNOB=0`, two parts differ.
+  - Walnut, "likely".
+- **How it is modelled:** panel.py gained a `p4x2` profile (as `p3x2`, `p25x2`), and v6.py, p4.py, p4v55.py and drawer.py build the single P4 V6 at double width from it as they stand (39 of v6's 41 rows pass at once; the two that fail are the encoder against the thicker wall and the single's cable routes). v6p4x2.py sets those modules up, moves the knob and the S3, and cuts the parts for the bed.
+- **Bed fit:** a quarter is 270 mm long, but it is an L: turned about 35 deg it fits a 219 mm square. A first estimate treated it as a rectangle and gave 246.
+- **Found while modelling, each now closed:**
+  - The wide shell still had case2's knob hole at x = 0, under the centre joint, and V5's two screw holes underneath. No overlap check sees a hole that should not be there: check() now counts the holes through each glued half.
+  - `p4.tray_top_bosses()` tells the left knob screw from the right by the sign of x, so at x = 228 it put the left boss inside the encoder's board. The knob's parts are built at the origin and moved.
+  - The encoder rises 1 mm with the wall and its board met the chassis's top wall: the pairs' 1.2 mm pocket over the board (the 128 P3's note of Dec 1).
+  - The joint's hollow, first cut as the section inset 2 mm all round, left slivers that failed meshcheck. It is a plain pocket behind the rim now; in front of the rim the whole section is land.
+- **Chosen while modelling (not the owner's; his to overrule):**
+  - The S3 not turned (its USB edge toward the centre) and the panels in their normal orientation: the 2x8 connector lands 34 mm from panel B's data in, B's data out 94 mm from A's in, and the USB plug points at the jack. The single turns both.
+  - The jack on a shelf over a pocket in the back plate, mouth down: the plug goes up into it and the cable leaves down the back, below the cleat. The pocket is 12 deep, so about 22 mm of the case's depth stays free in front of it for ribbons and wires.
+  - One 240 mm case cleat across all three chassis pieces. A 150 mm one on the middle piece alone was drawn first: it left 195 mm of bar free at each end.
+  - No label recesses (not a board to be sold) and no cable channel in the wall cleat (the cable leaves below it).
+- **Not known:** the jack's size and current rating (not in hand); whether the panels need a splice plate at the seam as the P3 and P2.5 pairs have; the STEMMA QT and power leads' routes are not modelled; how the centre joint's V reads beside the 0.7 mm lines at the ends.
+- **Independent review (Dec 4, of `0cd0582`):** every check row had passed; it found six errors they could not see, all fixed and measured since:
+  - The sensor sled's screw hole was at the single's x 48, in the middle chassis piece: now 7 mm left of the chip (x 181). check() gained a row for it.
+  - The encoder pocket was cut out to the rails' outer faces and left each rail a loose strand, and undercut both M2.5 bosses (one screw had about 1.5 mm of thread on part of its turn): the pocket now stops at the rails' inner faces.
+  - Both cleats were exported upside down (a 60 deg overhang of about 5300 mm2 each).
+  - The diffuser's snap bumps came from the 512 mm width: none on the middle piece, and the outer pieces' inner ones on the bars' bosses. Now two a piece, at x +/-40, 120, 200.
+  - A pad strip lay over half of four tongue-screw countersinks as a 0.24 mm film.
+  - The seam key's rebate had its 45 deg end at the back: printed back-down, the square front end was a 60 mm ceiling where the key seats.
+  - Also: the USB pocket 1.5 mm deeper (a plug had 0.5 mm to the pocket's sagging bridge); V5's bosses for screws from below left out.
+- **The review's notes, not acted on:** the jack-to-S3 cable must loop (27 mm apart, exits at right angles) and is not modelled; panel B's power wires pass 2-3 mm from the S3's Up and Down buttons; a 10 cm ribbon would suit S3 -> panel B better than 30 cm; a brim or ears at the joint end of each quarter; blind insert bosses near x = 0 for the fallback centre screw; the Boot funnel sits behind the wall cleat when hung.
+- **The S3 moved right (owner, Dec 4: "we have the freedom to make the model whatever is needed").** At x 117.65 the jack's cable, leaving upward, had to turn about 270 deg in 18 mm to reach the S3's plug. Moving the jack left gained almost nothing (panel B's data-out ribbon starts 2.6 mm from the pocket). The S3's USB edge is now at x 175 (x 140 and 160 put its underside parts on panel B's data-in plug): 76 mm from the jack, so the cable goes up and across in one bend. The S3's board ends 0.7 mm behind panel B's data-in plug, whose height is from a photo (+/-1 mm). Also: the S3 -> panel B ribbon is now 23 mm between plugs, the QT cables to the sensor and encoder shorter, and the Boot hole clear of the wall cleat.

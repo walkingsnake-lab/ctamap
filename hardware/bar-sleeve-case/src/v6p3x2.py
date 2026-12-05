@@ -57,6 +57,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
 Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
+(The owner, Dec 4, 2026: glued once, WITHOUT the chassis, for fear of the epoxy holding the sleeve to it, and it "worked
+great". The steps below, on the chassis, are the route as drawn; they have not been tried.)
 1. Join the chassis halves back-down on a flat surface: six inserts first (four in the tongues, 0.2 under the face;
    two in B's knuckle bridges, pressed in from the back through the notches), slide A's tongues and blocks into B
    along the bar, then four tongue screws and two knuckle screws.
