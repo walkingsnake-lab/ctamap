@@ -228,7 +228,9 @@ test('a malformed schedule never throws from the poll timer (it would take the p
   process.on('unhandledRejection', onRejection);
   try {
     mlb.start();
-    await new Promise((r) => setTimeout(r, 20));
+    // The fetch resolves at once: its refresh and schedule() are done (and
+    // any rejection reported) before the next turn of the event loop.
+    for (let i = 0; i < 2; i++) await new Promise((r) => setImmediate(r));
   } finally {
     mlb.stop();
     process.off('unhandledRejection', onRejection);

@@ -43,3 +43,14 @@ test('moon phase: new at the epoch, full at known total lunar eclipses', () => {
   near(moonPhase(at('2025-03-14T06:59:00Z')).phase, 0.5, 0.03, 'eclipse of Mar 14, 2025');
   assert.ok(moonPhase(at('2025-03-14T06:59:00Z')).lit > 0.99);
 });
+
+test('sunTime: the moment the sun reaches an elevation, rising or setting, near a time', () => {
+  const { sunPos, sunTime } = require('./sun');
+  const lat = 42.0, lon = -87.67, t = Date.UTC(2026, 10, 1, 18) / 1000; // Nov 1, noon CST
+  const set = sunTime(t, lat, lon, 1, -1), rise = sunTime(t, lat, lon, 1, 1);
+  assert.ok(Math.abs(sunPos(set, lat, lon).el - 1) < 0.2 && set > t);
+  assert.ok(Math.abs(sunPos(rise, lat, lon).el - 1) < 0.2 && rise < t);
+  assert.ok(sunPos(sunTime(t, lat, lon, 'max'), lat, lon).el > 30);
+  assert.ok(sunPos(sunTime(t, lat, lon, 'min'), lat, lon).el < -50);
+  assert.equal(sunTime(t, lat, lon, 80, -1), null);
+});

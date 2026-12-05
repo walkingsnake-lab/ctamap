@@ -443,8 +443,7 @@ test('tracker applies the DUE latch between fetches', async () => {
   const first = (await tr.get('40100')).arrivals[0].t;
   t += 30; next = t + 120; // board has counted 801 to 40 s (DUE); CTA says 2 min
   tr.pass();
-  await new Promise((r) => setImmediate(r));
-  await new Promise((r) => setTimeout(r, 10));
+  await tr.cache.get('40100').inflight; // the fetch pass() started
   const second = (await tr.get('40100')).arrivals[0].t;
   assert.ok(Math.abs(first - (t - 30 + 70)) <= 1);
   assert.equal(second, t + 60);

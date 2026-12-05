@@ -91,7 +91,11 @@ function createLocationPoller({
       if (!cache.has(k)) cache.set(k, { lat, lon, data: null, fetchedAt: 0, wantedAt: 0, inflight: null, failures: 0, retryAt: 0 });
       const e = cache.get(k);
       e.wantedAt = now();
-      if (!e.data && (e.inflight || now() >= e.retryAt)) await Promise.race([refresh(e), new Promise((r) => setTimeout(r, wait))]);
+      if (!e.data && (e.inflight || now() >= e.retryAt)) {
+        let timer;
+        await Promise.race([refresh(e), new Promise((r) => { timer = setTimeout(r, wait); })]);
+        clearTimeout(timer); // or it keeps the process alive for `wait` after the fetch
+      }
       return e.data;
     },
     start() {
