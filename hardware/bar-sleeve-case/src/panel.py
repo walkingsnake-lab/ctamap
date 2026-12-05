@@ -164,6 +164,18 @@ PROFILES['p3x2'] = dict(PROFILES['p3'], name='2 x Waveshare P3 64x32 (128 x 32)'
                         sensor_x=122.0,          # 40 mm from the knob toward the centre (p3x2.KNOB_X, x +162)
                         screw_xs=(50.0, 142.0))  # each tray's pair from below (x +/-46 about its panel)
 
+# Two P4 panels side by side (128 x 32, v6p4x2.py): one 512 x 128 "panel" for the parts that span both. Panel A's centre
+# at x -128, B's at +128.
+def _pair4(pts):
+    return tuple((cx + x, z) for cx in (-128.0, 128.0) for x, z in pts)
+
+
+PROFILES['p4x2'] = dict(PROFILES['p4'], name='2 x Waveshare P4 64x32 (128 x 32)', w=512.0, cols=128,
+                        inserts=_pair4(PROFILES['p4']['inserts']), headers=_pair4(PROFILES['p4']['headers']),
+                        standoffs=_pair4(PROFILES['p4']['standoffs']),
+                        sensor_x=188.0,          # 40 mm from the knob toward the centre (v6p4x2.KNOB_X, x +228)
+                        screw_xs=(82.0, 174.0))  # x +/-46 about each panel (V6 leaves these two screws out)
+
 KEY = os.environ.get('PANEL', 'p3').lower()
 if KEY not in PROFILES:
     raise SystemExit(f'PANEL={KEY!r}: use one of {", ".join(PROFILES)}')
