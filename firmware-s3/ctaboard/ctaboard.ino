@@ -71,6 +71,12 @@ const char BUILD_MARK[] = "CTABOARD-BUILD:" FIRMWARE_VERSION ":" BUILD_KIND ";";
 #ifndef MATRIX_COLS
 #define MATRIX_COLS 64  // 128: two panels chained (128 x 32)
 #endif
+#ifndef MATRIX_MAX_MA
+#define MATRIX_MAX_MA 0  // current limiter: the most the panels' LEDs may draw, mA (0: off; power.h)
+#endif
+#ifndef MATRIX_PANEL_MA
+#define MATRIX_PANEL_MA 4000  // one panel's LED current at full white (Waveshare rates a P4 5 V / 4 A): measure it
+#endif
 #ifndef KNOB_REVERSE
 #define KNOB_REVERSE 0
 #endif
@@ -130,6 +136,8 @@ static config::Config built_config() {
   c.color_order = MATRIX_COLOR_ORDER;
   c.knob_reverse = KNOB_REVERSE;
   c.cols = MATRIX_COLS;
+  c.max_ma = MATRIX_MAX_MA;
+  c.panel_ma = MATRIX_PANEL_MA;
   c.setup_name = SETUP_NAME;
   c.setup_pass = SETUP_PASSWORD;
   return c;
@@ -192,6 +200,8 @@ void setup() {
   Serial.printf("[board] panel refresh %d Hz (%d x 32, clock phase %d, double buffer %d, colors %s)\n",
                 panel->refresh_rate(), settings.cols, (int)settings.clk_phase, (int)settings.double_buffer,
                 settings.color_order.c_str());
+  if (panel->limiter().on())
+    Serial.printf("[power] current limiter on: %d mA for the LEDs, %d mA a panel at full white\n", panel->limiter().max_ma(), panel->limiter().full_ma());
   Serial.printf("[board] memory after panel: free %ld, largest block %ld, largest internal %ld, PSRAM free %ld\n",
                 device::free_heap(), device::largest_block(), device::largest_internal(), device::psram_free());
   panel->identify(3000);  // 2 panels: red outline + 1 dot = first, green + 2 dots = second
@@ -305,6 +315,12 @@ void loop() {
         st.draws, st.fails, st.reconnects, device::free_heap(), device::largest_internal(), device::chip_temp_c());
     last_connects = net->connects;
     panel->max_ms = 0;
+    if (panel->limiter().on()) {
+      Serial.printf("[power] LEDs about %.0f mA now, peak %.0f mA; %ld frames dimmed by the limiter (budget %d mA)\n", panel->est_ma, panel->peak_ma,
+                    panel->limited, panel->limiter().max_ma());
+      panel->peak_ma = 0;
+      panel->limited = 0;
+    }
     last_report = ms;
   }
   delay(5);

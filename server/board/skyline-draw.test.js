@@ -65,16 +65,57 @@ test('a watch or warning replaces the temperature; a tornado warning blinks', ()
   assert.equal(white, 0, 'no temperature under the watch label');
 });
 
-test('ripples and glints stay off the text and its 1 px margin', () => {
-  for (let ms = DAY * 1000; ms < DAY * 1000 + 6000; ms += 200) {
-    const f = draw({}, DAY, { ms });
-    for (let y = 27; y <= 31; y++) {
-      const lw = measure('small', '52°');
-      // x == lw is the margin column: only the plain water gradient there.
-      const a = px(f, lw, y), b = px(f, 63 - measure('small', clockText(DAY)), y);
-      for (const c of [a, b]) assert.ok(!['#1a3a68', '#c8d8f0'].includes(c), `ripple or glint in the margin at row ${y}: ${c}`);
+test('fog: the antennas fade with height like the roofs under them', () => {
+  const f = draw({ code: 45, clouds: 100 }, DAY);
+  for (const [x, t, roof] of SKY.ants) {
+    const roofTop = f.get(x, roof)[0], ant = f.get(x, roof - 1)[0], tip = f.get(x, t)[0];
+    assert.ok(ant > 0, `antenna at ${x} faded, not black`);
+    assert.ok(Math.abs(ant - roofTop) <= 12, `antenna at ${x} close to the roof under it (${ant} vs ${roofTop})`);
+    assert.ok(tip >= ant, `antenna at ${x} lighter toward its tip`);
+  }
+  const clear = draw({}, DAY);
+  for (const [x, t] of SKY.ants) assert.equal(px(clear, x, t), '#000000', 'clear: antennas stay black');
+});
+
+test('highlights and the glitter path stay off the text and its 1 px margin', () => {
+  for (const now of [DAY, at('2026-09-20T23:20:00Z')]) {          // midday; a sunset with the path
+    const sky = toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now, temp: 52 });
+    const water = hex(sky.wat[0].match(/\w\w/g).map((v) => parseInt(v, 16)));
+    for (let ms = now * 1000; ms < now * 1000 + 8000; ms += 200) {
+      const f = draw({}, now, { ms, sky: { ...sky, boats: 0 } });
+      const lw = measure('small', '52°'), rx = 63 - measure('small', clockText(now));
+      // x == lw and x == rx are the margin columns: only the plain water there.
+      for (let y = 27; y <= 31; y++) for (const x of [lw, rx]) assert.equal(px(f, x, y), water, `highlight in the margin at ${x},${y}`);
     }
   }
+});
+
+test('water: one solid color, highlights only ever between it and the highlight color', () => {
+  const sky = { ...toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now: NIGHT, temp: 52 }), boats: 0 };
+  const [base, hi] = [sky.wat[0], sky.wat[2]].map((c) => c.match(/\w\w/g).map((v) => parseInt(v, 16)));
+  let lit = 0;
+  for (let ms = NIGHT * 1000; ms < NIGHT * 1000 + 6000; ms += 300) {
+    const f = draw({}, NIGHT, { ms, sky: { ...sky, temp: null } });
+    for (let y = 26; y < 32; y++) for (let x = 0; x < 64; x++) {
+      if (y === 26 && x >= 24 && x < 40) continue;                       // the pier's face
+      if (x > 63 - measure('small', clockText(NIGHT)) - 1 && y >= 27) continue;   // the clock and its margin
+      const c = f.get(x, y), k = (c[2] - base[2]) / (hi[2] - base[2]);
+      assert.ok(k >= 0 && k <= 1, `${x},${y} ${hex(c)} outside the water's range`);
+      for (let i = 0; i < 3; i++) assert.ok(Math.abs(c[i] - (base[i] + (hi[i] - base[i]) * k)) <= 1, `${x},${y} ${hex(c)} off the water's hue`);
+      if (k > 0) lit++;
+    }
+  }
+  assert.ok(lit > 100, `highlights show (${lit})`);
+});
+
+test('highlights fade in place: brightness changes far faster than they drift', () => {
+  const sky = { ...toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now: NIGHT, temp: 52 }), boats: 0, temp: null };
+  // Over 400 ms the cells drift at most 400 / 2500 = 0.16 px, yet highlights brighten and dim.
+  const rows = (ms) => { const f = draw({}, NIGHT, { ms, sky }); const o = []; for (let y = 27; y < 32; y++) for (let x = 0; x < 40; x++) o.push(f.get(x, y)[2]); return o; };
+  const t = NIGHT * 1000 + 1234, a = rows(t), b = rows(t + 400);
+  let up = 0, down = 0;
+  for (let i = 0; i < a.length; i++) { if (b[i] > a[i] + 2) up++; if (b[i] < a[i] - 2) down++; }
+  assert.ok(up + down >= 3, `some highlights change (${up} up, ${down} down)`);
 });
 
 test('night: windows lit to the payload level, beacons pulse but never go dark, the wheel turns smoothly', () => {

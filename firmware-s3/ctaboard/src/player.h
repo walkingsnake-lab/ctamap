@@ -75,8 +75,7 @@ class Player {
   // bright false: leave brightness to the caller (the peek chooser draws its bar first).
   void draw(draw::Frame &frame, double ms, long long now, bool bright = true);
 
-  // ---- alert blink ----
-  bool blink_on(double ms) const;
+  // ---- warning pulse: a tornado warning on screen (redraw on its steps) ----
   bool blinking() const;
   int radar_idx(double ms) const;
   bool awaiting_drop(long long now) const;

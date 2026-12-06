@@ -42,6 +42,11 @@
 // panel (nearest the Portal) shows a red outline and one dot, the second a
 // green outline and two. Screens without a 128 layout yet show on both.
 // #define MATRIX_COLS 128
+// Current limiter (power.h): the most the panels' LEDs may draw, mA (0, the default: off), and one panel's LED current
+// at full white with the window full open (measure it with a USB meter on a full white test screen; Waveshare rates a
+// P4 5 V / 4 A). Each frame heavier than the budget is shown dimmer; lighter ones are untouched.
+// #define MATRIX_MAX_MA 2500
+// #define MATRIX_PANEL_MA 4000
 
 // Panel clock edge: 0 = falling, 1 = rising (the driver's default). The wrong
 // one for a panel shifts the picture a pixel and shows stray pixels; the

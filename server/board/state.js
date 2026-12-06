@@ -100,6 +100,7 @@ const LINE_NAMES = ['white', 'line'];
 // Transit on a wide board (128 x 32, `cols`): northbound | southbound halves
 // where that's true at the station, or full-width destination rows.
 const WIDE_LAYOUTS = ['split', 'rows'];
+const RADAR_LAKES = ['fill', 'outline']; // the radar's lake: filled very dark blue, or the shoreline on black
 const RADAR_CLOCKS = ['frame', 'now', 'age', 'none']; // the radar corner: frame time, current time, how long ago the frame is, or nothing
 // The weather screen's view: conditions, 5-day, or hourly (each stays put
 // while it rains), or the radar, always (an empty map when dry).
@@ -219,6 +220,10 @@ function defaultBoard(stations) {
     radarCond: false,
     // Radar precipitation brightness, percent of the base palette.
     radarBright: 100,
+    // The radar's lake (RADAR_LAKES): 'fill' (very dark blue, no outline) or
+    // 'outline' (the shoreline on black). Only boards that read radar.lake
+    // (the S3) fill it.
+    radarLake: 'fill',
     // Weather screen: a temperature-colored shadow behind the big temperature.
     tempShadow: false,
     // Wide boards' 7-day and 24-hour layouts: today's conditions bar on top
@@ -463,6 +468,7 @@ function validatePatch(patch, stations, cols) {
       case 'lineNames':
       case 'wideLayout':
       case 'radarClock':
+      case 'radarLake':
       case 'wxView':
       case 'tempUnit':
       case 'clockFace':
@@ -472,7 +478,7 @@ function validatePatch(patch, stations, cols) {
       case 'wheelSpeed':
       case 'rippleSpeed':
       case 'rainSpeed': {
-        const allowed = { alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, lineNames: LINE_NAMES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
+        const allowed = { alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, lineNames: LINE_NAMES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, radarLake: RADAR_LAKES, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
         if (!allowed.includes(val)) throw new ValidationError(`${key} must be one of ${allowed.join(', ')}`);
         out[key] = val;
         break;

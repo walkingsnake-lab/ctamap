@@ -286,7 +286,7 @@
       const off = p.now - Date.now() / 1000;
       if (!clockSet || Math.abs(off - clockOffset) > 1.5) { clockOffset = off; clockSet = true; }
       // Only rewrite the page when the payload changed: a big <pre> rewrite
-      // on every poll can hitch the animation (and the alert blink).
+      // on every poll can hitch the animation (and the warning pulse).
       const text = JSON.stringify(p, (k, v) => (k === 'now' || k === 'age' ? undefined : v), 2);
       if (text !== lastJson) { lastJson = text; $('json').textContent = text; }
       $('screen').textContent = D.autoScreen(p, now());
@@ -334,8 +334,8 @@
 
     // Transit: rolls, fades, and slides come from the animator.
     const view = transitAnim.step(p, n, t);
-    const blink = Math.floor(t / D.BLINK_MS) % 2 === 1;
-    paintTransit(rolled('transit', t, { full, o: { now: n, blink, view, iconT: t } }));
+    const pulse = D.warnPulse(t);  // a tornado warning's level (never off)
+    paintTransit(rolled('transit', t, { full, o: { now: n, pulse, view, iconT: t } }));
 
     // Ticker: hold each page, then slide up to the next, looping.
     const pages = D.tickerPages(p, n);
@@ -350,7 +350,7 @@
     // Radar: step through the loop, then hold on the newest frame.
     const nf = (p.radar && p.radar.frames.length) || 0;
     const idx = D.radarLoopIdx((p.radar && p.radar.frames) || [], radarFrames, t - loopStart, tm);
-    paintWeather(rolled('weather', t, { full, o: { now: n, idx, frames: radarFrames, blink, iconT: t, visit: D.visiting(p, n) } }));
+    paintWeather(rolled('weather', t, { full, o: { now: n, idx, frames: radarFrames, pulse, iconT: t, visit: D.visiting(p, n) } }));
     $('radarState').textContent = p.radar && p.radar.on ? (nf ? 'rain in the box: radar' : 'rain in the box, no frames yet') : 'no rain: conditions';
 
     // Baseball: scores, inning, count, and outs roll when they change, as on
@@ -372,7 +372,7 @@
 
     // Clock (skyline face): ambient motion on the wall clock (boats on the quarter hour).
     skyFade.tick(t, hasStrip);
-    paintClock(rolled('clock', t, { full, o: { now: n, ms: Math.floor(n * 1000), blink, clouds: cloudStrips, ...skyFade.view(t) } }));
+    paintClock(rolled('clock', t, { full, o: { now: n, ms: Math.floor(n * 1000), pulse, clouds: cloudStrips, ...skyFade.view(t) } }));
     const tod = test.weather && test.weather.tod;
     $('clockState').textContent = p.skyline ? p.skyline.st + (tod ? ` (test sky: ${tod}; clock shows the real time)` : '') : 'no weather yet';
 

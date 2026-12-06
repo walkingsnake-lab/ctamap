@@ -128,13 +128,14 @@ function transitRows(f, rows, tops) {
   save('mock-transit.png', f, 10);
 }
 
-// Transit with a Red Line alert: Howard (three times) is cut, 95th fits.
+// Transit with a Red Line alert: Howard keeps its name and shows two of its
+// three times (as the server sends it), 95th fits with all three.
 {
   const f = new Frame();
   f.text('small', 'MORSE', 0, 6, C.head);
   rtext(f, 'small', '9:41', 63, 6, C.head);
   transitRows(f, [
-    ['RD', 'HOWARD', ['DUE', '8', '15'], true],
+    ['RD', 'HOWARD', ['DUE', '8'], true],
     ['RD', '95TH', ['3', '11', '19'], true],
     ['BL', 'JEFF PK', ['6', '14']],
     ['GR', 'COTTAGE', ['12', '27']],

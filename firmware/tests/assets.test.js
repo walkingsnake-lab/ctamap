@@ -30,6 +30,10 @@ pal = {chr(k): list(v) for k, v in assets.ICON_PALETTE.items()}
 print(json.dumps({'fonts': fonts, 'icons': icons, 'pal': pal}))
 `;
 
+// Glyphs redrawn on the server after the freeze; the M4 keeps its old ones
+// (5x7 M and m widened to 5px, Dec 6, 2026).
+const CHANGED = { '5x7': new Set(['77', '109']) };
+
 test('frozen M4 fonts and icons still match the server data, every glyph', () => {
   const r = spawnSync('python3', ['-c', PY], { encoding: 'utf8', timeout: 60000 });
   assert.equal(r.status, 0, r.stderr);
@@ -38,7 +42,10 @@ test('frozen M4 fonts and icons still match the server data, every glyph', () =>
   // The server may add fonts the M4 never gets (vcr: the S3's seventies clock).
   for (const name of Object.keys(got.fonts)) assert.ok(want[name], `font ${name}`);
   for (const name of Object.keys(got.fonts)) {
-    for (const [cp, g] of Object.entries(got.fonts[name])) assert.deepEqual(g, want[name][cp], `${name} ${cp}`);
+    for (const [cp, g] of Object.entries(got.fonts[name])) {
+      if (CHANGED[name] && CHANGED[name].has(cp)) continue;
+      assert.deepEqual(g, want[name][cp], `${name} ${cp}`);
+    }
   }
   for (const [k, px] of Object.entries(got.icons)) assert.equal(px, icons.ICONS[k] && icons.ICONS[k].join(''), `icon ${k}`);
   const hex = (v) => [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));

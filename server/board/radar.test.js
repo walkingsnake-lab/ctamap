@@ -123,7 +123,7 @@ test('poller: newest frame first, then backfill; 404s retried later; on/off hyst
   // (IEM only has even-minute frames).
   assert.deepEqual(radar.slots(), ['202008102042', '202008102048', '202008102054', '202008102100', '202008102106', '202008102112']);
   // Morse: the time sits over the lake (full-width layout).
-  assert.deepEqual(radar.want('40100', MORSE.lat, MORSE.lon), { on: false, frames: [], ft: [], timeBox: R.FULL_TIME_BOX, split: false });
+  assert.deepEqual(radar.want('40100', MORSE.lat, MORSE.lon), { on: false, frames: [], ft: [], timeBox: R.FULL_TIME_BOX, split: false, lake: R.loadLocation('40100').lake });
   await radar.pass();
   await radar.pass();
   assert.deepEqual(fetched, ['202008102112', '202008102106']); // 404, then the next newest
@@ -309,7 +309,7 @@ test('wide board: 128-wide frames (station at x69) from the same decode; on from
     now: () => t, log: quiet,
     fetch: async () => { decodes++; return { wld: wldOf('202008102100'), png: pngOf('202008102100') }; },
   });
-  assert.deepEqual(radar.want('40100', MORSE.lat, MORSE.lon, { wide: true }), { on: false, frames: [], ft: [], timeBox: R.FULL_TIME_BOX, split: false, wide: 1 });
+  assert.deepEqual(radar.want('40100', MORSE.lat, MORSE.lon, { wide: true }), { on: false, frames: [], ft: [], timeBox: R.FULL_TIME_BOX, split: false, wide: 1, lake: R.loadLocation(R.wideKey('40100')).lake });
   await radar.pass();
   assert.equal(decodes, 1, 'one decode feeds both crops');
   const r = radar.want('40100', MORSE.lat, MORSE.lon, { wide: true });
@@ -338,4 +338,26 @@ test('every station has 128-wide water masks', () => {
     assert.ok(loc.water && loc.water.length === 128 * 32, st.name);
     assert.equal(loc.mx, R.WIDE_MX);
   }
+});
+
+test('radar.lake: the 64 water mask as 32 hex rows of 64 columns, the wide one of 128; none without water', () => {
+  for (const mapid of ['40100', '40890']) {
+    const loc = R.loadLocation(mapid);
+    assert.equal(loc.lake.length, 32);
+    for (let y = 0; y < 32; y++) {
+      assert.match(loc.lake[y], /^[0-9a-f]{16}$/);
+      for (let x = 0; x < 64; x++) {
+        const bit = (parseInt(loc.lake[y][x >> 2], 16) >> (3 - (x & 3))) & 1;
+        assert.equal(bit, x < loc.width ? loc.water[y * loc.width + x] : 0, `${mapid} ${x},${y}`);
+      }
+    }
+  }
+  const wl = R.loadLocation(R.wideKey('40100'));
+  assert.equal(wl.lake.length, 32);
+  for (let y = 0; y < 32; y++) {
+    assert.match(wl.lake[y], /^[0-9a-f]{32}$/);
+    for (let x = 0; x < 128; x++) assert.equal((parseInt(wl.lake[y][x >> 2], 16) >> (3 - (x & 3))) & 1, wl.water[y * 128 + x], `wide ${x},${y}`);
+  }
+  const dry = fs.readdirSync(path.join(__dirname, 'locations')).map((f) => f.replace('.json', '')).find((id) => !R.loadLocation(id).water.some((v) => v));
+  if (dry) assert.equal(R.loadLocation(dry).lake, null);
 });

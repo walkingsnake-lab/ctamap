@@ -60,10 +60,13 @@ async function build() {
   // label, shortened if needed, then the red alert circle; the M4 still dims
   // the block under a "!"), so any scenario with one is S3 only.
   const alerted = (p) => (p.rows || []).some((r) => r.a);
+  // A tornado warning on its blink phase pulses dim on the S3 (Dec 6, 2026);
+  // the M4 still hides it, so those scenarios are S3 only too.
+  const pulsing = (p, optsList) => p.warn && p.warn.kind === 'tor' && p.warn.lvl === 'warning' && optsList.some((o) => o.blink);
   const add = (name, payload, optsList, frames, logos, extra = {}) => {
     const { clouds, ...rest } = extra;
     S.push({
-      ...(alerted(payload) ? { s3only: true } : {}),
+      ...(alerted(payload) || pulsing(payload, optsList) ? { s3only: true } : {}),
       ...rest,
       name, payload,
       frames: arrays(frames),
@@ -174,6 +177,13 @@ async function build() {
     // off); the frozen M4 keeps the 2x2 dots and the icon.
     add(`radar ${key}`, p, [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }, { screen: 'weather', idx: 3 }], Object.fromEntries(ids.map((id) => [id, bytes])), undefined, { s3only: true });
     add(`radar ${key} temperature`, { ...p, radar: { ...p.radar, showTime: false, temp: 63, icon: 'sun' } }, [{ screen: 'weather', idx: 5 }], Object.fromEntries(ids.map((id) => [id, bytes])), undefined, { s3only: true });
+    // The lake fill (radar.lake, Dec 6, 2026): S3 only.
+    if (loc.lake) {
+      const lp = { ...p, radar: { ...p.radar, lake: loc.lake } };
+      add(`radar ${key} lake`, lp, [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }], Object.fromEntries(ids.map((id) => [id, bytes])), undefined, { s3only: true });
+      add(`radar ${key} lake cond`, { ...lp, radar: { ...lp.radar, cond: true, temp: 63, clock: 'now' } }, [{ screen: 'weather', idx: 5 }], Object.fromEntries(ids.map((id) => [id, bytes])), undefined, { s3only: true });
+      add(`radar ${key} lake, no frames`, lp, [{ screen: 'weather', idx: 5 }], {}, undefined, { s3only: true });
+    }
   }
   // Clock rolls (opts.nums: {name: {from, p}}): per-digit when the shape
   // holds, the whole clock when its width changes. Names the renderer
@@ -233,6 +243,9 @@ async function build() {
       ['hot', { icon: 'sun', temp: 101, word: 'SUNNY', hi: 103, lo: 82, feels: 112, wind: 'CALM', pop: 0 }, null],
       ['rain', { icon: 'rain', temp: 41, word: 'RAIN', hi: 44, lo: 38, feels: 34, wind: 'E 18', pop: 90, rl: 1 }, null],
       ['ice', { icon: 'ice', temp: 31, word: 'FRZ RAIN', hi: 33, lo: 28, feels: 22, wind: 'NE 15', pop: 80, rl: 1 }, null],
+      // The chance line by what falls (pk): SNOW under a snow sky, MIX with sleet.
+      ['snow chance', { icon: 'snow', temp: 28, word: 'SNOW', hi: 30, lo: 22, feels: 20, wind: 'NW 9', pop: 80, rl: 1, pk: 'snow' }, null],
+      ['sleet mix chance', { icon: 'ice', temp: 33, word: 'SLEET', hi: 35, lo: 30, feels: 26, wind: 'NE 12', pop: 70, rl: 1, pk: 'mix' }, null],
       ['night', { icon: 'moon', temp: 72, word: 'CLEAR', hi: 84, lo: 68, feels: 72, wind: 'S 5', pop: 0 }, null],
       ['thundersnow', { icon: 'tsnow', temp: 30, word: 'THNDRSNOW', hi: 32, lo: 25, feels: 19, wind: 'N 25', pop: 100, rl: 1 }, null],
       ['celsius', { icon: 'cloudy', temp: 11, word: 'CLOUDY', hi: 13, lo: 6, feels: 9, wind: 'W 8', pop: 30, rl: 1, c: 1 }, null],
@@ -469,16 +482,6 @@ async function build() {
     const d = { headerDivider: true, wx: WX };
     seq('anim dividers row leaves', [{ p: { ...d, rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t) => ({ p: { ...d, rows: rowsAt(true) }, now: NOW + 60, t }))], { s3only: true });
   }
-  // Knob chooser (S3 only): the wheel resting, mid-slide, wrapped, and committed.
-  {
-    const ring = ['auto', 'transit', 'weather', 'sports'];
-    const p = { now: NOW, tzo: tzOffset(NOW), bright: 100, knob: { ring, at: 1 } };
-    const at = (pos, commit) => ({ screen: 'chooser', chooser: commit ? { pos, commit: true } : { pos } });
-    add('knob chooser', p, [at(0), at(1), at(2), at(3), at(-1), at(1.55), at(2.4), at(2.5), at(-0.3), at(7), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser five entries', { ...p, knob: { ring: [...ring, 'clock'], at: 0 } }, [at(0), at(4.2), at(3, true)], undefined, undefined, { s3only: true });
-    add('knob chooser dimmed', { ...p, bright: 40 }, [at(2), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser no ring', { ...p, knob: null }, [at(0)], undefined, undefined, { s3only: true });
-  }
   // Knob menu (S3 only): each item chosen, both units, the two that ask
   // first, dimmed, and on two panels.
   {
@@ -668,6 +671,9 @@ async function build() {
       const [p] = sky({ code: 0, clouds: 0 }, NIGHT);
       add(`skyline wheel and ripples ${name}`, { ...p, skyline: { ...p.skyline, wheel, rip } }, ms(NIGHT, 0, 125, 7000, 61234), undefined, undefined, { s3only: true });
     }
+    // Water highlights over a fade cycle, with the glitter path at sunset (Sep 20, 6:20 PM).
+    { const SUNSET = at('2026-09-20T23:20:00Z'); const [p] = sky({ code: 0, clouds: 5 }, SUNSET, { boats: false });
+      add('skyline water highlights sunset path', p, ms(SUNSET, 0, 400, 1600, 3300, 9876), undefined, undefined, { s3only: true }); }
     { const [p] = sky({ code: 0, clouds: 0 }, NIGHT); add('skyline stars still', { ...p, skyline: { ...p.skyline, twk: 0 } }, ms(NIGHT, 0, 900, 2500), undefined, undefined, { s3only: true }); }
     {
       // Weather changes crossfade: clear day to rain (and its strip), partly
@@ -988,7 +994,7 @@ async function build() {
     const wide = (p) => ({ ...p, cols: 128 });
     const bytes = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Uint8Array.from(v)])) : undefined);
     const WIDE = ['transit morse-2026-10-03-2316.json header=true wx=true', 'chrono clark/lake alerts', 'stale', 'ticker header kept', 'weather screen normal',
-      'radar time off split=true svr warning', 'knob chooser five entries', 'peek glides', 'peek bars',
+      'radar time off split=true svr warning', 'peek glides', 'peek bars',
       'peek bar over other screens', 'peek every variant', 'skyline clear day', 'seventies 9:42', 'daynight December solstice dimmed', 'brightness 50'];
     // The skyline panorama (wide-spec §6): every weather and time of day,
     // the boats crossing all 128 columns, lightning, rain and snow, the
@@ -1026,6 +1032,10 @@ async function build() {
       add('wide peek strip shifts to the chosen word', p, [[2, 4], [2, 5], [2, 6], [2, 7], [1, 1]].map(([k, vi]) => ({ ...base, peek: { k, vi } })).concat([{ ...base, peek: { k: 2, vi: 7, drop: 4 } }]), bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       const one = { ...s.payload, knob: { ...s.payload.knob, vars: s.payload.knob.vars.map((v, i) => (i === 2 ? ['skyline'] : v)) } };
       add('wide peek a category with one variant', one, [{ ...base, peek: { k: 2, vi: 0 } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
+      // Without NWS's week: the strip says 3-DAY and the view is the 3-day layout.
+      const d3 = [{ d: 'TUESDAY', icon: 'sun', hi: 45, lo: 31 }, { d: 'WEDNESDAY', icon: 'snow', hi: 34, lo: 22 }, { d: 'THURSDAY', icon: 'pcloudy_day', hi: 38, lo: 29 }];
+      const pv3 = { ...s.payload, pv: { ...s.payload.pv, week: undefined, days3: d3 } };
+      add('wide peek 3-DAY without the week', pv3, [{ ...base, peek: { k: 1, vi: 1 } }, { ...base, peek: { k: 1, vi: 1, chosen: true } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       // A variant past the list (the payload changed under the chooser): no shift, none lit.
       add('wide peek variant past the list', s.payload, [{ ...base, peek: { k: 2, vi: 11 } }, { ...base, peek: { k: 2, vi: -2 } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       // Glides on the strip: categories scroll up or down the band as the
@@ -1055,6 +1065,14 @@ async function build() {
       add('wide weather week', wp({ ...sw, days: [{}], week }), one, undefined, undefined, { s3only: true });
       add('wide weather week, no top bar', wp({ ...sw, days: [{}], week, notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather week, tornado warning', wp({ ...sw, days: [{}], week }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', blink: true }], undefined, undefined, { s3only: true });
+      // 3 days (no NWS week: WeatherAPI's today and two more), with and
+      // without the top bar, a warning, extremes and a missing low.
+      const days3 = W.toDays3(base);
+      add('wide weather 3 days', wp({ ...sw, days: [{}], days3 }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, no top bar', wp({ ...sw, days: [{}], days3, notop: 1 }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, tornado warning', wp({ ...sw, days: [{}], days3 }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', pulse: 0.3 }], undefined, undefined, { s3only: true });
+      add('wide weather 3 days, extremes', wp({ ...sw, days: [{}], notop: 1, days3: [{ d: 'MONDAY', icon: 'snow', hi: -15, lo: -24 }, { d: 'WEDNESDAY', icon: 'storm', hi: 100, lo: 82 }, { d: 'THURSDAY', icon: 'ice', hi: 32, lo: null }] }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, celsius', wp({ ...W.toScreenWx(cold), c: 1, days: [{}], days3: W.toDays3({ ...cold, week: undefined }), notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather week, celsius below zero', wp({ ...W.toScreenWx(cold), c: 1, days: [{}], week: W.toWeek(cold), notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather 24 hours', wp({ ...sw, hours: [{}], hours24, tempShadow: true }), one, undefined, undefined, { s3only: true });
       add('wide weather 24 hours, no top bar', wp({ ...sw, hours: [{}], hours24, notop: 1 }), one, undefined, undefined, { s3only: true });
@@ -1062,6 +1080,8 @@ async function build() {
       add('wide weather conditions, sunrise', wp({ ...sw, sun: { k: 'rise', t: t + 9 * 3600 } }), one, undefined, undefined, { s3only: true });
       add('wide weather conditions, no rain line, sunset', { ...wp({ ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } }), radar: { ...wp(sw).radar, tempShadow: true, wx: { ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } } } }, one, undefined, undefined, { s3only: true });
       add('wide weather conditions, tornado warning', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', blink: true }], undefined, undefined, { s3only: true });
+      // The pulse (never off): its dim end, a step on the way, and full.
+      add('wide weather conditions, tornado warning pulse', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [0, 250, 1000].map((ms) => ({ screen: 'weather', pulse: draw.warnPulse(ms) })), undefined, undefined, { s3only: true });
       add('wide weather conditions, celsius', wp({ ...W.toScreenWx(cold), c: 1, rl: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather hours without 24-hour data', wp({ ...sw, hours: W.toHours(base) }), one, undefined, undefined, { s3only: true });
     }
@@ -1095,6 +1115,17 @@ async function build() {
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
       add('wide transit split dividers no station line', dn, [{ screen: 'transit' }], undefined, undefined, S3);
+      // The two-column list (more destinations than a row per line holds):
+      // a line between the columns, first row to last; none with one column.
+      {
+        const t1 = 1_800_000_000;
+        const lr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 7) * 60], s: [0, 0], a: 0, h });
+        const list = [lr('RD', 'HOWARD', 0, 3), lr('RD', '95TH', 0, 1), lr('GR', 'HARLEM', 0, 6), lr('GR', 'ASHLAND', 0, 2), lr('GR', 'COTTAGE', 1, 11), lr('OR', 'LOOP', 1, 4), lr('OR', 'MIDWAY', 1, 9)];
+        const c7 = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'ROOSEVELT', view: 'cols2', rows: list, wx: null, warn: null };
+        add('wide transit cols2 list, the line between the columns', c7, at(c7), undefined, undefined, S3);
+        add('wide transit cols2 list, weather strip, no header', { ...c7, header: null, wx: WX, rows: list.filter((r, i) => i !== 3) }, [{ screen: 'transit' }], undefined, undefined, S3);
+        add('wide transit cols2 list, one column: no line', { ...c7, rows: list.filter((r) => !r.h) }, [{ screen: 'transit' }], undefined, undefined, S3);
+      }
       // Six destinations at a station without the split: two columns.
       const t0 = 1_800_000_000;
       const six = ['Howard', '95th', 'Kimball', 'Loop', 'Linden', 'Midway'].map((d, i) => ({ ln: ['RD', 'RD', 'BR', 'BR', 'PR', 'OR'][i], dest: d, full: d, known: true, dir: 1 + (i % 2) * 4, t: t0 + (i + 2) * 60 + i * 37, s: i === 3 ? 1 : 0, rn: String(900 + i) }));
@@ -1156,6 +1187,12 @@ async function build() {
         const q = (radarExtra = {}, extra = {}) => ({ now: t, tzo: tzOffset(t), bright: 100, cols: 128, warn: null, radar: { ...r, ...radarExtra }, ...extra });
         add(`wide radar ${key}`, q(), [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }, { screen: 'weather', idx: 3 }], frames, undefined, S3);
         add(`wide radar ${key} temperature chip`, q({ cond: true, temp: 58 }), [{ screen: 'weather', idx: 2 }], frames, undefined, S3);
+        // The lake fill (radar.lake, Dec 6, 2026).
+        const wl = radar.loadLocation(radar.wideKey(key.split('-')[0])).lake;
+        if (wl) {
+          add(`wide radar ${key} lake`, q({ lake: wl }), [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }], frames, undefined, S3);
+          add(`wide radar ${key} lake, no frames`, q({ lake: wl }), [{ screen: 'weather', idx: 5 }], {}, undefined, S3);
+        }
       }
       const [key, bytes] = Object.entries(wideFrames)[0];
       const t = radar.timeOf(key.split('-')[1]);

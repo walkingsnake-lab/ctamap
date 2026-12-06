@@ -2,9 +2,8 @@
 //
 // Requests run on the network worker (app.h Worker), off the draw loop, so
 // they never pause an animation; jobs simply run when due, one at a time.
-// A job past its deadline goes first, then the one due longest. While the
-// knob's chooser is open only overdue jobs run, so the commit goes out the
-// moment the knob rests.
+// A job past its deadline goes first, then the one due longest; a caller
+// can ask for overdue jobs only.
 //
 // (The M4's CircuitPython firmware, firmware/boardlib/sched.py, blocks the
 // loop on every request and fits them into animation gaps instead.)
@@ -22,7 +21,7 @@ enum Result { OK, SKIP, MORE, FAIL, STARTED };  // STARTED: the job launched a r
 struct Job {
   std::string name;
   double interval_ms;  // time between runs
-  double deadline_ms;  // past due this long, it runs even while the chooser is open
+  double deadline_ms;  // past due this long, it goes first (and runs when only overdue jobs may)
   std::function<Result(double ms)> run;
   double due_at = 0;
 

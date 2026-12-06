@@ -84,28 +84,30 @@ function clarkLakeRush() {
   return { arr, now };
 }
 
-test('more than 5 destinations -> the soonest ones as normal rows, header kept, weather off', () => {
+test('more than 5 destinations -> the five soonest as normal rows; the header gives way as it does at five', () => {
   const { arr, now } = clarkLakeRush();
   const { view, rows, bars, viewState } = format(arr, { ...base, showWeather: true }, { now });
   assert.equal(view, 'dest');
-  assert.deepEqual(bars, { showHeader: true, showWeather: false, hidden: ['weather'] });
-  assert.equal(rows.length, 4);
+  assert.deepEqual(bars, { showHeader: false, showWeather: false, hidden: ['weather', 'header'] });
+  assert.equal(rows.length, 5);
   // Normal rows: up to three times, no run number.
   assert.ok(rows.every((r) => r.t.length >= 1 && r.t.length <= 3 && !('rn' in r)));
   assert.ok(rows.some((r) => r.t.length > 1));
-  // The rows are the four destinations with the soonest next trains...
+  // The rows are the five destinations with the soonest next trains...
   const all = format(arr, { ...base, showHeader: false, autoFit: false, rows: [] }, { now });
   const next = new Map();
   for (const a of arr.filter((x) => !x.arr).sort((x, y) => x.t - y.t)) if (!next.has(`${a.ln}:${a.dest}`)) next.set(`${a.ln}:${a.dest}`, a.t);
-  const cut = [...next.values()].sort((x, y) => x - y)[3];
+  const cut = [...next.values()].sort((x, y) => x - y)[4];
   assert.ok(rows.every((r) => r.t[0] <= cut));
-  assert.equal(Object.keys(viewState.soon).length, 4);
+  assert.equal(Object.keys(viewState.soon).length, 5);
   // ...in the usual row order (line, direction, name), not by time.
   const order = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
   assert.ok(rows.every((r, i) => !i || order.indexOf(r.ln) >= order.indexOf(rows[i - 1].ln)));
   void all;
-  // Header off: five rows.
-  assert.equal(format(arr, { ...base, showHeader: false, showWeather: true }, { now }).rows.length, 5);
+  // Header off to begin with: the same five rows, and only the weather strip counts as hidden.
+  const off = format(arr, { ...base, showHeader: false, showWeather: true }, { now });
+  assert.deepEqual(off.rows.map((r) => `${r.ln}:${r.lbl}`), rows.map((r) => `${r.ln}:${r.lbl}`));
+  assert.deepEqual(off.bars.hidden, ['weather']);
 });
 
 test('busy station: a shown row keeps its place until its train leaves or a hidden one is clearly sooner', () => {
@@ -142,10 +144,12 @@ test('busy station: rows only change when a train leaves, across updates', () =>
     a('RD', 'Howard', 1, 4, '802'), a('BR', 'Loop', 5, 5, '402'), a('PR', 'Linden', 1, 7, '502')];
   const labels = (r) => r.rows.map((x) => `${x.ln} ${x.lbl}`);
   let r = format(arr, base, { now: t0 });
-  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR KIMBALL', 'PR LOOP']);
-  // 100 s on, the Kimball train has left; its next is at 8, behind Brown's Loop train.
+  // Five rows (the header gives way): all but Linden, whose train is last, at 7.
+  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR KIMBALL', 'BR LOOP', 'PR LOOP']);
+  assert.equal(r.bars.showHeader, false);
+  // 100 s on, the Kimball train has left; its next is at 8, behind Linden's.
   r = format(arr, base, { now: t0 + 100, prevView: r.viewState });
-  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR LOOP', 'PR LOOP']);
+  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR LOOP', 'PR LINDEN', 'PR LOOP']);
   // The legacy list is still there for the renderers' tests.
   assert.equal(format(arr, { ...base, busyView: 'chrono' }, { now: t0 }).view, 'chrono');
 });
@@ -161,13 +165,22 @@ test('busyView chrono (legacy): one train per row, header kept, weather off', ()
   assert.equal(format(arr, { ...base, showHeader: false, showWeather: true, busyView: 'chrono' }, { now }).rows.length, 5 + CHRONO_EXTRA);
 });
 
-test('fitBars: weather goes first, then the header; past 5 the header comes back', () => {
+test('fitBars: weather goes first, then the header; past 5 the header comes back (two panels, the old list)', () => {
   const { fitBars } = require('./arrivals');
   const f = (n, h, w) => { const b = fitBars(n, h, w); return `${b.showHeader ? 'H' : '-'}${b.showWeather ? 'W' : '-'}`; };
   assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map((n) => f(n, true, true)), ['HW', 'HW', 'HW', 'H-', '--', 'H-', 'H-']);
   assert.deepEqual([1, 3, 4, 5, 6].map((n) => f(n, false, true)), ['-W', '-W', '-W', '--', '--']);
   assert.deepEqual([4, 5, 6].map((n) => f(n, true, false)), ['H-', '--', 'H-']);
   assert.deepEqual([5, 6].map((n) => f(n, false, false)), ['--', '--']);
+});
+
+test('fitBars, a 64 board\'s rows: past 5 the header stays off, so six destinations never show fewer rows than five', () => {
+  const { fitBars } = require('./arrivals');
+  const f = (n, h, w) => { const b = fitBars(n, h, w, true); return `${b.showHeader ? 'H' : '-'}${b.showWeather ? 'W' : '-'}:${b.hidden.join('+')}`; };
+  assert.deepEqual([3, 4, 5, 6, 9, 18].map((n) => f(n, true, true)), ['HW:', 'H-:weather', '--:weather+header', '--:weather+header', '--:weather+header', '--:weather+header']);
+  assert.deepEqual([5, 6].map((n) => f(n, true, false)), ['--:header', '--:header']);
+  assert.deepEqual([5, 6].map((n) => f(n, false, true)), ['--:weather', '--:weather']);
+  for (const n of [6, 9, 18]) assert.equal(maxRows(fitBars(n, true, true, true).showHeader, false), 5);
 });
 
 
@@ -271,17 +284,47 @@ test('active alerts flag every row and ticker item of that line', () => {
   assert.ok(ticker.every((x) => x.a === (x.ln === 'BR' ? 1 : 0)));
 });
 
-test('alerted rows: label cut with the two dots to fit the alert circle against the widest times', () => {
-  const CUT = String.fromCodePoint(G.CUT);
+test('alerted rows (64): the name stays whole and the third time drops, as in a wide board\'s halves', () => {
   const { rows } = run('belmont-2026-10-03-2316.json', base, { alerts: new Set(['RD', 'BR']) });
-  // Three times: room for 4 letters; two or fewer: the whole name.
-  assert.deepEqual(rows.map((r) => r.t.length), [3, 2, 3, 2]);
-  assert.deepEqual(rows.map((r) => r.al), ['HOWA' + CUT, '95TH', 'KIMB' + CUT, 'LOOP']);
-  assert.deepEqual(rows.map((r) => r.lbl), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']); // lbl unchanged
+  // HOWARD and KIMBALL have three trains coming: beside the circle only two fit.
+  assert.deepEqual(rows.map((r) => r.al), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']);
+  assert.deepEqual(rows.map((r) => r.t.length), [2, 2, 2, 2]);
+  assert.deepEqual(rows.map((r) => r.s.length), [2, 2, 2, 2]);
+  assert.deepEqual(rows.map((r) => r.lbl), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']);
   // label, 2px, the 5px circle, 2px, the widest times: within the row.
   for (const r of rows) assert.ok(5 + measure('small', r.al) + 2 + 5 + 2 + widestTimesWidth(r.t.length) <= 64);
-  // No alert, no `al`.
-  assert.ok(run('belmont-2026-10-03-2316.json').rows.every((r) => !('al' in r)));
+  // No alert: three times and no `al`.
+  const plain = run('belmont-2026-10-03-2316.json').rows;
+  assert.deepEqual(plain.map((r) => r.t.length), [3, 2, 3, 2]);
+  assert.ok(plain.every((r) => !('al' in r)));
+});
+
+test('alerted rows (64): a name short enough keeps its three times; one too long beside two is cut, and keeps both', () => {
+  const CUT = String.fromCodePoint(G.CUT);
+  const t0 = 1_800_000_000;
+  const trains = (dest, n) => Array.from({ length: n }, (_, i) => ({ ln: 'BR', dest, known: true, dir: 1, t: t0 + 180 + i * 420, s: 0, rn: String(400 + i) }));
+  const row = (dest, n) => format(trains(dest, n), base, { now: t0, alerts: new Set(['BR']) }).rows[0];
+  const loop = row('Loop', 3);
+  assert.equal(loop.al, 'LOOP');
+  assert.equal(loop.t.length, 3);
+  const long = row('Washington/Wells', 3);
+  // Only the third time is given up: 30 px beside two times, WASHING and the dots are 33.
+  assert.equal(long.t.length, 2);
+  assert.equal(long.al, 'WASHIN' + CUT);
+  assert.ok(5 + measure('small', long.al) + 2 + 5 + 2 + widestTimesWidth(2) <= 64);
+});
+
+test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the two longest', () => {
+  const { LINE_DESTS, shortDest } = require('./destinations');
+  const t0 = 1_800_000_000;
+  for (const [ln, dests] of Object.entries(LINE_DESTS)) for (const d of dests) {
+    const name = shortDest(d).name;
+    const arr = [180, 600, 1020].map((m, i) => ({ ln, dest: name, known: true, dir: 1, t: t0 + m, s: 0, rn: String(i) }));
+    const row = format(arr, base, { now: t0, alerts: new Set([ln]) }).rows[0];
+    const cut = { ROSEMONT: 'ROSEMO', CUMBERLAND: 'CUMBER' }[name.toUpperCase()];
+    assert.equal(row.al, cut ? cut + String.fromCodePoint(G.CUT) : name.toUpperCase(), `${ln} ${name}`);
+    assert.ok(row.t.length >= 2, `${ln} ${name}: ${row.t.length} time(s)`);
+  }
 });
 
 test('alert labels: whole when the row has room, the cut never depends on the times shown', () => {

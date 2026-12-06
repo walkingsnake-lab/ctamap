@@ -320,6 +320,13 @@ static std::vector<const Value *> live_ticker(const Value &p, double now) {
 
 double ease_in_out(double x) { return x < 0.5 ? 2 * x * x : 1 - pow(-2 * x + 2, 2) / 2; }
 
+// The tornado warning's pulse (draw.js warnPulseStep, warnPulse).
+int warn_pulse_step(double ms) { return (int)fmod_floor((long long)floor(ms / (1000.0 / PULSE_STEPS)), 2 * PULSE_STEPS); }
+double warn_pulse(double ms) {
+  int ph = warn_pulse_step(ms), step = ph < PULSE_STEPS ? ph : 2 * PULSE_STEPS - ph;
+  return (WARN_PULSE_MIN + jsround((100 - WARN_PULSE_MIN) * ease_in_out((double)step / PULSE_STEPS))) / 100.0;
+}
+
 RGB scale_color(RGB c, double k) {
   return RGB{(uint8_t)jsround(c.r * k), (uint8_t)jsround(c.g * k), (uint8_t)jsround(c.b * k)};
 }
@@ -366,7 +373,7 @@ static RadarColors radar_colors(double rb) {
       {5, 0xff1a1a, 1},   {8, 0x4f86ff, 1},   {9, 0xa9c9ff, 1}, {10, 0xffffff, 1}};
   RadarColors out;
   out.on[6] = true;
-  out.c[6] = hexc(0x34485e);
+  out.c[6] = hexc(0x10357a);
   out.on[7] = true;
   out.c[7] = hexc(0xffffff);
   for (const auto &b : BASE) {
@@ -382,34 +389,6 @@ static int rtext(Frame &f, Font font, const ustr &s, int right, int base, RGB c)
 
 static int ctext(Frame &f, Font font, const ustr &s, int cx, int base, RGB c) {
   return f.text(font, s, cx - (int)fdiv(measure(font, s), 2), base, c);
-}
-
-struct Box {
-  int x0;
-  bool has_y;
-  int y0, x1, y1;
-};
-
-static Box text_box(Font font, const ustr &s, int x, int base) {
-  const uint8_t *d = assets::FONT_DATA[font];
-  Box b{x, false, 0, x + measure(font, s) - 1, 0};
-  for (char32_t ch : s) {
-    int o = glyph(font, ch);
-    if (o >= 0 && d[o + 1] && d[o + 2]) {
-      int yo = d[o + 4] - 128;
-      int top = base - (yo + d[o + 2]);
-      int bottom = base - yo - 1;
-      if (!b.has_y) {
-        b.y0 = top;
-        b.y1 = bottom;
-        b.has_y = true;
-      } else {
-        b.y0 = std::min(b.y0, top);
-        b.y1 = std::max(b.y1, bottom);
-      }
-    }
-  }
-  return b;
 }
 
 // ---- time (Chicago, via the payload's UTC offset) ----
@@ -462,6 +441,9 @@ static void draw_icon(Frame &f, int icon, int x, int y) {
 static NumRoller *g_roller = nullptr;
 static const Rolls *g_nums = nullptr;
 static bool g_still = false;  // payload croll false: clocks don't roll (draw.js takeRoll)
+// A tornado warning's level during render() (draw.js PULSE): opts.pulse, or
+// with only opts.blink the dim end on its on phase.
+static double g_pulse = 1;
 
 static bool is_clock(const std::string &name) {
   return name.size() >= 5 && name.compare(name.size() - 5, 5, "clock") == 0;
@@ -618,9 +600,10 @@ static WarnStyle warn_style(const Value &warn) {
   bool tor = warn["kind"].eq("tor");
   WarnStyle ws;
   ws.glyph = g(tor ? assets::G_FUNNEL : assets::G_BOLT);
-  if (warn["lvl"].eq("watch")) ws.color = C::watch;
-  else ws.color = tor ? C::warnTornado : C::warnSevere;
   ws.blinks = tor && warn["lvl"].eq("warning");
+  if (warn["lvl"].eq("watch")) ws.color = C::watch;
+  else if (ws.blinks) ws.color = g_pulse < 1 ? scale_color(C::warnTornado, g_pulse) : C::warnTornado;  // pulses, never off
+  else ws.color = C::warnSevere;
   return ws;
 }
 
@@ -662,14 +645,13 @@ static void draw_warn_wide(Frame &f, const Value &wx, const Value &warn, int bas
   if (u && !u->empty()) rtext(f, FONT_SMALL, *u, WIDE - 1, base, scale_color(ws.color, 0.6));
 }
 
-static void draw_weather(Frame &f, const Value &wx, const Value *warn, bool blink, double tzo = 0) {
+static void draw_weather(Frame &f, const Value &wx, const Value *warn, double tzo = 0) {
   int base = 32;
   roll_named(f, FONT_SMALL, "wx.temp", vstr(wx["temp"]) + U"°", LEFT, 0, base, C::dimHead);
   if (warn && f.w == WIDE) {
-    if (!(warn_style(*warn).blinks && blink)) draw_warn_wide(f, wx, *warn, base, tzo);
+    draw_warn_wide(f, wx, *warn, base, tzo);
   } else if (warn) {
     WarnStyle ws = warn_style(*warn);
-    if (ws.blinks && blink) return;
     ustr word = (*warn)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
     int x = f.w - 1 - (measure(FONT_SMALL, ws.glyph) + TAG_GAP + measure(FONT_SMALL, word)) + 1;
     f.text(FONT_SMALL, word, f.text(FONT_SMALL, ws.glyph, x, base, ws.color) + TAG_GAP - 1, base, ws.color);
@@ -832,6 +814,9 @@ View build_transit_view(const Value &p, double now) {
 // station line at the bottom) or cols2 (two columns under the header). Rows
 // carry `h`; both halves share row tops, set by the fuller one.
 static const int HALVES[2][2] = {{0, 61}, {66, 127}};
+// The two-column list's line (draw.js GUTTER_X): 1 px clear of the left
+// times, 2 of the right blocks.
+static const int GUTTER_X = 63;
 static std::vector<int> split_tops(int n) {
   if (n <= 0) return {};
   if (n == 1) return {14};
@@ -892,6 +877,12 @@ static View build_halves_view(const Value &p, double now) {
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
+  // Two columns are two lists: a line parts them, from the first row's top
+  // to the last row's bottom. Not in the split or one row per line.
+  if (!split && !per[0].empty() && !per[1].empty()) {
+    v.gut0 = tops[0];
+    v.gut1 = tops[n - 1] + 4;
+  }
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
   if (split) v.wx = nullptr;
@@ -1072,7 +1063,7 @@ static void draw_split(Frame &f, const View &view) {
   f.pop_clip();
 }
 
-static void draw_transit_view(Frame &f, const View &view, bool blink) {
+static void draw_transit_view(Frame &f, const View &view) {
   if (view.rows.empty()) {
     draw_overnight(f, view, view.now);
   } else if (view.mode == "split") {
@@ -1083,11 +1074,12 @@ static void draw_transit_view(Frame &f, const View &view, bool blink) {
     // Rows stay off the bars and their lines (mid-slide too).
     int clip_top = view.has_header ? (view.hdiv ? 8 : 7) : 0;
     int clip_bottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
+    if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
     f.push_clip(0, clip_top, f.w - 1, clip_bottom);
     for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
     f.pop_clip();
   }
-  if (view.wx) draw_weather(f, *view.wx, view.warn, blink, view.tzo);
+  if (view.wx) draw_weather(f, *view.wx, view.warn, view.tzo);
 }
 
 // A wide payload's rows draw 128 across; with none (overnight) the 64
@@ -1108,7 +1100,7 @@ struct MetraRight {
   ustr text;
   RGB c;
 };
-static MetraRight metra_right(const Value &m, const Value &r, double now, bool full) {
+static MetraRight metra_right(const Value &m, const Value &r, double now) {
   MetraRight out;
   if (r["x"].truthy()) return out;
   double dt = r["t"].num() - now;
@@ -1120,13 +1112,8 @@ static MetraRight metra_right(const Value &m, const Value &r, double now, bool f
   if (dt < 60) return MetraRight{true, U"DUE", col};
   long long min = (long long)floor(dt / 60);
   char buf[48];
-  if (full) {
-    if (min >= 60) snprintf(buf, sizeof buf, "%lldh%02lld", min / 60, min % 60);
-    else snprintf(buf, sizeof buf, "%lldm", min);
-    return MetraRight{true, U(buf), col};
-  }
-  if (min >= 60) return out;
-  snprintf(buf, sizeof buf, "%lld", min);
+  if (min >= 60) snprintf(buf, sizeof buf, "%lldh%02lld", min / 60, min % 60);
+  else snprintf(buf, sizeof buf, "%lldm", min);
   return MetraRight{true, U(buf), col};
 }
 static bool metra_late(const Value &m, const Value &r) { return m["rt"].eq("live") && !r["x"].truthy() && r["late"].num() >= 6; }
@@ -1178,10 +1165,12 @@ static void draw_metra_column(Frame &f, const Value &m, const std::vector<const 
     }
     // A row with its arrival at the home stop (a 64 terminus): no
     // countdown, its day past 12 hours; ARR gives way if the day needs room.
+    // No countdown in a column: the clock time is there, and the
+    // destination gets the room. A train past 12 hours keeps its day; ARR
+    // (a 64 terminus with a home stop) gives way if the day needs room.
     bool arr = !r["arr"].is_null() && r.has("arr");
     MetraRight right;
-    if (!arr) right = metra_right(m, r, now, false);
-    else if (r["t"].num() - now > METRA_DAY_S && r["dy"].truthy()) right = MetraRight{true, U(r["dy"].str_or("")), C::sch};
+    if (r["t"].num() - now > METRA_DAY_S && r["dy"].truthy()) right = MetraRight{true, U(r["dy"].str_or("")), C::sch};
     if (arr) {
       ustr at = clock_text(r["arr"].num(), tzo);
       int arr_w = measure(FONT_SMALL, U"ARR") + 3;
@@ -1246,7 +1235,7 @@ static void render_metra(const Value &p, Frame &f, double now) {
         f.text(FONT_SMALL, U"CANCELED", nx, base, C::sch);
         continue;
       }
-      MetraRight right = metra_right(m, r, now, true);
+      MetraRight right = metra_right(m, r, now);
       ustr late;
       if (!home && metra_late(m, r)) {
         char buf[32];
@@ -1289,7 +1278,7 @@ static void render_metra(const Value &p, Frame &f, double now) {
   if (m["rt"].eq("stale")) f.fill(0, 0, f.w, 1, C::red);
 }
 
-static void render_transit(const Value &p, Frame &f, std::optional<double> now, bool blink, const View *view) {
+static void render_transit(const Value &p, Frame &f, std::optional<double> now, const View *view) {
   double n = now ? *now : p["now"].num();
   if (p["tv"].eq("metra")) {
     render_metra(p, f, n);
@@ -1301,7 +1290,7 @@ static void render_transit(const Value &p, Frame &f, std::optional<double> now, 
     view = &built;
   }
   if (cols_of(p) == WIDE) f.w = WIDE;
-  draw_transit_view(f, *view, blink);
+  draw_transit_view(f, *view);
   draw_stale(f, p);
 }
 
@@ -1717,6 +1706,8 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
 // ---- weather screen (design spec §7) ----
 
 static const RGB WX_BLUE = hexc(0x1e90ff);
+// The chance line's label by wx.pk (draw.js chanceLine): SNOW in the snow word's color.
+static const RGB CHANCE_SNOW = hexc(0xc8e8ff);
 static const char *const WX_DROP[] = {".#.", "###", "###", ".#."};
 
 // Temperature scale (F): the shadow and forecast highs use TEMP_STOPS; text
@@ -1781,7 +1772,7 @@ static int fd_left(const std::vector<Part> &parts) {
 
 // Today on rows 0-7. Mirrors drawTopBar() in draw.js.
 
-static void draw_top_bar(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
+static void draw_top_bar(Frame &f, const Value &wx, bool shadow, const Value *warn) {
   int icon = icon_index(wx["icon"]);
   if (icon >= 0) draw_icon(f, icon, FD_ICON_X, 0);
   ustr temp = vstr(wx["temp"]);
@@ -1794,7 +1785,6 @@ static void draw_top_bar(Frame &f, const Value &wx, bool shadow, const Value *wa
   int temp_right = x + 1 + (shadow ? 1 : 0);
   if (warn) {
     WarnStyle ws = warn_style(*warn);
-    if (ws.blinks && blink) return;
     ustr word = (*warn)["lvl"].eq("warning") ? U"WARN" : U"WATCH";
     int gx = FD_HL_RIGHT - (measure(FONT_SMALL, ws.glyph) + TAG_GAP + measure(FONT_SMALL, word)) + 1;
     int word_x = f.text(FONT_SMALL, ws.glyph, gx, 7, ws.color);
@@ -1839,8 +1829,8 @@ static void draw_readout(Frame &f, const ustr &label, const char *name, const us
   else f.text(FONT_SMALL, value, vx, base, color);
 }
 
-static void draw_conditions(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
-  draw_top_bar(f, wx, shadow, warn, blink);
+static void draw_conditions(Frame &f, const Value &wx, bool shadow, const Value *warn) {
+  draw_top_bar(f, wx, shadow, warn);
   struct Line { ustr label; const char *name; ustr value; RGB color; };
   Line lines[4];
   int n = 0;
@@ -1851,13 +1841,16 @@ static void draw_conditions(Frame &f, const Value &wx, bool shadow, const Value 
     ustr w = vstr(wx["wind"]);
     lines[n++] = {U"WIND", nullptr, w == U"CALM" ? w : w + U" MPH", C::label};
   }
-  if (wx["rl"].truthy() && !wx["pop"].is_null()) lines[n++] = {U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", WX_BLUE};
+  if (wx["rl"].truthy() && !wx["pop"].is_null()) {
+    bool snow = wx["pk"].eq("snow");
+    lines[n++] = {snow ? U"SNOW" : wx["pk"].eq("mix") ? U"MIX" : U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", snow ? CHANCE_SNOW : WX_BLUE};
+  }
   static const int B4[] = {14, 20, 26, 32}, B3[] = {16, 23, 30};
   for (int i = 0; i < n; i++) draw_readout(f, lines[i].label, lines[i].name, lines[i].value, n == 4 ? B4[i] : B3[i], lines[i].color);
 }
 
-static void draw_five_day(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
-  draw_top_bar(f, wx, shadow, warn, blink);
+static void draw_five_day(Frame &f, const Value &wx, bool shadow, const Value *warn) {
+  draw_top_bar(f, wx, shadow, warn);
   for (int i = 1; i < 5; i++) f.fill(i * FD_PITCH - 1, 10, 1, 22, C::divider);
   const Value &days = wx["days"];
   for (size_t i = 0; i < days.size() && i < 5; i++) {
@@ -1870,8 +1863,8 @@ static void draw_five_day(Frame &f, const Value &wx, bool shadow, const Value *w
   }
 }
 
-static void draw_hourly(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
-  draw_top_bar(f, wx, shadow, warn, blink);
+static void draw_hourly(Frame &f, const Value &wx, bool shadow, const Value *warn) {
+  draw_top_bar(f, wx, shadow, warn);
   for (int i = 1; i < 4; i++) f.fill(i * 16 - 1, 10, 1, 22, C::divider);
   const Value &hours = wx["hours"];
   for (size_t i = 0; i < hours.size() && i < 4; i++) {
@@ -1890,7 +1883,7 @@ static const int WW_RIGHT = 126, WW_COLS7 = 18, WW_COLS8 = 16;
 static const RGB WW_POP0 = hexc(0x3a3a3a), WW_POP_LOW = hexc(0x24538c);
 static ustr wide_date_line(double now, double tzo);  // "TUE NOV 3" (after local_date below)
 
-static void draw_top_bar_wide(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
+static void draw_top_bar_wide(Frame &f, const Value &wx, bool shadow, const Value *warn) {
   int icon = icon_index(wx["icon"]);
   if (icon >= 0) draw_icon(f, icon, FD_ICON_X, 0);
   ustr temp = vstr(wx["temp"]);
@@ -1903,7 +1896,6 @@ static void draw_top_bar_wide(Frame &f, const Value &wx, bool shadow, const Valu
   if (wx["word"].truthy()) f.text(FONT_SMALL, vstr(wx["word"]), x + 1 + 5, 7, C::wxText);
   if (warn) {
     WarnStyle ws = warn_style(*warn);
-    if (ws.blinks && blink) return;
     ustr word = (*warn)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
     int gx = WW_RIGHT - (measure(FONT_SMALL, ws.glyph) + TAG_GAP + measure(FONT_SMALL, word)) + 1;
     f.text(FONT_SMALL, word, f.text(FONT_SMALL, ws.glyph, gx, 7, ws.color) + TAG_GAP - 1, 7, ws.color);
@@ -1922,9 +1914,9 @@ static void draw_deg_temp(Frame &f, const Value &t, int cx, int base, RGB color)
   f.text(FONT_SMALL, U"°", draw_temp_text(f, str, cx - (int)fdiv(w, 2), base, color), base, color);
 }
 
-static void draw_week(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
+static void draw_week(Frame &f, const Value &wx, bool shadow, const Value *warn) {
   bool bar = !wx["notop"].truthy();
-  if (bar) draw_top_bar_wide(f, wx, shadow, warn, blink);
+  if (bar) draw_top_bar_wide(f, wx, shadow, warn);
   int y0 = bar ? 10 : 0, dB = bar ? 15 : 6, iY = bar ? 17 : 8, hB = bar ? 31 : 23;
   for (int i = 1; i < 7; i++) f.fill(i * WW_COLS7, y0, 1, 32 - y0, C::divider);
   const Value &week = wx["week"];
@@ -1939,9 +1931,9 @@ static void draw_week(Frame &f, const Value &wx, bool shadow, const Value *warn,
   }
 }
 
-static void draw_day_hours(Frame &f, const Value &wx, bool shadow, const Value *warn, bool blink) {
+static void draw_day_hours(Frame &f, const Value &wx, bool shadow, const Value *warn) {
   bool bar = !wx["notop"].truthy();
-  if (bar) draw_top_bar_wide(f, wx, shadow, warn, blink);
+  if (bar) draw_top_bar_wide(f, wx, shadow, warn);
   int y0 = bar ? 10 : 0, lB = bar ? 15 : 6, iY = bar ? 17 : 8, tB = bar ? 31 : 23;
   for (int i = 1; i < 8; i++) f.fill(i * WW_COLS8 - 1, y0, 1, 32 - y0, C::divider);
   const Value &hs = wx["hours24"];
@@ -1974,8 +1966,36 @@ static void draw_icon16(Frame &f, int icon, int x, int y) {
     }
 }
 
+// 3 days without NWS's week (draw.js drawThreeDay): today and two more in
+// three 42 px columns, the 16 x 16 icon, the high in 5x7 and the low under it.
+static const int D3_COL_W = 42, D3_X[] = {0, 43, 86};
+static void draw_three_day(Frame &f, const Value &wx, bool shadow, const Value *warn) {
+  bool bar = !wx["notop"].truthy();
+  if (bar) draw_top_bar_wide(f, wx, shadow, warn);
+  int y0 = bar ? 10 : 0;
+  for (int x : {42, 85}) f.fill(x, y0, 1, 32 - y0, C::divider);
+  int iY = bar ? 13 : 10, nB = bar ? 16 : 6, hB = bar ? 24 : 17, lB = bar ? 31 : 25;
+  const Value &days = wx["days3"];
+  for (size_t i = 0; i < days.size() && i < 3; i++) {
+    const Value &d = days[i];
+    int x = D3_X[i];
+    ustr name = i == 0 ? ustr(U"TODAY") : bar ? vstr(d["d"]).substr(0, 3) : vstr(d["d"]);
+    int icon = icon_index(d["icon"]);
+    if (icon >= 0) draw_icon16(f, icon, x + 2, iY);
+    RGB nc = i == 0 ? C::label : C::grey;
+    if (bar) f.text(FONT_SMALL, name, x + 21, nB, nc);
+    else ctext(f, FONT_SMALL, name, x + D3_COL_W / 2, nB, nc);
+    RGB hc = temp_color(d["hi"].num(), wx["c"]);
+    f.text(FONT_SMALL, U"°", f.text(FONT_5X7, vstr(d["hi"]), x + 21, hB, hc), hB - 1, hc);
+    if (!d["lo"].is_null()) {
+      RGB lc = scale_color(temp_color(d["lo"].num(), wx["c"]), 0.6);
+      f.text(FONT_SMALL, U"°", f.text(FONT_SMALL, vstr(d["lo"]), x + 21, lB, lc), lB, lc);
+    }
+  }
+}
+
 static const int CONW_X0 = 58, CONW_L5[] = {6, 12, 18, 24, 30}, CONW_L4[] = {7, 15, 23, 31};
-static void draw_conditions_wide(Frame &f, const Value &p, double now, const Value &wx, bool shadow, const Value *warn, bool blink) {
+static void draw_conditions_wide(Frame &f, const Value &p, double now, const Value &wx, bool shadow, const Value *warn) {
   int icon = icon_index(wx["icon"]);
   if (icon >= 0) draw_icon16(f, icon, 1, 0);
   ustr temp = vstr(wx["temp"]);
@@ -1987,10 +2007,8 @@ static void draw_conditions_wide(Frame &f, const Value &p, double now, const Val
   f.text(FONT_SMALL, U"°", tx, 6, C::label);
   if (warn) {
     WarnStyle ws = warn_style(*warn);
-    if (!(ws.blinks && blink)) {
-      ustr word = (*warn)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
-      f.text(FONT_SMALL, word, f.text(FONT_SMALL, ws.glyph, 0, 25, ws.color) + TAG_GAP - 1, 25, ws.color);
-    }
+    ustr word = (*warn)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
+    f.text(FONT_SMALL, word, f.text(FONT_SMALL, ws.glyph, 0, 25, ws.color) + TAG_GAP - 1, 25, ws.color);
   } else if (!wx["hi"].is_null() && !wx["lo"].is_null()) {
     int hx = f.text(FONT_SMALL, g(assets::G_UP), 0, 25, FD_LETTER) + 1;
     hx = draw_temp_text(f, vstr(wx["hi"]), hx, 25, FD_NUM) + 3;
@@ -2009,7 +2027,10 @@ static void draw_conditions_wide(Frame &f, const Value &p, double now, const Val
     ustr w = vstr(wx["wind"]);
     lines[n++] = {U"WIND", nullptr, w == U"CALM" ? w : w + U" MPH", C::label};
   }
-  if (wx["rl"].truthy() && !wx["pop"].is_null()) lines[n++] = {U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", WX_BLUE};
+  if (wx["rl"].truthy() && !wx["pop"].is_null()) {
+    bool snow = wx["pk"].eq("snow");
+    lines[n++] = {snow ? U"SNOW" : wx["pk"].eq("mix") ? U"MIX" : U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", snow ? CHANCE_SNOW : WX_BLUE};
+  }
   const Value &sun = wx["sun"];
   if (sun.truthy()) {
     bool rise = sun["k"].eq("rise");
@@ -2037,12 +2058,47 @@ static int radar_value(const std::vector<uint8_t> &data, int i, int w = 64) {
   return i & 1 ? b & 15 : b >> 4;
 }
 
-static void draw_radar_frame(Frame &f, const std::vector<uint8_t> &data, double rb) {
+// The lake fill (radar.lake), not scaled by rb (draw.js RADAR_LAKE).
+static const RGB RADAR_LAKE = hexc(0x060e22);
+
+static int hex_digit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return 0;
+}
+
+// radar.lake (32 hex rows of `cols` columns, high bit leftmost) into one byte
+// per pixel; false without a 32-row mask (draw.js lakeMask).
+static bool lake_mask(const Value &rows, int cols, uint8_t *m) {
+  if (!rows.is_arr() || rows.size() != 32) return false;
+  static const std::string none;
+  for (int y = 0; y < 32; y++) {
+    const std::string &h = rows[y].str_or(none);
+    for (int x = 0; x < cols; x++) {
+      size_t n = (size_t)(x >> 2);
+      m[y * cols + x] = n < h.size() && ((hex_digit(h[n]) >> (3 - (x & 3))) & 1) ? 1 : 0;
+    }
+  }
+  return true;
+}
+
+// A radar frame (or none) with the lake filled: water pixels at 0 or 6 take
+// the lake color; without the mask, the shoreline draws (draw.js drawRadarBytes).
+static void draw_radar_bytes(Frame &f, const Value &r, const std::vector<uint8_t> *data, int cols) {
+  static uint8_t lake[32 * 128];
+  bool has_lake = lake_mask(r["lake"], cols, lake);
+  bool has_data = data && !data->empty();
+  if (!has_data && !has_lake) return;
+  const Value &rbv = r["rb"];
+  double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
   RadarColors rc = radar_colors(rb);
   for (int y = 0; y < 32; y++)
-    for (int x = 0; x < 64; x++) {
-      int v = radar_value(data, y * 64 + x);
-      if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
+    for (int x = 0; x < cols; x++) {
+      int k = y * cols + x;
+      int v = has_data ? radar_value(*data, k, cols) : 0;
+      if (has_lake && lake[k] && (v == 0 || v == 6)) f.fill(x, y, 1, 1, RADAR_LAKE);
+      else if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
     }
 }
 
@@ -2072,25 +2128,17 @@ int radar_loop_idx(const Value &ids, const Frames *frames, double t, const Timin
 static const RGB PEEK_LOADED = hexc(0x6a6a6a);
 
 // Wide board (draw.js renderRadarWide; wide-spec §5): the 128 x 32 map, the
-// time on a black chip bottom-right (at least columns 101-127), a watch or
+// time on a black chip bottom-right (at least columns 110-127, no AM/PM), a watch or
 // warning (else the temperature) on a chip bottom-left, the frame dots with
 // black gaps, along row 31 or just above the left chip.
-static const int WIDE_CHIP_X = 101, WIDE_CHIP_Y = 26;  // chips: rows 26-31
+static const int WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26;  // chips: rows 26-31
 static const RGB WIDE_DOT = hexc(0x4a4a4a);
 template <class OnHand>
 static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Value &ids, int idx,
-                              const std::vector<uint8_t> *data, std::optional<double> now_o, bool blink, bool peek,
+                              const std::vector<uint8_t> *data, std::optional<double> now_o, bool peek,
                               const OnHand &on_hand) {
   f.w = WIDE;
-  if (data && !data->empty()) {
-    const Value &rbv = r["rb"];
-    RadarColors rc = radar_colors(r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100);
-    for (int y = 0; y < 32; y++)
-      for (int x = 0; x < WIDE; x++) {
-        int v = radar_value(*data, y * WIDE + x, WIDE);
-        if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
-      }
-  }
+  draw_radar_bytes(f, r, data, WIDE);
   int nids = (int)ids.size();
   double now_s = now_o ? *now_o : p["now"].num();
   bool now_clock = r["clock"].eq("now");
@@ -2100,7 +2148,6 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
   const Value *warnp = p["warn"].truthy() ? &p["warn"] : nullptr;
   std::optional<WarnStyle> ws;
   if (warnp) ws = warn_style(*warnp);
-  bool hide_warn = ws && ws->blinks && blink;
   bool show_time = !r["showTime"].is_false() && !r["clock"].eq("none");
   const RGB black{0, 0, 0};
   const int ch = 32 - WIDE_CHIP_Y;
@@ -2111,9 +2158,8 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     f.fill(WIDE_CHIP_X, WIDE_CHIP_Y, WIDE - WIDE_CHIP_X, ch, black);
     f.text(FONT_SMALL, age, WIDE - measure(FONT_SMALL, age), 32, C::label);
   } else if (show_time) {
-    ustr ap = ampm_text(t, tzo), clk = clock_text(t, tzo);
-    int ap_x = WIDE - measure(FONT_SMALL, ap);
-    int right = ap_x - 3;
+    ustr clk = clock_text(t, tzo);
+    int right = WIDE - 1;
     std::optional<Roll> cr;
     if (now_clock) cr = take_roll("rad.clock", clk);
     int x = right - measure(FONT_SMALL, clk) + 1;
@@ -2121,34 +2167,30 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     int x0 = std::min(WIDE_CHIP_X, x - 1);
     f.fill(x0, WIDE_CHIP_Y, WIDE - x0, ch, black);
     roll_text(f, FONT_SMALL, clk, right, 32, C::label, cr);
-    f.text(FONT_SMALL, ap, ap_x, 32, C::radarAmpm);
   }
   // The bottom-left chip: a watch or warning (in place of the temperature),
   // else the temperature; the frame dots above it.
-  bool chip = false;
   if (ws) {
     ustr word = (*warnp)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
     int tw = measure(FONT_SMALL, ws->glyph) + TAG_GAP + measure(FONT_SMALL, word);
     f.fill(0, WIDE_CHIP_Y, tw + 1, ch, black);
-    if (!hide_warn) {
-      int gx = f.text(FONT_SMALL, ws->glyph, 0, 32, ws->color);
-      f.text(FONT_SMALL, word, gx + TAG_GAP - 1, 32, ws->color);
-    }
-    chip = true;
+    int gx = f.text(FONT_SMALL, ws->glyph, 0, 32, ws->color);
+    f.text(FONT_SMALL, word, gx + TAG_GAP - 1, 32, ws->color);
   } else if (!r["temp"].is_null() && r.has("temp") && (r["cond"].truthy() || r["showTime"].is_false())) {
     ustr tt = vstr(r["temp"]) + U"°";
     int tw = measure(FONT_SMALL, tt);
     f.fill(0, WIDE_CHIP_Y, tw + 1, ch, black);
     f.text(FONT_SMALL, tt, 0, 32, C::label);
-    chip = true;
   }
-  int dy = chip ? WIDE_CHIP_Y - 1 : 31;
-  if (nids) f.fill(0, dy, nids * 2 - 1, 1, black);
-  for (int i = 0; i < nids; i++) f.fill(i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
+  // The dots: always right-aligned on row 25, just above the time chip.
+  int dw = nids * 2 - 1;
+  int dx = WIDE - dw, dy = WIDE_CHIP_Y - 1;
+  if (nids) f.fill(dx, dy, dw, 1, black);
+  for (int i = 0; i < nids; i++) f.fill(dx + i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
 }
 
 static void render_weather(const Value &p, Frame &f, std::optional<double> now, std::optional<int> idx_o,
-                           const Frames *frames, bool blink, bool peek = false, bool visit = false) {
+                           const Frames *frames, bool peek = false, bool visit = false) {
   const Value &r = p["radar"];
   const Value &ids = r["vo"].truthy() && !visit ? Value::null_value() : r["frames"];
   int nids = (int)ids.size();
@@ -2175,13 +2217,14 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     // without the wide data show the 64 layout on both panels.
     if (cols_of(p) == WIDE) {
       bool hours = wx["hours"].truthy() && wx["hours"].size(), days = wx["days"].truthy() && wx["days"].size();
-      if (wx["hours24"].truthy() && wx["hours24"].size() >= 8) { f.w = WIDE; draw_day_hours(f, wx, shadow, warnp, blink); return; }
-      if (wx["week"].truthy() && wx["week"].size() >= 7) { f.w = WIDE; draw_week(f, wx, shadow, warnp, blink); return; }
-      if (!hours && !days) { f.w = WIDE; draw_conditions_wide(f, p, now ? *now : p["now"].num(), wx, shadow, warnp, blink); return; }
+      if (wx["hours24"].truthy() && wx["hours24"].size() >= 8) { f.w = WIDE; draw_day_hours(f, wx, shadow, warnp); return; }
+      if (wx["week"].truthy() && wx["week"].size() >= 7) { f.w = WIDE; draw_week(f, wx, shadow, warnp); return; }
+      if (wx["days3"].truthy() && wx["days3"].size() >= 3) { f.w = WIDE; draw_three_day(f, wx, shadow, warnp); return; }
+      if (!hours && !days) { f.w = WIDE; draw_conditions_wide(f, p, now ? *now : p["now"].num(), wx, shadow, warnp); return; }
     }
-    if (wx["hours"].truthy()) draw_hourly(f, wx, shadow, warnp, blink);
-    else if (wx["days"].truthy()) draw_five_day(f, wx, shadow, warnp, blink);
-    else draw_conditions(f, wx, shadow, warnp, blink);
+    if (wx["hours"].truthy()) draw_hourly(f, wx, shadow, warnp);
+    else if (wx["days"].truthy()) draw_five_day(f, wx, shadow, warnp);
+    else draw_conditions(f, wx, shadow, warnp);
     return;
   }
   const std::vector<uint8_t> *data = nullptr;
@@ -2190,14 +2233,11 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     if (it != frames->end()) data = &it->second;
   }
   if (r["wide"].truthy() && cols_of(p) == WIDE) {
-    render_radar_wide(p, r, f, ids, idx, data, now, blink, peek, on_hand);
+    render_radar_wide(p, r, f, ids, idx, data, now, peek, on_hand);
     return;
   }
-  if (data && !data->empty()) {
-    const Value &rbv = r["rb"];
-    double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
-    draw_radar_frame(f, *data, rb);
-  }
+  // The lake fills very dark blue, the shoreline included (draw.js).
+  draw_radar_bytes(f, r, data, 64);
   const Value &tb = r["timeBox"];
   if (r["split"].truthy() && tb.truthy()) f.fill((int)tb[0].num() - 1, 0, 1, 32, C::divider);
   int bx = 40, by = 0, bw = 24;
@@ -2207,7 +2247,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     bw = (int)tb[2].num();
   }
   int right = std::min(63, bx + bw - 1);
-  int top = by + 2;
+  int top = by;  // top-aligned (rows 0-17)
   // The clock: the frame's time (dim), or the current time (white) with
   // clock 'now' or before any frame.
   bool now_clock = r["clock"].eq("now");
@@ -2217,16 +2257,12 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   else t = now ? *now : p["now"].num();
   double tzo = p["tzo"].num(0);
   const RGB black{0, 0, 0};
+  // The corner draws straight over the radar and lake: no black margins.
 
-  auto clear = [&](const Box &b) {
-    if (b.has_y && b.y0 <= b.y1) f.fill(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 3, b.y1 - b.y0 + 3, black);
-  };
-  auto clear4 = [&](int x0, int y0, int x1, int y1) { clear(Box{x0, true, y0, x1, y1}); };
-
-  // The frame indicator: one 1x1 dot per frame, 2 px apart (draw.js).
+  // The frame indicator: one 1x1 dot per frame, 2 px apart, on the box's
+  // top row (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
-  if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
 
   auto draw_indicator = [&]() {
     int x = ind_x;
@@ -2238,16 +2274,13 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
 
   std::optional<WarnStyle> ws;
   if (warnp) ws = warn_style(*warnp);
-  bool hide_warn = ws && ws->blinks && blink;
 
   auto draw_warn_tag = [&]() {
     ustr word = (*warnp)["lvl"].eq("warning") ? U"WARN" : U"WATCH";
     int x0 = 64 - (measure(FONT_SMALL, ws->glyph) + TAG_GAP + measure(FONT_SMALL, word));
     f.fill(x0 - 1, 25, 64 - x0 + 1, 7, black);
-    if (!hide_warn) {
-      int x = f.text(FONT_SMALL, ws->glyph, x0, 31, ws->color);
-      f.text(FONT_SMALL, word, x + TAG_GAP - 1, 31, ws->color);
-    }
+    int x = f.text(FONT_SMALL, ws->glyph, x0, 31, ws->color);
+    f.text(FONT_SMALL, word, x + TAG_GAP - 1, 31, ws->color);
   };
 
   if (r["showTime"].is_false() && !r["temp"].is_null()) {
@@ -2255,7 +2288,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     // panels (no weather icon or gap: the radar shows the rain).
     ustr ts = vstr(r["temp"]) + U"°";
     int x0 = right + 1 - measure(FONT_SMALL, ts);
-    clear(text_box(FONT_SMALL, ts, x0, top + 7));
     draw_indicator();
     f.text(FONT_SMALL, ts, x0, top + 7, C::label);
     if (ws) draw_warn_tag();
@@ -2267,50 +2299,26 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     return;
   }
   if (r["clock"].eq("age")) {
+    // How long ago the shown frame is, label white on the time's line (as on
+    // two panels).
     double now_s = now ? *now : p["now"].num();
     double ft_i = idx >= 0 && ft.truthy() && !ft[idx].is_null() ? ft[idx].num() : now_s;
     ustr age = num_text(std::max(0LL, (long long)floor((now_s - ft_i + 30) / 60))) + U"m";
-    clear(text_box(FONT_SMALL, age, right - measure(FONT_SMALL, age) + 1, top + 9));
     draw_indicator();
-    rtext(f, FONT_SMALL, age, right, top + 9, C::radarSub);
+    rtext(f, FONT_SMALL, age, right, top + 7, C::label);
     if (ws) draw_warn_tag();
     return;
   }
-  if (r["cond"].truthy()) {
-    // Time with conditions: time and A/P on one line, the temperature under it.
-    ustr clk = clock_text(t, tzo);
-    ustr ap = ampm_text(t, tzo).substr(0, 1);
-    int ap_x = right - measure(FONT_SMALL, ap) + 1;
-    int clock_right = ap_x - 2;
-    bool has_ct = !r["temp"].is_null();
-    ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
-    // The current time rolls (not a frame's time).
-    std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-    clear(text_box(FONT_5X7, clk, clock_right - measure(FONT_5X7, clk) + 1, top + 11));
-    if (cr) clear(text_box(FONT_5X7, cr->from, clock_right - measure(FONT_5X7, cr->from) + 1, top + 11));
-    clear(text_box(FONT_SMALL, ap, ap_x, top + 11));
-    if (has_ct) clear(text_box(FONT_SMALL, ct, right - measure(FONT_SMALL, ct) + 1, top + 18));
-    draw_indicator();
-    roll_text(f, FONT_5X7, clk, clock_right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-    f.text(FONT_SMALL, ap, ap_x, top + 11, C::radarSub);
-    if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 18, C::radarSub);
-    if (ws) draw_warn_tag();
-    return;
-  }
+  // The time as on two panels: Tom Thumb in label white, no AM/PM (it doesn't
+  // fit 24 px); with conditions, the temperature under it (draw.js).
   ustr clk = clock_text(t, tzo);
-  ustr ap = ampm_text(t, tzo);
-  int ap_x = right - measure(FONT_SMALL, ap) + 1;
-  int w_x = ws ? ap_x - 2 - measure(FONT_SMALL, ws->glyph) : 0;
   std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-  clear(text_box(FONT_5X7, clk, right - measure(FONT_5X7, clk) + 1, top + 11));
-  if (cr) clear(text_box(FONT_5X7, cr->from, right - measure(FONT_5X7, cr->from) + 1, top + 11));
-  clear(text_box(FONT_SMALL, ap, ap_x, top + 18));
-  if (ws) clear(text_box(FONT_SMALL, ws->glyph, w_x, top + 18));
+  bool has_ct = r["cond"].truthy() && !r["temp"].is_null();
+  ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
   draw_indicator();
-  // A frame's time is dimmed so it doesn't read as the current time.
-  roll_text(f, FONT_5X7, clk, right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-  f.text(FONT_SMALL, ap, ap_x, top + 18, C::radarAmpm);
-  if (ws && !hide_warn) f.text(FONT_SMALL, ws->glyph, w_x, top + 18, ws->color);
+  roll_text(f, FONT_SMALL, clk, right, top + 7, C::label, cr);
+  if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 13, C::label);
+  if (ws) draw_warn_tag();
 }
 
 // ---- baseball (design spec §8) ----
@@ -2771,33 +2779,6 @@ std::optional<BaseballTexts> baseball_texts(const Value &p, double now) {
   return bt;
 }
 
-// ---- knob chooser (renderChooser) ----
-
-static const double CHOOSER_PITCH = 38;
-
-static void render_chooser(const Value &p, Frame &f, double pos, bool commit) {
-  const Value &ring = p["knob"]["ring"];
-  int n = (int)ring.size();
-  if (!n) return;
-  int sel = (int)fmod_floor((long long)jsround(pos), n);
-  for (int k = 0; k < n; k++) {
-    double d = k - pos - n * std::floor((k - pos + n / 2.0) / n);  // wrapped into [-n/2, n/2)
-    double ad = std::abs(d);
-    if (ad > 1.6) continue;
-    bool big = ad < 0.5;
-    if (commit && !big) continue;
-    std::string s = json::str(ring[k]);
-    for (char &ch : s)
-      if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
-    ustr name = U(s);
-    Font font = big ? FONT_5X7 : FONT_SMALL;
-    RGB color = big && commit ? C::amber : lerp_color(C::label, C::dimHead, std::min(1.0, ad));
-    f.text(font, name, (int)jsround(32 + d * CHOOSER_PITCH - measure(font, name) / 2.0), big ? 7 : 6, color);
-  }
-  int x0 = 32 - (int)fdiv(n * 5 - 2, 2);
-  for (int i = 0; i < n; i++) f.fill(x0 + i * 5, 9, 3, 1, i == sel ? C::amber : C::indicator);
-}
-
 // ---- knob menu (renderMenu, MENU) ----
 // Five 9x9 icons low on the panel, the chosen one lit, underlined and named
 // above. Mirrors draw.js.
@@ -3031,6 +3012,7 @@ PeekView peek_view(const Value &p, int k, int vi) {
       member(wx, "hours") = v == "hourly" && pv["hours"].truthy() ? pv["hours"] : Value();
       member(wx, "week") = v == "5day" && pv["week"].truthy() ? pv["week"] : Value();
       member(wx, "hours24") = v == "hourly" && pv["hours24"].truthy() ? pv["hours24"] : Value();
+      member(wx, "days3") = v == "5day" && pv["days3"].truthy() ? pv["days3"] : Value();
     } else {
       member(nr, "wx") = Value();
     }
@@ -3061,10 +3043,10 @@ static void draw_peek_view(const Value &q, const std::string &screen, Frame &f, 
   f.clear();
   if (screen == "cycle") draw_cycle_art(f);
   else if (screen == "ticker") render_ticker(q, f, o.now, o.page, o.slide);
-  else if (screen == "weather") render_weather(q, f, o.now, o.idx, o.frames, o.blink, true);
+  else if (screen == "weather") render_weather(q, f, o.now, o.idx, o.frames, true);
   else if (screen == "clock") render_clock(q, f, o);
   else if (screen == "announce") render_announce(q, f, o.t);
-  else render_transit(q, f, o.now, o.blink, o.view);
+  else render_transit(q, f, o.now, o.view);
   widen(f, cols_of(q));
 }
 
@@ -3075,11 +3057,12 @@ static void draw_peek_view(const Value &q, const std::string &screen, Frame &f, 
 // one dot per category on column 126.
 static const int PW_X0 = 14, PW_RIGHT = 123, PW_GAP = 5, PW_DOT_X = 126;
 static const RGB PW_OFF = hexc(0x4a4a4a);
-static ustr peek_name(const std::string &v, bool week) {
+static ustr peek_name(const std::string &v, bool week, bool days3) {
   static const char *const names[][2] = {{"transit", "'L'"}, {"rows", "'L'"}, {"ticker", "TICKER"}, {"bus", "BUS"}, {"metra", "METRA"}, {"now", "NOW"}, {"5day", "5-DAY"},
                                          {"hourly", "HOURLY"}, {"radar", "RADAR"}, {"skyline", "SKY"}, {"seventies", "70S"}, {"analog", "DIAL"},
                                          {"daynight", "MAP"}, {"gradient", "GRAD"}, {"digits", "BIG"}, {"daydate", "DATE"}, {"words", "WORDS"}};
   if (v == "5day" && week) return U"7-DAY";
+  if (v == "5day" && days3) return U"3-DAY";
   for (const auto &n : names)
     if (v == n[0]) return U(n[1]);
   std::string up = v;
@@ -3110,12 +3093,12 @@ static void draw_peek_wide_entry(Frame &f, const Value &p, int k, int vi, int dy
   const Value &vars = kn["vars"][k];
   int nv = (int)vars.size();
   if (nv > 1) {
-    bool week = p["pv"]["week"].truthy();
+    bool week = p["pv"]["week"].truthy(), days3 = p["pv"]["days3"].truthy();
     std::vector<ustr> words;
     std::vector<int> xs;
     int x = PW_X0;
     for (int i = 0; i < nv; i++) {
-      words.push_back(peek_name(vars[i].is_str() ? vars[i].s : "", week));
+      words.push_back(peek_name(vars[i].is_str() ? vars[i].s : "", week, days3));
       xs.push_back(x);
       x += measure(FONT_SMALL, words.back()) + 1 + PW_GAP;
     }
@@ -3254,7 +3237,7 @@ static void render_peek(const Value &p, Frame &f, const RenderOpts &o) {
     }
     return;
   }
-  std::string under = pk.under.empty() || pk.under == "peek" || pk.under == "chooser" ? json::str(p["screen"]) : pk.under;
+  std::string under = pk.under.empty() || pk.under == "peek" ? json::str(p["screen"]) : pk.under;
   RenderOpts bo = o;
   bo.peek.reset();
   bo.screen = nullptr;
@@ -3521,7 +3504,7 @@ static const Value &sky_none() {
   static Value v;
   static bool built = false;
   if (!built) {
-    json::parse(std::string("{\"sky\":[[0,\"#000006\"],[25,\"#0c1430\"]],\"wat\":[\"#030816\",\"#02050f\",\"#0e1a36\"],\"lit\":1,\"win\":100,"
+    json::parse(std::string("{\"sky\":[[0,\"#000006\"],[25,\"#0c1430\"]],\"wat\":[\"#06123c\",\"#06123c\",\"#141664\"],\"lit\":1,\"win\":100,"
                             "\"stars\":14,\"sun\":null,\"moon\":null,\"gl\":null,\"whl\":0,\"fog\":null,\"roof\":null,\"pcp\":null,"
                             "\"storm\":0,\"boats\":0,\"temp\":null}"),
                 v);
@@ -3531,7 +3514,7 @@ static const Value &sky_none() {
 }
 
 static void render_skyline(const Value &p, const Value &sky, Frame &f, std::optional<double> now_o, std::optional<double> ms_o,
-                           bool blink, const Frames *clouds) {
+                           const Frames *clouds) {
   // The wide board's panorama: the 64 scene O px in (draw.js SKYW).
   const bool wide = cols_of(p) == WIDE;
   const sky::Geometry &G = sky::geo(wide);
@@ -3641,9 +3624,13 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
     for (const auto &b : sky::BOLT_BRANCH) put(b[0] + O, b[1], hexc(0x9a8ae0));
     for (const auto &b : sky::BOLT) put(b[0] + O, b[1], hexc(0xffffff));
   }
+  // Antennas: after the lightning, faded by the fog for their row (draw.js).
   RGB beacon = mix_rgb(sky::BEACON0, sky::BEACON1, wave(ms / 4000));
+  bool fogged = s["fog"].truthy();
+  RGB fogc = fogged ? hexs(json::str(s["fog"])) : RGB{};
   for (const sky::Ant &a : G.ants) {
-    f.fill(a.x, a.t, 1, a.roof - a.t, hexc(0x000000));
+    for (int y = a.t; y < a.roof; y++)
+      f.set(a.x, y, fogged ? mix_rgb(hexc(0x000000), fogc, std::max(0.0, std::min(1.0, (21 - y) / 18.0)) * 0.85) : hexc(0x000000));
     if (a.beacon && s["lit"].truthy()) f.fill(a.x, a.t, 1, 1, beacon);
   }
   bool lit = s["lit"].truthy();
@@ -3667,22 +3654,32 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   int lw = has_warn ? measure(FONT_SMALL, ws.glyph) + TAG_GAP - 1 + measure(FONT_SMALL, wword) : !temp_str.empty() ? measure(FONT_SMALL, temp_str) : 0;
   auto quiet = [&](int x, int y) { return y >= S + 2 && ((lw && x <= lw) || x >= W - 1 - cw); };
 
-  double rip_ms = s["rip"].is_num() ? s["rip"].num() : (double)sky::RIPPLE_MS;  // ripples: 1 px every rip_ms, sub-pixel; 0: still
-  double glide = rip_ms > 0 ? std::fmod(ms, rip_ms * 990) / rip_ms : 0;
+  // Water: one color with highlights fading in place and drifting one way
+  // (draw.js renderSkyline has the rules); rip ms sets drift and fade, 0: still.
+  double rip_ms = s["rip"].is_num() ? s["rip"].num() : (double)sky::RIPPLE_MS;
   RGB ripple = hexs(json::str(s["wat"][2]));
   const Value &gl = s["gl"];
   bool path = gl.truthy() && gl["p"].num() > 0;
   RGB path_rgb = path ? mix_rgb(ripple, hexs(json::str(gl["c"])), gl["p"].num() / 100) : RGB{};
   for (int y = S + 1; y < 32; y++) {
     f.fill(0, y, W, 1, mix_rgb(hexs(json::str(s["wat"][0])), hexs(json::str(s["wat"][1])), (double)(y - S - 1) / (32 - S - 2)));
-    int dir = y % 2 ? 1 : -1, len = y - S <= 2 ? 2 : 3, gap = 9 + (y % 3);
+    int row = y - S - 1, cell = 8 + (y % 3) * 2, len0 = row >= 3 ? 3 : 2;
+    double drift = rip_ms > 0 ? ms / (rip_ms * (10 - row)) : 0;
+    double fade = rip_ms > 0 ? ms / (rip_ms * (64 + 7 * ((y * 7) % 5)) / 10) : 0.5;
     for (int x = 0; x < W; x++) {
       if (quiet(x, y)) continue;
-      double u = x - dir * glide + y * 5, a = u - gap * std::floor(u / gap);
-      double cov = std::max(0.0, std::min(a + 1, (double)len) - a) + std::max(0.0, a + 1 - gap);
+      double u = x + drift + y * 13, cif = std::floor(u / cell), loc = u - cif * cell;
+      long long ci = (long long)cif;
+      double tt = fade + (double)(ih(ci, y, 1) % 1000) / 1000, ef = std::floor(tt);
+      uint32_t h = ih(ci, (long long)ef, 7 + y);
+      if (h % 100 >= 60) continue;
+      int len = len0 + (int)((h >> 8) % 2), start = 1 + (int)((h >> 12) % (uint32_t)(cell - len - 1));
+      double cov = std::min(loc + 1, (double)(start + len)) - std::max(loc, (double)start);
       if (cov <= 0) continue;
+      double a = cov * wave(tt - ef) * (0.6 + 0.4 * (double)((h >> 20) % 100) / 100);
+      if (a <= 0) continue;
       bool on_path = path && std::abs(x + 0.5 - O - gl["x"].num()) < 1.5 + (y - S) * 0.8;
-      f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, std::min(1.0, cov)));
+      f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, a));
     }
   }
   f.fill(24 + O, S, 16, 1, s["roof"].truthy() ? hexs(json::str(s["roof"])) : mix_rgb(sky::PIER_DAY0, sky::PIER_NIGHT0, night));
@@ -3730,7 +3727,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
     }
   }
   if (has_warn) {
-    if (!(ws.blinks && blink)) f.text(FONT_SMALL, wword, f.text(FONT_SMALL, ws.glyph, 0, 32, ws.color) + TAG_GAP - 1, 32, ws.color);
+    f.text(FONT_SMALL, wword, f.text(FONT_SMALL, ws.glyph, 0, 32, ws.color) + TAG_GAP - 1, 32, ws.color);
   } else if (!temp_str.empty()) {
     f.text(FONT_SMALL, temp_str, 0, 32, C::label);
   }
@@ -3845,9 +3842,10 @@ static void draw_calendar(Frame &f, double now, double tzo, RGB accent) {
   double first = now - (double)(t.d - 1) * 86400;
   long long n = t.m == 2 ? (local_date(first + 28 * 86400, tzo).m == 2 ? 29 : 28) : MONTH_DAYS[t.m - 1];
   long long off = fmod_floor(t.wd - (t.d - 1), 7);
+  int top = off + n <= 28 ? 9 : 6;  // a four-week month sits 3 px lower
   for (long long d = 1; d <= n; d++) {
     long long i = off + d - 1, col = i % 7, row = fdiv(i, 7) % 5;
-    int cx = CAL_X0 + (int)col * CAL_COL_W + 6, base = 6 + (int)row * 6;
+    int cx = CAL_X0 + (int)col * CAL_COL_W + 6, base = top + (int)row * 6;
     ustr str = num_text(d);
     if (d == t.d) f.fill(cx - 5, base - 6, 11, 7, scale_color(accent, 0.4));
     f.text(FONT_SMALL, str, cx - (int)fdiv(measure(FONT_SMALL, str) - 1, 2), base, d == t.d ? C::white : col == 0 || col == 6 ? CAL_WEEKEND : CAL_DAY);
@@ -3969,7 +3967,7 @@ static void draw_world(Frame &f, const Value &dn, long long now, const char *con
 // Wide board (draw.js renderDayNightWide; wide-spec §6): the 80 x 32 map at
 // 4.5°, the board's spot dn.hw; the sun panel from column 83.
 static const int DNW_X0 = 83;
-static const RGB DNW_RISE = hexc(0xffc23a), DNW_SET = hexc(0xff7414), DNW_DIVIDER = hexc(0x262626);
+static const RGB DNW_RISE = hexc(0xffc23a), DNW_SET = hexc(0xff7414);
 static const char *const SUN_ICON[] = {"...#...", ".#...#.", "..###..", "#.###.#", "-------"};
 static void render_daynight_wide(const Value &p, Frame &f, long long now) {
   f.w = WIDE;
@@ -3982,9 +3980,13 @@ static void render_daynight_wide(const Value &p, Frame &f, long long now) {
     if (hw.is_arr() && hw.size() == 2 && hw[1].num(0) < 32) f.fill((int)hw[0].num(0), (int)hw[1].num(0), 1, 1, DN_HERE);
   }
   LocalDate t = local_date((double)now, tzo);
-  int x = roll_named(f, FONT_5X7, "dn.clock", clock_text((double)now, tzo), LEFT, DNW_X0, 8, hexc(0xffffff));
+  // AM/PM after the wider of the two times while the clock rolls.
+  ustr text = clock_text((double)now, tzo);
+  std::optional<Roll> roll = take_roll("dn.clock", text);
+  int x = roll_text_at(f, FONT_5X7, text, LEFT, DNW_X0, 8, hexc(0xffffff), roll);
+  if (roll) x = std::max(x, DNW_X0 + measure(FONT_5X7, roll->from) + 1);
   f.text(FONT_SMALL, t.h < 12 ? U"AM" : U"PM", x + 1, 8, C::wxText);
-  f.fill(DNW_X0, 11, WIDE - DNW_X0, 1, DNW_DIVIDER);
+  f.fill(DNW_X0, 11, WIDE - DNW_X0, 1, C::divider);
   if (dn.truthy() && !dn["sr"].is_null() && !dn["ss"].is_null()) {
     long long sr = (long long)dn["sr"].num(0), ss = (long long)dn["ss"].num(0);
     const long long times[] = {sr, ss};
@@ -4317,13 +4319,13 @@ static void render_skyline_faded(const Value &p, Frame &f, const RenderOpts &o) 
   if (o.sky_from && o.sky_from->truthy() && o.sky_k < 1) {
     static Frame &a = *big_frame();  // not on the loop task's small stack; PSRAM on the board
     a.clear();
-    render_skyline(p, *o.sky_from, a, o.now, o.ms, o.blink, o.sky_bare ? nullptr : o.clouds);
-    render_skyline(p, cur, f, o.now, o.ms, o.blink, o.clouds);
+    render_skyline(p, *o.sky_from, a, o.now, o.ms, o.sky_bare ? nullptr : o.clouds);
+    render_skyline(p, cur, f, o.now, o.ms, o.clouds);
     for (int y = 0; y < Frame::H; y++)
       for (int x = 0; x < f.w; x++) f.set(x, y, mix_rgb(a.get(x, y), f.get(x, y), o.sky_k));
     return;
   }
-  render_skyline(p, cur, f, o.now, o.ms, o.blink, o.clouds);
+  render_skyline(p, cur, f, o.now, o.ms, o.clouds);
 }
 
 void SkylineFader::view(double ms, RenderOpts &o) const {
@@ -4388,13 +4390,13 @@ static void render_daydate_wide(const Value &p, Frame &f, double now) {
   ustr day = U(DAY_NAMES[t.wd]), date = U(std::string(MONTH_NAMES[t.m - 1]) + " " + std::to_string(t.d));
   f.text(FONT_5X7, day, DDW_CX - (int)fdiv(measure(FONT_5X7, day), 2), DDW_DAY_BASE, C::wxText);
   f.text(FONT_5X7, date, DDW_CX - (int)fdiv(measure(FONT_5X7, date), 2), DDW_DATE_BASE, hexc(0xe6e6e6));
-  f.fill(DDW_DIV_X, 4, 1, 24, hexc(0x262626));
+  f.fill(DDW_DIV_X, 4, 1, 24, C::divider);
   ustr text = clock_text(now, tzo), ampm = U(t.h < 12 ? "AM" : "PM");
   int aw = measure(FONT_SMALL, ampm);
   // x = 48 + floor((80 - (measure + 3 + aw)) / 2): CENTER in columns 48 to 124 - aw.
   int end = WIDE - 3 - aw;
   roll_named(f, FONT_D23, "dd.clock", text, CENTER, DDW_X0, DDW_TIME_BASE, digit_color(p), end);
-  f.text(FONT_SMALL, ampm, align_x(FONT_D23, text, CENTER, DDW_X0, end) + measure(FONT_D23, text) + 3, DDW_TIME_BASE, C::dimHead);
+  f.text(FONT_SMALL, ampm, align_x(FONT_D23, text, CENTER, DDW_X0, end) + measure(FONT_D23, text) + 3, DDW_TIME_BASE, C::wxText);
 }
 
 static void render_daydate(const Value &p, Frame &f, std::optional<double> now_o) {
@@ -4409,7 +4411,7 @@ static void render_daydate(const Value &p, Frame &f, std::optional<double> now_o
   // The time and AM/PM centered as a pair: x = floor((63 - aw - measure) / 2)
   // (draw.js xOf), which is CENTER from column -(aw + 1).
   roll_named(f, FONT_D13, "dd.clock", text, CENTER, -(aw + 1), DD_TIME_BASE, digit_color(p));
-  f.text(FONT_SMALL, ampm, align_x(FONT_D13, text, CENTER, -(aw + 1)) + measure(FONT_D13, text) + 1, DD_TIME_BASE, C::dimHead);
+  f.text(FONT_SMALL, ampm, align_x(FONT_D13, text, CENTER, -(aw + 1)) + measure(FONT_D13, text) + 1, DD_TIME_BASE, C::wxText);
   ustr date = U(std::string(MONTH_NAMES[t.m - 1]) + " " + std::to_string(t.d));
   f.text(FONT_5X7, date, (int)fdiv(64 - measure(FONT_5X7, date), 2), DD_DATE_BASE, C::wxText);
 }
@@ -4429,13 +4431,12 @@ static void render_clock(const Value &p, Frame &f, const RenderOpts &o) {
 static void render_screen(const Value &p, Frame &f, const RenderOpts &o, const std::string &screen) {
   if (screen == "menu") render_menu(p, f, o.menu ? o.menu->sel : 0, o.menu && o.menu->confirm, o.menu ? o.menu->bump : RenderOpts::Bump{});
   else if (screen == "peek") render_peek(p, f, o);
-  else if (screen == "chooser") render_chooser(p, f, o.chooser_pos.value_or(0), o.chooser_commit);
   else if (screen == "ticker") render_ticker(p, f, o.now, o.page, o.slide);
-  else if (screen == "weather") render_weather(p, f, o.now, o.idx, o.frames, o.blink, false, o.visit);
+  else if (screen == "weather") render_weather(p, f, o.now, o.idx, o.frames, false, o.visit);
   else if (screen == "baseball") render_baseball(p, f, o.now, o.game, o.rolls, o.logos);
   else if (screen == "clock") render_clock(p, f, o);
   else if (screen == "announce") render_announce(p, f, o.t);
-  else render_transit(p, f, o.now, o.blink, o.view);
+  else render_transit(p, f, o.now, o.view);
 }
 
 Frame &render(const Value &p, Frame &f, const RenderOpts &o) {
@@ -4445,11 +4446,13 @@ Frame &render(const Value &p, Frame &f, const RenderOpts &o) {
   g_nums = o.nums;
   g_still = p["croll"].is_false();
   g_icon_t = o.icon_t;
+  g_pulse = o.pulse ? *o.pulse : o.blink ? WARN_PULSE_MIN / 100.0 : 1;
   render_screen(p, f, o, screen);
   g_roller = nullptr;
   g_nums = nullptr;
   g_still = false;
   g_icon_t.reset();
+  g_pulse = 1;
   if (o.roller) o.roller->end();  // the Player calls begin(); render() ends the frame
   widen(f, cols_of(p));
   if (o.apply_bright) apply_brightness(f, o.bright ? *o.bright : p["bright"].is_null() ? 100 : p["bright"].num());

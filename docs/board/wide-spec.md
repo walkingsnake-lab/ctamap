@@ -42,7 +42,7 @@ Mockups: `docs/board/mockups/w128/`, rendered by `scripts/mock-128-screens.js` a
 ### Busy stations, replacing the chronological view (built)
 The chronological view is the weakest transit screen. For stations with 4–5 lines (Clark/Lake), three layouts were mocked:
 1. **One row per line:** up to 5 lines; a line's second destination starts at column 66 (`O'HARE 3 10 18 | FOREST 6 21 33`). Short names (`destinations.js`), three times per destination.
-2. **Two columns of four under the header:** up to 8 destinations, short names, three times each.
+2. **Two columns of four under the header:** up to 8 destinations, short names, three times each. **A line between the columns** (Dec 6, 2026): 1 px `#333333` at x63, from the first row's top to the last row's bottom, whenever both columns have rows (trains \| buses in two columns included). The list runs down the left column and on down the right, while one row per line reads across; an independent review read both the same way and split Green across the gutter at Roosevelt. The line marks the list as two columns; one row per line and the split get none. Owner's choice A of `mockups/rows-review/wide-reading-order.png`; also mocked there and not taken: a line with three destinations taking two rows of the per-line layout (B), and breaking the list between lines (C, costs the header). Not seen on a panel.
 3. **Five rows, no header:** full names; only for five destinations or fewer.
 
 **Fitting order:** destination rows (as many as fit) → one row per line (≤ 5 lines, ≤ 2 destinations each) → two columns (≤ 8) → chronological view as the last resort. Re-checked on every update, as now. **Built (Nov 5):** rows → one row per line → two columns → chronological. **Nov 23:** the last resort is now two columns of the destinations with the soonest trains (design spec §5, *Busy stations*); the chronological list is no longer sent. One row per line keeps 3 times in a half and up to 5 across a whole row (full names there).
@@ -66,7 +66,7 @@ After the CTA's platform signs:
 
 ### Metra, buses and the ticker (decided Nov 27, 2026; not built)
 Design spec §5 *Metra*, *Buses*, *On the knob* and §6 hold the detail; mockups in `docs/board/mockups/metra/`.
-- **Metra station screen:** inbound | outbound halves, one train per row (time, destination, countdown), the station line at the bottom; a **terminus screen** of full-width rows where every train leaves the same way.
+- **Metra station screen:** inbound | outbound halves, one train per row (time and destination; the countdown dropped Dec 6, 2026, so the destination gets the room), the station line at the bottom; a **terminus screen** of full-width rows where every train leaves the same way.
 - **Buses get their own screen** on two panels, replacing `TRAINS | BUSES` beside the trains (which cost a split station its halves and a busy station its destinations); up to six buses, laid out by how many are set: full-width rows with the stop name for one to four, two columns of three for five or six (design spec §5 *Buses*). Buses join the Cycle.
 - **Ticker:** options to include buses and Metra by time, Metra rows with the line name before the destination (`UP-N Kenosha`), and *One row per destination* with more pages when they don't fit.
 
@@ -81,13 +81,13 @@ Spelled out: glyph, `TORNADO WARNING` and `UNTIL 7:45 PM` in a dimmer red, the t
 The current-conditions bar (icon, temperature, condition, ↑high ↓low) becomes a **per-board setting**. Off, its eight rows go to the layout below; on, layouts give something up (below).
 
 ### 7-day forecast (built)
-Seven 18-px columns split by dim dividers: weekday, icon, high (temperature color), low (60 %). With the top bar on, the lows drop out. Today first (NWS gives today and six more days, not seven after today); without NWS (WeatherAPI's 3 days) the 64 layout shows on both panels.
+Seven 18-px columns split by dim dividers: weekday, icon, high (temperature color), low (60 %). With the top bar on, the lows drop out. Today first (NWS gives today and six more days, not seven after today); without NWS, a **3-day layout** (decided and built Dec 6, 2026): WeatherAPI's today and two more in three 42 px columns, each the 16 × 16 icon, the full day name (`TODAY` first; three letters with the top bar), the high in 5x7 and the low under it. No rain chance (Jake). It showed the 64 layout on both panels before. The knob strip calls it `3-DAY`.
 
 ### Hourly, 24 hours (built)
-Eight 16-px columns, 3 hours apart, on the hours divisible by 3 (3P, 6P, …): time, icon, temperature. With the top bar off, a fourth line shows each slot's rain chance (blue from 20 %, dim below, grey at 0). From the NWS hourly feed; without it, the 64 layout.
+Eight 16-px columns, 3 hours apart, on the hours divisible by 3 (3P, 6P, …): time, icon, temperature. With the top bar off, a fourth line shows each slot's rain chance (blue from 20 %, dim below, grey at 0). From the NWS hourly feed; without it, WeatherAPI's own hours (Dec 6, 2026; it showed the 64 layout on both panels).
 
 ### Current conditions (first pass; built as mocked)
-A 2× icon (16 × 16) and the temperature in the clock digits, high/low and date under them on the left; the readout on the right (columns 58–127) with dot leaders: `SKY`, `FEELS`, `WIND`, `RAIN`, then the next `SUNRISE` or `SUNSET`.
+A 2× icon (16 × 16) and the temperature in the clock digits, high/low and date under them on the left; the readout on the right (columns 58–127) with dot leaders: `SKY`, `FEELS`, `WIND`, `RAIN` (`SNOW` or `MIX` when that's what's falling, Dec 6, 2026), then the next `SUNRISE` or `SUNSET`. A negative temperature keeps its minus (the clock digits' 5 × 2 bar; it was dropped before Dec 6, 2026).
 
 ### Rain bars (cut)
 Cut from the board altogether (Nov 5): no dependable 15-minute precipitation source.
@@ -96,9 +96,9 @@ Cut from the board altogether (Nov 5): no dependable 15-minute precipitation sou
 
 ## 5. Radar (decided; built)
 
-- **Map across all 128 columns, no panel.** 1.5 mi per LED as at 64, the station at x69 (about 100 mi west, where weather comes from; the lake and part of Michigan east), rows centered on it as now. Water masked black with the shoreline, per station at 128 wide (`build-locations.js`). Frames are 128 × 32 (4 KB).
-- **Time chip** in the bottom-right corner: a 27 × 6 black backing (columns 101–127, rows 26–31: 1 px of black above the text, decided Nov 5) with the time (label white) and AM/PM (`#8f8f8f`) in Tom Thumb, right-aligned. The chip has its own backing, so unlike the 64 layout it needs no open water: one layout for every station.
-- **Frame indicator:** six 1-px dots, 1 px apart from the left edge, the frame on screen amber and the rest `#4a4a4a`, with **the gaps between them black**, nothing beyond the dots (decided Nov 5, after trying them straight on the map and in a box). On the bottom row (row 31), or with a left chip, on row 25 just above it.
+- **Map across all 128 columns, no panel.** 1.5 mi per LED as at 64, the station at x69 (about 100 mi west, where weather comes from; the lake and part of Michigan east), rows centered on it as now. Water masked, per station at 128 wide (`build-locations.js`): filled very dark blue `#060e22` with no outline, or with the board's Lake set to Outline, black with the shoreline (since Dec 6, 2026; black with the shoreline before). Frames are 128 × 32 (4 KB).
+- **Time chip** in the bottom-right corner: an 18 × 6 black backing (columns 110–127, rows 26–31: 1 px of black above the text, decided Nov 5) with the time in Tom Thumb (label white), right-aligned to column 127. No AM/PM since Dec 6, 2026 (it was `#8f8f8f`, 2 px after the time, on a 27-wide chip from column 101). The chip has its own backing, so unlike the 64 layout it needs no open water: one layout for every station.
+- **Frame indicator:** six 1-px dots, 1 px apart, the frame on screen amber and the rest `#4a4a4a`, with **the gaps between them black**, nothing beyond the dots (decided Nov 5, after trying them straight on the map and in a box). Right-aligned on row 25 just above the time chip, whatever the corner shows, so they never move (since Dec 6, 2026; before, from the left edge on row 31, or on row 25 above a left chip).
 - **Left chip** at the bottom left, same height: a watch or warning (glyph + `WATCH`/`WARNING`, the full word at this width, in place of the temperature, decided Nov 5), else (optional, per board, the radar's conditions setting) the temperature in Tom Thumb (label white).
 
 **Why:** at 64 the time sits over open water or the map splits; at 128 a fixed spot over the lake fails at 56 of 144 stations (checked against `stations.json` and the lake outline: the Loop and South Side reach the Indiana shore). Also mocked, not chosen (`radar-p*.png`, `radar-s*.png`): a split map with a time panel and five panel variants (big time, loop position, color key, conditions first), one fixed Chicago map for every board, a full-width map with a status bar, local and regional zooms side by side, and a nearest-rain panel (`17 MI SW`, computed from the frame).
@@ -109,14 +109,14 @@ Cut from the board altogether (Nov 5): no dependable 15-minute precipitation sou
 
 ### Day/night map (decided, built)
 - The map at true shape on all 32 rows: **80 × 32 at 4.5° per pixel**, 84° N to 60° S, built like the 64 map (`build-world.js`: Natural Earth land, Blue Marble colors). No bottom time bar.
-- **Sun panel** on columns 83–127: the time in 5x7 with AM/PM; a divider; sunrise and sunset, each as a **sun icon** in the time's color, then the up or down arrow, then the time; then day length (`DAY 10h 24m`). Sunrise and sunset from WeatherAPI's astronomy data, which the server already fetches for auto brightness.
+- **Sun panel** on columns 83–127: the time in 5x7 with AM/PM; a divider; sunrise and sunset, each as a **sun icon** in the time's color, then the up or down arrow, then the time; then day length (`DAY 10h 24m`). Sunrise and sunset from WeatherAPI's astronomy data, which the server already fetches for auto brightness; without weather the server works them out from the sun (Dec 6, 2026; the panel was empty). While the clock rolls (12:59 → 1:00) AM/PM sits after the wider of the two times.
 - **Sun icon** (decided): 7 × 5, the same height as the text: two rows of a 3-wide sun on a `#555555` horizon line, with five one-pixel rays (top, the two upper diagonals just outside the sun's corners, and one each side level with the sun's lower row). Rejected: the plain half sun, an arrow through an open dome, and a rising/sinking pair without arrows (`map-sun-*.png`).
 
 ### Seventies (decided, built)
 The three stripes run along the bottom, climb at columns 62–69, and run along the top to the right edge; the top turn on the same 2 px band as the climb and the runs. The time in the VCR digits on the left, banded as at 64; under the top run, the **weekday in full** (`TUESDAY`), then `NOV 3` and the temperature.
 
 ### Analog + calendar (built)
-The analog face (columns 0–33) and the month in seven 13-px columns: five week rows at a 6 px pitch, no weekday header, weekends dimmer, today on a block in the accent at 40%. The calendar replaces the face's date and temperature. A sixth week's days go in the first row's empty cells. **Accent** (decided Nov 5): one of eight colors (amber, coral, pink, violet, blue, cyan, mint, lime) for the second hand and today's block.
+The analog face (columns 0–33) and the month in seven 13-px columns: five week rows at a 6 px pitch (a four-week month 3 px lower, centered), no weekday header, weekends dimmer, today on a block in the accent at 40%. The calendar replaces the face's date and temperature. A sixth week's days go in the first row's empty cells. **Accent** (decided Nov 5): one of eight colors (amber, coral, pink, violet, blue, cyan, mint, lime) for the second hand and today's block.
 
 ### Word clock (built, wide only)
 Every word on the grid stays faintly lit (`#2a2a2a`); the words that tell the time light amber, rounded to five minutes (`IT IS TWENTY MINUTES TO TEN IN THE EVENING`). Built with `MORNING`, `AFTERNOON` and `EVENING` on the last row (the mockup had only `EVENING`), and the hours in reading order across rows 2–4. A 64-wide version is possible: 16 × 5 run-together letters with shared letters (`SEVENINEIGHTWO`), no `IT IS`/`MINUTES`, AM/PM in the spare cells, and W drawn 3 px wide (Tom Thumb's is 5).

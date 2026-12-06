@@ -38,6 +38,8 @@ static config::Config sample() {
   c.color_order = "RBG";
   c.knob_reverse = true;
   c.cols = 128;
+  c.max_ma = 2500;
+  c.panel_ma = 3600;
   return c;
 }
 
@@ -50,6 +52,7 @@ static void round_trip() {
   CHECK(b.rotation == 180 && b.curve == 1 && b.night_curve == 2 && !b.hw_dim && b.status_led == 1, "");
   CHECK(!b.tls_verify && b.clk_phase && !b.double_buffer && b.color_order == "RBG" && b.knob_reverse, "");
   CHECK(b.cols == 128, "cols %d", b.cols);
+  CHECK(b.max_ma == 2500 && b.panel_ma == 3600, "limiter %d %d", b.max_ma, b.panel_ma);
   CHECK(config::to_json(b) == config::to_json(a), "");
 }
 
@@ -60,6 +63,10 @@ static void missing_fields_keep_defaults() {
   config::Config d;
   CHECK(c.url == d.url && c.curve == d.curve && c.hw_dim == d.hw_dim && c.color_order == "RGB", "");
   CHECK(c.cols == 64, "an older build's settings: one panel");
+  CHECK(c.max_ma == 0 && c.panel_ma == 4000, "an older build's settings: no current limit");
+  config::Config e;
+  CHECK(config::from_json("{\"board_id\":\"home\",\"max_ma\":-5,\"panel_ma\":0}", e), "");
+  CHECK(e.max_ma == 0 && e.panel_ma == 4000, "nonsense limiter settings read as off / the default");
   // One panel or two: any other width reads as one.
   CHECK(config::from_json("{\"board_id\":\"home\",\"cols\":96}", c) && c.cols == 64, "cols %d", c.cols);
   CHECK(config::from_json("{\"board_id\":\"home\",\"cols\":128}", c) && c.cols == 128, "cols %d", c.cols);
