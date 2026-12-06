@@ -77,6 +77,18 @@ jobs:
         run: |
           diff -rq "$RUNNER_TEMP/p4x2v6" ../stl/p4x2-v6 || { echo "::error::stl/p4x2-v6 is out of date: rebuild with python3 v6p4x2.py ../stl/p4x2-v6 (and again with V6P4X2_KNOB=0)"; exit 1; }
 
+      - name: 128 P5 V6 build and v6p5x2 checks, with and without the knob
+        run: |
+          timeout -k 5 900 python3 v6p5x2.py "$RUNNER_TEMP/p5x2v6"
+          V6P5X2_KNOB=0 timeout -k 5 900 python3 v6p5x2.py "$RUNNER_TEMP/p5x2v6"
+
+      - name: Mesh check (128 P5 V6 parts and coupons)
+        run: timeout -k 5 900 python3 meshcheck.py --fast "$RUNNER_TEMP"/p5x2v6/*.stl "$RUNNER_TEMP"/p5x2v6/coupons/*.stl
+
+      - name: Committed 128 P5 V6 print set (stl/p5x2-v6) matches the code
+        run: |
+          diff -rq "$RUNNER_TEMP/p5x2v6" ../stl/p5x2-v6 || { echo "::error::stl/p5x2-v6 is out of date: rebuild with python3 v6p5x2.py ../stl/p5x2-v6 (and again with V6P5X2_KNOB=0)"; exit 1; }
+
       - name: Tint sheet option (TINT_T=1.6), both builds pass, the committed sleeves and cut files match
         run: |
           TINT_T=1.6 timeout -k 5 600 python3 v6p3.py "$RUNNER_TEMP/p3v6tint"
