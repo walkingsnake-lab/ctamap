@@ -366,7 +366,7 @@ static RadarColors radar_colors(double rb) {
       {5, 0xff1a1a, 1},   {8, 0x4f86ff, 1},   {9, 0xa9c9ff, 1}, {10, 0xffffff, 1}};
   RadarColors out;
   out.on[6] = true;
-  out.c[6] = hexc(0x34485e);
+  out.c[6] = hexc(0x2e4670);
   out.on[7] = true;
   out.c[7] = hexc(0xffffff);
   for (const auto &b : BASE) {
@@ -2223,15 +2223,17 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   };
   auto clear4 = [&](int x0, int y0, int x1, int y1) { clear(Box{x0, true, y0, x1, y1}); };
 
-  // The frame indicator: one 1x1 dot per frame, 2 px apart (draw.js).
+  // The frame indicator: one 1x1 dot per frame, 2 px apart, on the box's
+  // top row (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
-  if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
+  int ind_y = by;
+  if (ids.truthy()) clear4(ind_x, ind_y, right, ind_y + seg_h - 1);
 
   auto draw_indicator = [&]() {
     int x = ind_x;
     for (int i = 0; i < nids; i++) {
-      f.fill(x, top, seg_w, seg_h, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : C::indicator);
+      f.fill(x, ind_y, seg_w, seg_h, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : C::indicator);
       x += seg_w + seg_gap;
     }
   };

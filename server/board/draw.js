@@ -1164,7 +1164,7 @@
       [8, '#4f86ff', 1], [9, '#a9c9ff', 1], [10, '#ffffff', 1],
     ];
     function radarColors(rb) {
-      const out = { 6: '#34485e', 7: '#ffffff' };
+      const out = { 6: '#2e4670', 7: '#ffffff' };
       for (const [v, c, trim] of RADAR_BASE) out[v] = scaleColor(c, RADAR_FILL * trim * rb / 100);
       return out;
     }
@@ -1175,7 +1175,8 @@
       if (rb !== radarRb) { radarRb = rb; radarRc = radarColors(rb); }
       return radarRc;
     };
-    // Clock stack: indicator 2 + gap 2 + clock 7 + gap 2 + AM/PM 5 = 18 rows.
+    // Clock stack: indicator on the box's top row, then the clock 6 rows
+    // below the box top (2 + gap 2 + clock 7 + gap 2 + AM/PM 5 = 18 rows).
     const ampmFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: true });
     const ampmText = (t) => (/PM/i.test(ampmFmt.format(new Date(t * 1000))) ? 'PM' : 'AM');
 
@@ -1549,13 +1550,15 @@
       // The radar (shoreline included) can reach into the clock box; each
       // piece of the corner gets a 1px black margin so nothing touches it.
       const clear = (b) => { if (b[1] <= b[3]) f.fill(b[0] - 1, b[1] - 1, b[2] - b[0] + 3, b[3] - b[1] + 3, '#000000'); };
-      // The frame indicator: one 1x1 dot per frame, 2 px apart.
+      // The frame indicator: one 1x1 dot per frame, 2 px apart, on the
+      // box's top row (against the panel's edge).
       const segW = 1, segH = 1, segGap = 1;
       const indX = right - (ids.length * (segW + segGap) - segGap) + 1;
-      if (ids.length) clear([indX, top, right, top + segH - 1]);
+      const indY = by;
+      if (ids.length) clear([indX, indY, right, indY + segH - 1]);
       const drawIndicator = () => {
         let x = indX;
-        ids.forEach((id, i) => { f.fill(x, top, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
+        ids.forEach((id, i) => { f.fill(x, indY, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
       };
       const ws = p.warn ? warnStyle(p.warn) : null;
       const hideWarn = ws && ws.blinks && o.blink;
