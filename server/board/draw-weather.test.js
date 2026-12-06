@@ -41,7 +41,7 @@ test('radar brightness: greens trimmed; rb scales precip, not the shoreline or m
   assert.deepEqual([0, 1, 2].map((x) => hex(at().get(x, 0))), [draw.RADAR[2], draw.RADAR[5], draw.RADAR[6]]);
 });
 
-test('radar: palette, marker, frame indicator, clock and AM/PM, warning icon', () => {
+test('radar: palette, marker, frame indicator, clock, warning tag', () => {
   const bytes = new Uint8Array(2048);
   bytes[0] = 1; bytes[1] = 5; bytes[2] = 8; bytes[16 * 64 + 20] = 7;
   const t = Date.UTC(2020, 7, 10, 21, 0) / 1000; // 4:00 PM CDT
@@ -52,14 +52,18 @@ test('radar: palette, marker, frame indicator, clock and AM/PM, warning icon', (
   assert.equal(hex(f.get(1, 0)), draw.RADAR[5]);
   assert.equal(hex(f.get(2, 0)), draw.RADAR[8]);
   assert.equal(hex(f.get(20, 16)), '#ffffff');
-  // Stack is top-aligned (rows 2-19): the indicator's 1x1 dots on row 2,
-  // 2 px apart, the current (last) one amber at the right edge.
-  assert.deepEqual([59, 60, 61, 62, 63].map((x) => hex(f.get(x, 2))), [draw.C.indicator, '#000000', draw.C.indicator, '#000000', draw.C.amber]);
-  for (let x = 58; x < 64; x++) assert.equal(hex(f.get(x, 3)), '#000000', 'one row tall');
-  assert.ok(count(f, draw.C.radarTime, 40, 6, 63, 12) > 20, 'clock "4:00" on rows 6-12');
-  assert.ok(count(f, draw.C.radarAmpm, 40, 15, 63, 19) > 5, 'PM on rows 15-19');
-  assert.ok(count(f, draw.C.warnSevere, 40, 15, 63, 19) > 3, 'bolt left of PM');
-  for (let y = 20; y < 32; y++) for (let x = 40; x < 64; x++) assert.deepEqual(f.get(x, y), [0, 0, 0], 'nothing below the stack');
+  // The indicator's 1x1 dots on row 0 (against the top edge), 2 px apart,
+  // the current (last) one amber at the right edge; the time under it as
+  // on two panels (Tom Thumb, label white, rows 2-6), no AM/PM.
+  assert.deepEqual([59, 60, 61, 62, 63].map((x) => hex(f.get(x, 0))), [draw.C.indicator, '#000000', draw.C.indicator, '#000000', draw.C.amber]);
+  for (let x = 58; x < 64; x++) assert.equal(hex(f.get(x, 1)), '#000000', 'one row tall');
+  assert.ok(count(f, draw.C.label, 40, 2, 63, 6) > 12, 'clock "4:00" on rows 2-6');
+  let maxX = 0; for (let y = 2; y <= 6; y++) for (let x = 40; x < 64; x++) if (hex(f.get(x, y)) === draw.C.label) maxX = Math.max(maxX, x);
+  assert.equal(maxX, 63, 'right-aligned to x63');
+  assert.equal(count(f, draw.C.radarAmpm, 0, 0, 63, 31) + count(f, draw.C.radarTime, 0, 0, 63, 31), 0, 'no AM/PM, no dim 5x7 time');
+  assert.ok(count(f, draw.C.warnSevere, 30, 27, 63, 31) > 15, 'WARN tag at the bottom right');
+  assert.equal(count(f, draw.C.warnSevere, 0, 0, 63, 25), 0, 'nothing next to the time');
+  for (let y = 8; y < 25; y++) for (let x = 40; x < 64; x++) assert.deepEqual(f.get(x, y), [0, 0, 0], 'nothing below the time');
   // Split layout: gray line on the panel's left edge (col 39); nothing of the
   // stack spills into the radar area.
   for (let y = 0; y < 32; y++) assert.equal(hex(f.get(39, y)), draw.C.divider);
@@ -70,7 +74,7 @@ test('radar: palette, marker, frame indicator, clock and AM/PM, warning icon', (
   // A frame not fetched yet draws as empty radar with the stack.
   const empty = draw.render(p, { screen: 'weather', frames: {}, idx: 0 });
   assert.equal(count(empty, draw.RADAR[1], 0, 0, 39, 31), 0);
-  assert.equal(hex(empty.get(59, 2)), draw.C.amber); // the first dot
+  assert.equal(hex(empty.get(59, 0)), draw.C.amber); // the first dot
 });
 
 test('radar with no frames yet draws the clock at the current time (no crash)', () => {
@@ -78,7 +82,7 @@ test('radar with no frames yet draws the clock at the current time (no crash)', 
   for (const radar of [{ on: false, frames: [], ft: [], timeBox: null, split: false }, { on: false, frames: [], ft: [], timeBox: [40, 0, 24, 32], split: true }, undefined]) {
     for (const idx of [undefined, -1, 0, 3]) {
       const f = draw.render({ now, bright: 100, warn: null, radar }, { screen: 'weather', now, idx, frames: {} });
-      assert.ok(count(f, draw.C.radarTime, 40, 0, 63, 31) > 15, 'clock drawn');
+      assert.ok(count(f, draw.C.label, 40, 0, 63, 31) > 12, 'clock drawn');
     }
   }
 });
@@ -120,7 +124,7 @@ test('weather conditions: the top bar, then SKY / FEELS / WIND / RAIN as a reado
     for (let x = 0; x < 64; x++) if (hex(f.get(x, row)) === draw.C.divider) { assert.equal(x % 2, 1, `dot at odd x (${x}, ${row})`); dots++; }
     assert.ok(dots >= 2, `leaders on row ${row}`);
   }
-  assert.equal(count(f, draw.C.radarTime, 0, 0, 63, 31), 0, 'no radar clock');
+  assert.equal(count(f, draw.C.amber, 0, 0, 63, 31), 0, 'no radar corner');
   // No rl: three lines on rows 11-15 / 18-22 / 25-29, no rain anywhere.
   const three = draw.render({ now, bright: 100, warn: null, radar: rad({ ...wx, rl: undefined }) }, { screen: 'weather', now, frames: {} });
   for (const top of [11, 18, 25]) assert.ok(count(three, draw.C.head, 0, top, 22, top + 4) > 8, `3-line label at row ${top}`);
@@ -135,7 +139,7 @@ test('weather conditions: the top bar, then SKY / FEELS / WIND / RAIN as a reado
   assert.equal(count(bare, draw.C.head, 0, 16, 63, 31), 0, 'nothing below');
   // Frames (rain in the box) bring the radar back.
   const withFrames = draw.render({ now, bright: 100, warn: null, radar: rad(wx, { on: true, frames: ['a'], ft: [now] }) }, { screen: 'weather', now, frames: { a: new Uint8Array(2048) } });
-  assert.ok(count(withFrames, draw.C.radarTime, 40, 6, 63, 12) > 15, 'radar clock');
+  assert.ok(count(withFrames, draw.C.label, 40, 2, 63, 6) > 12, 'radar clock');
 });
 
 test('weather conditions: a watch or warning takes over the top bar\'s high/low; the readout stays', () => {
@@ -374,22 +378,21 @@ test('autoScreen: Auto rotation and always-on weather visits (table shared with 
   for (const [p, off, want] of AUTO_CASES) assert.equal(autoScreen(p, base + off), want, `${JSON.stringify(p)} +${off}`);
 });
 
-test('radar corner age: "3m" in dark grey under the indicator; none: the radar and the indicator', () => {
+test('radar corner age: "3m" in label white under the indicator; none: the radar and the indicator', () => {
   const now = Date.UTC(2026, 9, 4, 16, 46) / 1000;
   const radar = { on: true, frames: ['a', 'b', 'c'], ft: [now - 1500, now - 600, now - 170], timeBox: [40, 0, 24, 22], split: false, showTime: true, temp: 63, icon: 'sun' };
   const frames = { a: new Uint8Array(2048).fill(3), b: new Uint8Array(2048).fill(3), c: new Uint8Array(2048).fill(3) };
   const at = (extra, opts = {}, warn = null) => draw.render({ now, bright: 100, warn, radar: { ...radar, ...extra } }, { screen: 'weather', now, frames, idx: 2, ...opts });
-  const sub = (f, x0, y0, x1, y1) => count(f, draw.C.radarSub, x0, y0, x1, y1);
-  const ageCells = (f) => { const out = []; for (let y = 6; y <= 10; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y)) === draw.C.radarSub); return out; };
-  // Frame indicator on rows 2-3, the age on rows 6-10 (dark grey Tom Thumb),
-  // no clock, AM/PM or anything else in the corner.
+  const sub = (f, x0, y0, x1, y1) => count(f, draw.C.label, x0, y0, x1, y1);
+  const ageCells = (f) => { const out = []; for (let y = 2; y <= 6; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y)) === draw.C.label); return out; };
+  // Frame indicator on row 0, the age on the time's line, rows 2-6 (Tom
+  // Thumb, label white, as on two panels), nothing else in the corner.
   const f = at({ clock: 'age' });
-  assert.ok(count(f, draw.C.amber, 40, 2, 63, 3) > 0, 'indicator');
-  assert.ok(sub(f, 40, 6, 63, 10) > 5, 'age text');
-  assert.ok(sub(f, 60, 6, 63, 10) > 0, 'right-aligned to x63');
-  assert.equal(count(f, draw.C.radarTime, 40, 4, 63, 22), 0, 'no clock');
-  assert.equal(count(f, draw.C.radarAmpm, 40, 4, 63, 22), 0, 'no AM/PM');
-  assert.equal(sub(f, 40, 11, 63, 22), 0, 'nothing below');
+  assert.ok(count(f, draw.C.amber, 40, 0, 63, 0) > 0, 'indicator');
+  assert.ok(sub(f, 40, 2, 63, 6) > 5, 'age text');
+  assert.ok(sub(f, 60, 2, 63, 6) > 0, 'right-aligned to x63');
+  assert.equal(count(f, draw.C.radarAmpm, 40, 0, 63, 22), 0, 'no AM/PM');
+  assert.equal(sub(f, 40, 7, 63, 22), 0, 'nothing below');
   // 170 s rounds to 3m; it follows the shown frame and the clock.
   const text = (ft, nowS) => ageCells(draw.render({ now: nowS, bright: 100, warn: null, radar: { ...radar, clock: 'age', ft: [ft, ft, ft] } }, { screen: 'weather', now: nowS, frames, idx: 2 }));
   assert.deepEqual(text(now - 170, now), text(now - 180, now), '170 s and 180 s are both 3m');
@@ -400,50 +403,48 @@ test('radar corner age: "3m" in dark grey under the indicator; none: the radar a
   assert.ok(count(at({ clock: 'age' }, {}, { kind: 'svr', lvl: 'watch' }), draw.C.watch, 30, 26, 63, 31) > 5);
   // None: the frame indicator and nothing else but radar and any warning tag.
   const none = at({ clock: 'none' });
-  assert.ok(count(none, draw.C.amber, 40, 2, 63, 3) > 0, 'indicator');
+  assert.ok(count(none, draw.C.amber, 40, 0, 63, 0) > 0, 'indicator');
   assert.equal(count(none, draw.C.radarSub, 0, 0, 63, 31) + count(none, draw.C.radarTime, 0, 0, 63, 31) + count(none, draw.C.label, 0, 0, 63, 31), 0, 'no text');
-  const indicator = (f) => { const out = []; for (let y = 2; y <= 3; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y))); return out; };
+  const indicator = (f) => { const out = []; for (let y = 0; y <= 0; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y))); return out; };
   assert.deepEqual(indicator(none), indicator(f), 'the same indicator as age');
   const first = none.get(0, 0);
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) if (!(y >= 1 && y <= 4 && x >= 38)) assert.deepEqual(none.get(x, y), first, `radar pixel ${x},${y}`);
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) if (!(y <= 1 && x >= 38)) assert.deepEqual(none.get(x, y), first, `radar pixel ${x},${y}`);
   assert.ok(count(at({ clock: 'none' }, {}, { kind: 'tor', lvl: 'watch' }), draw.C.watch, 30, 26, 63, 31) > 5, 'warning tag stays');
 });
 
-test('radar clock now: the current time in white; conditions under the clock', () => {
+test('radar clock now: the current time; conditions under the clock', () => {
   const now = Date.UTC(2026, 9, 4, 16, 46) / 1000; // 11:46 AM in Chicago
   const radar = { on: true, frames: ['a', 'b', 'c'], ft: [now - 3600, now - 1800, now - 600], timeBox: [40, 0, 24, 22], split: false, showTime: true, temp: 63, icon: 'sun' };
   const at = (extra, opts = {}) => draw.render({ now, bright: 100, warn: null, radar: { ...radar, ...extra } }, { screen: 'weather', now, frames: {}, idx: 0, ...opts });
-  // Frame time (default): dim, and it's the frame's time, not now.
+  const clockPx = (f) => { const out = []; for (let y = 2; y <= 6; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y)) === draw.C.label); return out; };
+  // Frame time (default) and now: both label white, Tom Thumb, rows 2-6, as
+  // on two panels; the default shows the frame's time, not now.
   const frame = at({});
-  assert.ok(count(frame, draw.C.radarTime, 40, 6, 63, 12) > 15);
-  assert.equal(count(frame, draw.C.clock, 40, 6, 63, 12), 0);
-  // Now: white, and the same pixels on every frame of the loop.
+  assert.ok(count(frame, draw.C.label, 40, 2, 63, 6) > 12);
   const live = at({ clock: 'now' });
-  assert.equal(count(live, draw.C.radarTime, 40, 6, 63, 12), 0);
-  assert.ok(count(live, draw.C.clock, 40, 6, 63, 12) > 15);
+  assert.ok(count(live, draw.C.label, 40, 2, 63, 6) > 12);
+  assert.notDeepEqual(clockPx(frame), clockPx(live), '10:46 (the frame) vs 11:46 (now)');
   const ref = draw.render({ now, bright: 100, warn: null, radar: { ...radar, ft: [now, now, now] } }, { screen: 'weather', now, frames: {}, idx: 0 });
-  const clockPx = (f, c) => { const out = []; for (let y = 6; y <= 12; y++) for (let x = 40; x < 64; x++) out.push(hex(f.get(x, y)) === c); return out; };
-  assert.deepEqual(clockPx(live, draw.C.clock), clockPx(ref, draw.C.radarTime), 'shows the current time');
-  assert.deepEqual(clockPx(live, draw.C.clock), clockPx(at({ clock: 'now' }, { idx: 2 }), draw.C.clock), 'on every frame');
-  // Conditions (cond): time + A/P on one line, the temperature under it,
-  // no icon, the warning tag at the bottom right.
-  assert.equal(count(frame, draw.C.label, 40, 14, 63, 31), 0);
+  assert.deepEqual(clockPx(live), clockPx(ref), 'shows the current time');
+  assert.deepEqual(clockPx(live), clockPx(at({ clock: 'now' }, { idx: 2 })), 'on every frame');
+  // Conditions (cond): the temperature under the time (rows 8-12, label
+  // white, right-aligned), no AM/PM, no icon, the warning tag at the bottom right.
+  assert.equal(count(frame, draw.C.label, 40, 7, 63, 31), 0);
   const cond = at({ cond: true });
-  assert.equal(count(cond, draw.C.radarAmpm, 40, 14, 63, 20), 0, 'no AM/PM row');
-  assert.ok(count(cond, draw.C.radarSub, 59, 8, 63, 12) > 4, 'A/P on the clock line, rows 8-12');
-  assert.equal(count(cond, draw.C.radarSub, 40, 6, 63, 7), 0);
-  assert.ok(count(cond, draw.C.radarSub, 40, 15, 63, 19) > 8, '63° on rows 15-19, dark gray');
-  let maxX = 0; for (let y = 14; y < 21; y++) for (let x = 40; x < 64; x++) if (hex(cond.get(x, y)) === draw.C.radarSub) maxX = Math.max(maxX, x);
+  assert.deepEqual(clockPx(cond), clockPx(frame), 'the time line is unchanged');
+  assert.equal(count(cond, draw.C.radarAmpm, 0, 0, 63, 31) + count(cond, draw.C.radarSub, 0, 0, 63, 31), 0, 'no AM/PM');
+  assert.ok(count(cond, draw.C.label, 40, 8, 63, 12) > 8, '63° on rows 8-12');
+  let maxX = 0; for (let y = 8; y <= 12; y++) for (let x = 40; x < 64; x++) if (hex(cond.get(x, y)) === draw.C.label) maxX = Math.max(maxX, x);
   assert.equal(maxX, 63);
   const colored = (fr, y0, y1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = 0; x < 64; x++) if (hex(fr.get(x, y)) !== '#000000') n++; return n; };
-  assert.equal(colored(cond, 21, 31), 0, 'no icon');
-  // 12:46 PM: the 26px line ends at the edge, 2px past the 24px box.
+  assert.equal(colored(cond, 14, 31), 0, 'no icon');
+  // 12:46: the widest time (17 px) stays inside the 24 px box.
   const noon = draw.render({ now, bright: 100, warn: null, radar: { ...radar, cond: true, clock: 'now' } }, { screen: 'weather', now: now + 3600, frames: {}, idx: 0 });
-  let minX = 64; for (let y = 6; y < 13; y++) for (let x = 0; x < 64; x++) if (hex(noon.get(x, y)) === draw.C.clock) minX = Math.min(minX, x);
-  assert.equal(minX, 39);
-  // No temperature yet: just the clock line.
-  assert.equal(count(at({ cond: true, temp: null }), draw.C.radarSub, 40, 14, 63, 31), 0);
-  // Warning tag at the bottom right, as with time off; nothing next to A/P.
+  let minX = 64; for (let y = 2; y <= 6; y++) for (let x = 0; x < 64; x++) if (hex(noon.get(x, y)) === draw.C.label) minX = Math.min(minX, x);
+  assert.equal(minX, 47);
+  // No temperature yet: just the time.
+  assert.equal(count(at({ cond: true, temp: null }), draw.C.label, 40, 7, 63, 31), 0);
+  // Warning tag at the bottom right, as with time off; nothing by the time.
   const tor = (blink) => draw.render({ now, bright: 100, warn: { kind: 'tor', lvl: 'warning' }, radar: { ...radar, cond: true } }, { screen: 'weather', now, frames: {}, idx: 0, blink });
   assert.ok(count(tor(false), draw.C.warnTornado, 30, 27, 63, 31) > 15);
   assert.equal(count(tor(false), draw.C.warnTornado, 0, 0, 63, 24), 0);
@@ -457,10 +458,9 @@ test('radar time off: the temperature under the indicator, no icon; WATCH/WARN t
   const off = (warn, extra = {}, opts = {}) => draw.render({ ...base, warn, radar: { ...radar, showTime: false, ...extra } }, { screen: 'weather', now, frames: {}, ...opts });
   const f = off(null);
   assert.equal(count(f, draw.C.radarAmpm, 0, 0, 63, 31), 0);       // no AM/PM
-  assert.equal(count(f, draw.C.radarTime, 0, 0, 63, 31), 0);       // no frame time
-  assert.equal(hex(f.get(63, 2)), draw.C.amber);                   // indicator unchanged
-  assert.ok(count(f, draw.C.label, 40, 4, 63, 8) > 8);             // 63° in label white, rows 4-8: 2 rows under the dots
-  assert.equal(count(f, draw.C.label, 40, 9, 63, 21), 0);
+  assert.equal(hex(f.get(63, 0)), draw.C.amber);                   // indicator on row 0
+  assert.ok(count(f, draw.C.label, 40, 2, 63, 6) > 8);             // 63° in label white, rows 2-6: the time's line
+  assert.equal(count(f, draw.C.label, 40, 7, 63, 21), 0);
   let maxX = 0; for (let y = 0; y < 32; y++) for (let x = 40; x < 64; x++) if (hex(f.get(x, y)) === draw.C.label) maxX = Math.max(maxX, x);
   assert.equal(maxX, 63);                                          // right-aligned to the edge
   const iconPx = (fr) => { let n = 0; for (let y = 3; y < 14; y++) for (let x = 40; x < 56; x++) { const c = hex(fr.get(x, y)); if (c !== '#000000' && c !== draw.C.label) n++; } return n; };
@@ -478,18 +478,20 @@ test('radar time off: the temperature under the indicator, no icon; WATCH/WARN t
   assert.equal(tag(off({ kind: 'tor', lvl: 'watch' }, {}, { blink: true }), draw.C.watch) > 20, true);
   // Time on (default and explicit) is unchanged by temp/icon.
   const on = draw.render({ ...base, radar }, { screen: 'weather', now, frames: {} });
+  // Time off shows the temperature, not the time.
+  assert.notDeepEqual(f.px, on.px);
   // No weather yet: the time shows instead of an empty corner.
   assert.deepEqual(off(null, { temp: null }).px, draw.render({ ...base, radar: { ...radar, temp: null } }, { screen: 'weather', now, frames: {} }).px);
   const none = draw.render({ ...base, radar: { on: false, frames: [], ft: [], timeBox: [40, 0, 24, 22], split: false, showTime: false, temp: null, icon: null } }, { screen: 'weather', now });
-  assert.ok(count(none, draw.C.radarTime, 40, 0, 63, 21) > 10, 'never a blank screen');
+  assert.ok(count(none, draw.C.label, 40, 0, 63, 21) > 10, 'never a blank screen');
   const on2 = draw.render({ ...base, radar: { ...radar, showTime: true } }, { screen: 'weather', now, frames: {} });
   assert.deepEqual(on.px, on2.px);
-  // Time on: a tornado watch next to AM/PM is yellow; a tornado warning blinks.
+  // Time on: the same tags at the bottom right; a tornado warning blinks.
   const watchOn = draw.render({ ...base, warn: { kind: 'tor', lvl: 'watch' }, radar }, { screen: 'weather', now, frames: {} });
-  assert.ok(count(watchOn, draw.C.watch, 40, 15, 63, 19) > 3);
+  assert.ok(tag(watchOn, draw.C.watch) > 20);
   const torOn = (blink) => draw.render({ ...base, warn: tor, radar }, { screen: 'weather', now, frames: {}, blink });
-  assert.ok(count(torOn(false), draw.C.warnTornado, 40, 15, 63, 19) > 3);
-  assert.equal(count(torOn(true), draw.C.warnTornado, 40, 15, 63, 19), 0);
+  assert.ok(tag(torOn(false), draw.C.warnTornado) > 15);
+  assert.equal(tag(torOn(true), draw.C.warnTornado), 0);
 });
 
 test('weather strip: a tornado warning tag pulses, never off; watches and severe warnings stay', () => {
@@ -513,28 +515,38 @@ test('weather strip: a tornado warning tag pulses, never off; watches and severe
   assert.ok(tag({ kind: 'svr', lvl: 'warning' }, { pulse: 0.3 }, draw.C.warnSevere) > 15);
 });
 
-test('radar corner: shoreline in the clock box keeps a 1px margin from the time, AM/PM, temperature, and icon', () => {
+test('radar lake: radar.lake fills the water very dark blue, shoreline included; the corner has no black behind it', () => {
   const now = Date.UTC(2026, 9, 4, 16, 0) / 1000;
-  // A shoreline running right through the clock box.
+  // Water on columns 32-63 (the lake mask), its edge column 32 as shoreline;
+  // rain on land, the marker on the water.
+  const lake = Array.from({ length: 32 }, () => '00000000ffffffff');
   const bytes = new Uint8Array(2048);
-  for (let y = 0; y < 32; y++) for (let x = 38; x < 64; x++) bytes[y * 64 + x] = 6;
-  const base = { now, bright: 100, warn: { kind: 'svr', lvl: 'warning' }, radar: { on: true, frames: ['a', 'b'], ft: [now - 360, now], timeBox: [40, 0, 24, 22], split: false } };
-  for (const extra of [{}, { showTime: false, temp: 63, icon: 'sun' }]) {
-    const f = draw.render({ ...base, radar: { ...base.radar, ...extra } }, { screen: 'weather', frames: { a: bytes, b: bytes } });
-    const shore = draw.RADAR[6];
-    let corner = 0;
-    for (let y = 0; y < 22; y++) for (let x = 40; x < 64; x++) {
-      const c = hex(f.get(x, y));
-      if (c === '#000000' || c === shore) continue;
-      corner++;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const xx = x + dx, yy = y + dy;
-        if (xx >= 0 && xx < 64 && yy >= 0 && yy < 32) assert.notEqual(hex(f.get(xx, yy)), shore, `shoreline touches (${x},${y}) ${JSON.stringify(extra)}`);
-      }
-    }
-    assert.ok(corner > 20);
-    assert.equal(hex(f.get(41, 21)), shore, 'the shoreline still draws elsewhere in the box');
+  for (let y = 0; y < 32; y++) { bytes[y * 64 + 32] = 6; bytes[y * 64 + 10] = 3; }
+  bytes[16 * 64 + 40] = 7;
+  const base = { now, bright: 100, warn: null, radar: { on: true, frames: ['a', 'b'], ft: [now - 360, now], timeBox: [40, 0, 24, 22], split: false, lake } };
+  const at = (extra = {}, opts = {}) => draw.render({ ...base, radar: { ...base.radar, ...extra } }, { screen: 'weather', frames: { a: bytes, b: bytes }, ...opts });
+  const f = at();
+  assert.equal(hex(f.get(32, 20)), draw.RADAR_LAKE, 'the shoreline fills like the lake: no outline');
+  assert.equal(hex(f.get(50, 20)), draw.RADAR_LAKE, 'open water');
+  assert.equal(hex(f.get(40, 16)), '#ffffff', 'the marker on the lake');
+  assert.equal(hex(f.get(10, 20)), draw.RADAR[3], 'rain on land');
+  assert.deepEqual(f.get(20, 20), [0, 0, 0], 'land stays black');
+  // Corner: the dots and the time sit straight on the lake, nothing black
+  // anywhere on the water, between the dots included.
+  for (let y = 0; y < 32; y++) for (let x = 33; x < 64; x++) assert.notDeepEqual(f.get(x, y), [0, 0, 0], `black at ${x},${y}`);
+  assert.equal(hex(f.get(62, 0)), draw.RADAR_LAKE, 'between the dots');
+  for (const extra of [{ clock: 'age' }, { showTime: false, temp: 63 }, { cond: true, temp: 63 }, { clock: 'none' }]) {
+    const g = at(extra);
+    for (let y = 0; y < 25; y++) for (let x = 33; x < 64; x++) assert.notDeepEqual(g.get(x, y), [0, 0, 0], `black at ${x},${y} ${JSON.stringify(extra)}`);
   }
+  // No frame on hand yet: the empty radar still shows the lake.
+  assert.equal(hex(at({}, { frames: {} }).get(50, 20)), draw.RADAR_LAKE);
+  // rb dims the rain, not the lake.
+  assert.equal(hex(at({ rb: 50 }).get(50, 20)), draw.RADAR_LAKE);
+  // Without the mask (an older server): the shoreline outline on black.
+  const old = at({ lake: undefined });
+  assert.equal(hex(old.get(32, 20)), draw.RADAR[6]);
+  assert.deepEqual(old.get(50, 20), [0, 0, 0]);
 });
 
 test('weather strip: Tom Thumb temperature at x0 and condition word ending at x63, both dark grey, on rows 27-31', () => {
@@ -552,6 +564,49 @@ test('weather strip: Tom Thumb temperature at x0 and condition word ending at x6
     assert.equal(ink(f, 0, 63, 22, 26, draw.C.dimHead)[0], 0, 'nothing above row 27');
   }
 });
+
+test('wide radar: the time at the bottom right edge with no AM/PM, on a black chip from column 110; dots above it with the temperature off', () => {
+  const now = Date.UTC(2026, 9, 4, 17, 46) / 1000; // 12:46 PM in Chicago: the widest time
+  const bytes = new Uint8Array(4096).fill(3);
+  const ids = ['a', 'b'];
+  const p = { now, bright: 100, cols: 128, warn: null, radar: { on: true, wide: 1, frames: ids, ft: [now - 360, now], timeBox: null, split: false, clock: 'now' } };
+  const f = draw.render(p, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  assert.equal(f.w, 128);
+  assert.equal(count(f, draw.C.radarAmpm, 0, 0, 127, 31), 0, 'no AM/PM');
+  let minX = 128, maxX = -1;
+  for (let y = 27; y <= 31; y++) for (let x = 100; x < 128; x++) if (hex(f.get(x, y)) === draw.C.label) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+  assert.equal(maxX, 127, 'ends at the right edge');
+  assert.equal(minX, 111, '17 px wide');
+  for (let y = 26; y <= 31; y++) assert.deepEqual(f.get(110, y), [0, 0, 0], 'chip from column 110');
+  assert.equal(hex(f.get(109, 28)), draw.RADAR[3], 'radar left of the chip');
+  // The dots: right-aligned just above the time, whatever the corner shows
+  // (temperature, a warning, no time), so they never move.
+  const dots = (fr) => [125, 126, 127].map((x) => hex(fr.get(x, 25)));
+  assert.deepEqual(dots(f), [WIDE_DOT, '#000000', draw.C.amber]);
+  const at = (extra, warn = null) => draw.render({ ...p, warn, radar: { ...p.radar, ...extra } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  for (const [extra, warn] of [[{ cond: true, temp: 63 }], [{ showTime: false, temp: 63 }], [{ clock: 'none' }], [{ clock: 'age' }], [{}, { kind: 'svr', lvl: 'warning' }]]) {
+    const g = at(extra, warn);
+    assert.deepEqual(dots(g), [WIDE_DOT, '#000000', draw.C.amber], JSON.stringify(extra));
+    assert.equal(hex(g.get(0, 25)), draw.RADAR[3], 'nothing at the left on row 25');
+  }
+});
+
+test('wide radar lake: radar.lake fills the 128 water like the 64', () => {
+  const now = Date.UTC(2026, 9, 4, 17, 46) / 1000;
+  const lake = Array.from({ length: 32 }, () => '0000000000000000ffffffffffffffff'); // columns 64-127
+  const bytes = new Uint8Array(4096);
+  for (let y = 0; y < 32; y++) { bytes[y * 128 + 64] = 6; bytes[y * 128 + 20] = 3; }
+  const p = { now, bright: 100, cols: 128, warn: null, radar: { on: true, wide: 1, frames: ['a'], ft: [now], timeBox: null, split: false, lake } };
+  const f = draw.render(p, { screen: 'weather', now, frames: { a: bytes }, idx: 0 });
+  assert.equal(hex(f.get(64, 10)), draw.RADAR_LAKE, 'no outline');
+  assert.equal(hex(f.get(100, 10)), draw.RADAR_LAKE);
+  assert.equal(hex(f.get(20, 10)), draw.RADAR[3]);
+  assert.deepEqual(f.get(40, 10), [0, 0, 0]);
+  const old = draw.render({ ...p, radar: { ...p.radar, lake: undefined } }, { screen: 'weather', now, frames: { a: bytes }, idx: 0 });
+  assert.equal(hex(old.get(64, 10)), draw.RADAR[6], 'outline without the mask');
+  assert.deepEqual(old.get(100, 10), [0, 0, 0]);
+});
+const WIDE_DOT = '#4a4a4a';
 
 test('wide conditions: a negative temperature keeps its minus in the clock digits', () => {
   const t = 1793763720;

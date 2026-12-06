@@ -373,7 +373,7 @@ static RadarColors radar_colors(double rb) {
       {5, 0xff1a1a, 1},   {8, 0x4f86ff, 1},   {9, 0xa9c9ff, 1}, {10, 0xffffff, 1}};
   RadarColors out;
   out.on[6] = true;
-  out.c[6] = hexc(0x34485e);
+  out.c[6] = hexc(0x10357a);
   out.on[7] = true;
   out.c[7] = hexc(0xffffff);
   for (const auto &b : BASE) {
@@ -389,34 +389,6 @@ static int rtext(Frame &f, Font font, const ustr &s, int right, int base, RGB c)
 
 static int ctext(Frame &f, Font font, const ustr &s, int cx, int base, RGB c) {
   return f.text(font, s, cx - (int)fdiv(measure(font, s), 2), base, c);
-}
-
-struct Box {
-  int x0;
-  bool has_y;
-  int y0, x1, y1;
-};
-
-static Box text_box(Font font, const ustr &s, int x, int base) {
-  const uint8_t *d = assets::FONT_DATA[font];
-  Box b{x, false, 0, x + measure(font, s) - 1, 0};
-  for (char32_t ch : s) {
-    int o = glyph(font, ch);
-    if (o >= 0 && d[o + 1] && d[o + 2]) {
-      int yo = d[o + 4] - 128;
-      int top = base - (yo + d[o + 2]);
-      int bottom = base - yo - 1;
-      if (!b.has_y) {
-        b.y0 = top;
-        b.y1 = bottom;
-        b.has_y = true;
-      } else {
-        b.y0 = std::min(b.y0, top);
-        b.y1 = std::max(b.y1, bottom);
-      }
-    }
-  }
-  return b;
 }
 
 // ---- time (Chicago, via the payload's UTC offset) ----
@@ -2086,12 +2058,47 @@ static int radar_value(const std::vector<uint8_t> &data, int i, int w = 64) {
   return i & 1 ? b & 15 : b >> 4;
 }
 
-static void draw_radar_frame(Frame &f, const std::vector<uint8_t> &data, double rb) {
+// The lake fill (radar.lake), not scaled by rb (draw.js RADAR_LAKE).
+static const RGB RADAR_LAKE = hexc(0x060e22);
+
+static int hex_digit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return 0;
+}
+
+// radar.lake (32 hex rows of `cols` columns, high bit leftmost) into one byte
+// per pixel; false without a 32-row mask (draw.js lakeMask).
+static bool lake_mask(const Value &rows, int cols, uint8_t *m) {
+  if (!rows.is_arr() || rows.size() != 32) return false;
+  static const std::string none;
+  for (int y = 0; y < 32; y++) {
+    const std::string &h = rows[y].str_or(none);
+    for (int x = 0; x < cols; x++) {
+      size_t n = (size_t)(x >> 2);
+      m[y * cols + x] = n < h.size() && ((hex_digit(h[n]) >> (3 - (x & 3))) & 1) ? 1 : 0;
+    }
+  }
+  return true;
+}
+
+// A radar frame (or none) with the lake filled: water pixels at 0 or 6 take
+// the lake color; without the mask, the shoreline draws (draw.js drawRadarBytes).
+static void draw_radar_bytes(Frame &f, const Value &r, const std::vector<uint8_t> *data, int cols) {
+  static uint8_t lake[32 * 128];
+  bool has_lake = lake_mask(r["lake"], cols, lake);
+  bool has_data = data && !data->empty();
+  if (!has_data && !has_lake) return;
+  const Value &rbv = r["rb"];
+  double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
   RadarColors rc = radar_colors(rb);
   for (int y = 0; y < 32; y++)
-    for (int x = 0; x < 64; x++) {
-      int v = radar_value(data, y * 64 + x);
-      if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
+    for (int x = 0; x < cols; x++) {
+      int k = y * cols + x;
+      int v = has_data ? radar_value(*data, k, cols) : 0;
+      if (has_lake && lake[k] && (v == 0 || v == 6)) f.fill(x, y, 1, 1, RADAR_LAKE);
+      else if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
     }
 }
 
@@ -2121,25 +2128,17 @@ int radar_loop_idx(const Value &ids, const Frames *frames, double t, const Timin
 static const RGB PEEK_LOADED = hexc(0x6a6a6a);
 
 // Wide board (draw.js renderRadarWide; wide-spec §5): the 128 x 32 map, the
-// time on a black chip bottom-right (at least columns 101-127), a watch or
+// time on a black chip bottom-right (at least columns 110-127, no AM/PM), a watch or
 // warning (else the temperature) on a chip bottom-left, the frame dots with
 // black gaps, along row 31 or just above the left chip.
-static const int WIDE_CHIP_X = 101, WIDE_CHIP_Y = 26;  // chips: rows 26-31
+static const int WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26;  // chips: rows 26-31
 static const RGB WIDE_DOT = hexc(0x4a4a4a);
 template <class OnHand>
 static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Value &ids, int idx,
                               const std::vector<uint8_t> *data, std::optional<double> now_o, bool peek,
                               const OnHand &on_hand) {
   f.w = WIDE;
-  if (data && !data->empty()) {
-    const Value &rbv = r["rb"];
-    RadarColors rc = radar_colors(r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100);
-    for (int y = 0; y < 32; y++)
-      for (int x = 0; x < WIDE; x++) {
-        int v = radar_value(*data, y * WIDE + x, WIDE);
-        if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
-      }
-  }
+  draw_radar_bytes(f, r, data, WIDE);
   int nids = (int)ids.size();
   double now_s = now_o ? *now_o : p["now"].num();
   bool now_clock = r["clock"].eq("now");
@@ -2159,9 +2158,8 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     f.fill(WIDE_CHIP_X, WIDE_CHIP_Y, WIDE - WIDE_CHIP_X, ch, black);
     f.text(FONT_SMALL, age, WIDE - measure(FONT_SMALL, age), 32, C::label);
   } else if (show_time) {
-    ustr ap = ampm_text(t, tzo), clk = clock_text(t, tzo);
-    int ap_x = WIDE - measure(FONT_SMALL, ap);
-    int right = ap_x - 3;
+    ustr clk = clock_text(t, tzo);
+    int right = WIDE - 1;
     std::optional<Roll> cr;
     if (now_clock) cr = take_roll("rad.clock", clk);
     int x = right - measure(FONT_SMALL, clk) + 1;
@@ -2169,28 +2167,26 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     int x0 = std::min(WIDE_CHIP_X, x - 1);
     f.fill(x0, WIDE_CHIP_Y, WIDE - x0, ch, black);
     roll_text(f, FONT_SMALL, clk, right, 32, C::label, cr);
-    f.text(FONT_SMALL, ap, ap_x, 32, C::radarAmpm);
   }
   // The bottom-left chip: a watch or warning (in place of the temperature),
   // else the temperature; the frame dots above it.
-  bool chip = false;
   if (ws) {
     ustr word = (*warnp)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
     int tw = measure(FONT_SMALL, ws->glyph) + TAG_GAP + measure(FONT_SMALL, word);
     f.fill(0, WIDE_CHIP_Y, tw + 1, ch, black);
     int gx = f.text(FONT_SMALL, ws->glyph, 0, 32, ws->color);
     f.text(FONT_SMALL, word, gx + TAG_GAP - 1, 32, ws->color);
-    chip = true;
   } else if (!r["temp"].is_null() && r.has("temp") && (r["cond"].truthy() || r["showTime"].is_false())) {
     ustr tt = vstr(r["temp"]) + U"°";
     int tw = measure(FONT_SMALL, tt);
     f.fill(0, WIDE_CHIP_Y, tw + 1, ch, black);
     f.text(FONT_SMALL, tt, 0, 32, C::label);
-    chip = true;
   }
-  int dy = chip ? WIDE_CHIP_Y - 1 : 31;
-  if (nids) f.fill(0, dy, nids * 2 - 1, 1, black);
-  for (int i = 0; i < nids; i++) f.fill(i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
+  // The dots: always right-aligned on row 25, just above the time chip.
+  int dw = nids * 2 - 1;
+  int dx = WIDE - dw, dy = WIDE_CHIP_Y - 1;
+  if (nids) f.fill(dx, dy, dw, 1, black);
+  for (int i = 0; i < nids; i++) f.fill(dx + i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
 }
 
 static void render_weather(const Value &p, Frame &f, std::optional<double> now, std::optional<int> idx_o,
@@ -2240,11 +2236,8 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     render_radar_wide(p, r, f, ids, idx, data, now, peek, on_hand);
     return;
   }
-  if (data && !data->empty()) {
-    const Value &rbv = r["rb"];
-    double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
-    draw_radar_frame(f, *data, rb);
-  }
+  // The lake fills very dark blue, the shoreline included (draw.js).
+  draw_radar_bytes(f, r, data, 64);
   const Value &tb = r["timeBox"];
   if (r["split"].truthy() && tb.truthy()) f.fill((int)tb[0].num() - 1, 0, 1, 32, C::divider);
   int bx = 40, by = 0, bw = 24;
@@ -2254,7 +2247,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     bw = (int)tb[2].num();
   }
   int right = std::min(63, bx + bw - 1);
-  int top = by + 2;
+  int top = by;  // top-aligned (rows 0-17)
   // The clock: the frame's time (dim), or the current time (white) with
   // clock 'now' or before any frame.
   bool now_clock = r["clock"].eq("now");
@@ -2264,16 +2257,12 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   else t = now ? *now : p["now"].num();
   double tzo = p["tzo"].num(0);
   const RGB black{0, 0, 0};
+  // The corner draws straight over the radar and lake: no black margins.
 
-  auto clear = [&](const Box &b) {
-    if (b.has_y && b.y0 <= b.y1) f.fill(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 3, b.y1 - b.y0 + 3, black);
-  };
-  auto clear4 = [&](int x0, int y0, int x1, int y1) { clear(Box{x0, true, y0, x1, y1}); };
-
-  // The frame indicator: one 1x1 dot per frame, 2 px apart (draw.js).
+  // The frame indicator: one 1x1 dot per frame, 2 px apart, on the box's
+  // top row (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
-  if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
 
   auto draw_indicator = [&]() {
     int x = ind_x;
@@ -2299,7 +2288,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     // panels (no weather icon or gap: the radar shows the rain).
     ustr ts = vstr(r["temp"]) + U"°";
     int x0 = right + 1 - measure(FONT_SMALL, ts);
-    clear(text_box(FONT_SMALL, ts, x0, top + 7));
     draw_indicator();
     f.text(FONT_SMALL, ts, x0, top + 7, C::label);
     if (ws) draw_warn_tag();
@@ -2311,50 +2299,26 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     return;
   }
   if (r["clock"].eq("age")) {
+    // How long ago the shown frame is, label white on the time's line (as on
+    // two panels).
     double now_s = now ? *now : p["now"].num();
     double ft_i = idx >= 0 && ft.truthy() && !ft[idx].is_null() ? ft[idx].num() : now_s;
     ustr age = num_text(std::max(0LL, (long long)floor((now_s - ft_i + 30) / 60))) + U"m";
-    clear(text_box(FONT_SMALL, age, right - measure(FONT_SMALL, age) + 1, top + 9));
     draw_indicator();
-    rtext(f, FONT_SMALL, age, right, top + 9, C::radarSub);
+    rtext(f, FONT_SMALL, age, right, top + 7, C::label);
     if (ws) draw_warn_tag();
     return;
   }
-  if (r["cond"].truthy()) {
-    // Time with conditions: time and A/P on one line, the temperature under it.
-    ustr clk = clock_text(t, tzo);
-    ustr ap = ampm_text(t, tzo).substr(0, 1);
-    int ap_x = right - measure(FONT_SMALL, ap) + 1;
-    int clock_right = ap_x - 2;
-    bool has_ct = !r["temp"].is_null();
-    ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
-    // The current time rolls (not a frame's time).
-    std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-    clear(text_box(FONT_5X7, clk, clock_right - measure(FONT_5X7, clk) + 1, top + 11));
-    if (cr) clear(text_box(FONT_5X7, cr->from, clock_right - measure(FONT_5X7, cr->from) + 1, top + 11));
-    clear(text_box(FONT_SMALL, ap, ap_x, top + 11));
-    if (has_ct) clear(text_box(FONT_SMALL, ct, right - measure(FONT_SMALL, ct) + 1, top + 18));
-    draw_indicator();
-    roll_text(f, FONT_5X7, clk, clock_right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-    f.text(FONT_SMALL, ap, ap_x, top + 11, C::radarSub);
-    if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 18, C::radarSub);
-    if (ws) draw_warn_tag();
-    return;
-  }
+  // The time as on two panels: Tom Thumb in label white, no AM/PM (it doesn't
+  // fit 24 px); with conditions, the temperature under it (draw.js).
   ustr clk = clock_text(t, tzo);
-  ustr ap = ampm_text(t, tzo);
-  int ap_x = right - measure(FONT_SMALL, ap) + 1;
-  int w_x = ws ? ap_x - 2 - measure(FONT_SMALL, ws->glyph) : 0;
   std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-  clear(text_box(FONT_5X7, clk, right - measure(FONT_5X7, clk) + 1, top + 11));
-  if (cr) clear(text_box(FONT_5X7, cr->from, right - measure(FONT_5X7, cr->from) + 1, top + 11));
-  clear(text_box(FONT_SMALL, ap, ap_x, top + 18));
-  if (ws) clear(text_box(FONT_SMALL, ws->glyph, w_x, top + 18));
+  bool has_ct = r["cond"].truthy() && !r["temp"].is_null();
+  ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
   draw_indicator();
-  // A frame's time is dimmed so it doesn't read as the current time.
-  roll_text(f, FONT_5X7, clk, right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-  f.text(FONT_SMALL, ap, ap_x, top + 18, C::radarAmpm);
-  if (ws) f.text(FONT_SMALL, ws->glyph, w_x, top + 18, ws->color);
+  roll_text(f, FONT_SMALL, clk, right, top + 7, C::label, cr);
+  if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 13, C::label);
+  if (ws) draw_warn_tag();
 }
 
 // ---- baseball (design spec §8) ----

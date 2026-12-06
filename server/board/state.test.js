@@ -199,6 +199,14 @@ test('radarClock and radarCond: defaults frame time, no conditions; validated', 
   assert.throws(() => store.update('home', { radarCond: 1 }), /radarCond must be true or false/);
 });
 
+test('radarLake: default fill; outline allowed; validated', () => {
+  const store = createStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'bs-')), log: quiet });
+  assert.equal(store.get('home').radarLake, 'fill');
+  store.update('home', { radarLake: 'outline' });
+  assert.equal(store.get('home').radarLake, 'outline');
+  assert.throws(() => store.update('home', { radarLake: 'solid' }), /radarLake must be one of fill, outline/);
+});
+
 test('wxView: default conditions, 5day allowed; validated', () => {
   const store = createStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'bs-')), log: quiet });
   assert.equal(store.get('home').wxView, 'now');

@@ -255,15 +255,6 @@
     const ROLL_DIST = 6;  // px a digit travels during a roll (5px glyph + 1px gap)
     const scaleColor = (hexc, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hexc.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
     const rtext = (f, font, str, right, base, color) => f.text(font, str, right - measure(font, str) + 1, base, color);
-    // Ink box [x0, y0, x1, y1] of text drawn at x on baseline `base`.
-    function textBox(font, str, x, base) {
-      let y0 = Infinity, y1 = -Infinity;
-      for (const ch of str) {
-        const g = fonts[font][ch.codePointAt(0)];
-        if (g && g[1] && g[2]) { y0 = Math.min(y0, base - (g[4] + g[2])); y1 = Math.max(y1, base - g[4] - 1); }
-      }
-      return [x, y0, x + measure(font, str) - 1, y1];
-    }
 
     const clockFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
     // "1:02": 12-hour Chicago time, no AM/PM, no leading zero.
@@ -1183,18 +1174,47 @@
       [8, '#4f86ff', 1], [9, '#a9c9ff', 1], [10, '#ffffff', 1],
     ];
     function radarColors(rb) {
-      const out = { 6: '#34485e', 7: '#ffffff' };
+      const out = { 6: '#10357a', 7: '#ffffff' };
       for (const [v, c, trim] of RADAR_BASE) out[v] = scaleColor(c, RADAR_FILL * trim * rb / 100);
       return out;
     }
     const RADAR = radarColors(100);
+    // The lake fill (radar.lake), not scaled by rb.
+    const RADAR_LAKE = '#060e22';
+    // radar.lake (32 hex rows of `cols` columns, high bit leftmost) as one
+    // byte per pixel; the last one is kept (the same rows every frame).
+    let lakeRows = null, lakeCols = 0, lakeBits = null;
+    function lakeMask(rows, cols) {
+      if (!Array.isArray(rows) || rows.length !== 32) return null;
+      if (rows === lakeRows && cols === lakeCols) return lakeBits;
+      const m = new Uint8Array(32 * cols);
+      for (let y = 0; y < 32; y++) {
+        const h = String(rows[y]);
+        for (let x = 0; x < cols; x++) if ((parseInt(h[x >> 2], 16) >> (3 - (x & 3))) & 1) m[y * cols + x] = 1;
+      }
+      lakeRows = rows; lakeCols = cols; lakeBits = m;
+      return m;
+    }
+    // A radar frame (or none) with the lake filled: water pixels at 0 or 6
+    // take the lake color; without the mask, the shoreline draws.
+    function drawRadarBytes(f, r, bytes, cols) {
+      const lake = lakeMask(r.lake, cols);
+      if (!bytes && !lake) return;
+      const rc = radarFor(r.rb);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < cols; x++) {
+        const k = y * cols + x, v = bytes ? bytes[k] : 0;
+        const c = lake && lake[k] && (v === 0 || v === 6) ? RADAR_LAKE : rc[v];
+        if (c) f.fill(x, y, 1, 1, c);
+      }
+    }
     let radarRb = 100, radarRc = RADAR;
     const radarFor = (rb) => {
       if (rb == null) rb = 100;
       if (rb !== radarRb) { radarRb = rb; radarRc = radarColors(rb); }
       return radarRc;
     };
-    // Clock stack: indicator 2 + gap 2 + clock 7 + gap 2 + AM/PM 5 = 18 rows.
+    // Clock stack, from the box's top row: indicator 2 + gap 2 + clock 7 +
+    // gap 2 + AM/PM 5 = 18 rows (rows 0-17).
     const ampmFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: true });
     const ampmText = (t) => (/PM/i.test(ampmFmt.format(new Date(t * 1000))) ? 'PM' : 'AM');
 
@@ -1574,31 +1594,27 @@
       }
       const bytes = idx >= 0 && o.frames ? o.frames[ids[idx]] : null;
       if (r.wide && colsOf(p) === WIDE) return renderRadarWide(p, r, ids, idx, bytes, o);
-      if (bytes) {
-        const rc = radarFor(r.rb);
-        for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
-          const c = rc[bytes[y * 64 + x]];
-          if (c) f.fill(x, y, 1, 1, c);
-        }
-      }
+      // The lake (radar.lake: the water mask) fills very dark blue, the
+      // shoreline included (no outline); water is masked, so rain never
+      // lands on it. Without the mask, the shoreline is drawn.
+      drawRadarBytes(f, r, bytes, 64);
       // Split layout: gray line on the clock panel's left edge.
       if (r.split && r.timeBox) f.fill(r.timeBox[0] - 1, 0, 1, 32, C.divider);
       // Clock stack, right-aligned in the clock box: frame indicator, clock
       // (frame time), AM/PM with the warning icon to its left.
       const [bx, by, bw, bh] = r.timeBox || [40, 0, 24, 32];
       const right = Math.min(63, bx + bw - 1);
-      const top = by + 2; // top-aligned (spec: rows 2-19)
+      const top = by; // top-aligned (spec: rows 0-17)
       // The clock: the frame's time (dim), or the current time (white) with
       // clock 'now' or before any frame.
       const nowClock = r.clock === 'now';
       const t = !nowClock && idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : (o.now != null ? o.now : p.now);
-      // The radar (shoreline included) can reach into the clock box; each
-      // piece of the corner gets a 1px black margin so nothing touches it.
-      const clear = (b) => { if (b[1] <= b[3]) f.fill(b[0] - 1, b[1] - 1, b[2] - b[0] + 3, b[3] - b[1] + 3, '#000000'); };
-      // The frame indicator: one 1x1 dot per frame, 2 px apart.
+      // The corner draws straight over the radar and lake: no black margins
+      // (Dec 6, 2026).
+      // The frame indicator: one 1x1 dot per frame, 2 px apart, on the
+      // box's top row (against the panel's edge).
       const segW = 1, segH = 1, segGap = 1;
       const indX = right - (ids.length * (segW + segGap) - segGap) + 1;
-      if (ids.length) clear([indX, top, right, top + segH - 1]);
       const drawIndicator = () => {
         let x = indX;
         ids.forEach((id, i) => { f.fill(x, top, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
@@ -1621,7 +1637,6 @@
         // black backing. With no weather data yet, the time shows instead.
         const t = `${r.temp}°`;
         const x0 = right + 1 - measure('small', t);
-        clear(textBox('small', t, x0, top + 7));
         drawIndicator();
         f.text('small', t, x0, top + 7, C.label);
         if (ws) drawWarnTag();
@@ -1635,59 +1650,30 @@
         return f;
       }
       if (r.clock === 'age') {
-        // How long ago the shown frame is ("3m"), dark grey Tom Thumb under
-        // the frame indicator; the warning tag at the bottom right as with
-        // time off.
+        // How long ago the shown frame is ("3m"), Tom Thumb in label white
+        // as on two panels, on the time's line under the frame indicator;
+        // the warning tag at the bottom right as with time off.
         const nowS = o.now != null ? o.now : p.now;
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
         const age = `${Math.max(0, Math.floor((nowS - ft + 30) / 60))}m`;
-        clear(textBox('small', age, right - measure('small', age) + 1, top + 9));
         drawIndicator();
-        rtext(f, 'small', age, right, top + 9, C.radarSub);
+        rtext(f, 'small', age, right, top + 7, C.label);
         if (ws) drawWarnTag();
         return f;
       }
-      if (r.cond) {
-        // Time with conditions: time and A/P on one line (A/P 1px after the
-        // time, bottom-aligned), the temperature right-aligned under it on
-        // rows 15-19 (both dark gray), the warning tag at the bottom right as with time off.
-        // From 10:00 to 12:59 the line is 26px and runs 2px past a 24px box.
-        const clock = clockText(t);
-        const ap = ampmText(t).slice(0, 1);
-        const apX = right - measure('small', ap) + 1;
-        const clockRight = apX - 2;
-        const ct = r.temp != null ? `${r.temp}°` : null;
-        // The current time rolls when it changes (a frame's time steps with
-        // the loop, so it doesn't).
-        const cx = rightAt('5x7', clockRight);
-        const cr = nowClock ? takeRoll('rad.clock', clock) : null;
-        clear(textBox('5x7', clock, cx(clock), top + 11));
-        if (cr) clear(textBox('5x7', cr.from, cx(cr.from), top + 11));
-        clear(textBox('small', ap, apX, top + 11));
-        if (ct) clear(textBox('small', ct, right - measure('small', ct) + 1, top + 18));
-        drawIndicator();
-        rollTextWith(f, '5x7', cr, clock, cx, top + 11, nowClock ? C.clock : C.radarTime);
-        f.text('small', ap, apX, top + 11, C.radarSub);
-        if (ct) rtext(f, 'small', ct, right, top + 18, C.radarSub);
-        if (ws) drawWarnTag();
-        return f;
-      }
+      // The time as on two panels: Tom Thumb in label white (the frame's
+      // time, or with clock 'now' the current one, rolling), right-aligned
+      // under the frame indicator (rows 2-6). No AM/PM: 4-digit times with
+      // it don't fit the 24 px box. With conditions, the temperature under
+      // it (rows 8-12, label white). The warning tag at the bottom right.
       const clock = clockText(t);
-      const ap = ampmText(t);
-      const apX = right - measure('small', ap) + 1;
-      const wX = ws ? apX - 2 - measure('small', ws.glyph) : 0;
-      const cx = rightAt('5x7', right);
+      const cx = rightAt('small', right);
       const cr = nowClock ? takeRoll('rad.clock', clock) : null;
-      clear(textBox('5x7', clock, cx(clock), top + 11));
-      if (cr) clear(textBox('5x7', cr.from, cx(cr.from), top + 11));
-      clear(textBox('small', ap, apX, top + 18));
-      if (ws) clear(textBox('small', ws.glyph, wX, top + 18));
+      const ct = r.cond && r.temp != null ? `${r.temp}°` : null;
       drawIndicator();
-      // A frame's time is dimmed so it doesn't read as the current time.
-      // The current time rolls when it changes.
-      rollTextWith(f, '5x7', cr, clock, cx, top + 11, nowClock ? C.clock : C.radarTime);
-      f.text('small', ap, apX, top + 18, C.radarAmpm);
-      if (ws) f.text('small', ws.glyph, wX, top + 18, ws.color);
+      rollTextWith(f, 'small', cr, clock, cx, top + 7, C.label);
+      if (ct) rtext(f, 'small', ct, right, top + 13, C.label);
+      if (ws) drawWarnTag();
       return f;
     }
 
@@ -1702,58 +1688,51 @@
     // amber, the others #4a4a4a, the gaps between them black; on row 31, or
     // with a left chip on row 25, just above it. Clock 'none': no time.
     // Chips: rows 26-31, 1 px of black above the text.
-    const WIDE_CHIP_X = 101, WIDE_CHIP_Y = 26, WIDE_DOT = '#4a4a4a';
+    const WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26, WIDE_DOT = '#4a4a4a';
     function renderRadarWide(p, r, ids, idx, bytes, o) {
       const f = newFrame(WIDE);
-      if (bytes) {
-        const rc = radarFor(r.rb);
-        for (let y = 0; y < 32; y++) for (let x = 0; x < WIDE; x++) {
-          const c = rc[bytes[y * WIDE + x]];
-          if (c) f.fill(x, y, 1, 1, c);
-        }
-      }
+      drawRadarBytes(f, r, bytes, WIDE);
       const nowS = o.now != null ? o.now : p.now;
       const nowClock = r.clock === 'now';
       const t = !nowClock && idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
       const ws = p.warn ? warnStyle(p.warn) : null;
-            const showTime = r.showTime !== false && r.clock !== 'none';
-      // The time chip: AM/PM at the right edge, the time before it.
+      const showTime = r.showTime !== false && r.clock !== 'none';
+      // The time chip: the time at the right edge, no AM/PM (Dec 6, 2026);
+      // at least columns 110-127, the widest time plus 1 px of black.
       if (showTime && r.clock === 'age') {
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
         const age = `${Math.max(0, Math.floor((nowS - ft + 30) / 60))}m`;
         f.fill(WIDE_CHIP_X, WIDE_CHIP_Y, WIDE - WIDE_CHIP_X, 32 - WIDE_CHIP_Y, '#000000');
         f.text('small', age, WIDE - measure('small', age), 32, C.label);
       } else if (showTime) {
-        const ap = ampmText(t), clock = clockText(t);
-        const apX = WIDE - measure('small', ap);
-        const right = apX - 3;  // 2 px between the time and AM/PM
+        const clock = clockText(t);
+        const right = WIDE - 1;
         const cr = nowClock ? takeRoll('rad.clock', clock) : null;
         let x = right - measure('small', clock) + 1;
         if (cr) x = Math.min(x, right - measure('small', cr.from) + 1);
         const x0 = Math.min(WIDE_CHIP_X, x - 1);
         f.fill(x0, WIDE_CHIP_Y, WIDE - x0, 32 - WIDE_CHIP_Y, '#000000');
         rollTextWith(f, 'small', cr, clock, rightAt('small', right), 32, C.label);
-        f.text('small', ap, apX, 32, C.radarAmpm);
       }
       // The bottom-left chip: a watch or warning (in place of the
-      // temperature), else the temperature; the frame dots above it.
-      let chip = false;
+      // temperature), else the temperature.
       if (ws) {
         const word = p.warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
         const tw = measure('small', ws.glyph) + TAG_GAP + measure('small', word);
         f.fill(0, WIDE_CHIP_Y, tw + 1, 32 - WIDE_CHIP_Y, '#000000');
         const gx = f.text('small', ws.glyph, 0, 32, ws.color);
         f.text('small', word, gx + TAG_GAP - 1, 32, ws.color);
-        chip = true;
       } else if (r.temp != null && (r.cond || r.showTime === false)) {
         const tt = `${r.temp}°`, tw = measure('small', tt);
         f.fill(0, WIDE_CHIP_Y, tw + 1, 32 - WIDE_CHIP_Y, '#000000');
         f.text('small', tt, 0, 32, C.label);
-        chip = true;
       }
-      const dy = chip ? WIDE_CHIP_Y - 1 : 31;
-      if (ids.length) f.fill(0, dy, ids.length * 2 - 1, 1, '#000000');
-      ids.forEach((id, i) => f.fill(i * 2, dy, 1, 1, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : WIDE_DOT));
+      // The dots: always right-aligned on row 25, just above the time chip
+      // (Dec 6, 2026), whatever the corner shows, so they never move.
+      const dw = ids.length * 2 - 1;
+      const dx = WIDE - dw, dy = WIDE_CHIP_Y - 1;
+      if (ids.length) f.fill(dx, dy, dw, 1, '#000000');
+      ids.forEach((id, i) => f.fill(dx + i * 2, dy, 1, 1, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : WIDE_DOT));
       return f;
     }
 
@@ -3729,7 +3708,7 @@
     }
 
     return {
-      Frame, LINE, C, BB, RADAR, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
+      Frame, LINE, C, BB, RADAR, RADAR_LAKE, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
       renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
