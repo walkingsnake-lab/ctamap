@@ -66,7 +66,7 @@ After the CTA's platform signs:
 
 ### Metra, buses and the ticker (decided Nov 27, 2026; not built)
 Design spec §5 *Metra*, *Buses*, *On the knob* and §6 hold the detail; mockups in `docs/board/mockups/metra/`.
-- **Metra station screen:** inbound | outbound halves, one train per row (time, destination, countdown), the station line at the bottom; a **terminus screen** of full-width rows where every train leaves the same way.
+- **Metra station screen:** inbound | outbound halves, one train per row (time and destination; the countdown dropped Dec 6, 2026, so the destination gets the room), the station line at the bottom; a **terminus screen** of full-width rows where every train leaves the same way.
 - **Buses get their own screen** on two panels, replacing `TRAINS | BUSES` beside the trains (which cost a split station its halves and a busy station its destinations); up to six buses, laid out by how many are set: full-width rows with the stop name for one to four, two columns of three for five or six (design spec §5 *Buses*). Buses join the Cycle.
 - **Ticker:** options to include buses and Metra by time, Metra rows with the line name before the destination (`UP-N Kenosha`), and *One row per destination* with more pages when they don't fit.
 
@@ -87,7 +87,7 @@ Seven 18-px columns split by dim dividers: weekday, icon, high (temperature colo
 Eight 16-px columns, 3 hours apart, on the hours divisible by 3 (3P, 6P, …): time, icon, temperature. With the top bar off, a fourth line shows each slot's rain chance (blue from 20 %, dim below, grey at 0). From the NWS hourly feed; without it, the 64 layout.
 
 ### Current conditions (first pass; built as mocked)
-A 2× icon (16 × 16) and the temperature in the clock digits, high/low and date under them on the left; the readout on the right (columns 58–127) with dot leaders: `SKY`, `FEELS`, `WIND`, `RAIN`, then the next `SUNRISE` or `SUNSET`.
+A 2× icon (16 × 16) and the temperature in the clock digits, high/low and date under them on the left; the readout on the right (columns 58–127) with dot leaders: `SKY`, `FEELS`, `WIND`, `RAIN` (`SNOW` or `MIX` when that's what's falling, Dec 6, 2026), then the next `SUNRISE` or `SUNSET`. A negative temperature keeps its minus (the clock digits' 5 × 2 bar; it was dropped before Dec 6, 2026).
 
 ### Rain bars (cut)
 Cut from the board altogether (Nov 5): no dependable 15-minute precipitation source.
@@ -109,14 +109,14 @@ Cut from the board altogether (Nov 5): no dependable 15-minute precipitation sou
 
 ### Day/night map (decided, built)
 - The map at true shape on all 32 rows: **80 × 32 at 4.5° per pixel**, 84° N to 60° S, built like the 64 map (`build-world.js`: Natural Earth land, Blue Marble colors). No bottom time bar.
-- **Sun panel** on columns 83–127: the time in 5x7 with AM/PM; a divider; sunrise and sunset, each as a **sun icon** in the time's color, then the up or down arrow, then the time; then day length (`DAY 10h 24m`). Sunrise and sunset from WeatherAPI's astronomy data, which the server already fetches for auto brightness.
+- **Sun panel** on columns 83–127: the time in 5x7 with AM/PM; a divider; sunrise and sunset, each as a **sun icon** in the time's color, then the up or down arrow, then the time; then day length (`DAY 10h 24m`). Sunrise and sunset from WeatherAPI's astronomy data, which the server already fetches for auto brightness; without weather the server works them out from the sun (Dec 6, 2026; the panel was empty). While the clock rolls (12:59 → 1:00) AM/PM sits after the wider of the two times.
 - **Sun icon** (decided): 7 × 5, the same height as the text: two rows of a 3-wide sun on a `#555555` horizon line, with five one-pixel rays (top, the two upper diagonals just outside the sun's corners, and one each side level with the sun's lower row). Rejected: the plain half sun, an arrow through an open dome, and a rising/sinking pair without arrows (`map-sun-*.png`).
 
 ### Seventies (decided, built)
 The three stripes run along the bottom, climb at columns 62–69, and run along the top to the right edge; the top turn on the same 2 px band as the climb and the runs. The time in the VCR digits on the left, banded as at 64; under the top run, the **weekday in full** (`TUESDAY`), then `NOV 3` and the temperature.
 
 ### Analog + calendar (built)
-The analog face (columns 0–33) and the month in seven 13-px columns: five week rows at a 6 px pitch, no weekday header, weekends dimmer, today on a block in the accent at 40%. The calendar replaces the face's date and temperature. A sixth week's days go in the first row's empty cells. **Accent** (decided Nov 5): one of eight colors (amber, coral, pink, violet, blue, cyan, mint, lime) for the second hand and today's block.
+The analog face (columns 0–33) and the month in seven 13-px columns: five week rows at a 6 px pitch (a four-week month 3 px lower, centered), no weekday header, weekends dimmer, today on a block in the accent at 40%. The calendar replaces the face's date and temperature. A sixth week's days go in the first row's empty cells. **Accent** (decided Nov 5): one of eight colors (amber, coral, pink, violet, blue, cyan, mint, lime) for the second hand and today's block.
 
 ### Word clock (built, wide only)
 Every word on the grid stays faintly lit (`#2a2a2a`); the words that tell the time light amber, rounded to five minutes (`IT IS TWENTY MINUTES TO TEN IN THE EVENING`). Built with `MORNING`, `AFTERNOON` and `EVENING` on the last row (the mockup had only `EVENING`), and the hours in reading order across rows 2–4. A 64-wide version is possible: 16 × 5 run-together letters with shared letters (`SEVENINEIGHTWO`), no `IT IS`/`MINUTES`, AM/PM in the spare cells, and W drawn 3 px wide (Tom Thumb's is 5).
