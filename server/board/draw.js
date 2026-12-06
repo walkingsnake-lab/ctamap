@@ -1184,12 +1184,16 @@
     // a readout: label left in grey, value right-aligned to x63 in its color,
     // dot leaders between (every other column, 2px clear of both). Lines:
     // SKY (the condition word, colored by kind), FEELS (on the temperature
-    // scale), WIND (with MPH), and RAIN (blue) while the payload's `rl` says
-    // so (the server shows it from 20% and hides it below 10%). Four lines
+    // scale), WIND (with MPH), and RAIN (blue; SNOW or MIX by `pk`) while the
+    // payload's `rl` says so (the server shows it from 20% and hides it below 10%). Four lines
     // sit on rows 9-13, 15-19, 21-25, 27-31; three on rows 11-15, 18-22,
     // 25-29 (the first on the 5-day's weekday row).
     // Mockup: docs/board/mockups/weather/readout/pick.png.
     const WX_BLUE = '#1e90ff';
+    // The chance line's label and value color by what's expected (wx.pk,
+    // weather.js precipKind): SNOW in the snow word's ice white, MIX and
+    // RAIN in blue, so the line never says RAIN under a SNOW sky.
+    const chanceLine = (wx) => (wx.pk === 'snow' ? ['SNOW', '#c8e8ff'] : wx.pk === 'mix' ? ['MIX', WX_BLUE] : ['RAIN', WX_BLUE]);
     // Condition word colors by icon; anything else is label white.
     const SKY_COLOR = { rain: '#4aa0ff', ice: '#4aa0ff', snow: '#c8e8ff', tsnow: '#c8e8ff', sun: '#ffc800', moon: '#ffe47a' };
     // Temperature shadow (optional): 1px down-right at 20%, its color blended
@@ -1224,7 +1228,7 @@
       const lines = [['SKY', null, wx.word || '', SKY_COLOR[wx.icon] || C.label]];
       if (wx.feels != null) lines.push(['FEELS', 'wx.feels', `${wx.feels}°`, tempColor(wx.feels, wx.c, TEXT_TEMP_STOPS)]);
       if (wx.wind) lines.push(['WIND', null, wx.wind === 'CALM' ? 'CALM' : `${wx.wind} MPH`, C.label]);
-      if (wx.rl && wx.pop != null) lines.push(['RAIN', 'wx.pop', `${wx.pop}%`, WX_BLUE]);
+      if (wx.rl && wx.pop != null) { const [label, color] = chanceLine(wx); lines.push([label, 'wx.pop', `${wx.pop}%`, color]); }
       const bases = lines.length === 4 ? CON_LINES4 : CON_LINES3;
       lines.forEach(([label, name, value, color], i) => drawReadout(f, label, name, value, bases[i], color));
     }
@@ -1453,7 +1457,7 @@
       const lines = [['SKY', null, wx.word || '', SKY_COLOR[wx.icon] || C.label]];
       if (wx.feels != null) lines.push(['FEELS', 'wx.feels', `${wx.feels}°`, tempColor(wx.feels, wx.c, TEXT_TEMP_STOPS)]);
       if (wx.wind) lines.push(['WIND', null, wx.wind === 'CALM' ? 'CALM' : `${wx.wind} MPH`, C.label]);
-      if (wx.rl && wx.pop != null) lines.push(['RAIN', 'wx.pop', `${wx.pop}%`, WX_BLUE]);
+      if (wx.rl && wx.pop != null) { const [label, color] = chanceLine(wx); lines.push([label, 'wx.pop', `${wx.pop}%`, color]); }
       if (wx.sun) {
         const d = localDate(wx.sun.t, p.tzo);
         lines.push([wx.sun.k === 'rise' ? 'SUNRISE' : 'SUNSET', null, `${d.h % 12 || 12}:${String(d.min).padStart(2, '0')} ${d.h < 12 ? 'AM' : 'PM'}`, wx.sun.k === 'rise' ? CONW.rise : CONW.set]);

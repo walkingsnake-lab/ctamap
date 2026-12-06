@@ -552,3 +552,20 @@ test('wide conditions: a negative temperature keeps its minus in the clock digit
   // The digit moves right by the minus's advance.
   assert.notDeepEqual(neg.px, pos.px);
 });
+
+test('conditions chance line: RAIN, SNOW or MIX by pk, at 64 and on the wide screen', () => {
+  const t = 1793763720;
+  const wx = { icon: 'snow', word: 'SNOW', temp: 28, hi: 30, lo: 22, feels: 20, wind: 'NW 9', pop: 80, rl: 1 };
+  const shot = (extra, cols) => draw.render({ now: t, tzo: -21600, screen: 'weather', bright: 100, warn: null, ...(cols ? { cols } : {}),
+    radar: { on: false, frames: [], ft: [], split: false, wx: { ...wx, ...extra } } }, { screen: 'weather', now: t });
+  // The value: snow white for SNOW, blue for MIX and RAIN, on the readout's fourth line.
+  assert.ok(count(shot({ pk: 'snow' }), '#c8e8ff', 40, 27, 63, 31) > 0);
+  assert.equal(count(shot({ pk: 'snow' }), '#1e90ff', 40, 27, 63, 31), 0);
+  assert.ok(count(shot({ pk: 'mix' }), '#1e90ff', 40, 27, 63, 31) > 0);
+  assert.ok(count(shot({}), '#1e90ff', 40, 27, 63, 31) > 0);
+  // Labels differ (SNOW, MIX, RAIN), at 64 and wide.
+  for (const cols of [null, 128]) {
+    const [a, b, c] = [shot({ pk: 'snow' }, cols), shot({ pk: 'mix' }, cols), shot({}, cols)].map((f) => f.px.join(','));
+    assert.ok(a !== b && b !== c && a !== c, `cols ${cols}`);
+  }
+});

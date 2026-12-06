@@ -96,6 +96,9 @@ const wmo = (cond) => {
 // its own icon (WMO only has thunderstorms).
 const WA_FOG = { 1012: 'HAZE', 1015: 'DUST', 1018: 'DUST', 1021: 'DUST', 1024: 'DUST', 1027: 'DUST', 1030: 'MIST', 1033: 'SMOKE', 1036: 'SMOKE', 1039: 'SMOG', 1042: 'SMOG', 1045: 'DUST', 1048: 'DUST' };
 const THUNDERSNOW = new Set([1279, 1282]);
+// Sleet and ice pellets (WeatherAPI's "sleet" is a rain and snow mix): the
+// ice icon with the word SLEET; freezing rain and drizzle keep FRZ RAIN.
+const SLEET = new Set([1069, 1204, 1207, 1237, 1249, 1252, 1261, 1264]);
 
 // "06:51 AM" on "2026-10-04" (Chicago) -> epoch seconds, or null
 // ("No sunrise", missing).
@@ -133,7 +136,7 @@ function parse(json) {
     clouds: num(c.cloud),
     pop: maxPop(hours),
     days: forecastDays(fd),
-    hrs: hours.map((h) => ({ time: h.time_epoch, temp: num(h.temp_f), code: wmo(h.condition), wa: waCode(h.condition), isDay: h.is_day === 1 })),
+    hrs: hours.map((h) => ({ time: h.time_epoch, temp: num(h.temp_f), code: wmo(h.condition), wa: waCode(h.condition), isDay: h.is_day === 1, pop: hourPop(h) })),
   };
 }
 
@@ -156,6 +159,11 @@ function forecastDays(fd) {
 
 // Highest rain or snow chance over the first POP_HOURS hourly slots (from
 // the current hour), or null.
+// One hour's chance of rain or snow, whichever is higher (%), or null.
+function hourPop(h) {
+  const v = [num(h.chance_of_rain), num(h.chance_of_snow)].filter((x) => x != null);
+  return v.length ? Math.max(...v) : null;
+}
 function maxPop(hours) {
   const v = hours.slice(0, POP_HOURS).flatMap((h) => [num(h.chance_of_rain), num(h.chance_of_snow)]).filter((x) => x != null);
   return v.length ? Math.max(...v) : null;
@@ -180,6 +188,7 @@ function windText(speed, dir) {
 function condition(code, isDay, wa) {
   if (THUNDERSNOW.has(wa)) return ['tsnow', 'THNDRSNOW'];
   if (WA_FOG[wa]) return ['fog', WA_FOG[wa]];
+  if (SLEET.has(wa)) return ['ice', 'SLEET'];
   if (code === 0 || code === 1) return isDay ? ['sun', 'SUNNY'] : ['moon', 'CLEAR'];
   if (code === 2) return [isDay ? 'pcloudy_day' : 'pcloudy_night', 'PT CLOUDY'];
   if (code === 3) return ['cloudy', 'CLOUDY'];
@@ -215,12 +224,29 @@ function toWx(w) {
 // Parsed weather -> the weather screen's `radar.wx`: the weather row plus
 // feels-like (board unit), wind text, and rain chance (%); each null when missing.
 function toScreenWx(w) {
+  const pk = precipKind(w);
   return {
     ...toWx(w),
     feels: w.feels == null ? null : Math.round(w.feels),
     wind: windText(w.windSpeed, w.windDir),
     pop: w.pop == null ? null : Math.round(w.pop),
+    ...(pk ? { pk } : {}),
   };
+}
+
+// What the conditions screen's chance line is a chance of, so its label
+// matches the sky: 'snow', 'mix', or null (rain, the label's default).
+// Falling now, the current condition decides (snow, or sleet and freezing
+// rain as mix); otherwise the precipitating hours among the next POP_HOURS
+// (chance 20% and up): snow alone is snow; ice, or rain and snow both, mix.
+const PRECIP = { snow: 's', tsnow: 's', ice: 'm', rain: 'r', storm: 'r' };
+function precipKind(w) {
+  const iconOf = (x) => x.icon || (x.code == null ? null : condition(x.code, x.isDay, x.wa)[0]);
+  const now = PRECIP[iconOf(w)];
+  const kinds = new Set(now ? [now] : (w.hrs || []).slice(0, POP_HOURS)
+    .filter((x) => x.pop == null || x.pop >= RAIN_ON).map((x) => PRECIP[iconOf(x)]).filter(Boolean));
+  if (kinds.has('m') || (kinds.has('s') && kinds.has('r'))) return 'mix';
+  return kinds.has('s') ? 'snow' : null;
 }
 
 // The conditions screen's RAIN line, with a buffer so a chance hovering
@@ -358,4 +384,4 @@ function createWeather({ key = process.env.WEATHERAPI_KEY || '', fetch = null, c
   return w;
 }
 
-module.exports = { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };
+module.exports = { url, parse, precipKind, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };

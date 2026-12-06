@@ -82,7 +82,7 @@ test('WeatherAPI codes: all 60 translate to WMO codes the icons know', () => {
     [1000, 1, 'sun', 'SUNNY'], [1000, 0, 'moon', 'CLEAR'], [1003, 0, 'pcloudy_night', 'PT CLOUDY'], [1009, 1, 'cloudy', 'CLOUDY'],
     [1135, 1, 'fog', 'FOG'], [1147, 1, 'fog', 'FOG'],
     [1063, 1, 'rain', 'RAIN'], [1153, 1, 'rain', 'RAIN'], [1195, 1, 'rain', 'RAIN'], [1246, 1, 'rain', 'RAIN'],
-    [1072, 1, 'ice', 'FRZ RAIN'], [1201, 1, 'ice', 'FRZ RAIN'], [1204, 1, 'ice', 'FRZ RAIN'], [1237, 1, 'ice', 'FRZ RAIN'],
+    [1072, 1, 'ice', 'FRZ RAIN'], [1201, 1, 'ice', 'FRZ RAIN'], [1204, 1, 'ice', 'SLEET'], [1237, 1, 'ice', 'SLEET'], [1069, 1, 'ice', 'SLEET'], [1252, 1, 'ice', 'SLEET'],
     [1066, 1, 'snow', 'SNOW'], [1117, 1, 'snow', 'SNOW'], [1225, 1, 'snow', 'SNOW'], [1258, 1, 'snow', 'SNOW'],
     [1087, 1, 'storm', 'STORMS'], [1276, 1, 'storm', 'STORMS'],
     [9999, 1, 'cloudy', 'CLOUDY'], // unknown: neutral
@@ -417,4 +417,26 @@ test('rainLine: the RAIN line shows from 20% and hides again only below 10%', ()
   // No rain chance at all: off either way.
   assert.equal(rainLine(true, null), false);
   assert.equal(rainLine(false, null), false);
+});
+
+test('chance line kind: what falls now decides, else the next hours\' precipitation; snow alone SNOW, ice or rain with snow MIX', () => {
+  const { precipKind, toScreenWx } = require('./weather');
+  const hr = (icon, pop) => ({ icon, pop });
+  assert.equal(precipKind({ code: 73, isDay: true, hrs: [hr('rain', 90)] }), 'snow', 'snowing now: SNOW, whatever comes later');
+  assert.equal(precipKind({ code: 61, isDay: true, hrs: [hr('snow', 90)] }), null, 'raining now: RAIN');
+  assert.equal(precipKind({ code: 3, wa: 1204, hrs: [] }), 'mix', 'sleet now');
+  assert.equal(precipKind({ code: 66, hrs: [] }), 'mix', 'freezing rain now');
+  assert.equal(precipKind({ code: 3, hrs: [hr('cloudy', 0), hr('snow', 60), hr('snow', 30)] }), 'snow');
+  assert.equal(precipKind({ code: 3, hrs: [hr('snow', 60), hr('rain', 40)] }), 'mix');
+  assert.equal(precipKind({ code: 3, hrs: [hr('snow', 10), hr('rain', 40)] }), null, 'a snow hour under 20% does not count');
+  assert.equal(precipKind({ code: 3, hrs: [hr('ice', 30)] }), 'mix');
+  // WeatherAPI hours: the icon from the code, the chance the higher of rain and snow.
+  const j = clone(MORSE);
+  j.current.condition.code = 1009;
+  for (const h of j.forecast.forecastday[0].hour) { h.condition.code = 1213; h.chance_of_rain = 0; h.chance_of_snow = 70; }
+  for (const h of j.forecast.forecastday[1].hour) { h.condition.code = 1213; h.chance_of_rain = 0; h.chance_of_snow = 70; }
+  const w = parse(j);
+  assert.ok(w.hrs.every((h) => h.pop === 70));
+  assert.equal(toScreenWx(w).pk, 'snow');
+  assert.equal(toScreenWx(parse(MORSE)).pk, undefined, 'dry: no pk, the line reads RAIN');
 });

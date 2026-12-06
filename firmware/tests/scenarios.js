@@ -233,6 +233,9 @@ async function build() {
       ['hot', { icon: 'sun', temp: 101, word: 'SUNNY', hi: 103, lo: 82, feels: 112, wind: 'CALM', pop: 0 }, null],
       ['rain', { icon: 'rain', temp: 41, word: 'RAIN', hi: 44, lo: 38, feels: 34, wind: 'E 18', pop: 90, rl: 1 }, null],
       ['ice', { icon: 'ice', temp: 31, word: 'FRZ RAIN', hi: 33, lo: 28, feels: 22, wind: 'NE 15', pop: 80, rl: 1 }, null],
+      // The chance line by what falls (pk): SNOW under a snow sky, MIX with sleet.
+      ['snow chance', { icon: 'snow', temp: 28, word: 'SNOW', hi: 30, lo: 22, feels: 20, wind: 'NW 9', pop: 80, rl: 1, pk: 'snow' }, null],
+      ['sleet mix chance', { icon: 'ice', temp: 33, word: 'SLEET', hi: 35, lo: 30, feels: 26, wind: 'NE 12', pop: 70, rl: 1, pk: 'mix' }, null],
       ['night', { icon: 'moon', temp: 72, word: 'CLEAR', hi: 84, lo: 68, feels: 72, wind: 'S 5', pop: 0 }, null],
       ['thundersnow', { icon: 'tsnow', temp: 30, word: 'THNDRSNOW', hi: 32, lo: 25, feels: 19, wind: 'N 25', pop: 100, rl: 1 }, null],
       ['celsius', { icon: 'cloudy', temp: 11, word: 'CLOUDY', hi: 13, lo: 6, feels: 9, wind: 'W 8', pop: 30, rl: 1, c: 1 }, null],

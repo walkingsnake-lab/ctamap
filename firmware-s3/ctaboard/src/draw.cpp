@@ -1714,6 +1714,8 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
 // ---- weather screen (design spec §7) ----
 
 static const RGB WX_BLUE = hexc(0x1e90ff);
+// The chance line's label by wx.pk (draw.js chanceLine): SNOW in the snow word's color.
+static const RGB CHANCE_SNOW = hexc(0xc8e8ff);
 static const char *const WX_DROP[] = {".#.", "###", "###", ".#."};
 
 // Temperature scale (F): the shadow and forecast highs use TEMP_STOPS; text
@@ -1848,7 +1850,10 @@ static void draw_conditions(Frame &f, const Value &wx, bool shadow, const Value 
     ustr w = vstr(wx["wind"]);
     lines[n++] = {U"WIND", nullptr, w == U"CALM" ? w : w + U" MPH", C::label};
   }
-  if (wx["rl"].truthy() && !wx["pop"].is_null()) lines[n++] = {U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", WX_BLUE};
+  if (wx["rl"].truthy() && !wx["pop"].is_null()) {
+    bool snow = wx["pk"].eq("snow");
+    lines[n++] = {snow ? U"SNOW" : wx["pk"].eq("mix") ? U"MIX" : U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", snow ? CHANCE_SNOW : WX_BLUE};
+  }
   static const int B4[] = {14, 20, 26, 32}, B3[] = {16, 23, 30};
   for (int i = 0; i < n; i++) draw_readout(f, lines[i].label, lines[i].name, lines[i].value, n == 4 ? B4[i] : B3[i], lines[i].color);
 }
@@ -2006,7 +2011,10 @@ static void draw_conditions_wide(Frame &f, const Value &p, double now, const Val
     ustr w = vstr(wx["wind"]);
     lines[n++] = {U"WIND", nullptr, w == U"CALM" ? w : w + U" MPH", C::label};
   }
-  if (wx["rl"].truthy() && !wx["pop"].is_null()) lines[n++] = {U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", WX_BLUE};
+  if (wx["rl"].truthy() && !wx["pop"].is_null()) {
+    bool snow = wx["pk"].eq("snow");
+    lines[n++] = {snow ? U"SNOW" : wx["pk"].eq("mix") ? U"MIX" : U"RAIN", "wx.pop", vstr(wx["pop"]) + U"%", snow ? CHANCE_SNOW : WX_BLUE};
+  }
   const Value &sun = wx["sun"];
   if (sun.truthy()) {
     bool rise = sun["k"].eq("rise");
