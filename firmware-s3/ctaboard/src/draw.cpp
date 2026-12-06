@@ -3276,14 +3276,15 @@ static RGB hsv_rgb(double h, double s, double v) {
 
 namespace sky {
 // The scene's geometry (draw.js buildSky): the 64 scene, or the wide
-// board's panorama (W 128, the 64 scene O = 32 px in, towers either side).
+// board's (W 128: the 64 scene on the left panel, O = 0, generic towers on
+// the right, and the sun and moon SX = 64 px in).
 const int SHORE = 25, CY = 17, R = 6, SPREAD = 5;
 struct Win { int x, y; uint32_t th; bool bright; };
 struct Star { int x, y; bool bright, tw; uint32_t ph; double per; };
 struct Ant { int x, t, roof; bool beacon; };
 struct RimPx { int x, y; double deg; };
 struct Geometry {
-  int W = 64, O = 0, CX = 32;
+  int W = 64, O = 0, SX = 0, CX = 32;
   std::vector<uint8_t> role;  // W x 32
   std::vector<Ant> ants;
   std::vector<Win> wins;
@@ -3320,20 +3321,20 @@ static std::vector<std::pair<int, int>> cover(int CX, F test) {
   return out;
 }
 
-// The wide panorama's extra buildings [x, width, rows, role] (draw.js SKYW;
-// no antennas of its own).
+// The wide board's extra buildings [x, width, rows, role] (draw.js SKYW; no
+// antennas of its own): the right panel, with a tall tower across the 63|64
+// diffuser seam and one across 83|84.
 static const int WIDE_EXTRA[][4] = {
-    {0, 5, 6, 1}, {5, 4, 8, 1}, {10, 3, 5, 1}, {13, 5, 7, 1}, {18, 4, 9, 1}, {22, 3, 6, 1}, {25, 4, 8, 1}, {29, 3, 6, 1},
-    {2, 3, 11, 2}, {6, 5, 16, 2}, {14, 3, 13, 2}, {20, 4, 10, 2}, {26, 3, 12, 2},
-    {96, 4, 8, 1}, {100, 5, 10, 1}, {105, 4, 7, 1}, {109, 5, 9, 1}, {114, 4, 8, 1}, {118, 5, 10, 1}, {123, 5, 8, 1},
-    {97, 3, 13, 2}, {102, 4, 15, 2}, {107, 3, 11, 2}, {110, 5, 16, 2}, {116, 3, 12, 2}, {120, 4, 14, 2}, {125, 3, 12, 2}};
+    {66, 5, 9, 1}, {71, 4, 7, 1}, {75, 5, 10, 1}, {80, 3, 8, 1}, {86, 5, 7, 1}, {91, 4, 9, 1}, {95, 5, 6, 1}, {100, 4, 8, 1}, {104, 5, 10, 1}, {109, 4, 7, 1}, {113, 5, 9, 1}, {118, 4, 8, 1}, {122, 6, 10, 1},
+    {62, 5, 16, 2}, {69, 3, 12, 2}, {76, 3, 13, 2}, {82, 4, 16, 2}, {88, 3, 11, 2}, {102, 3, 12, 2}, {107, 4, 14, 2}, {115, 3, 13, 2}, {120, 3, 11, 2}, {125, 3, 12, 2}};
 
 static void build(Geometry &g, bool wide) {
   g.W = wide ? 128 : 64;
   g.role.assign((size_t)g.W * 32, 0);
-  g.O = wide ? 32 : 0;
+  g.O = 0;
+  g.SX = wide ? 64 : 0;
   g.CX = 32 + g.O;
-  const int W = g.W, O = g.O, CX = g.CX;
+  const int W = g.W, O = g.O, SX = g.SX, CX = g.CX;
   static const int mass[][3] = {{0, 4, 7}, {8, 3, 9}, {19, 3, 8}, {22, 3, 10}, {28, 3, 7}, {36, 3, 6},
                                 {39, 4, 9}, {43, 3, 11}, {46, 4, 8}, {50, 3, 10}, {57, 4, 9}, {61, 3, 7}};
   for (const auto &m : mass) rect(g, m[0] + O, m[1], top(m[2]), 1);
@@ -3370,7 +3371,7 @@ static void build(Geometry &g, bool wide) {
     double dx = x + 0.5 - CX, dy = y + 0.5 - CY;
     bool dup = false;
     for (const Star &st : g.stars) dup = dup || (std::abs(st.x - x) <= 1 && std::abs(st.y - y) <= 1);  // no touching stars
-    if (g.isB(x, y) || (x > 35 + O && x < 49 + O && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || dup) continue;  // not between the Hancock antennas
+    if (g.isB(x, y) || (x > 35 + SX && x < 49 + SX && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || dup) continue;  // not between the Hancock antennas
     g.stars.push_back({x, y, ih(i, 3, 3) % 10 < 3, ih(i, 4, 3) % 2 == 1, ih(i, 5, 3) % 1000, pers[g.stars.size() % 3]});
   }
   g.legs = cover(CX, [CX](double x, double y) {
@@ -3515,7 +3516,8 @@ static const Value &sky_none() {
 
 static void render_skyline(const Value &p, const Value &sky, Frame &f, std::optional<double> now_o, std::optional<double> ms_o,
                            const Frames *clouds) {
-  // The wide board's panorama: the 64 scene O px in (draw.js SKYW).
+  // The wide board's scene (draw.js SKYW): the 64 scene O px in, the sun,
+  // the moon and the glitter path SX px in.
   const bool wide = cols_of(p) == WIDE;
   const sky::Geometry &G = sky::geo(wide);
   const int W = G.W, O = G.O, more = W / 64;
@@ -3535,7 +3537,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
     for (int x = 0; x < W; x++)
       if (!G.role[y * W + x]) f.set(x, y, c);
   }
-  if (s["sun"].truthy()) sky::disc(f, G, (int)s["sun"]["x"].num() + O, (int)s["sun"]["y"].num(), hexs(json::str(s["sun"]["c"])), [](double, double, double) { return true; });
+  if (s["sun"].truthy()) sky::disc(f, G, (int)s["sun"]["x"].num() + G.SX, (int)s["sun"]["y"].num(), hexs(json::str(s["sun"]["c"])), [](double, double, double) { return true; });
   int nstars = std::min((int)s["stars"].num(0) * more, (int)G.stars.size());
   for (int i = 0; i < nstars; i++) {
     const sky::Star &st = G.stars[i];
@@ -3545,7 +3547,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   if (s["moon"].truthy()) {
     double cosv = 1 - 2 * s["moon"]["fr"].num() / 100;
     bool waxing = s["moon"]["ph"].num() < 50;
-    sky::disc(f, G, 41 + O, 5, sky::MOON, [&](double dx, double dy, double c) {
+    sky::disc(f, G, 41 + G.SX, 5, sky::MOON, [&](double dx, double dy, double c) {
       double w = std::sqrt(std::max(0.0, c * c - dy * dy));
       return waxing ? dx > w * cosv : dx < -w * cosv;
     });
@@ -3678,7 +3680,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
       if (cov <= 0) continue;
       double a = cov * wave(tt - ef) * (0.6 + 0.4 * (double)((h >> 20) % 100) / 100);
       if (a <= 0) continue;
-      bool on_path = path && std::abs(x + 0.5 - O - gl["x"].num()) < 1.5 + (y - S) * 0.8;
+      bool on_path = path && std::abs(x + 0.5 - G.SX - gl["x"].num()) < 1.5 + (y - S) * 0.8;
       f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, a));
     }
   }

@@ -2442,11 +2442,12 @@
     // `o.ms` is the animation clock, epoch milliseconds (boats and lightning
     // are scheduled on the wall clock); it defaults to now.
     // The scene, built once per width: the 64 scene, and the wide board's
-    // (wide-spec §6, panorama) with the same scene 32 px in (O) and generic
-    // towers either side (cfg.extra: [x, width, rows, role]; cfg.ants; twice
-    // the stars).
+    // (wide-spec §6): the same scene O px in (0: on the left panel), generic
+    // towers beside it (cfg.extra: [x, width, rows, role]; cfg.ants; twice
+    // the stars) and the sun and moon SX px in.
     function buildSky(cfg) {
       const W = cfg.W, O = cfg.O, SHORE = 25, CX = 32 + O, CY = 17, R = 6, SPREAD = 5;
+      const SX = cfg.SX != null ? cfg.SX : O;   // where the sun, the moon and the glitter path sit (the wide board: its right panel)
       // 0 sky, 1 background mass, 2 tower (only towers and mass right of the
       // wheel get windows).
       const role = new Uint8Array(W * 32);
@@ -2487,7 +2488,7 @@
       for (let i = 0; stars.length < cfg.stars && i < cfg.stars * 1000 / 14; i++) {
         const x = ih(i, 1, 3) % W, y = ih(i, 2, 3) % 14;
         const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
-        if (isB(x, y) || (x > 35 + O && x < 49 + O && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || stars.some((s) => Math.abs(s[0] - x) <= 1 && Math.abs(s[1] - y) <= 1)) continue;
+        if (isB(x, y) || (x > 35 + SX && x < 49 + SX && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || stars.some((s) => Math.abs(s[0] - x) <= 1 && Math.abs(s[1] - y) <= 1)) continue;
         stars.push([x, y, ih(i, 3, 3) % 10 < 3, ih(i, 4, 3) % 2 === 1, ih(i, 5, 3) % 1000, [4000, 6000, 12000][stars.length % 3]]);
       }
       // Wheel: hard-edged shapes, a pixel on when at least half covered (6x6
@@ -2517,20 +2518,19 @@
           const pa = dy >= 0 ? (dx >= 0 ? dy / (ax + ay) : 1 + ax / (ax + ay)) : (dx < 0 ? 2 + ay / (ax + ay) : 3 + ax / (ax + ay));
           return [x, y, pa * 90];
         });
-      return { W, O, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim };
+      return { W, O, SX, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim };
     }
     const SKY = buildSky({ W: 64, O: 0, extra: [], ants: [], stars: 14 });
-    // The wide board's panorama: the 64 scene on columns 32-95 and generic
-    // towers both sides, no step down to the lake (decided Nov 5).
+    // The wide board (wide-spec §6): the 64 scene on the left panel, so the
+    // wheel clears every diffuser seam (63|64 on the pairs; 43|44 and 83|84
+    // on the P4 and P5 cases), and generic towers on the right, with a tall
+    // one across 63|64 and one across 83|84. The sun and moon sit on the
+    // right panel (SX). Decided Dec 6, 2026; was the scene 32 px in.
     const SKYW = buildSky({
-      W: 128, O: 32, stars: 28,
+      W: 128, O: 0, SX: 64, stars: 28,
       extra: [
-        // Left: the South Loop.
-        [0, 5, 6, 1], [5, 4, 8, 1], [10, 3, 5, 1], [13, 5, 7, 1], [18, 4, 9, 1], [22, 3, 6, 1], [25, 4, 8, 1], [29, 3, 6, 1],
-        [2, 3, 11, 2], [6, 5, 16, 2], [14, 3, 13, 2], [20, 4, 10, 2], [26, 3, 12, 2],
-        // Right: more towers to the edge.
-        [96, 4, 8, 1], [100, 5, 10, 1], [105, 4, 7, 1], [109, 5, 9, 1], [114, 4, 8, 1], [118, 5, 10, 1], [123, 5, 8, 1],
-        [97, 3, 13, 2], [102, 4, 15, 2], [107, 3, 11, 2], [110, 5, 16, 2], [116, 3, 12, 2], [120, 4, 14, 2], [125, 3, 12, 2],
+        [66, 5, 9, 1], [71, 4, 7, 1], [75, 5, 10, 1], [80, 3, 8, 1], [86, 5, 7, 1], [91, 4, 9, 1], [95, 5, 6, 1], [100, 4, 8, 1], [104, 5, 10, 1], [109, 4, 7, 1], [113, 5, 9, 1], [118, 4, 8, 1], [122, 6, 10, 1],
+        [62, 5, 16, 2], [69, 3, 12, 2], [76, 3, 13, 2], [82, 4, 16, 2], [88, 3, 11, 2], [102, 3, 12, 2], [107, 4, 14, 2], [115, 3, 13, 2], [120, 3, 11, 2], [125, 3, 12, 2],
       ],
       ants: [],  // [x, top rows, roof rows, beacon]
     });
@@ -3384,9 +3384,9 @@
       const s = (o.sky !== undefined ? o.sky : p.skyline) || SKY_NONE;
       const now = o.now != null ? o.now : p.now;
       const ms = o.ms != null ? o.ms : Math.floor(now * 1000);
-      // The wide board's panorama (SKYW): the 64 scene O px in, so every
-      // position the payload gives (sun, glint) and the fixed ones (moon,
-      // pier, lightning) move by O; twice the stars, rain and snow.
+      // The wide board's scene (SKYW): the 64 scene O px in, so the fixed
+      // positions (pier, lightning) move by O; the sun, the moon and the
+      // glitter path sit SX px in; twice the stars, rain and snow.
       const K = colsOf(p) === WIDE ? SKYW : SKY, W = K.W, O = K.O, more = W / 64;
       const f = newFrame(W);
       const S = K.SHORE, night = (s.win || 0) / 100;
@@ -3396,7 +3396,7 @@
         const c = hex(skyAt(s.sky, y));
         for (let x = 0; x < W; x++) if (!K.role[y * W + x]) f.set(x, y, c);
       }
-      if (s.sun) skyDisc(f, s.sun.x + O, s.sun.y, s.sun.c, null, K);
+      if (s.sun) skyDisc(f, s.sun.x + K.SX, s.sun.y, s.sun.c, null, K);
       // Stars twinkle (some), then the moon at its phase: the lit part is
       // past the terminator, an ellipse whose half-width follows the lit
       // fraction (cos of the phase angle = 1 - 2 * lit).
@@ -3407,7 +3407,7 @@
       }
       if (s.moon) {
         const cosv = 1 - 2 * s.moon.fr / 100, waxing = s.moon.ph < 50;
-        skyDisc(f, 41 + O, 5, SK.moon, (dx, dy, c) => { const w = Math.sqrt(Math.max(0, c * c - dy * dy)); return waxing ? dx > w * cosv : dx < -w * cosv; }, K);
+        skyDisc(f, 41 + K.SX, 5, SK.moon, (dx, dy, c) => { const w = Math.sqrt(Math.max(0, c * c - dy * dy)); return waxing ? dx > w * cosv : dx < -w * cosv; }, K);
       }
       // Clouds: the server's strip (128 x 26, 4-bit indexes, packed high
       // nibble first), scrolled 1 px every 4 s and wrapping, behind the city;
@@ -3525,7 +3525,7 @@
           if (cov <= 0) continue;
           const a = cov * wave(tt - e) * (0.6 + 0.4 * ((h >>> 20) % 100) / 100);
           if (a <= 0) continue;
-          const onPath = pathRgb && Math.abs(x + 0.5 - O - s.gl.x) < 1.5 + (y - S) * 0.8;
+          const onPath = pathRgb && Math.abs(x + 0.5 - K.SX - s.gl.x) < 1.5 + (y - S) * 0.8;
           f.set(x, y, mixRgb(f.get(x, y), onPath ? pathRgb : ripple, a));
         }
       }

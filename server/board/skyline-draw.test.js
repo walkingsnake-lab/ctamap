@@ -394,3 +394,44 @@ test('skyline fader: waits for the strip and for a running fade, fades over 4 s,
   v = f.view(26000);
   assert.equal(v.sky, D); assert.equal(v.skyFrom, D); assert.equal(v.skyBare, true); assert.equal(v.skyK, 0.5);
 });
+
+// ---- the wide board: the scene on the left panel (wide-spec §6) ----
+const { SKYW } = require('./render');
+const SEAMS = [43, 44, 63, 64, 83, 84];   // the columns either side of each diffuser seam (P2.5/P3 pairs: 63|64; P4/P5: 43|44 and 83|84)
+function drawWide(w, now, { ms, warn = null, temp = 52, sky, bright = 100 } = {}) {
+  const skyline = sky !== undefined ? sky : toSkyline({ temp, code: 0, clouds: 5, ...w }, { ...PLACE, now, temp });
+  return render({ now, screen: 'clock', bright, warn, skyline, cols: 128 }, { screen: 'clock', now, ms: ms != null ? ms : now * 1000 });
+}
+
+test('wide: the 64 scene sits on the left panel and the wheel clears every seam', () => {
+  assert.equal(SKYW.O, 0);
+  assert.equal(SKYW.CX, 32);
+  const wheel = [...SKYW.rim.map(([x]) => x), ...SKYW.legs.map(([x]) => x), SKYW.bar[0], SKYW.bar[0] + SKYW.bar[2] - 1, 24, 39];   // rim, legs, crossbar ends, pier deck ends
+  for (const x of wheel) assert.ok(!SEAMS.includes(x), `wheel or pier pixel on seam column ${x}`);
+  assert.ok(Math.max(...wheel) < 43, 'the wheel and pier stay left of the 43|44 seam');
+});
+
+test('wide: a tower at least 16 rows tall stands across 63|64 and across 83|84', () => {
+  for (const x of [63, 64, 83, 84]) assert.ok(SKYW.isB(x, 10), `column ${x} is building at row 10 (16 rows up from the shore)`);
+});
+
+test('wide: the sun and moon sit 64 columns right of their 64 spots', () => {
+  const lit = (f, want) => { const out = []; for (let y = 0; y <= 25; y++) for (let x = 0; x < 128; x++) if (px(f, x, y) === want) out.push([x, y]); return out; };
+  const day = drawWide({}, DAY), sun = lit(day, toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now: DAY, temp: 52 }).sun.c);
+  assert.ok(sun.length >= 20, 'the sun is drawn');
+  for (const [x, y] of sun) assert.ok(x >= 102 && x <= 108 && y >= 2 && y <= 8, `sun pixel at ${x},${y}`);
+  const night = drawWide({}, NIGHT, { sky: { ...toSkyline({ temp: 52, code: 0, clouds: 0 }, { ...PLACE, now: NIGHT, temp: 52 }), moon: { ph: 50, fr: 100 }, stars: 0 } });
+  const moon = lit(night, '#a89c70');
+  assert.ok(moon.length >= 20, 'the full moon is drawn');
+  for (const [x, y] of moon) assert.ok(x >= 102 && x <= 108 && y >= 2 && y <= 8, `moon pixel at ${x},${y}`);
+});
+
+test('wide: no star in the moon\'s spot', () => {
+  for (const [x, y] of SKYW.stars) assert.ok(!(x > 99 && x < 113 && y < 11), `star at ${x},${y}`);
+});
+
+test('64: the scene geometry is unchanged', () => {
+  const h = require('node:crypto').createHash('sha1');
+  h.update(Buffer.from(SKY.role)); h.update(JSON.stringify([SKY.wins, SKY.stars, SKY.rim, SKY.legs, SKY.bar, SKY.ants]));
+  assert.equal(h.digest('hex'), '5f6cfcdd3183f498ee0cfc21df5cba7a015a9aa5');
+});
