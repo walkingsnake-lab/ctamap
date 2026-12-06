@@ -60,10 +60,13 @@ async function build() {
   // label, shortened if needed, then the red alert circle; the M4 still dims
   // the block under a "!"), so any scenario with one is S3 only.
   const alerted = (p) => (p.rows || []).some((r) => r.a);
+  // A tornado warning on its blink phase pulses dim on the S3 (Dec 6, 2026);
+  // the M4 still hides it, so those scenarios are S3 only too.
+  const pulsing = (p, optsList) => p.warn && p.warn.kind === 'tor' && p.warn.lvl === 'warning' && optsList.some((o) => o.blink);
   const add = (name, payload, optsList, frames, logos, extra = {}) => {
     const { clouds, ...rest } = extra;
     S.push({
-      ...(alerted(payload) ? { s3only: true } : {}),
+      ...(alerted(payload) || pulsing(payload, optsList) ? { s3only: true } : {}),
       ...rest,
       name, payload,
       frames: arrays(frames),
@@ -233,6 +236,9 @@ async function build() {
       ['hot', { icon: 'sun', temp: 101, word: 'SUNNY', hi: 103, lo: 82, feels: 112, wind: 'CALM', pop: 0 }, null],
       ['rain', { icon: 'rain', temp: 41, word: 'RAIN', hi: 44, lo: 38, feels: 34, wind: 'E 18', pop: 90, rl: 1 }, null],
       ['ice', { icon: 'ice', temp: 31, word: 'FRZ RAIN', hi: 33, lo: 28, feels: 22, wind: 'NE 15', pop: 80, rl: 1 }, null],
+      // The chance line by what falls (pk): SNOW under a snow sky, MIX with sleet.
+      ['snow chance', { icon: 'snow', temp: 28, word: 'SNOW', hi: 30, lo: 22, feels: 20, wind: 'NW 9', pop: 80, rl: 1, pk: 'snow' }, null],
+      ['sleet mix chance', { icon: 'ice', temp: 33, word: 'SLEET', hi: 35, lo: 30, feels: 26, wind: 'NE 12', pop: 70, rl: 1, pk: 'mix' }, null],
       ['night', { icon: 'moon', temp: 72, word: 'CLEAR', hi: 84, lo: 68, feels: 72, wind: 'S 5', pop: 0 }, null],
       ['thundersnow', { icon: 'tsnow', temp: 30, word: 'THNDRSNOW', hi: 32, lo: 25, feels: 19, wind: 'N 25', pop: 100, rl: 1 }, null],
       ['celsius', { icon: 'cloudy', temp: 11, word: 'CLOUDY', hi: 13, lo: 6, feels: 9, wind: 'W 8', pop: 30, rl: 1, c: 1 }, null],
@@ -468,16 +474,6 @@ async function build() {
     ].filter((r) => r.t.length);
     const d = { headerDivider: true, wx: WX };
     seq('anim dividers row leaves', [{ p: { ...d, rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t) => ({ p: { ...d, rows: rowsAt(true) }, now: NOW + 60, t }))], { s3only: true });
-  }
-  // Knob chooser (S3 only): the wheel resting, mid-slide, wrapped, and committed.
-  {
-    const ring = ['auto', 'transit', 'weather', 'sports'];
-    const p = { now: NOW, tzo: tzOffset(NOW), bright: 100, knob: { ring, at: 1 } };
-    const at = (pos, commit) => ({ screen: 'chooser', chooser: commit ? { pos, commit: true } : { pos } });
-    add('knob chooser', p, [at(0), at(1), at(2), at(3), at(-1), at(1.55), at(2.4), at(2.5), at(-0.3), at(7), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser five entries', { ...p, knob: { ring: [...ring, 'clock'], at: 0 } }, [at(0), at(4.2), at(3, true)], undefined, undefined, { s3only: true });
-    add('knob chooser dimmed', { ...p, bright: 40 }, [at(2), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser no ring', { ...p, knob: null }, [at(0)], undefined, undefined, { s3only: true });
   }
   // Knob menu (S3 only): each item chosen, both units, the two that ask
   // first, dimmed, and on two panels.
@@ -991,7 +987,7 @@ async function build() {
     const wide = (p) => ({ ...p, cols: 128 });
     const bytes = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Uint8Array.from(v)])) : undefined);
     const WIDE = ['transit morse-2026-10-03-2316.json header=true wx=true', 'chrono clark/lake alerts', 'stale', 'ticker header kept', 'weather screen normal',
-      'radar time off split=true svr warning', 'knob chooser five entries', 'peek glides', 'peek bars',
+      'radar time off split=true svr warning', 'peek glides', 'peek bars',
       'peek bar over other screens', 'peek every variant', 'skyline clear day', 'seventies 9:42', 'daynight December solstice dimmed', 'brightness 50'];
     // The skyline panorama (wide-spec §6): every weather and time of day,
     // the boats crossing all 128 columns, lightning, rain and snow, the
@@ -1065,6 +1061,8 @@ async function build() {
       add('wide weather conditions, sunrise', wp({ ...sw, sun: { k: 'rise', t: t + 9 * 3600 } }), one, undefined, undefined, { s3only: true });
       add('wide weather conditions, no rain line, sunset', { ...wp({ ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } }), radar: { ...wp(sw).radar, tempShadow: true, wx: { ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } } } }, one, undefined, undefined, { s3only: true });
       add('wide weather conditions, tornado warning', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', blink: true }], undefined, undefined, { s3only: true });
+      // The pulse (never off): its dim end, a step on the way, and full.
+      add('wide weather conditions, tornado warning pulse', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [0, 250, 1000].map((ms) => ({ screen: 'weather', pulse: draw.warnPulse(ms) })), undefined, undefined, { s3only: true });
       add('wide weather conditions, celsius', wp({ ...W.toScreenWx(cold), c: 1, rl: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather hours without 24-hour data', wp({ ...sw, hours: W.toHours(base) }), one, undefined, undefined, { s3only: true });
     }

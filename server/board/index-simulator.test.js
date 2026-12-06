@@ -215,8 +215,9 @@ test('simulator test weather: a forced state and time of day reach every weather
   const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });
   const post = (body) => fetch(`http://127.0.0.1:${s.port}/board/secret123/api/test?b=home`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const upd = async () => (await s.req('/board/secret123/api/update?b=home')).body;
-  // No WEATHERAPI_KEY here: no weather at all.
-  assert.equal((await upd()).skyline, null);
+  // No WEATHERAPI_KEY here: no weather at all, so the skyline is the clear
+  // sky for the time of day.
+  assert.equal((await upd()).skyline.st, 'clear');
   let r = await post({ weather: { kind: 'snow heavy', tod: 'night' } });
   assert.deepEqual((await r.json()).weather, { kind: 'snow heavy', tod: 'night' });
   let b = await upd();
@@ -247,6 +248,8 @@ test('simulator test weather: a forced state and time of day reach every weather
   assert.equal((await post({ weather: { tod: 'noon' } })).status, 400);
   assert.equal((await post({ weather: 'snow' })).status, 400);
   await post({});
-  assert.equal((await upd()).skyline, null);
+  b = await upd();
+  assert.equal(b.skyline.st, 'clear', 'cleared: back to no weather, the clear sky');
+  assert.equal(b.radar.wx, undefined);
   await s.close();
 });

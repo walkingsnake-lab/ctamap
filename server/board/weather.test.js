@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
+const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toDayHours, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
 const { measure } = require('./fonts');
 const { ICONS } = require('./icons');
 const { createNws } = require('./nws');
@@ -82,7 +82,7 @@ test('WeatherAPI codes: all 60 translate to WMO codes the icons know', () => {
     [1000, 1, 'sun', 'SUNNY'], [1000, 0, 'moon', 'CLEAR'], [1003, 0, 'pcloudy_night', 'PT CLOUDY'], [1009, 1, 'cloudy', 'CLOUDY'],
     [1135, 1, 'fog', 'FOG'], [1147, 1, 'fog', 'FOG'],
     [1063, 1, 'rain', 'RAIN'], [1153, 1, 'rain', 'RAIN'], [1195, 1, 'rain', 'RAIN'], [1246, 1, 'rain', 'RAIN'],
-    [1072, 1, 'ice', 'FRZ RAIN'], [1201, 1, 'ice', 'FRZ RAIN'], [1204, 1, 'ice', 'FRZ RAIN'], [1237, 1, 'ice', 'FRZ RAIN'],
+    [1072, 1, 'ice', 'FRZ RAIN'], [1201, 1, 'ice', 'FRZ RAIN'], [1204, 1, 'ice', 'SLEET'], [1237, 1, 'ice', 'SLEET'], [1069, 1, 'ice', 'SLEET'], [1252, 1, 'ice', 'SLEET'],
     [1066, 1, 'snow', 'SNOW'], [1117, 1, 'snow', 'SNOW'], [1225, 1, 'snow', 'SNOW'], [1258, 1, 'snow', 'SNOW'],
     [1087, 1, 'storm', 'STORMS'], [1276, 1, 'storm', 'STORMS'],
     [9999, 1, 'cloudy', 'CLOUDY'], // unknown: neutral
@@ -229,7 +229,7 @@ test('5-day fallback: the days after today (the free plan sends 3 in all), weekd
 test('hourly fallback: hours 2, 4, 6 and 8 after the current hour, labels, day and night icons', () => {
   // 10:46 AM response: slots start with the 10 AM hour.
   const w = parse(MORSE);
-  assert.equal(w.hrs.length, 9);
+  assert.equal(w.hrs.length, 26, 'enough for the 24-hour layout too');
   assert.equal(w.hrs[0].time, Date.UTC(2026, 9, 4, 15) / 1000);
   assert.deepEqual(toHours(w), [
     { h: '12P', icon: 'sun', t: 67 },
@@ -350,7 +350,7 @@ test('cache file: saved data without the forecast fields is fetched fresh', asyn
   fs.writeFileSync(cacheFile, JSON.stringify({ [cellKeyOf(...MORSE_AT)]: { lat: p.lat, lon: p.lon, data: old, fetchedAt: t - 60 } }));
   let calls = 0;
   const wx = createWeather({ fetch: async () => { calls++; return MORSE; }, now: () => t, log: quiet, cacheFile });
-  assert.equal((await wx.get(...MORSE_AT)).hrs.length, 9);
+  assert.equal((await wx.get(...MORSE_AT)).hrs.length, 26);
   assert.equal(calls, 1);
   // Current data is used as saved.
   const wx2 = createWeather({ fetch: async () => { calls++; return MORSE; }, now: () => t, log: quiet, cacheFile });
@@ -417,4 +417,35 @@ test('rainLine: the RAIN line shows from 20% and hides again only below 10%', ()
   // No rain chance at all: off either way.
   assert.equal(rainLine(true, null), false);
   assert.equal(rainLine(false, null), false);
+});
+
+test('chance line kind: what falls now decides, else the next hours\' precipitation; snow alone SNOW, ice or rain with snow MIX', () => {
+  const { precipKind, toScreenWx } = require('./weather');
+  const hr = (icon, pop) => ({ icon, pop });
+  assert.equal(precipKind({ code: 73, isDay: true, hrs: [hr('rain', 90)] }), 'snow', 'snowing now: SNOW, whatever comes later');
+  assert.equal(precipKind({ code: 61, isDay: true, hrs: [hr('snow', 90)] }), null, 'raining now: RAIN');
+  assert.equal(precipKind({ code: 3, wa: 1204, hrs: [] }), 'mix', 'sleet now');
+  assert.equal(precipKind({ code: 66, hrs: [] }), 'mix', 'freezing rain now');
+  assert.equal(precipKind({ code: 3, hrs: [hr('cloudy', 0), hr('snow', 60), hr('snow', 30)] }), 'snow');
+  assert.equal(precipKind({ code: 3, hrs: [hr('snow', 60), hr('rain', 40)] }), 'mix');
+  assert.equal(precipKind({ code: 3, hrs: [hr('snow', 10), hr('rain', 40)] }), null, 'a snow hour under 20% does not count');
+  assert.equal(precipKind({ code: 3, hrs: [hr('ice', 30)] }), 'mix');
+  // WeatherAPI hours: the icon from the code, the chance the higher of rain and snow.
+  const j = clone(MORSE);
+  j.current.condition.code = 1009;
+  for (const h of j.forecast.forecastday[0].hour) { h.condition.code = 1213; h.chance_of_rain = 0; h.chance_of_snow = 70; }
+  for (const h of j.forecast.forecastday[1].hour) { h.condition.code = 1213; h.chance_of_rain = 0; h.chance_of_snow = 70; }
+  const w = parse(j);
+  assert.ok(w.hrs.every((h) => h.pop === 70));
+  assert.equal(toScreenWx(w).pk, 'snow');
+  assert.equal(toScreenWx(parse(MORSE)).pk, undefined, 'dry: no pk, the line reads RAIN');
+});
+
+test('24-hour layout without NWS: WeatherAPI\'s own hours fill all eight slots, with their chance', () => {
+  // 10:46 AM: the slots are 12P, 3P, ... 9A tomorrow (WeatherAPI's next 24 hours).
+  const slots = toDayHours(parse(MORSE));
+  assert.equal(slots.length, 8);
+  assert.deepEqual(slots.map((x) => x.h), ['12P', '3P', '6P', '9P', '12A', '3A', '6A', '9A']);
+  assert.ok(slots.every((x) => typeof x.t === 'number' && x.icon && (x.p === null || typeof x.p === 'number')));
+  assert.equal(slots[0].p, 0);
 });

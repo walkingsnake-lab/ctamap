@@ -235,7 +235,11 @@ test('update: payload shape for the default Morse board', async () => {
   assert.equal(b.ticker.length, 6);
   assert.equal(b.wx, null);
   assert.equal(b.radar.on, false);
-  assert.ok(JSON.stringify(b).length < 1200, `payload ${JSON.stringify(b).length} bytes`);
+  // The skyline (the clock screen's section, drawn for the time of day even
+  // without weather) reaches a board only on the clock screen (sections).
+  const { skyline, ...rest } = b;
+  assert.equal(skyline.face, 'skyline');
+  assert.ok(JSON.stringify(rest).length < 1200, `payload ${JSON.stringify(rest).length} bytes`);
   await s.close();
 });
 

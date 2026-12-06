@@ -137,6 +137,11 @@ enum { MENU_OFF = 0, MENU_UNIT = 1, MENU_WIFI = 2, MENU_RESTART = 3, MENU_EXIT =
 // ---- timing ----
 
 const double ROLL_MS = 400, FADE_MS = 700, MOVE_MS = 500, COLOR_MS = 700, MATCH_S = 90, BLINK_MS = 1000;
+// The tornado warning's pulse (draw.js warnPulse): WARN_PULSE_MIN % up to full
+// and back over two BLINK_MS, in PULSE_STEPS steps each way.
+const int WARN_PULSE_MIN = 30, PULSE_STEPS = 16;
+int warn_pulse_step(double ms);
+double warn_pulse(double ms);
 const long long DROP_GRACE = 30, HOLD_MAX = 60;
 
 struct Timing {
@@ -274,6 +279,9 @@ using Logos = std::map<std::string, std::vector<uint8_t>>;   // logo id -> 24 x 
 struct RenderOpts {
   const char *screen = nullptr;  // null: the payload's
   std::optional<double> now;
+  // A tornado warning's level (warn_pulse); with none, blink true draws the
+  // dim end (the old blink phase, for scenarios).
+  std::optional<double> pulse;
   bool blink = false;
   // A Rain nearby visit is showing (draw.js opts.visit): radar frames marked
   // `vo` draw only then. Dormant: the server sends neither visits nor `vo`.
@@ -291,9 +299,6 @@ struct RenderOpts {
   const Rolls *nums = nullptr;  // fixed clock rolls (tests)
   bool apply_bright = true;     // false: the display dims in hardware (payload `bright`)
   std::optional<double> bright;  // percent in place of the payload's `bright` (the light sensor)
-  // Knob chooser (screen "chooser"): wheel position and commit (draw.js opts.chooser).
-  std::optional<double> chooser_pos;
-  bool chooser_commit = false;
   // A turn past the end of the knob's lists (draw.js knobBump: opts
   // menu.bump, peek.bump): ms in, +1 past the last or -1 past the first,
   // and for the peek whether it's the variants (axis 'y').

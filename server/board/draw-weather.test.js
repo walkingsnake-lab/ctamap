@@ -492,13 +492,25 @@ test('radar time off: the temperature under the indicator, no icon; WATCH/WARN t
   assert.equal(count(torOn(true), draw.C.warnTornado, 40, 15, 63, 19), 0);
 });
 
-test('weather strip: a tornado warning tag blinks; watches and severe warnings stay', () => {
+test('weather strip: a tornado warning tag pulses, never off; watches and severe warnings stay', () => {
   const p = (warn) => ({ ...payload([{ ln: 'RD', lbl: 'HOWARD', t: [min(5)], s: [0], a: 0 }]), wx: { icon: 'storm', temp: 54, word: 'STORMS' }, warn });
-  const tag = (warn, blink, c) => count(draw.renderTransit(p(warn), { blink }), c, 20, 27, 63, 31); // the tag sits at the right
-  assert.ok(tag({ kind: 'tor', lvl: 'warning' }, false, draw.C.warnTornado) > 15);
-  assert.equal(tag({ kind: 'tor', lvl: 'warning' }, true, draw.C.warnTornado), 0);
-  assert.ok(tag({ kind: 'tor', lvl: 'watch' }, true, draw.C.watch) > 15);
-  assert.ok(tag({ kind: 'svr', lvl: 'warning' }, true, draw.C.warnSevere) > 15);
+  const tag = (warn, o, c) => count(draw.render(p(warn), { screen: 'transit', ...o }), c, 20, 27, 63, 31); // the tag sits at the right
+  const TOR = { kind: 'tor', lvl: 'warning' };
+  const n = tag(TOR, {}, draw.C.warnTornado);
+  assert.ok(n > 15);
+  // The pulse: full at the top of its swing, 30% at the bottom, never off.
+  assert.equal(draw.warnPulse(0), 0.3);
+  assert.equal(draw.warnPulse(1000), 1);
+  assert.ok(draw.warnPulse(500) > 0.3 && draw.warnPulse(500) < 1);
+  assert.equal(tag(TOR, { pulse: 1 }, draw.C.warnTornado), n);
+  assert.equal(tag(TOR, { pulse: 0.3 }, draw.C.warnTornado), 0);
+  assert.equal(tag(TOR, { pulse: 0.3 }, '#4d0a0a'), n, 'the dim end: #ff2020 at 30%');
+  assert.equal(tag(TOR, { blink: true }, '#4d0a0a'), n, 'blink alone: the dim end');
+  // 32 steps over two seconds, then round again.
+  assert.deepEqual([0, 62, 63, 1999, 2000].map(draw.warnPulseStep), [0, 0, 1, 31, 0]);
+  // Watches and severe warnings stay steady.
+  assert.ok(tag({ kind: 'tor', lvl: 'watch' }, { pulse: 0.3 }, draw.C.watch) > 15);
+  assert.ok(tag({ kind: 'svr', lvl: 'warning' }, { pulse: 0.3 }, draw.C.warnSevere) > 15);
 });
 
 test('radar corner: shoreline in the clock box keeps a 1px margin from the time, AM/PM, temperature, and icon', () => {
@@ -538,5 +550,34 @@ test('weather strip: Tom Thumb temperature at x0 and condition word ending at x6
       assert.ok(c === '#000000' || c === draw.C.dimHead, `${c} at ${x},${y}`);
     }
     assert.equal(ink(f, 0, 63, 22, 26, draw.C.dimHead)[0], 0, 'nothing above row 27');
+  }
+});
+
+test('wide conditions: a negative temperature keeps its minus in the clock digits', () => {
+  const t = 1793763720;
+  const wx = { icon: 'snow', word: 'SNOW', temp: -4, hi: -1, lo: -9, feels: -8, wind: 'NW 9', c: 1 };
+  const at = (temp) => draw.render({ now: t, tzo: -21600, screen: 'weather', cols: 128, bright: 100, warn: null, radar: { on: false, frames: [], ft: [], split: false, wx: { ...wx, temp } } }, { screen: 'weather', now: t });
+  const neg = at(-4), pos = at(4);
+  // The minus: a 5 x 2 bar on the digits' middle rows, before the digit.
+  assert.equal(count(neg, '#d8d8d8', 20, 7, 24, 8), 10);
+  assert.ok(count(pos, '#d8d8d8', 20, 7, 24, 8) < 10);
+  // The digit moves right by the minus's advance.
+  assert.notDeepEqual(neg.px, pos.px);
+});
+
+test('conditions chance line: RAIN, SNOW or MIX by pk, at 64 and on the wide screen', () => {
+  const t = 1793763720;
+  const wx = { icon: 'snow', word: 'SNOW', temp: 28, hi: 30, lo: 22, feels: 20, wind: 'NW 9', pop: 80, rl: 1 };
+  const shot = (extra, cols) => draw.render({ now: t, tzo: -21600, screen: 'weather', bright: 100, warn: null, ...(cols ? { cols } : {}),
+    radar: { on: false, frames: [], ft: [], split: false, wx: { ...wx, ...extra } } }, { screen: 'weather', now: t });
+  // The value: snow white for SNOW, blue for MIX and RAIN, on the readout's fourth line.
+  assert.ok(count(shot({ pk: 'snow' }), '#c8e8ff', 40, 27, 63, 31) > 0);
+  assert.equal(count(shot({ pk: 'snow' }), '#1e90ff', 40, 27, 63, 31), 0);
+  assert.ok(count(shot({ pk: 'mix' }), '#1e90ff', 40, 27, 63, 31) > 0);
+  assert.ok(count(shot({}), '#1e90ff', 40, 27, 63, 31) > 0);
+  // Labels differ (SNOW, MIX, RAIN), at 64 and wide.
+  for (const cols of [null, 128]) {
+    const [a, b, c] = [shot({ pk: 'snow' }, cols), shot({ pk: 'mix' }, cols), shot({}, cols)].map((f) => f.px.join(','));
+    assert.ok(a !== b && b !== c && a !== c, `cols ${cols}`);
   }
 });
