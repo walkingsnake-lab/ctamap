@@ -744,28 +744,26 @@
     // fitted destinations, the station line); the board counts down from
     // each row's departure time `t`. One train per row: the time (white; red
     // when 6+ minutes late, grey when canceled), the destination (or
-    // CANCELED, grey), and on the right the countdown: minutes rounded down
-    // (`DUE` under one), amber for a tracked train and schedule grey
-    // otherwise, only under an hour in a half; or, for a train more than 12
-    // hours off, its day (`dy`, grey). No realtime ('nokey'): all grey, no
+    // CANCELED, grey), and on the right, on the terminus screen only, the
+    // countdown: minutes rounded down (`DUE` under one), amber for a tracked
+    // train and schedule grey otherwise; or, on any screen, for a train more
+    // than 12 hours off, its day (`dy`, grey). No realtime ('nokey'): all grey, no
     // late or canceled marks; 'stale': the same plus the red line on row 0,
     // canceled rows kept. No trains: the owl screen, `NO DATA` when the
     // schedule has run out (`exp`).
     const METRA_DAY_S = 12 * 3600;
     const METRA_ROWS = 3, METRA_TERM_ROWS = 4;
     const metraTops = (n) => Array.from({ length: n }, (_, i) => 8 + i * 6);
-    // The right column's text and color, or null (nothing). full: the
-    // terminus's full-width rows (`12m`, `1h23`) rather than a half's bare
-    // minutes under an hour.
-    function metraRight(m, r, now, full) {
+    // The terminus rows' right column (`12m`, `1h23`, `DUE`, or the day),
+    // or null (nothing).
+    function metraRight(m, r, now) {
       if (r.x) return null;
       const dt = r.t - now;
       if (dt > METRA_DAY_S) return r.dy ? [r.dy, C.sch] : null;
       const col = m.rt === 'live' && !r.s ? C.amber : C.sch;
       if (dt < 60) return ['DUE', col];
       const min = Math.floor(dt / 60);
-      if (full) return [min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min}m`, col];
-      return min < 60 ? [String(min), col] : null;
+      return [min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}` : `${min}m`, col];
     }
     const metraLate = (m, r) => m.rt === 'live' && !r.x && r.late >= 6;
     // A name in px: whole, or cut at a letter with the two-dot glyph. Fitted
@@ -788,7 +786,7 @@
     const metraShown = (rows, now) => rows.filter((r) => r.t >= now).sort((a, b) => a.t - b.t);
 
     // One column of rows (a half, or a 64 panel): block, time, destination,
-    // countdown, from x0 to x1.
+    // and a day past 12 hours, from x0 to x1.
     function drawMetraColumn(f, m, rows, now, x0, x1) {
       const tx = x0 + (m.blk ? 5 : 0);
       const tw = Math.max(0, ...rows.map((r) => measure('small', clockText(r.t))));
@@ -798,11 +796,11 @@
         if (m.blk) f.fill(x0, base - 5, 3, 5, r.c || C.grey);
         f.text('small', clockText(r.t), tx, base, metraTimeCol(m, r));
         if (r.x) { f.text('small', 'CANCELED', nx, base, C.sch); return; }
-        // A row with its arrival at the home stop (a 64 terminus) has two
-        // clock times, so no countdown (design spec §5, "On a 64 board"); a
-        // train over 12 hours off keeps its day there. If the day leaves no
-        // room, ARR gives way.
-        const right = r.arr == null ? metraRight(m, r, now, false) : r.t - now > METRA_DAY_S && r.dy ? [r.dy, C.sch] : null;
+        // No countdown in a column (Dec 6, 2026): the clock time is already
+        // there, and the destination gets the room. A train over 12 hours
+        // off keeps its day at the right; if the day leaves no room, ARR
+        // (a 64 terminus with a home stop) gives way.
+        const right = r.t - now > METRA_DAY_S && r.dy ? [r.dy, C.sch] : null;
         if (r.arr != null) {
           const at = clockText(r.arr), arrW = measure('small', 'ARR') + 3;
           const fitsArr = !right || nx + arrW + measure('small', at) - 1 <= x1 - measure('small', right[0]) + 1 - 3;
@@ -855,7 +853,7 @@
             nx = 44;
           }
           if (r.x) { f.text('small', 'CANCELED', nx, base, C.sch); return; }
-          const right = metraRight(m, r, now, true);
+          const right = metraRight(m, r, now);
           const late = !m.home && metraLate(m, r) ? `+${r.late}` : null;
           // With a home stop the name stops 4 px before ARR at x 70.
           const room = m.home ? 70 - 4 - nx : metraRoom(nx, f.w - 1, right) - (late ? measure('small', late) + 2 : 0);
@@ -1377,7 +1375,7 @@
       f.text('small', '°', drawTempText(f, str, cx - Math.floor(w / 2), base, color), base, color);
     }
     // 7-day: today and the six days after it (wx.week) in seven 17 px
-    // columns from x1 (centers 9, 27, ... 117), #262626 dividers on columns
+    // columns from x1 (centers 9, 27, ... 117), #333333 dividers on columns
     // 18, 36, ... 108: weekday (today white, the rest grey), icon, high in
     // its temperature color. With the top bar (rows 0-7): weekday baseline
     // 15, icon rows 17-24, high baseline 31, dividers rows 10-31. Without
@@ -2680,7 +2678,7 @@
     // Bold digits, day/date), both tabular. Their advance carries a 2 px gap,
     // so a time's ink is measure() - 1 wide.
     const BD = { base: 24, color: '#e6e6e6' };
-    const DD = { dayBase: 6, timeBase: 22, dateBase: 31, color: '#e6e6e6', label: '#8f8f8f', ampm: '#555555' };
+    const DD = { dayBase: 6, timeBase: 22, dateBase: 31, color: '#e6e6e6', label: '#8f8f8f', ampm: C.wxText };
     // The time's color on both faces: p.cdig (the board's digitColor), else
     // BD.color.
     const digitColor = (p) => p.cdig || BD.color;
@@ -2717,16 +2715,16 @@
     // pair centered; the date (5x7, rows 24-30). Each line centered.
     // Wide board (wide-spec §6): the weekday (5x7, #8f8f8f, baseline 14)
     // over the date (5x7, #e6e6e6, baseline 25), centered on column 22; a
-    // #262626 divider on column 46, rows 4-27; the time in d23 (rows 4-26)
+    // #333333 divider on column 46, rows 4-27; the time in d23 (rows 4-26)
     // with AM/PM 3 px after it, the pair centered in columns 48-127.
-    const DDW = { cx: 22, dayBase: 14, dateBase: 25, divX: 46, x0: 48, timeBase: 27, divider: '#262626' };
+    const DDW = { cx: 22, dayBase: 14, dateBase: 25, divX: 46, x0: 48, timeBase: 27 };
     function renderDayDateWide(p, now) {
       const f = newFrame(WIDE);
       const t = localDate(now, p.tzo);
       const day = DAY_NAMES[t.wd], date = `${MONTHS[t.m - 1]} ${t.d}`;
       f.text('5x7', day, DDW.cx - fdivI(measure('5x7', day), 2), DDW.dayBase, DD.label);
       f.text('5x7', date, DDW.cx - fdivI(measure('5x7', date), 2), DDW.dateBase, DD.color);
-      f.fill(DDW.divX, 4, 1, 24, DDW.divider);
+      f.fill(DDW.divX, 4, 1, 24, C.divider);
       const text = clockText(now), ampm = t.h < 12 ? 'AM' : 'PM', aw = measure('small', ampm);
       const xOf = (str) => DDW.x0 + fdivI(WIDE - DDW.x0 - (measure('d23', str) + 3 + aw), 2);
       rollText(f, 'd23', 'dd.clock', text, xOf, DDW.timeBase, digitColor(p));
@@ -2811,8 +2809,8 @@
     }
     // Wide board (wide-spec §6): the dial as at 64 (columns 0-33) and this
     // month's calendar in seven 13 px columns from x37, Sunday first: five
-    // week rows at a 6 px pitch (baselines 6-30), no weekday header; a sixth
-    // week's days go in the first row's empty cells. Weekdays #b8b8b8,
+    // week rows at a 6 px pitch (baselines 6-30; a four-week month on 9-27),
+    // no weekday header; a sixth week's days go in the first row's empty cells. Weekdays #b8b8b8,
     // weekends #6a6a6a, today white on an 11 x 7 block: the accent (p.cacc,
     // else amber) at 40% (amber's is #664600).
     const CAL = { x0: 37, colW: 13, day: '#b8b8b8', weekend: '#6a6a6a' };
@@ -2822,9 +2820,12 @@
       const first = now - (t.d - 1) * 86400;
       const n = t.m === 2 ? (localDate(first + 28 * 86400, tzo).m === 2 ? 29 : 28) : MONTH_DAYS[t.m - 1];
       const off = ((t.wd - (t.d - 1)) % 7 + 7) % 7;
+      // A four-week month (a February starting on Sunday) sits 3 px lower,
+      // centered beside the dial.
+      const top = off + n <= 28 ? 9 : 6;
       for (let d = 1; d <= n; d++) {
         const i = off + d - 1, col = i % 7, row = fdivI(i, 7) % 5;
-        const cx = CAL.x0 + col * CAL.colW + 6, base = 6 + row * 6, str = String(d);
+        const cx = CAL.x0 + col * CAL.colW + 6, base = top + row * 6, str = String(d);
         if (d === t.d) f.fill(cx - 5, base - 6, 11, 7, scaleColor(accent, 0.4));
         f.text('small', str, cx - fdivI(measure('small', str) - 1, 2), base, d === t.d ? C.white : col === 0 || col === 6 ? CAL.weekend : CAL.day);
       }
@@ -2928,7 +2929,7 @@
     // with AM/PM, a divider on row 11, then sunrise and sunset (dn.sr, dn.ss:
     // the sun icon on its horizon and the arrow in the row's color, the time
     // at the right edge) and the day length.
-    const DNW = { w: 80, deg: 4.5, top: 84, x0: 83, rise: '#ffc23a', set: '#ff7414', divider: '#262626' };
+    const DNW = { w: 80, deg: 4.5, top: 84, x0: 83, rise: '#ffc23a', set: '#ff7414' };
     const DNW_LAT = Array.from({ length: 32 }, (_, r) => Math.round(DNW.top - (r + 0.5) * DNW.deg));
     const DNW_LON = Array.from({ length: DNW.w }, (_, x) => Math.round(-180 + (x + 0.5) * DNW.deg));
     // The sun on the horizon (7 x 5, the horizon on the text's bottom row):
@@ -2961,9 +2962,13 @@
         if (dn.hw && dn.hw[1] < 32) f.fill(dn.hw[0], dn.hw[1], 1, 1, DN.here);
       }
       const t = localDate(now, p.tzo);
-      const x = rollText(f, '5x7', 'dn.clock', clockText(now), () => x0, 8, '#ffffff');
+      // AM/PM after the wider of the two times while the clock rolls
+      // (12:59 -> 1:00 would otherwise run PM into the outgoing 9).
+      const text = clockText(now), roll = takeRoll('dn.clock', text);
+      let x = rollTextWith(f, '5x7', roll, text, () => x0, 8, '#ffffff');
+      if (roll) x = Math.max(x, x0 + measure('5x7', roll.from) + 1);
       f.text('small', t.h < 12 ? 'AM' : 'PM', x + 1, 8, C.wxText);
-      f.fill(x0, 11, WIDE - x0, 1, DNW.divider);
+      f.fill(x0, 11, WIDE - x0, 1, C.divider);
       // At the payload's offset (tzo), as on the board, even across a DST change.
       const at = (ts) => { const d = localDate(ts, p.tzo); return `${d.h % 12 || 12}:${String(d.min).padStart(2, '0')} ${d.h < 12 ? 'AM' : 'PM'}`; };
       if (dn && dn.sr != null && dn.ss != null) {

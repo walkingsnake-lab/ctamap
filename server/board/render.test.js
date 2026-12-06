@@ -493,7 +493,7 @@ test('clock screen, day/date face: weekday, time with AM/PM, date, each centered
   // The time and AM/PM centered as a pair; AM is dim and two columns after the digits.
   const [t0, t1] = span(lit(9, 21));
   assert.ok(Math.abs(t0 - (63 - t1)) <= 1, 'time + AM centered');
-  assert.equal(hex(f.get(t1, 21)), '#555555', 'AM/PM at the right, on the digits\' bottom row');
+  assert.equal(hex(f.get(t1, 21)), '#8f8f8f', 'AM/PM at the right, on the digits\' bottom row');
   const digitsEnd = Math.max(...lit(9, 16));
   assert.equal(lit(17, 21).filter((x) => x > digitsEnd && x < digitsEnd + 3).length, 0, 'a two-column gap before AM');
 });

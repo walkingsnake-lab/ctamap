@@ -143,21 +143,22 @@ function colors(f, x0, y0, x1, y1) {
 }
 const live = (m) => ({ ...m, rt: 'live', rows: m.rows.map((r, i) => (i === 0 ? { ...r, s: 0, late: 8 } : i === 1 ? { ...r, s: 0 } : r)) });
 
-test('metra drawn: without realtime every countdown is grey; tracked ones are amber only when live', () => {
-  let f = draw({ stop: 'MAIN' }, MON_5PM, 128);
-  // Countdown column of the left half (its right edge; the rows are y 8-24
-  // under the INBOUND | OUTBOUND labels).
-  assert.ok(!colors(f, 50, 8, 61, 24).has(C.amber));
-  assert.ok(colors(f, 50, 8, 61, 24).has(C.sch));
-  f = draw({ stop: 'MAIN' }, MON_5PM, 128, live);
-  assert.ok(colors(f, 50, 8, 61, 24).has(C.amber));
+test('metra drawn: countdowns only on the terminus screen, grey without realtime, amber when tracked and live', () => {
+  // Halves: no countdown column (the clock time is there; the name gets the room).
+  let f = draw({ stop: 'MAIN' }, MON_5PM, 128, live);
+  assert.ok(!colors(f, 0, 8, 127, 24).has(C.amber));
   // The first train is 8 minutes late: its time is red.
   assert.ok(colors(f, 0, 8, 20, 12).has(C.red));
-  // Stale realtime: grey again, and a red line on row 0.
+  // Stale realtime: a red line on row 0.
   f = draw({ stop: 'MAIN' }, MON_5PM, 128, (m) => ({ ...live(m), rt: 'stale' }));
-  assert.ok(!colors(f, 0, 8, 127, 24).has(C.amber));
   assert.deepEqual([...colors(f, 0, 0, 127, 0)], [C.red]);
   assert.equal(colors(draw({ stop: 'MAIN' }, MON_5PM, 128, live), 0, 0, 127, 0).has(C.red), false);
+  // Terminus rows keep the countdown at the right edge: grey, amber once tracked and live.
+  const row = (s) => ({ ln: 'UP-N', c: '#008000', t: MON_5PM + 600, s, d: 'KENOSHA' });
+  const term = (rt, s) => render({ now: MON_5PM, tzo: tzOffset(MON_5PM), screen: 'transit', tv: 'metra', cols: 128,
+    metra: { rt, mode: 'terminus', blk: 0, stn: { name: 'OTC', lines: [] }, rows: [row(s)] } }, { now: MON_5PM, screen: 'transit' });
+  assert.ok(colors(term('nokey', 1), 118, 8, 127, 12).has(C.sch));
+  assert.ok(colors(term('live', 0), 118, 8, 127, 12).has(C.amber));
 });
 
 test('metra drawn: a canceled train says CANCELED in grey until its time', () => {
@@ -178,24 +179,23 @@ test('metra drawn: no schedule draws the owl, and a train past 12 hours its day'
   assert.ok(colors(sat, 50, 8, 61, 24).has(C.sch));  // MON in grey where the countdown goes
 });
 
-test('metra drawn: a name cuts the moment its countdown needs the room, and only then', () => {
-  // One panel, outbound: WAUKEGAN 2 minutes off, then DUE a minute later.
+test('metra drawn: a column shows no countdown, so a name runs to the edge and cuts only past it', () => {
   const T0 = at('2026-11-30T11:50:00');
-  const row = (d) => ({ ln: 'NL', c: '#008000', t: T0 + 120, s: 1, d });
-  const frame = (d, now) => render({ now, tzo: tzOffset(now), screen: 'transit', tv: 'metra', metra: { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'MAIN ST', lines: [] }, rows: [row(d)] } }, { now, screen: 'transit' });
+  const row = (d) => ({ ln: 'NL', c: '#008000', t: T0 + 30, s: 1, d });
+  const frame = (d) => render({ now: T0, tzo: tzOffset(T0), screen: 'transit', tv: 'metra', metra: { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'MAIN ST', lines: [] }, rows: [row(d)] } }, { now: T0, screen: 'transit' });
   const same = (a, b) => { for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) if (hex(a.get(x, y)) !== hex(b.get(x, y))) return false; return true; };
-  // Name from x 21 ("11:52" + 4); room to "2" is 63-0-21-2 = 40, to DUE 30.
-  const room = (right) => 63 - measure('small', right) + 1 - 21 - 2;
-  assert.ok(measure('small', 'WAUKEGAN') <= room('2') && measure('small', 'WAUKEGAN') > room('DUE'));
-  assert.ok(same(frame('WAUKEGAN', T0), frame(fit('WAUKEGAN', room('2')), T0)));
-  const cut = fit('WAUKEGAN', room('DUE'));
+  // Name from x 21 ("11:50" + 4) to x 63, with the train DUE: WAUKEGAN whole, no DUE.
+  assert.ok(same(frame('WAUKEGAN'), frame(fit('WAUKEGAN', 63 - 21 + 1))));
+  assert.equal(fit('WAUKEGAN', 63 - 21 + 1), 'WAUKEGAN');
+  // Only a name wider than the whole column is cut.
+  const cut = fit('WINTHROP HARBOR', 63 - 21 + 1);
   assert.ok(cut.endsWith(CUT));
-  assert.ok(same(frame('WAUKEGAN', T0 + 90), frame(cut, T0 + 90)));
+  assert.ok(same(frame('WINTHROP HARBOR'), frame(cut)));
 });
 
 test('metra drawn: names stay 2 px clear of the right column at every real width', () => {
-  // A long name against DUE, a two-digit countdown, a day, in a half and on a 64.
-  for (const [cols, now, t, right] of [[64, MON_5PM, MON_5PM + 30, 'DUE'], [64, MON_5PM, MON_5PM + 600, '10'], [128, MON_5PM, MON_5PM + 30, 'DUE'], [128, MON_5PM, MON_5PM + 50000, 'TUE']]) {
+  // A long name against a day (the one right column a column has), in a half and on a 64.
+  for (const [cols, now, t, right] of [[64, MON_5PM, MON_5PM + 50000, 'TUE'], [128, MON_5PM, MON_5PM + 50000, 'TUE']]) {
     const r = { ln: 'NL', c: '#008000', t, s: 1, d: 'WINTHROP HARBOR', ...(t - now > 43200 ? { dy: 'TUE' } : {}), h: 0 };
     const metra = cols === 128
       ? { rt: 'nokey', mode: 'station', halves: ['INBOUND', 'OUTBOUND'], blk: 1, stn: { name: 'X', lines: [] }, rows: [r] }

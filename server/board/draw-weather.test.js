@@ -540,3 +540,15 @@ test('weather strip: Tom Thumb temperature at x0 and condition word ending at x6
     assert.equal(ink(f, 0, 63, 22, 26, draw.C.dimHead)[0], 0, 'nothing above row 27');
   }
 });
+
+test('wide conditions: a negative temperature keeps its minus in the clock digits', () => {
+  const t = 1793763720;
+  const wx = { icon: 'snow', word: 'SNOW', temp: -4, hi: -1, lo: -9, feels: -8, wind: 'NW 9', c: 1 };
+  const at = (temp) => draw.render({ now: t, tzo: -21600, screen: 'weather', cols: 128, bright: 100, warn: null, radar: { on: false, frames: [], ft: [], split: false, wx: { ...wx, temp } } }, { screen: 'weather', now: t });
+  const neg = at(-4), pos = at(4);
+  // The minus: a 5 x 2 bar on the digits' middle rows, before the digit.
+  assert.equal(count(neg, '#d8d8d8', 20, 7, 24, 8), 10);
+  assert.ok(count(pos, '#d8d8d8', 20, 7, 24, 8) < 10);
+  // The digit moves right by the minus's advance.
+  assert.notDeepEqual(neg.px, pos.px);
+});

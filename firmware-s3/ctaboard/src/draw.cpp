@@ -1108,7 +1108,7 @@ struct MetraRight {
   ustr text;
   RGB c;
 };
-static MetraRight metra_right(const Value &m, const Value &r, double now, bool full) {
+static MetraRight metra_right(const Value &m, const Value &r, double now) {
   MetraRight out;
   if (r["x"].truthy()) return out;
   double dt = r["t"].num() - now;
@@ -1120,13 +1120,8 @@ static MetraRight metra_right(const Value &m, const Value &r, double now, bool f
   if (dt < 60) return MetraRight{true, U"DUE", col};
   long long min = (long long)floor(dt / 60);
   char buf[48];
-  if (full) {
-    if (min >= 60) snprintf(buf, sizeof buf, "%lldh%02lld", min / 60, min % 60);
-    else snprintf(buf, sizeof buf, "%lldm", min);
-    return MetraRight{true, U(buf), col};
-  }
-  if (min >= 60) return out;
-  snprintf(buf, sizeof buf, "%lld", min);
+  if (min >= 60) snprintf(buf, sizeof buf, "%lldh%02lld", min / 60, min % 60);
+  else snprintf(buf, sizeof buf, "%lldm", min);
   return MetraRight{true, U(buf), col};
 }
 static bool metra_late(const Value &m, const Value &r) { return m["rt"].eq("live") && !r["x"].truthy() && r["late"].num() >= 6; }
@@ -1178,10 +1173,12 @@ static void draw_metra_column(Frame &f, const Value &m, const std::vector<const 
     }
     // A row with its arrival at the home stop (a 64 terminus): no
     // countdown, its day past 12 hours; ARR gives way if the day needs room.
+    // No countdown in a column: the clock time is there, and the
+    // destination gets the room. A train past 12 hours keeps its day; ARR
+    // (a 64 terminus with a home stop) gives way if the day needs room.
     bool arr = !r["arr"].is_null() && r.has("arr");
     MetraRight right;
-    if (!arr) right = metra_right(m, r, now, false);
-    else if (r["t"].num() - now > METRA_DAY_S && r["dy"].truthy()) right = MetraRight{true, U(r["dy"].str_or("")), C::sch};
+    if (r["t"].num() - now > METRA_DAY_S && r["dy"].truthy()) right = MetraRight{true, U(r["dy"].str_or("")), C::sch};
     if (arr) {
       ustr at = clock_text(r["arr"].num(), tzo);
       int arr_w = measure(FONT_SMALL, U"ARR") + 3;
@@ -1246,7 +1243,7 @@ static void render_metra(const Value &p, Frame &f, double now) {
         f.text(FONT_SMALL, U"CANCELED", nx, base, C::sch);
         continue;
       }
-      MetraRight right = metra_right(m, r, now, true);
+      MetraRight right = metra_right(m, r, now);
       ustr late;
       if (!home && metra_late(m, r)) {
         char buf[32];
@@ -3859,9 +3856,10 @@ static void draw_calendar(Frame &f, double now, double tzo, RGB accent) {
   double first = now - (double)(t.d - 1) * 86400;
   long long n = t.m == 2 ? (local_date(first + 28 * 86400, tzo).m == 2 ? 29 : 28) : MONTH_DAYS[t.m - 1];
   long long off = fmod_floor(t.wd - (t.d - 1), 7);
+  int top = off + n <= 28 ? 9 : 6;  // a four-week month sits 3 px lower
   for (long long d = 1; d <= n; d++) {
     long long i = off + d - 1, col = i % 7, row = fdiv(i, 7) % 5;
-    int cx = CAL_X0 + (int)col * CAL_COL_W + 6, base = 6 + (int)row * 6;
+    int cx = CAL_X0 + (int)col * CAL_COL_W + 6, base = top + (int)row * 6;
     ustr str = num_text(d);
     if (d == t.d) f.fill(cx - 5, base - 6, 11, 7, scale_color(accent, 0.4));
     f.text(FONT_SMALL, str, cx - (int)fdiv(measure(FONT_SMALL, str) - 1, 2), base, d == t.d ? C::white : col == 0 || col == 6 ? CAL_WEEKEND : CAL_DAY);
@@ -3983,7 +3981,7 @@ static void draw_world(Frame &f, const Value &dn, long long now, const char *con
 // Wide board (draw.js renderDayNightWide; wide-spec §6): the 80 x 32 map at
 // 4.5°, the board's spot dn.hw; the sun panel from column 83.
 static const int DNW_X0 = 83;
-static const RGB DNW_RISE = hexc(0xffc23a), DNW_SET = hexc(0xff7414), DNW_DIVIDER = hexc(0x262626);
+static const RGB DNW_RISE = hexc(0xffc23a), DNW_SET = hexc(0xff7414);
 static const char *const SUN_ICON[] = {"...#...", ".#...#.", "..###..", "#.###.#", "-------"};
 static void render_daynight_wide(const Value &p, Frame &f, long long now) {
   f.w = WIDE;
@@ -3996,9 +3994,13 @@ static void render_daynight_wide(const Value &p, Frame &f, long long now) {
     if (hw.is_arr() && hw.size() == 2 && hw[1].num(0) < 32) f.fill((int)hw[0].num(0), (int)hw[1].num(0), 1, 1, DN_HERE);
   }
   LocalDate t = local_date((double)now, tzo);
-  int x = roll_named(f, FONT_5X7, "dn.clock", clock_text((double)now, tzo), LEFT, DNW_X0, 8, hexc(0xffffff));
+  // AM/PM after the wider of the two times while the clock rolls.
+  ustr text = clock_text((double)now, tzo);
+  std::optional<Roll> roll = take_roll("dn.clock", text);
+  int x = roll_text_at(f, FONT_5X7, text, LEFT, DNW_X0, 8, hexc(0xffffff), roll);
+  if (roll) x = std::max(x, DNW_X0 + measure(FONT_5X7, roll->from) + 1);
   f.text(FONT_SMALL, t.h < 12 ? U"AM" : U"PM", x + 1, 8, C::wxText);
-  f.fill(DNW_X0, 11, WIDE - DNW_X0, 1, DNW_DIVIDER);
+  f.fill(DNW_X0, 11, WIDE - DNW_X0, 1, C::divider);
   if (dn.truthy() && !dn["sr"].is_null() && !dn["ss"].is_null()) {
     long long sr = (long long)dn["sr"].num(0), ss = (long long)dn["ss"].num(0);
     const long long times[] = {sr, ss};
@@ -4402,13 +4404,13 @@ static void render_daydate_wide(const Value &p, Frame &f, double now) {
   ustr day = U(DAY_NAMES[t.wd]), date = U(std::string(MONTH_NAMES[t.m - 1]) + " " + std::to_string(t.d));
   f.text(FONT_5X7, day, DDW_CX - (int)fdiv(measure(FONT_5X7, day), 2), DDW_DAY_BASE, C::wxText);
   f.text(FONT_5X7, date, DDW_CX - (int)fdiv(measure(FONT_5X7, date), 2), DDW_DATE_BASE, hexc(0xe6e6e6));
-  f.fill(DDW_DIV_X, 4, 1, 24, hexc(0x262626));
+  f.fill(DDW_DIV_X, 4, 1, 24, C::divider);
   ustr text = clock_text(now, tzo), ampm = U(t.h < 12 ? "AM" : "PM");
   int aw = measure(FONT_SMALL, ampm);
   // x = 48 + floor((80 - (measure + 3 + aw)) / 2): CENTER in columns 48 to 124 - aw.
   int end = WIDE - 3 - aw;
   roll_named(f, FONT_D23, "dd.clock", text, CENTER, DDW_X0, DDW_TIME_BASE, digit_color(p), end);
-  f.text(FONT_SMALL, ampm, align_x(FONT_D23, text, CENTER, DDW_X0, end) + measure(FONT_D23, text) + 3, DDW_TIME_BASE, C::dimHead);
+  f.text(FONT_SMALL, ampm, align_x(FONT_D23, text, CENTER, DDW_X0, end) + measure(FONT_D23, text) + 3, DDW_TIME_BASE, C::wxText);
 }
 
 static void render_daydate(const Value &p, Frame &f, std::optional<double> now_o) {
@@ -4423,7 +4425,7 @@ static void render_daydate(const Value &p, Frame &f, std::optional<double> now_o
   // The time and AM/PM centered as a pair: x = floor((63 - aw - measure) / 2)
   // (draw.js xOf), which is CENTER from column -(aw + 1).
   roll_named(f, FONT_D13, "dd.clock", text, CENTER, -(aw + 1), DD_TIME_BASE, digit_color(p));
-  f.text(FONT_SMALL, ampm, align_x(FONT_D13, text, CENTER, -(aw + 1)) + measure(FONT_D13, text) + 1, DD_TIME_BASE, C::dimHead);
+  f.text(FONT_SMALL, ampm, align_x(FONT_D13, text, CENTER, -(aw + 1)) + measure(FONT_D13, text) + 1, DD_TIME_BASE, C::wxText);
   ustr date = U(std::string(MONTH_NAMES[t.m - 1]) + " " + std::to_string(t.d));
   f.text(FONT_5X7, date, (int)fdiv(64 - measure(FONT_5X7, date), 2), DD_DATE_BASE, C::wxText);
 }
