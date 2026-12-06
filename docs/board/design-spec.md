@@ -553,9 +553,10 @@ Designed Oct 17, 2026; revised for the S3 Oct 31, 2026. An ambient clock face: t
 - **Stars:** 14, about half twinkling (4, 6 or 12 s cycles). They stay off the buildings and the moon, out from between the Hancock antennas (a star there blurred what they were), at least 3.5 px clear of the wheel's rim (a star beside the rim read as part of the wheel), and never touching another star, corner to corner included. Bright ones are a soft `#a8aebc`, not white; dim ones `#5a6070`.
 
 ### Water
-- A two-color gradient with faint ripple dashes drifting sideways, alternate rows in opposite directions, 1 px every 1.5 s.
+- **One solid color per scene** (decided Dec 5, 2026; was a two-color gradient with ripple dashes sliding opposite ways on alternate rows, which read as lines on the panel and, at night, as black with blue spots). Day, sunset and the weather looks keep their own hue, flattened to one color. **Every night look is the same navy** `#06123c`, pure blue at panel level 6 on the night curve (the old night water was below the panel's lowest level, so only the dashes showed).
+- **Highlights fade in place:** each water row is cut into cells (8, 10 or 12 px) drifting slowly one way, nearer rows faster; a cell shows at most one highlight (60% of fade cycles), 2–4 px long, fading up and down at a new spot each cycle (from the integer hash, so `draw.js` and `draw.cpp` agree), in the scene's highlight color (`wat[2]`, a lighter shade; night `#141664`, level 22). Under a low sun the highlights in the glitter path take its color.
 - **Glints:** single water pixels under the sun (day, sunset) or the moon (night) brighten for 200 ms, 1–3 at a time, in a band 5 px either side of the sun's or moon's x (sunset: the glitter path, `#ffd080`; day: `#c8d8f0`; moon: `#a89c70`, scaled by the lit fraction). Positions and timing come from a hash of the tick, so `draw.js` and `draw.cpp` agree.
-- Ripples and the glitter path stay out of the text boxes plus 1 px, so nothing moves beside the digits. A winter sunset (sun at x 6) puts the glitter path under the temperature, where it's hidden; accepted.
+- Highlights and the glitter path stay out of the text boxes plus 1 px, so nothing moves beside the digits. A winter sunset (sun at x 6) puts the glitter path under the temperature, where it's hidden; accepted.
 - Reflections: dropped for now (they'd sit under the text). Mocked in `options.png` if revisited.
 
 ### Temperature and clock
@@ -578,7 +579,7 @@ The server picks the state; the board never interprets weather codes.
 | −6° | end of civil twilight | `#06103a` → `#22306a` (18) → `#4a4a88` |
 | −10° and below | night | `#000006` → `#0c1430` |
 
-- Between keyframes each row's color is mixed linearly by elevation; water colors blend the same way (values in the mock's `KEYS`).
+- Between keyframes each row's color is mixed linearly by elevation; water colors blend the same way (values in `skyline.js` `KEYS`; solid since Dec 5, 2026).
 - **Mornings** use the same keyframes in reverse, except the sunrise sun isn't drawn (it rises behind the viewer, over the lake).
 - **City lights follow the sky:** the lights are on all along; the darkening sky is what shows them. All of the 45% fade up together from black between 1° and −6° (full at −6°); stars appear between −4° and −9° (0 → 14).
 - **Sun height:** at the skyline's real 2.4 rows per degree (center row 21 at the horizon, hidden by the buildings). Above ~8° it would leave the panel, so between 8° and 14° it slides to the day spot (x 38–44, rows 2–8). In late fall and winter it sets behind the Loop towers (on Oct 31 it's hidden behind Aon and St. Regis from about 5:15 PM), so the glow carries the sunset; in summer it sets right of the wheel over lower buildings.
@@ -610,7 +611,7 @@ The server picks the state; the board never interprets weather codes.
 | Overcast | a full textured deck: noise, lighter where thin, darker where thick, lighter toward the horizon |
 | Rain | a darker deck, 2 px slanted blue streaks |
 | Snow | grey sky, flakes, snow on every roof edge and on the pier |
-| Fog | the city fades into the fog with height; tower tops disappear |
+| Fog | the city fades into the fog with height, the antennas with it (Dec 5, 2026: they were drawn black over the fog); tower tops disappear |
 | Sunrise | pastel blue to peach; no sun (it rises behind the viewer, over the lake) |
 | Sunset | purple to orange, sun setting behind the buildings, lit cloud bands, glitter path |
 | Twilight | deep blue, city lit, a few stars |
@@ -657,8 +658,8 @@ Ambient and slow, on a 100 ms tick:
 | Wheel rim (night) | soft rainbow (saturation 70%, value 90%) turns once every 30 s; per board `wheelSpeed`: still, 60 s, 30 s, 15 s |
 | Beacons (night) | `#401010` ↔ `#ff2020`, smooth 4 s cosine |
 | Stars (night) | twinkle, 4–12 s cycles; per board `twinkle` off holds them steady |
-| Water | ripples glide 1 px every 500 ms, drawn with sub-pixel coverage (the dash ends fade in and out); per board `rippleSpeed`: still, 1000, 500, 250 ms |
-| Glitter path | at sunset, the ripples under the sun take its color; only while the sun shows over the buildings (no sparkles: they were distracting) |
+| Water | highlights fade in place over rip × 6.4–9.2 ms and drift one way at rip × (10 − row) ms a pixel (rip 500 by default: about 3–5 s a fade, 2.5–5 s a pixel), sub-pixel; per board `rippleSpeed` sets rip: still (highlights held), 1000, 500, 250 ms |
+| Glitter path | at sunset, the highlights under the sun take its color; only while the sun shows over the buildings (no sparkles: they were distracting) |
 | Clouds | strip glides 1 px every 16 s by default, sub-pixel like the ripples (each pixel mixes its two strip columns by the fraction of the step); per board `cloudDrift`: off (still), slow (16 s), normal (4 s) |
 | Rain | 2 px streaks gliding 1 px every 200 ms along their own line (sub-pixel: the head fades in, the tail out), straight down, or 45° with a cross wind of 8 mph or more; each streak falls past the shore to its own row of water (26–31), skipping the text boxes, so nothing ends along the waterline; 8 / 16 / 26 streaks for light / moderate / heavy (slowed and thinned so the storm stays in the background). Per board `rainSpeed`: 400, 200, 100 ms |
 | Snow | 1 px down every 700 ms (3.5× the rain step), into the water like the rain, a 1 px sideways step about every 2 s per flake; 6 / 12 / 20 flakes |

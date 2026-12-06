@@ -668,6 +668,9 @@ async function build() {
       const [p] = sky({ code: 0, clouds: 0 }, NIGHT);
       add(`skyline wheel and ripples ${name}`, { ...p, skyline: { ...p.skyline, wheel, rip } }, ms(NIGHT, 0, 125, 7000, 61234), undefined, undefined, { s3only: true });
     }
+    // Water highlights over a fade cycle, with the glitter path at sunset (Sep 20, 6:20 PM).
+    { const SUNSET = at('2026-09-20T23:20:00Z'); const [p] = sky({ code: 0, clouds: 5 }, SUNSET, { boats: false });
+      add('skyline water highlights sunset path', p, ms(SUNSET, 0, 400, 1600, 3300, 9876), undefined, undefined, { s3only: true }); }
     { const [p] = sky({ code: 0, clouds: 0 }, NIGHT); add('skyline stars still', { ...p, skyline: { ...p.skyline, twk: 0 } }, ms(NIGHT, 0, 900, 2500), undefined, undefined, { s3only: true }); }
     {
       // Weather changes crossfade: clear day to rain (and its strip), partly

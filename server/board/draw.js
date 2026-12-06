@@ -2575,7 +2575,7 @@
       glow: '#8a80b0', boltSoft: '#b8b0e8',
     };
     // Shown when there's no weather yet: a plain clear night.
-    const SKY_NONE = { sky: [[0, '#000006'], [25, '#0c1430']], wat: ['#030816', '#02050f', '#0e1a36'], lit: 1, win: 100, stars: 14, sun: null, moon: null, gl: null, whl: 0, fog: null, roof: null, pcp: null, storm: 0, boats: 0, temp: null };
+    const SKY_NONE = { sky: [[0, '#000006'], [25, '#0c1430']], wat: ['#06123c', '#06123c', '#141664'], lit: 1, win: 100, stars: 14, sun: null, moon: null, gl: null, whl: 0, fog: null, roof: null, pcp: null, storm: 0, boats: 0, temp: null };
     const SEADOG = ['..pqpqpqpqpqp.', 'YYYYYYYYYYYYYY', '.OOOOOOOOOOOO.'];
     const SAIL = ['..#...', '..##..', '..###.', '..####'];
     const BOLT = [[21, 0], [21, 1], [20, 2], [21, 3], [22, 3], [23, 3], [23, 4], [24, 5], [23, 6], [24, 7], [25, 7], [25, 8], [25, 9]];
@@ -3473,8 +3473,15 @@
         for (const [x, y] of BOLT) put(x + O, y, '#ffffff');
       }
       // Antennas (unlit) and the Hancock beacons: dark red to bright red over 4 s.
+      // Drawn after the lightning (it lights only the sky), so in fog they take
+      // the fog's fade for their row, as the buildings under them did; the
+      // beacons glow through it.
       const beacon = mixHex(SK.beacon[0], SK.beacon[1], wave(ms / 4000));
-      for (const [x, t, roof, b] of K.ants) { f.fill(x, t, 1, roof - t, '#000000'); if (b && s.lit) f.fill(x, t, 1, 1, beacon); }
+      const fogc = s.fog ? hex(s.fog) : null;
+      for (const [x, t, roof, b] of K.ants) {
+        for (let y = t; y < roof; y++) f.set(x, y, fogc ? mixRgb([0, 0, 0], fogc, Math.max(0, Math.min(1, (21 - y) / 18)) * 0.85) : [0, 0, 0]);
+        if (b && s.lit) f.fill(x, t, 1, 1, beacon);
+      }
       // The wheel: white rim and darker frame by day, a slow pastel rainbow
       // (one turn a minute) at night.
       const wp = s.lit ? { leg: SK.wheelNight } : SK.wheel[s.whl || 0];
@@ -3497,27 +3504,36 @@
       const lw = ws ? measure('small', ws.glyph) + TAG_GAP - 1 + measure('small', wword) : tempStr ? measure('small', tempStr) : 0;
       const quiet = (x, y) => y >= S + 2 && ((lw && x <= lw) || x >= W - 1 - cw);   // text rows plus a 1 px margin
 
-      // Water: a two-color gradient, ripples gliding sideways (alternate rows
-      // opposite ways, 1 px every 500 ms, drawn with sub-pixel coverage so the
-      // ends fade in and out rather than step), the glitter path at sunset and
-      // glints under the sun or moon; all kept off the text. The pattern
-      // repeats every 990 px (9, 10 and 11 px gaps), so the clock is taken
-      // modulo that to keep the numbers small.
-      // Ripple speed: s.rip ms a pixel (0: still).
+      // Water: one color (the payload's top and bottom rows; mixed down the
+      // rows if they differ), with highlights that fade in and out where they
+      // sit and drift slowly one way, the glitter path at sunset; all kept off
+      // the text. Each row is cut into cells (8, 10 or 12 px) that drift
+      // together, nearer rows faster; a cell shows at most one highlight
+      // (60% of cycles), 2-4 px long, at a new spot from the hash every fade
+      // cycle, kept a pixel off the cell's ends so it never splits. Speed:
+      // s.rip ms (500 by default) sets both the drift (rip x 10 - row ms a
+      // pixel) and the fade (rip x 6.4-9.2 ms a cycle); 0 holds them still.
       const ripMs = s.rip != null ? s.rip : RIPPLE_MS;
-      const glide = ripMs > 0 ? (ms % (ripMs * 990)) / ripMs : 0;
       const ripple = hex(s.wat[2]);
       const pathRgb = s.gl && s.gl.p > 0 ? mixRgb(ripple, hex(s.gl.c), s.gl.p / 100) : null;
       for (let y = S + 1; y < 32; y++) {
         f.fill(0, y, W, 1, mixHex(s.wat[0], s.wat[1], (y - S - 1) / (32 - S - 2)));
-        const dir = y % 2 ? 1 : -1, len = y - S <= 2 ? 2 : 3, gap = 9 + (y % 3);
+        const row = y - S - 1, cell = 8 + (y % 3) * 2, len0 = row >= 3 ? 3 : 2;
+        const drift = ripMs > 0 ? ms / (ripMs * (10 - row)) : 0;
+        const fade = ripMs > 0 ? ms / (ripMs * (64 + 7 * ((y * 7) % 5)) / 10) : 0.5;
         for (let x = 0; x < W; x++) {
           if (quiet(x, y)) continue;
-          const u = x - dir * glide + y * 5, a = u - gap * Math.floor(u / gap);
-          const cov = Math.max(0, Math.min(a + 1, len) - a) + Math.max(0, a + 1 - gap);   // this pixel's share of a dash
+          const u = x + drift + y * 13, ci = Math.floor(u / cell), loc = u - ci * cell;
+          const tt = fade + (ih(ci, y, 1) % 1000) / 1000, e = Math.floor(tt);
+          const h = ih(ci, e, 7 + y);
+          if (h % 100 >= 60) continue;
+          const len = len0 + ((h >>> 8) % 2), start = 1 + ((h >>> 12) % (cell - len - 1));
+          const cov = Math.min(loc + 1, start + len) - Math.max(loc, start);   // this pixel's share of the highlight
           if (cov <= 0) continue;
+          const a = cov * wave(tt - e) * (0.6 + 0.4 * ((h >>> 20) % 100) / 100);
+          if (a <= 0) continue;
           const onPath = pathRgb && Math.abs(x + 0.5 - O - s.gl.x) < 1.5 + (y - S) * 0.8;
-          f.set(x, y, mixRgb(f.get(x, y), onPath ? pathRgb : ripple, Math.min(1, cov)));
+          f.set(x, y, mixRgb(f.get(x, y), onPath ? pathRgb : ripple, a));
         }
       }
       // Navy Pier: deck on row 25 (snow-covered when the roofs are), darker

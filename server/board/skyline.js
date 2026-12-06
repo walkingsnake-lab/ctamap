@@ -37,16 +37,23 @@ function mixSky(a, b, k) {
 }
 const mixWater = (a, b, k) => a.map((c, i) => mix(c, b[i], k));
 
+// Water: [color, color, highlight]: one solid color (top and bottom rows the
+// same; decided Dec 5, 2026) and its highlights, a lighter shade. At night
+// every look has the same navy, pure blue at panel level 6 with highlights
+// up to 22 (S3 night curve, gamma 2.6; red and green under level 1, so off).
+const NIGHT_WATER = ['#06123c', '#06123c', '#141664'];
+
 // ---- clear skies: keyframes by sun elevation (spec table) ----
 const KEYS = [
-  { el: 12, sky: [[0, '#08245a'], [18, '#1a4a8e'], [25, '#3a6eb0']], water: ['#0a2a52', '#06203f', '#1a3a68'] },                          // day
-  { el: 6, sky: [[0, '#14347a'], [14, '#3a62a0'], [22, '#b89880'], [25, '#f0b868']], water: ['#1a3050', '#10223e', '#3a4a68'] },             // golden hour
-  { el: 1, sky: [[0, '#1a1440'], [9, '#5a2a5a'], [17, '#c0503a'], [23, '#f08a30'], [25, '#ffb848']], water: ['#3a2030', '#2a1424', '#7a3a3a'] }, // sunset
-  { el: -3, sky: [[0, '#0e1040'], [12, '#30285e'], [20, '#80406a'], [25, '#c86a50']], water: ['#201830', '#140e22', '#4a3048'] },             // dusk
-  { el: -6, sky: [[0, '#06103a'], [18, '#22306a'], [25, '#4a4a88']], water: ['#141a3a', '#0c1028', '#283060'] },                             // end of civil twilight
+  { el: 12, sky: [[0, '#08245a'], [18, '#1a4a8e'], [25, '#3a6eb0']], water: ['#082549', '#082549', '#1a3a68'] },                          // day
+  { el: 6, sky: [[0, '#14347a'], [14, '#3a62a0'], [22, '#b89880'], [25, '#f0b868']], water: ['#152947', '#152947', '#3a4a68'] },             // golden hour
+  { el: 1, sky: [[0, '#1a1440'], [9, '#5a2a5a'], [17, '#c0503a'], [23, '#f08a30'], [25, '#ffb848']], water: ['#321a2a', '#321a2a', '#7a3a3a'] }, // sunset
+  { el: -3, sky: [[0, '#0e1040'], [12, '#30285e'], [20, '#80406a'], [25, '#c86a50']], water: ['#1a1329', '#1a1329', '#4a3048'] },             // dusk
+  { el: -6, sky: [[0, '#06103a'], [18, '#22306a'], [25, '#4a4a88']], water: ['#101531', '#101531', '#283060'] },                             // end of civil twilight
   // Night: pure blue at panel levels 4-10 (was 0-3, which banded black to
-  // blue); one channel only, so the steps never shift hue.
-  { el: -10, sky: [[0, '#000034'], [25, '#000049']], water: ['#030816', '#02050f', '#0e1a36'] },                                              // night
+  // blue); one channel only, so the steps never shift hue. The water is the
+  // night navy (NIGHT_WATER).
+  { el: -10, sky: [[0, '#000034'], [25, '#000049']], water: NIGHT_WATER },                                              // night
 ];
 function clearSky(el) {
   if (el >= KEYS[0].el) return KEYS[0];
@@ -64,21 +71,20 @@ function clearSky(el) {
 // black, magenta and red bands (each channel rounds to a whole level on a
 // different row) and the lowest levels are the first to go unsteady when the
 // board dims. Night skies: overcast 3-8 (the city's glow on the clouds), rain
-// 3-6, storm 3-5 (darkest, so lightning stands out), fog a flat 7, snow 5-15
-// with the lake tinted toward it (4-3, ripples 6). Cloud decks run 3 (thick)
-// to the sky's brightest; rain and storm by day keep the same floor. The
-// other night water stays dark (its ripples are meant to be faint).
+// 3-6, storm 3-5 (darkest, so lightning stands out), fog a flat 7, snow 5-15.
+// Cloud decks run 3 (thick) to the sky's brightest; rain and storm by day
+// keep the same floor.
 const LOOKS = {
-  overcast: { day: { sky: [[0, '#4a525e'], [25, '#6a727e']], water: ['#262e38', '#1c222a', '#38424e'] },
-    night: { sky: [[0, '#2e2e2e'], [25, '#434040']], water: ['#08070a', '#050406', '#141218'] } },
-  rain: { day: { sky: [[0, '#2e3238'], [25, '#3c444e']], water: ['#141c26', '#0e141c', '#222c3a'] },
-    night: { sky: [[0, '#2e2e2e'], [25, '#3c3c40']], water: ['#06070c', '#040508', '#10121c'] } },
-  snow: { day: { sky: [[0, '#5a606a'], [25, '#7c828c']], water: ['#2c323a', '#22272e', '#3c444e'], roof: '#c8ced8' },
-    night: { sky: [[0, '#3a3436'], [25, '#564a4c']], water: ['#342e2e', '#2e2e2e', '#3c3838'], roof: '#7a7280' } },
-  fog: { day: { sky: [[0, '#747a82'], [25, '#747a82']], water: ['#5a6068', '#4e545c', '#6a7078'] },
-    night: { sky: [[0, '#404043'], [25, '#404043']], water: ['#0c0e14', '#08090e', '#181b22'] } },
-  storm: { day: { sky: [[0, '#2e2e34'], [25, '#30363e']], water: ['#10161e', '#0a0e14', '#1c2430'] },
-    night: { sky: [[0, '#2e2e2e'], [25, '#343438']], water: ['#05050a', '#030306', '#10101a'] } },
+  overcast: { day: { sky: [[0, '#4a525e'], [25, '#6a727e']], water: ['#212831', '#212831', '#38424e'] },
+    night: { sky: [[0, '#2e2e2e'], [25, '#434040']], water: NIGHT_WATER } },
+  rain: { day: { sky: [[0, '#2e3238'], [25, '#3c444e']], water: ['#111821', '#111821', '#222c3a'] },
+    night: { sky: [[0, '#2e2e2e'], [25, '#3c3c40']], water: NIGHT_WATER } },
+  snow: { day: { sky: [[0, '#5a606a'], [25, '#7c828c']], water: ['#272d34', '#272d34', '#3c444e'], roof: '#c8ced8' },
+    night: { sky: [[0, '#3a3436'], [25, '#564a4c']], water: NIGHT_WATER, roof: '#7a7280' } },
+  fog: { day: { sky: [[0, '#747a82'], [25, '#747a82']], water: ['#545a62', '#545a62', '#6a7078'] },
+    night: { sky: [[0, '#404043'], [25, '#404043']], water: NIGHT_WATER } },
+  storm: { day: { sky: [[0, '#2e2e34'], [25, '#30363e']], water: ['#0d1219', '#0d1219', '#1c2430'] },
+    night: { sky: [[0, '#2e2e2e'], [25, '#343438']], water: NIGHT_WATER } },
 };
 const CLEAR_FAMILY = new Set(['clear', 'partly', 'mostly']);
 
