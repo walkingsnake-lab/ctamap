@@ -244,6 +244,27 @@ outline and two. The board sends `w=128` with every update and the server
 answers for that width (contract: "Width"); screens without a 128 layout yet
 show on both panels.
 
+### Current limiter
+
+Two panels on one USB-C supply can ask for more than it gives: Waveshare rates
+a P4 panel 5 V / 4 A at full white, so a pair can ask for 8 A. The limiter
+(`src/power.h`) keeps the LEDs under a budget one frame at a time: before each
+frame is shown, the board adds up the light every pixel will give (the levels
+the color curve sends the driver) and works out the current it would draw at
+the window the brightness asks for. A frame over budget is shown with a
+narrower window (the driver's output enable), so it is only dimmer; a frame
+under budget is untouched. The cap drops at once on a heavy frame and comes
+back up over half a second.
+
+It is off unless set: `MATRIX_MAX_MA` (the budget for the LEDs, mA) and
+`MATRIX_PANEL_MA` (one panel's LED current at full white, default 4000) in
+`secrets.h`, or `--max-ma` and `--panel-ma` for `scripts/setup-board.js`.
+Leave room in the budget for the S3 and the panels' own logic. Measure
+`panel_ma` once: a USB meter between the supply and the board, a full white
+test screen, at full brightness, less what the board draws on a black screen.
+While it is on, the serial log says so at startup, and every minute it gives
+the LEDs' estimated current, the peak, and how many frames it dimmed.
+
 ### Going back to CircuitPython
 
 Press RESET, wait for the NeoPixel to turn purple, press RESET again: the

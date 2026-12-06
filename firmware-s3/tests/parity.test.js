@@ -21,6 +21,7 @@ const PARITY = ['parity.cpp', ['draw.cpp', 'json.cpp']];
 const APP = ['app_test.cpp', ['draw.cpp', 'json.cpp', 'app.cpp', 'player.cpp']];
 const CONFIG = ['config_test.cpp', ['draw.cpp', 'json.cpp', 'config.cpp']];
 const COLOR = ['color_test.cpp', ['draw.cpp', 'json.cpp', 'color.cpp', 'calibrate.cpp']];
+const POWER = ['power_test.cpp', []];
 
 // Compile every object these programs need up front, in parallel.
 before(() => prebuild([PARITY, APP, CONFIG, COLOR]));
@@ -48,6 +49,12 @@ test('S3 firmware settings in flash and OTA status screens (tests/config_test.cp
 
 test('S3 firmware color pipeline (tests/color_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
   const bin = compile(...COLOR);
+  const r = spawnSync(bin, [], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('S3 firmware current limiter (tests/power_test.cpp)', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
+  const bin = compile(...POWER);
   const r = spawnSync(bin, [], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });

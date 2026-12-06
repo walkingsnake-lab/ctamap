@@ -132,6 +132,8 @@ const USAGE = `node scripts/setup-board.js --id <board-id> [options]
   --colors <order>      the panel's color order: what red, green and blue showed as with RGB
                         (${COLOR_ORDERS.join(', ')}; default RGB; green and blue swapped: RBG)
   --cols 64|128         LEDs across: 64 for one panel (default), 128 for two chained
+  --max-ma <mA>         current limiter: the most the panels' LEDs may draw (default 0: off)
+  --panel-ma <mA>       one panel's LED current at full white, measured (default 4000)
   --firmware <file>     ctaboard.ino.merged.bin to flash (default: the CI build, via gh)
   --port <port>         serial port (default: esptool finds it)
   --server <url>        default ${DEFAULT_SERVER}
@@ -151,12 +153,16 @@ async function main(argv) {
       rotate: { type: 'string', default: '0' }, colors: { type: 'string', default: 'RGB' },
       control: { type: 'string' }, token: { type: 'string' }, out: { type: 'string', default: path.join(os.homedir(), 'board-labels') },
       cols: { type: 'string', default: '64' },
+      'max-ma': { type: 'string', default: '0' }, 'panel-ma': { type: 'string', default: '4000' },
       'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
   if (o.help || !o.id) { console.log(USAGE); return o.help ? 0 : 2; }
   if (!BOARD_ID_RE.test(o.id)) throw new Error('--id must be 1-32 characters of a-z, 0-9, -');
   if (o.cols !== '64' && o.cols !== '128') throw new Error('--cols must be 64 (one panel) or 128 (two)');
+  const maxMa = Number(o['max-ma']), panelMa = Number(o['panel-ma']);
+  if (!Number.isInteger(maxMa) || maxMa < 0) throw new Error('--max-ma must be a whole number of mA, 0 for off');
+  if (!Number.isInteger(panelMa) || panelMa <= 0) throw new Error('--panel-ma must be a whole number of mA');
   const dry = !!o['dry-run'];
   const control = o.control || process.env.BOARD_CONTROL_PATH;
   if (!control) throw new Error('set BOARD_CONTROL_PATH (or --control): the script adds the board and its key on the server');
@@ -214,7 +220,7 @@ async function main(argv) {
 
     // 3. Settings.
     const net = setupNetwork();
-    const cfg = boardConfig({ id: o.id, token, url: o.server, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: Number(o.cols) } });
+    const cfg = boardConfig({ id: o.id, token, url: o.server, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: Number(o.cols), max_ma: maxMa, panel_ma: panelMa } });
     console.log(`Panel: ${panel.rotation === 180 ? 'upside down (rotation 180)' : 'upright'}, colors ${panel.color_order}${o.cols === '128' ? ', two panels (128 x 32)' : ''}`);
     const nvsImage = buildNvs(cfg, nvs.size);
     const plan = flashPlan(img, nvsImage, nvs, end);
