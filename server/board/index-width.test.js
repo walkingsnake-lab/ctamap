@@ -167,6 +167,26 @@ test('width: wide day/night gets its spot on the 4.5° map and sunrise/sunset; w
   await s.close();
 });
 
+test('width: without weather, wide day/night works out today\'s sunrise and sunset; the skyline still follows the sun', async () => {
+  const { tzOffset } = require('./time');
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  const get = async () => (await s.req('/board/update?b=home&hk=skyline:seventies:analog:daynight&w=128', h)).body;
+  s.store.update('home', { screen: 'clock', clockFace: 'daynight' });
+  const b = await get();
+  assert.ok(b.dn.sr != null && b.dn.ss != null, 'sunrise and sunset without WeatherAPI');
+  const day = (t) => Math.floor((t + tzOffset(t)) / 86400);
+  assert.equal(day(b.dn.sr), day(now), 'today\'s sunrise');
+  assert.equal(day(b.dn.ss), day(now), 'today\'s sunset');
+  const len = b.dn.ss - b.dn.sr;
+  assert.ok(len > 9 * 3600 && len < 15.5 * 3600, `Chicago day length ${len / 3600} h`);
+  s.store.update('home', { clockFace: 'skyline' });
+  const sk = (await s.req('/board/update?b=home&hk=skyline', h)).body.skyline;
+  assert.ok(sk && sk.face === 'skyline' && Array.isArray(sk.sky), 'a sky for the time of day, not none');
+  await s.close();
+});
+
 test('width: the word clock goes only to wide boards that draw it; the analog accent is sent as cacc', async () => {
   const now = Math.floor(Date.now() / 1000);
   const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });

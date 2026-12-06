@@ -26,6 +26,7 @@ const { team } = require('./teams');
 const { tzOffset } = require('./time');
 const { toSkyline } = require('./skyline');
 const { sunPos, sunTime, subsolar } = require('./sun');
+const SUN_HORIZON = -0.833; // degrees: sunrise and sunset (the top limb, with refraction)
 const { stripBytes } = require('./clouds');
 const fs = require('fs');
 const path = require('path');
@@ -504,6 +505,14 @@ function createBoard({
     if (!wide) return out;
     out.hw = st && st.lat <= 84 && st.lat > -60 ? [Math.min(79, Math.floor((st.lon + 180) / 4.5)), Math.floor((84 - st.lat) / 4.5)] : null;
     if (w && w.sunrise != null && w.sunset != null) { out.sr = w.sunrise; out.ss = w.sunset; }
+    else if (st) {
+      // Without WeatherAPI's times: today's, worked out from the sun (the
+      // top limb at the horizon, -0.833°, as almanacs give them), searched
+      // within 12 hours of local noon so both fall on today's date.
+      const local = now + tzOffset(now), noon = now - (((local % 86400) + 86400) % 86400) + 43200;
+      const sr = sunTime(noon, st.lat, st.lon, SUN_HORIZON, 1), ss = sunTime(noon, st.lat, st.lon, SUN_HORIZON, -1);
+      if (sr != null && ss != null) { out.sr = sr; out.ss = ss; }
+    }
     return out;
   }
   // The analog face's accent color, or null for the original amber.
@@ -514,10 +523,13 @@ function createBoard({
   // The analog face's weather (and the wide Seventies face's temperature).
   const cwxOf = (wd) => (wd ? { temp: toWx(wd).temp, icon: toWx(wd).icon } : null);
 
-  // The skyline face's parameters, or null without weather or a station.
+  // The skyline face's parameters, or null without a station.
+  // Without weather the sky still follows the sun: drawn as clear (no
+  // clouds or rain to show), not a fixed night.
+  const SKY_NO_WX = { code: 0, clouds: 0 };
   function skylineOf(board, w, wd, st, now) {
-    if (!w || !st) return null;
-    try { return { face: 'skyline', ...toSkyline(w, {
+    if (!st) return null;
+    try { return { face: 'skyline', ...toSkyline(w || SKY_NO_WX, {
       lat: st.lat, lon: st.lon, now, temp: wd && board.showTemp !== false ? wd.temp : null,
       boats: board.boats !== false, drift: board.cloudDrift, wheel: board.wheelSpeed,
       ripple: board.rippleSpeed, twinkle: board.twinkle !== false, fall: board.rainSpeed,
