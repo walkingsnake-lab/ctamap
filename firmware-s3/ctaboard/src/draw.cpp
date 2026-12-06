@@ -366,7 +366,7 @@ static RadarColors radar_colors(double rb) {
       {5, 0xff1a1a, 1},   {8, 0x4f86ff, 1},   {9, 0xa9c9ff, 1}, {10, 0xffffff, 1}};
   RadarColors out;
   out.on[6] = true;
-  out.c[6] = hexc(0x2e4670);
+  out.c[6] = hexc(0x184896);
   out.on[7] = true;
   out.c[7] = hexc(0xffffff);
   for (const auto &b : BASE) {
@@ -2207,7 +2207,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     bw = (int)tb[2].num();
   }
   int right = std::min(63, bx + bw - 1);
-  int top = by + 2;
+  int top = by;  // top-aligned (rows 0-17)
   // The clock: the frame's time (dim), or the current time (white) with
   // clock 'now' or before any frame.
   bool now_clock = r["clock"].eq("now");
@@ -2227,13 +2227,12 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   // top row (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
-  int ind_y = by;
-  if (ids.truthy()) clear4(ind_x, ind_y, right, ind_y + seg_h - 1);
+  if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
 
   auto draw_indicator = [&]() {
     int x = ind_x;
     for (int i = 0; i < nids; i++) {
-      f.fill(x, ind_y, seg_w, seg_h, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : C::indicator);
+      f.fill(x, top, seg_w, seg_h, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : C::indicator);
       x += seg_w + seg_gap;
     }
   };
@@ -2269,50 +2268,30 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     return;
   }
   if (r["clock"].eq("age")) {
+    // How long ago the shown frame is, label white on the time's line (as on
+    // two panels).
     double now_s = now ? *now : p["now"].num();
     double ft_i = idx >= 0 && ft.truthy() && !ft[idx].is_null() ? ft[idx].num() : now_s;
     ustr age = num_text(std::max(0LL, (long long)floor((now_s - ft_i + 30) / 60))) + U"m";
-    clear(text_box(FONT_SMALL, age, right - measure(FONT_SMALL, age) + 1, top + 9));
+    clear(text_box(FONT_SMALL, age, right - measure(FONT_SMALL, age) + 1, top + 7));
     draw_indicator();
-    rtext(f, FONT_SMALL, age, right, top + 9, C::radarSub);
+    rtext(f, FONT_SMALL, age, right, top + 7, C::label);
     if (ws) draw_warn_tag();
     return;
   }
-  if (r["cond"].truthy()) {
-    // Time with conditions: time and A/P on one line, the temperature under it.
-    ustr clk = clock_text(t, tzo);
-    ustr ap = ampm_text(t, tzo).substr(0, 1);
-    int ap_x = right - measure(FONT_SMALL, ap) + 1;
-    int clock_right = ap_x - 2;
-    bool has_ct = !r["temp"].is_null();
-    ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
-    // The current time rolls (not a frame's time).
-    std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-    clear(text_box(FONT_5X7, clk, clock_right - measure(FONT_5X7, clk) + 1, top + 11));
-    if (cr) clear(text_box(FONT_5X7, cr->from, clock_right - measure(FONT_5X7, cr->from) + 1, top + 11));
-    clear(text_box(FONT_SMALL, ap, ap_x, top + 11));
-    if (has_ct) clear(text_box(FONT_SMALL, ct, right - measure(FONT_SMALL, ct) + 1, top + 18));
-    draw_indicator();
-    roll_text(f, FONT_5X7, clk, clock_right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-    f.text(FONT_SMALL, ap, ap_x, top + 11, C::radarSub);
-    if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 18, C::radarSub);
-    if (ws) draw_warn_tag();
-    return;
-  }
+  // The time as on two panels: Tom Thumb in label white, no AM/PM (it doesn't
+  // fit 24 px); with conditions, the temperature under it (draw.js).
   ustr clk = clock_text(t, tzo);
-  ustr ap = ampm_text(t, tzo);
-  int ap_x = right - measure(FONT_SMALL, ap) + 1;
-  int w_x = ws ? ap_x - 2 - measure(FONT_SMALL, ws->glyph) : 0;
   std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
-  clear(text_box(FONT_5X7, clk, right - measure(FONT_5X7, clk) + 1, top + 11));
-  if (cr) clear(text_box(FONT_5X7, cr->from, right - measure(FONT_5X7, cr->from) + 1, top + 11));
-  clear(text_box(FONT_SMALL, ap, ap_x, top + 18));
-  if (ws) clear(text_box(FONT_SMALL, ws->glyph, w_x, top + 18));
+  bool has_ct = r["cond"].truthy() && !r["temp"].is_null();
+  ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
+  clear(text_box(FONT_SMALL, clk, right - measure(FONT_SMALL, clk) + 1, top + 7));
+  if (cr) clear(text_box(FONT_SMALL, cr->from, right - measure(FONT_SMALL, cr->from) + 1, top + 7));
+  if (has_ct) clear(text_box(FONT_SMALL, ct, right - measure(FONT_SMALL, ct) + 1, top + 13));
   draw_indicator();
-  // A frame's time is dimmed so it doesn't read as the current time.
-  roll_text(f, FONT_5X7, clk, right, top + 11, now_clock ? C::clock : C::radarTime, cr);
-  f.text(FONT_SMALL, ap, ap_x, top + 18, C::radarAmpm);
-  if (ws && !hide_warn) f.text(FONT_SMALL, ws->glyph, w_x, top + 18, ws->color);
+  roll_text(f, FONT_SMALL, clk, right, top + 7, C::label, cr);
+  if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 13, C::label);
+  if (ws) draw_warn_tag();
 }
 
 // ---- baseball (design spec §8) ----

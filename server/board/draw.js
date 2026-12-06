@@ -1164,7 +1164,7 @@
       [8, '#4f86ff', 1], [9, '#a9c9ff', 1], [10, '#ffffff', 1],
     ];
     function radarColors(rb) {
-      const out = { 6: '#2e4670', 7: '#ffffff' };
+      const out = { 6: '#184896', 7: '#ffffff' };
       for (const [v, c, trim] of RADAR_BASE) out[v] = scaleColor(c, RADAR_FILL * trim * rb / 100);
       return out;
     }
@@ -1175,8 +1175,8 @@
       if (rb !== radarRb) { radarRb = rb; radarRc = radarColors(rb); }
       return radarRc;
     };
-    // Clock stack: indicator on the box's top row, then the clock 6 rows
-    // below the box top (2 + gap 2 + clock 7 + gap 2 + AM/PM 5 = 18 rows).
+    // Clock stack, from the box's top row: indicator 2 + gap 2 + clock 7 +
+    // gap 2 + AM/PM 5 = 18 rows (rows 0-17).
     const ampmFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: true });
     const ampmText = (t) => (/PM/i.test(ampmFmt.format(new Date(t * 1000))) ? 'PM' : 'AM');
 
@@ -1542,7 +1542,7 @@
       // (frame time), AM/PM with the warning icon to its left.
       const [bx, by, bw, bh] = r.timeBox || [40, 0, 24, 32];
       const right = Math.min(63, bx + bw - 1);
-      const top = by + 2; // top-aligned (spec: rows 2-19)
+      const top = by; // top-aligned (spec: rows 0-17)
       // The clock: the frame's time (dim), or the current time (white) with
       // clock 'now' or before any frame.
       const nowClock = r.clock === 'now';
@@ -1554,11 +1554,10 @@
       // box's top row (against the panel's edge).
       const segW = 1, segH = 1, segGap = 1;
       const indX = right - (ids.length * (segW + segGap) - segGap) + 1;
-      const indY = by;
-      if (ids.length) clear([indX, indY, right, indY + segH - 1]);
+      if (ids.length) clear([indX, top, right, top + segH - 1]);
       const drawIndicator = () => {
         let x = indX;
-        ids.forEach((id, i) => { f.fill(x, indY, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
+        ids.forEach((id, i) => { f.fill(x, top, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
       };
       const ws = p.warn ? warnStyle(p.warn) : null;
       const hideWarn = ws && ws.blinks && o.blink;
@@ -1595,59 +1594,34 @@
         return f;
       }
       if (r.clock === 'age') {
-        // How long ago the shown frame is ("3m"), dark grey Tom Thumb under
-        // the frame indicator; the warning tag at the bottom right as with
-        // time off.
+        // How long ago the shown frame is ("3m"), Tom Thumb in label white
+        // as on two panels, on the time's line under the frame indicator;
+        // the warning tag at the bottom right as with time off.
         const nowS = o.now != null ? o.now : p.now;
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
         const age = `${Math.max(0, Math.floor((nowS - ft + 30) / 60))}m`;
-        clear(textBox('small', age, right - measure('small', age) + 1, top + 9));
+        clear(textBox('small', age, right - measure('small', age) + 1, top + 7));
         drawIndicator();
-        rtext(f, 'small', age, right, top + 9, C.radarSub);
+        rtext(f, 'small', age, right, top + 7, C.label);
         if (ws) drawWarnTag();
         return f;
       }
-      if (r.cond) {
-        // Time with conditions: time and A/P on one line (A/P 1px after the
-        // time, bottom-aligned), the temperature right-aligned under it on
-        // rows 15-19 (both dark gray), the warning tag at the bottom right as with time off.
-        // From 10:00 to 12:59 the line is 26px and runs 2px past a 24px box.
-        const clock = clockText(t);
-        const ap = ampmText(t).slice(0, 1);
-        const apX = right - measure('small', ap) + 1;
-        const clockRight = apX - 2;
-        const ct = r.temp != null ? `${r.temp}°` : null;
-        // The current time rolls when it changes (a frame's time steps with
-        // the loop, so it doesn't).
-        const cx = rightAt('5x7', clockRight);
-        const cr = nowClock ? takeRoll('rad.clock', clock) : null;
-        clear(textBox('5x7', clock, cx(clock), top + 11));
-        if (cr) clear(textBox('5x7', cr.from, cx(cr.from), top + 11));
-        clear(textBox('small', ap, apX, top + 11));
-        if (ct) clear(textBox('small', ct, right - measure('small', ct) + 1, top + 18));
-        drawIndicator();
-        rollTextWith(f, '5x7', cr, clock, cx, top + 11, nowClock ? C.clock : C.radarTime);
-        f.text('small', ap, apX, top + 11, C.radarSub);
-        if (ct) rtext(f, 'small', ct, right, top + 18, C.radarSub);
-        if (ws) drawWarnTag();
-        return f;
-      }
+      // The time as on two panels: Tom Thumb in label white (the frame's
+      // time, or with clock 'now' the current one, rolling), right-aligned
+      // under the frame indicator (rows 2-6). No AM/PM: 4-digit times with
+      // it don't fit the 24 px box. With conditions, the temperature under
+      // it (rows 8-12, label white). The warning tag at the bottom right.
       const clock = clockText(t);
-      const ap = ampmText(t);
-      const apX = right - measure('small', ap) + 1;
-      const wX = ws ? apX - 2 - measure('small', ws.glyph) : 0;
-      const cx = rightAt('5x7', right);
+      const cx = rightAt('small', right);
       const cr = nowClock ? takeRoll('rad.clock', clock) : null;
-      clear(textBox('5x7', clock, cx(clock), top + 11));
-      if (cr) clear(textBox('5x7', cr.from, cx(cr.from), top + 11));
-      clear(textBox('small', ap, apX, top + 18));
-      if (ws) clear(textBox('small', ws.glyph, wX, top + 18));
+      const ct = r.cond && r.temp != null ? `${r.temp}°` : null;
+      clear(textBox('small', clock, cx(clock), top + 7));
+      if (cr) clear(textBox('small', cr.from, cx(cr.from), top + 7));
+      if (ct) clear(textBox('small', ct, right - measure('small', ct) + 1, top + 13));
       drawIndicator();
-      // A frame's time is dimmed so it doesn't read as the current time.
-      // The current time rolls when it changes.
-      rollTextWith(f, '5x7', cr, clock, cx, top + 11, nowClock ? C.clock : C.radarTime);
-      f.text('small', ap, apX, top + 18, C.radarAmpm);
-      if (ws && !hideWarn) f.text('small', ws.glyph, wX, top + 18, ws.color);
+      rollTextWith(f, 'small', cr, clock, cx, top + 7, C.label);
+      if (ct) rtext(f, 'small', ct, right, top + 13, C.label);
+      if (ws) drawWarnTag();
       return f;
     }
 
