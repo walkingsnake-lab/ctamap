@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
+const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toDayHours, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
 const { measure } = require('./fonts');
 const { ICONS } = require('./icons');
 const { createNws } = require('./nws');
@@ -229,7 +229,7 @@ test('5-day fallback: the days after today (the free plan sends 3 in all), weekd
 test('hourly fallback: hours 2, 4, 6 and 8 after the current hour, labels, day and night icons', () => {
   // 10:46 AM response: slots start with the 10 AM hour.
   const w = parse(MORSE);
-  assert.equal(w.hrs.length, 9);
+  assert.equal(w.hrs.length, 26, 'enough for the 24-hour layout too');
   assert.equal(w.hrs[0].time, Date.UTC(2026, 9, 4, 15) / 1000);
   assert.deepEqual(toHours(w), [
     { h: '12P', icon: 'sun', t: 67 },
@@ -350,7 +350,7 @@ test('cache file: saved data without the forecast fields is fetched fresh', asyn
   fs.writeFileSync(cacheFile, JSON.stringify({ [cellKeyOf(...MORSE_AT)]: { lat: p.lat, lon: p.lon, data: old, fetchedAt: t - 60 } }));
   let calls = 0;
   const wx = createWeather({ fetch: async () => { calls++; return MORSE; }, now: () => t, log: quiet, cacheFile });
-  assert.equal((await wx.get(...MORSE_AT)).hrs.length, 9);
+  assert.equal((await wx.get(...MORSE_AT)).hrs.length, 26);
   assert.equal(calls, 1);
   // Current data is used as saved.
   const wx2 = createWeather({ fetch: async () => { calls++; return MORSE; }, now: () => t, log: quiet, cacheFile });
@@ -439,4 +439,13 @@ test('chance line kind: what falls now decides, else the next hours\' precipitat
   assert.ok(w.hrs.every((h) => h.pop === 70));
   assert.equal(toScreenWx(w).pk, 'snow');
   assert.equal(toScreenWx(parse(MORSE)).pk, undefined, 'dry: no pk, the line reads RAIN');
+});
+
+test('24-hour layout without NWS: WeatherAPI\'s own hours fill all eight slots, with their chance', () => {
+  // 10:46 AM: the slots are 12P, 3P, ... 9A tomorrow (WeatherAPI's next 24 hours).
+  const slots = toDayHours(parse(MORSE));
+  assert.equal(slots.length, 8);
+  assert.deepEqual(slots.map((x) => x.h), ['12P', '3P', '6P', '9P', '12A', '3A', '6A', '9A']);
+  assert.ok(slots.every((x) => typeof x.t === 'number' && x.icon && (x.p === null || typeof x.p === 'number')));
+  assert.equal(slots[0].p, 0);
 });

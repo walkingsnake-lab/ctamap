@@ -29,6 +29,10 @@ const HOURS = HOUR_STEPS[HOUR_STEPS.length - 1] + 1;
 // divisible by 3).
 const WEEK_DAYS = 7;
 const DAY_SLOTS = 8, SLOT_HOURS = 3;
+// WeatherAPI hours kept from the current one: enough for the 24-hour layout's
+// eight slots at worst (the first a whole SLOT_HOURS away), so a wide board
+// gets it without NWS (Dec 6, 2026; it kept HOURS, and showed the 64 layout).
+const KEEP_HOURS = 1 + DAY_SLOTS * SLOT_HOURS + 1;
 // Two-letter weekday at a daily slot's time (noon keeps it clear of DST
 // changes; WeatherAPI's date_epoch is the date's UTC midnight, which noon
 // keeps on the same Chicago date).
@@ -118,7 +122,7 @@ function parse(json) {
   // The response's own time picks the current hour (hours are fetched with
   // the forecast, not at request time).
   const ref = num(json.location && json.location.localtime_epoch) ?? c.last_updated_epoch;
-  const hours = fd.flatMap((d) => d.hour || []).filter((h) => num(h.time_epoch) != null && h.time_epoch + 3600 > ref).slice(0, HOURS);
+  const hours = fd.flatMap((d) => d.hour || []).filter((h) => num(h.time_epoch) != null && h.time_epoch + 3600 > ref).slice(0, KEEP_HOURS);
   return {
     time: c.last_updated_epoch,
     temp: c.temp_f,
@@ -291,7 +295,7 @@ function toWeek(w) {
 // Parsed weather -> the wide 24-hour layout's slots: [{h: '3P', icon, t, p}]
 // for the first eight hours after the current one that fall on a multiple of
 // 3 (3P, 6P, 9P, 12A, ...); p the rain chance (%, null when missing). Null
-// without all eight (NWS only: WeatherAPI's hours are cut at 9).
+// without all eight (from NWS's hours, or WeatherAPI's when NWS has none).
 function toDayHours(w) {
   const out = [];
   for (const x of (w.hrs || []).slice(1)) {
