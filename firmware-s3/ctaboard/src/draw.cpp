@@ -2060,10 +2060,10 @@ int radar_loop_idx(const Value &ids, const Frames *frames, double t, const Timin
 static const RGB PEEK_LOADED = hexc(0x6a6a6a);
 
 // Wide board (draw.js renderRadarWide; wide-spec §5): the 128 x 32 map, the
-// time on a black chip bottom-right (at least columns 101-127), a watch or
+// time on a black chip bottom-right (at least columns 110-127, no AM/PM), a watch or
 // warning (else the temperature) on a chip bottom-left, the frame dots with
 // black gaps, along row 31 or just above the left chip.
-static const int WIDE_CHIP_X = 101, WIDE_CHIP_Y = 26;  // chips: rows 26-31
+static const int WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26;  // chips: rows 26-31
 static const RGB WIDE_DOT = hexc(0x4a4a4a);
 template <class OnHand>
 static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Value &ids, int idx,
@@ -2099,9 +2099,8 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     f.fill(WIDE_CHIP_X, WIDE_CHIP_Y, WIDE - WIDE_CHIP_X, ch, black);
     f.text(FONT_SMALL, age, WIDE - measure(FONT_SMALL, age), 32, C::label);
   } else if (show_time) {
-    ustr ap = ampm_text(t, tzo), clk = clock_text(t, tzo);
-    int ap_x = WIDE - measure(FONT_SMALL, ap);
-    int right = ap_x - 3;
+    ustr clk = clock_text(t, tzo);
+    int right = WIDE - 1;
     std::optional<Roll> cr;
     if (now_clock) cr = take_roll("rad.clock", clk);
     int x = right - measure(FONT_SMALL, clk) + 1;
@@ -2109,7 +2108,6 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     int x0 = std::min(WIDE_CHIP_X, x - 1);
     f.fill(x0, WIDE_CHIP_Y, WIDE - x0, ch, black);
     roll_text(f, FONT_SMALL, clk, right, 32, C::label, cr);
-    f.text(FONT_SMALL, ap, ap_x, 32, C::radarAmpm);
   }
   // The bottom-left chip: a watch or warning (in place of the temperature),
   // else the temperature; the frame dots above it.
@@ -2130,9 +2128,14 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
     f.text(FONT_SMALL, tt, 0, 32, C::label);
     chip = true;
   }
-  int dy = chip ? WIDE_CHIP_Y - 1 : 31;
-  if (nids) f.fill(0, dy, nids * 2 - 1, 1, black);
-  for (int i = 0; i < nids; i++) f.fill(i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
+  // The dots: with the temperature off (no cond, time on) right-aligned just
+  // above the time chip; else from x0, above the left chip or on row 31.
+  bool over_time = show_time && !r["cond"].truthy();
+  int dw = nids * 2 - 1;
+  int dx = over_time ? WIDE - dw : 0;
+  int dy = over_time || chip ? WIDE_CHIP_Y - 1 : 31;
+  if (nids) f.fill(dx, dy, dw, 1, black);
+  for (int i = 0; i < nids; i++) f.fill(dx + i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
 }
 
 static void render_weather(const Value &p, Frame &f, std::optional<double> now, std::optional<int> idx_o,

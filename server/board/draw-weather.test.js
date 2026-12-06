@@ -552,3 +552,30 @@ test('weather strip: Tom Thumb temperature at x0 and condition word ending at x6
     assert.equal(ink(f, 0, 63, 22, 26, draw.C.dimHead)[0], 0, 'nothing above row 27');
   }
 });
+
+test('wide radar: the time at the bottom right edge with no AM/PM, on a black chip from column 110; dots above it with the temperature off', () => {
+  const now = Date.UTC(2026, 9, 4, 17, 46) / 1000; // 12:46 PM in Chicago: the widest time
+  const bytes = new Uint8Array(4096).fill(3);
+  const ids = ['a', 'b'];
+  const p = { now, bright: 100, cols: 128, warn: null, radar: { on: true, wide: 1, frames: ids, ft: [now - 360, now], timeBox: null, split: false, clock: 'now' } };
+  const f = draw.render(p, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  assert.equal(f.w, 128);
+  assert.equal(count(f, draw.C.radarAmpm, 0, 0, 127, 31), 0, 'no AM/PM');
+  let minX = 128, maxX = -1;
+  for (let y = 27; y <= 31; y++) for (let x = 100; x < 128; x++) if (hex(f.get(x, y)) === draw.C.label) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+  assert.equal(maxX, 127, 'ends at the right edge');
+  assert.equal(minX, 111, '17 px wide');
+  for (let y = 26; y <= 31; y++) assert.deepEqual(f.get(110, y), [0, 0, 0], 'chip from column 110');
+  assert.equal(hex(f.get(109, 28)), draw.RADAR[3], 'radar left of the chip');
+  // Temperature off (no cond): the dots right-aligned just above the time.
+  assert.deepEqual([125, 126, 127].map((x) => hex(f.get(x, 25))), [WIDE_DOT, '#000000', draw.C.amber]);
+  assert.equal(hex(f.get(0, 31)), draw.RADAR[3], 'nothing at the bottom left');
+  // Temperature on (cond): the temperature chip at the bottom left, the dots from x0 above it.
+  const c = draw.render({ ...p, radar: { ...p.radar, cond: true, temp: 63 } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  assert.deepEqual([0, 1, 2].map((x) => hex(c.get(x, 25))), [WIDE_DOT, '#000000', draw.C.amber]);
+  assert.equal(hex(c.get(127, 25)), draw.RADAR[3]);
+  // No time (clock none): the dots stay on row 31 from x0.
+  const n = draw.render({ ...p, radar: { ...p.radar, clock: 'none' } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  assert.equal(hex(n.get(2, 31)), draw.C.amber);
+});
+const WIDE_DOT = '#4a4a4a';

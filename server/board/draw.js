@@ -1641,7 +1641,7 @@
     // amber, the others #4a4a4a, the gaps between them black; on row 31, or
     // with a left chip on row 25, just above it. Clock 'none': no time.
     // Chips: rows 26-31, 1 px of black above the text.
-    const WIDE_CHIP_X = 101, WIDE_CHIP_Y = 26, WIDE_DOT = '#4a4a4a';
+    const WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26, WIDE_DOT = '#4a4a4a';
     function renderRadarWide(p, r, ids, idx, bytes, o) {
       const f = newFrame(WIDE);
       if (bytes) {
@@ -1657,23 +1657,22 @@
       const ws = p.warn ? warnStyle(p.warn) : null;
       const hideWarn = ws && ws.blinks && o.blink;
       const showTime = r.showTime !== false && r.clock !== 'none';
-      // The time chip: AM/PM at the right edge, the time before it.
+      // The time chip: the time at the right edge, no AM/PM (Dec 6, 2026);
+      // at least columns 110-127, the widest time plus 1 px of black.
       if (showTime && r.clock === 'age') {
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
         const age = `${Math.max(0, Math.floor((nowS - ft + 30) / 60))}m`;
         f.fill(WIDE_CHIP_X, WIDE_CHIP_Y, WIDE - WIDE_CHIP_X, 32 - WIDE_CHIP_Y, '#000000');
         f.text('small', age, WIDE - measure('small', age), 32, C.label);
       } else if (showTime) {
-        const ap = ampmText(t), clock = clockText(t);
-        const apX = WIDE - measure('small', ap);
-        const right = apX - 3;  // 2 px between the time and AM/PM
+        const clock = clockText(t);
+        const right = WIDE - 1;
         const cr = nowClock ? takeRoll('rad.clock', clock) : null;
         let x = right - measure('small', clock) + 1;
         if (cr) x = Math.min(x, right - measure('small', cr.from) + 1);
         const x0 = Math.min(WIDE_CHIP_X, x - 1);
         f.fill(x0, WIDE_CHIP_Y, WIDE - x0, 32 - WIDE_CHIP_Y, '#000000');
         rollTextWith(f, 'small', cr, clock, rightAt('small', right), 32, C.label);
-        f.text('small', ap, apX, 32, C.radarAmpm);
       }
       // The bottom-left chip: a watch or warning (in place of the
       // temperature), else the temperature; the frame dots above it.
@@ -1693,9 +1692,15 @@
         f.text('small', tt, 0, 32, C.label);
         chip = true;
       }
-      const dy = chip ? WIDE_CHIP_Y - 1 : 31;
-      if (ids.length) f.fill(0, dy, ids.length * 2 - 1, 1, '#000000');
-      ids.forEach((id, i) => f.fill(i * 2, dy, 1, 1, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : WIDE_DOT));
+      // The dots: with the temperature off (no cond, time on) right-aligned
+      // just above the time chip (Dec 6, 2026); else from x0, above the left
+      // chip or on row 31.
+      const overTime = showTime && !r.cond;
+      const dw = ids.length * 2 - 1;
+      const dx = overTime ? WIDE - dw : 0;
+      const dy = overTime || chip ? WIDE_CHIP_Y - 1 : 31;
+      if (ids.length) f.fill(dx, dy, dw, 1, '#000000');
+      ids.forEach((id, i) => f.fill(dx + i * 2, dy, 1, 1, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : WIDE_DOT));
       return f;
     }
 
