@@ -243,15 +243,6 @@
     const ROLL_DIST = 6;  // px a digit travels during a roll (5px glyph + 1px gap)
     const scaleColor = (hexc, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hexc.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
     const rtext = (f, font, str, right, base, color) => f.text(font, str, right - measure(font, str) + 1, base, color);
-    // Ink box [x0, y0, x1, y1] of text drawn at x on baseline `base`.
-    function textBox(font, str, x, base) {
-      let y0 = Infinity, y1 = -Infinity;
-      for (const ch of str) {
-        const g = fonts[font][ch.codePointAt(0)];
-        if (g && g[1] && g[2]) { y0 = Math.min(y0, base - (g[4] + g[2])); y1 = Math.max(y1, base - g[4] - 1); }
-      }
-      return [x, y0, x + measure(font, str) - 1, y1];
-    }
 
     const clockFmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true });
     // "1:02": 12-hour Chicago time, no AM/PM, no leading zero.
@@ -1169,6 +1160,22 @@
       return out;
     }
     const RADAR = radarColors(100);
+    // The lake fill (radar.lake), not scaled by rb.
+    const RADAR_LAKE = '#060e22';
+    // radar.lake (32 hex rows of 64 columns, high bit leftmost) as one byte
+    // per pixel; the last one is kept (the same rows every frame).
+    let lakeRows = null, lakeBits = null;
+    function lakeMask(rows) {
+      if (!Array.isArray(rows) || rows.length !== 32) return null;
+      if (rows === lakeRows) return lakeBits;
+      const m = new Uint8Array(2048);
+      for (let y = 0; y < 32; y++) {
+        const h = String(rows[y]);
+        for (let x = 0; x < 64; x++) if ((parseInt(h[x >> 2], 16) >> (3 - (x & 3))) & 1) m[y * 64 + x] = 1;
+      }
+      lakeRows = rows; lakeBits = m;
+      return m;
+    }
     let radarRb = 100, radarRc = RADAR;
     const radarFor = (rb) => {
       if (rb == null) rb = 100;
@@ -1529,10 +1536,15 @@
       }
       const bytes = idx >= 0 && o.frames ? o.frames[ids[idx]] : null;
       if (r.wide && colsOf(p) === WIDE) return renderRadarWide(p, r, ids, idx, bytes, o);
-      if (bytes) {
+      // The lake (radar.lake: the water mask) fills very dark blue, the
+      // shoreline included (no outline); water is masked, so rain never
+      // lands on it. Without the mask, the shoreline is drawn.
+      const lake = lakeMask(r.lake);
+      if (bytes || lake) {
         const rc = radarFor(r.rb);
         for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
-          const c = rc[bytes[y * 64 + x]];
+          const k = y * 64 + x, v = bytes ? bytes[k] : 0;
+          const c = lake && lake[k] && (v === 0 || v === 6) ? RADAR_LAKE : rc[v];
           if (c) f.fill(x, y, 1, 1, c);
         }
       }
@@ -1547,14 +1559,12 @@
       // clock 'now' or before any frame.
       const nowClock = r.clock === 'now';
       const t = !nowClock && idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : (o.now != null ? o.now : p.now);
-      // The radar (shoreline included) can reach into the clock box; each
-      // piece of the corner gets a 1px black margin so nothing touches it.
-      const clear = (b) => { if (b[1] <= b[3]) f.fill(b[0] - 1, b[1] - 1, b[2] - b[0] + 3, b[3] - b[1] + 3, '#000000'); };
+      // The corner draws straight over the radar and lake: no black margins
+      // (Dec 6, 2026).
       // The frame indicator: one 1x1 dot per frame, 2 px apart, on the
       // box's top row (against the panel's edge).
       const segW = 1, segH = 1, segGap = 1;
       const indX = right - (ids.length * (segW + segGap) - segGap) + 1;
-      if (ids.length) clear([indX, top, right, top + segH - 1]);
       const drawIndicator = () => {
         let x = indX;
         ids.forEach((id, i) => { f.fill(x, top, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
@@ -1580,7 +1590,6 @@
         // black backing. With no weather data yet, the time shows instead.
         const t = `${r.temp}°`;
         const x0 = right + 1 - measure('small', t);
-        clear(textBox('small', t, x0, top + 7));
         drawIndicator();
         f.text('small', t, x0, top + 7, C.label);
         if (ws) drawWarnTag();
@@ -1600,7 +1609,6 @@
         const nowS = o.now != null ? o.now : p.now;
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
         const age = `${Math.max(0, Math.floor((nowS - ft + 30) / 60))}m`;
-        clear(textBox('small', age, right - measure('small', age) + 1, top + 7));
         drawIndicator();
         rtext(f, 'small', age, right, top + 7, C.label);
         if (ws) drawWarnTag();
@@ -1615,9 +1623,6 @@
       const cx = rightAt('small', right);
       const cr = nowClock ? takeRoll('rad.clock', clock) : null;
       const ct = r.cond && r.temp != null ? `${r.temp}°` : null;
-      clear(textBox('small', clock, cx(clock), top + 7));
-      if (cr) clear(textBox('small', cr.from, cx(cr.from), top + 7));
-      if (ct) clear(textBox('small', ct, right - measure('small', ct) + 1, top + 13));
       drawIndicator();
       rollTextWith(f, 'small', cr, clock, cx, top + 7, C.label);
       if (ct) rtext(f, 'small', ct, right, top + 13, C.label);
@@ -3675,7 +3680,7 @@
     }
 
     return {
-      Frame, LINE, C, BB, RADAR, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
+      Frame, LINE, C, BB, RADAR, RADAR_LAKE, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
       renderBaseball, renderMetra, renderChooser, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,

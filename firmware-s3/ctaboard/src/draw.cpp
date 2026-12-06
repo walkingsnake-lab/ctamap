@@ -384,34 +384,6 @@ static int ctext(Frame &f, Font font, const ustr &s, int cx, int base, RGB c) {
   return f.text(font, s, cx - (int)fdiv(measure(font, s), 2), base, c);
 }
 
-struct Box {
-  int x0;
-  bool has_y;
-  int y0, x1, y1;
-};
-
-static Box text_box(Font font, const ustr &s, int x, int base) {
-  const uint8_t *d = assets::FONT_DATA[font];
-  Box b{x, false, 0, x + measure(font, s) - 1, 0};
-  for (char32_t ch : s) {
-    int o = glyph(font, ch);
-    if (o >= 0 && d[o + 1] && d[o + 2]) {
-      int yo = d[o + 4] - 128;
-      int top = base - (yo + d[o + 2]);
-      int bottom = base - yo - 1;
-      if (!b.has_y) {
-        b.y0 = top;
-        b.y1 = bottom;
-        b.has_y = true;
-      } else {
-        b.y0 = std::min(b.y0, top);
-        b.y1 = std::max(b.y1, bottom);
-      }
-    }
-  }
-  return b;
-}
-
 // ---- time (Chicago, via the payload's UTC offset) ----
 
 static ustr clock_text(double t, double tzo) {
@@ -2037,13 +2009,29 @@ static int radar_value(const std::vector<uint8_t> &data, int i, int w = 64) {
   return i & 1 ? b & 15 : b >> 4;
 }
 
-static void draw_radar_frame(Frame &f, const std::vector<uint8_t> &data, double rb) {
-  RadarColors rc = radar_colors(rb);
-  for (int y = 0; y < 32; y++)
+// The lake fill (radar.lake), not scaled by rb (draw.js RADAR_LAKE).
+static const RGB RADAR_LAKE = hexc(0x060e22);
+
+static int hex_digit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return 0;
+}
+
+// radar.lake (32 hex rows of 64 columns, high bit leftmost) into one byte per
+// pixel; false without a 32-row mask (draw.js lakeMask).
+static bool lake_mask(const Value &rows, uint8_t *m) {
+  if (!rows.is_arr() || rows.size() != 32) return false;
+  static const std::string none;
+  for (int y = 0; y < 32; y++) {
+    const std::string &h = rows[y].str_or(none);
     for (int x = 0; x < 64; x++) {
-      int v = radar_value(data, y * 64 + x);
-      if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
+      size_t n = (size_t)(x >> 2);
+      m[y * 64 + x] = n < h.size() && ((hex_digit(h[n]) >> (3 - (x & 3))) & 1) ? 1 : 0;
     }
+  }
+  return true;
 }
 
 int radar_on_hand(const Value &ids, const Frames *frames) {
@@ -2193,10 +2181,21 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     render_radar_wide(p, r, f, ids, idx, data, now, blink, peek, on_hand);
     return;
   }
-  if (data && !data->empty()) {
+  // The lake fills very dark blue, the shoreline included (draw.js).
+  static uint8_t lake[2048];
+  bool has_lake = lake_mask(r["lake"], lake);
+  bool has_data = data && !data->empty();
+  if (has_data || has_lake) {
     const Value &rbv = r["rb"];
     double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
-    draw_radar_frame(f, *data, rb);
+    RadarColors rc = radar_colors(rb);
+    for (int y = 0; y < 32; y++)
+      for (int x = 0; x < 64; x++) {
+        int k = y * 64 + x;
+        int v = has_data ? radar_value(*data, k) : 0;
+        if (has_lake && lake[k] && (v == 0 || v == 6)) f.fill(x, y, 1, 1, RADAR_LAKE);
+        else if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
+      }
   }
   const Value &tb = r["timeBox"];
   if (r["split"].truthy() && tb.truthy()) f.fill((int)tb[0].num() - 1, 0, 1, 32, C::divider);
@@ -2217,17 +2216,12 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   else t = now ? *now : p["now"].num();
   double tzo = p["tzo"].num(0);
   const RGB black{0, 0, 0};
-
-  auto clear = [&](const Box &b) {
-    if (b.has_y && b.y0 <= b.y1) f.fill(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 3, b.y1 - b.y0 + 3, black);
-  };
-  auto clear4 = [&](int x0, int y0, int x1, int y1) { clear(Box{x0, true, y0, x1, y1}); };
+  // The corner draws straight over the radar and lake: no black margins.
 
   // The frame indicator: one 1x1 dot per frame, 2 px apart, on the box's
   // top row (draw.js).
   const int seg_w = 1, seg_h = 1, seg_gap = 1;
   int ind_x = right - (nids * (seg_w + seg_gap) - seg_gap) + 1;
-  if (ids.truthy()) clear4(ind_x, top, right, top + seg_h - 1);
 
   auto draw_indicator = [&]() {
     int x = ind_x;
@@ -2256,7 +2250,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     // panels (no weather icon or gap: the radar shows the rain).
     ustr ts = vstr(r["temp"]) + U"°";
     int x0 = right + 1 - measure(FONT_SMALL, ts);
-    clear(text_box(FONT_SMALL, ts, x0, top + 7));
     draw_indicator();
     f.text(FONT_SMALL, ts, x0, top + 7, C::label);
     if (ws) draw_warn_tag();
@@ -2273,7 +2266,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     double now_s = now ? *now : p["now"].num();
     double ft_i = idx >= 0 && ft.truthy() && !ft[idx].is_null() ? ft[idx].num() : now_s;
     ustr age = num_text(std::max(0LL, (long long)floor((now_s - ft_i + 30) / 60))) + U"m";
-    clear(text_box(FONT_SMALL, age, right - measure(FONT_SMALL, age) + 1, top + 7));
     draw_indicator();
     rtext(f, FONT_SMALL, age, right, top + 7, C::label);
     if (ws) draw_warn_tag();
@@ -2285,9 +2277,6 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
   std::optional<Roll> cr = now_clock ? take_roll("rad.clock", clk) : std::nullopt;
   bool has_ct = r["cond"].truthy() && !r["temp"].is_null();
   ustr ct = has_ct ? vstr(r["temp"]) + U"°" : ustr();
-  clear(text_box(FONT_SMALL, clk, right - measure(FONT_SMALL, clk) + 1, top + 7));
-  if (cr) clear(text_box(FONT_SMALL, cr->from, right - measure(FONT_SMALL, cr->from) + 1, top + 7));
-  if (has_ct) clear(text_box(FONT_SMALL, ct, right - measure(FONT_SMALL, ct) + 1, top + 13));
   draw_indicator();
   roll_text(f, FONT_SMALL, clk, right, top + 7, C::label, cr);
   if (has_ct) rtext(f, FONT_SMALL, ct, right, top + 13, C::label);

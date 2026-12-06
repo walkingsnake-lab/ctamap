@@ -503,28 +503,38 @@ test('weather strip: a tornado warning tag blinks; watches and severe warnings s
   assert.ok(tag({ kind: 'svr', lvl: 'warning' }, true, draw.C.warnSevere) > 15);
 });
 
-test('radar corner: shoreline in the clock box keeps a 1px margin from the time, AM/PM, temperature, and icon', () => {
+test('radar lake: radar.lake fills the water very dark blue, shoreline included; the corner has no black behind it', () => {
   const now = Date.UTC(2026, 9, 4, 16, 0) / 1000;
-  // A shoreline running right through the clock box.
+  // Water on columns 32-63 (the lake mask), its edge column 32 as shoreline;
+  // rain on land, the marker on the water.
+  const lake = Array.from({ length: 32 }, () => '00000000ffffffff');
   const bytes = new Uint8Array(2048);
-  for (let y = 0; y < 32; y++) for (let x = 38; x < 64; x++) bytes[y * 64 + x] = 6;
-  const base = { now, bright: 100, warn: { kind: 'svr', lvl: 'warning' }, radar: { on: true, frames: ['a', 'b'], ft: [now - 360, now], timeBox: [40, 0, 24, 22], split: false } };
-  for (const extra of [{}, { showTime: false, temp: 63, icon: 'sun' }]) {
-    const f = draw.render({ ...base, radar: { ...base.radar, ...extra } }, { screen: 'weather', frames: { a: bytes, b: bytes } });
-    const shore = draw.RADAR[6];
-    let corner = 0;
-    for (let y = 0; y < 22; y++) for (let x = 40; x < 64; x++) {
-      const c = hex(f.get(x, y));
-      if (c === '#000000' || c === shore) continue;
-      corner++;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const xx = x + dx, yy = y + dy;
-        if (xx >= 0 && xx < 64 && yy >= 0 && yy < 32) assert.notEqual(hex(f.get(xx, yy)), shore, `shoreline touches (${x},${y}) ${JSON.stringify(extra)}`);
-      }
-    }
-    assert.ok(corner > 20);
-    assert.equal(hex(f.get(41, 21)), shore, 'the shoreline still draws elsewhere in the box');
+  for (let y = 0; y < 32; y++) { bytes[y * 64 + 32] = 6; bytes[y * 64 + 10] = 3; }
+  bytes[16 * 64 + 40] = 7;
+  const base = { now, bright: 100, warn: null, radar: { on: true, frames: ['a', 'b'], ft: [now - 360, now], timeBox: [40, 0, 24, 22], split: false, lake } };
+  const at = (extra = {}, opts = {}) => draw.render({ ...base, radar: { ...base.radar, ...extra } }, { screen: 'weather', frames: { a: bytes, b: bytes }, ...opts });
+  const f = at();
+  assert.equal(hex(f.get(32, 20)), draw.RADAR_LAKE, 'the shoreline fills like the lake: no outline');
+  assert.equal(hex(f.get(50, 20)), draw.RADAR_LAKE, 'open water');
+  assert.equal(hex(f.get(40, 16)), '#ffffff', 'the marker on the lake');
+  assert.equal(hex(f.get(10, 20)), draw.RADAR[3], 'rain on land');
+  assert.deepEqual(f.get(20, 20), [0, 0, 0], 'land stays black');
+  // Corner: the dots and the time sit straight on the lake, nothing black
+  // anywhere on the water, between the dots included.
+  for (let y = 0; y < 32; y++) for (let x = 33; x < 64; x++) assert.notDeepEqual(f.get(x, y), [0, 0, 0], `black at ${x},${y}`);
+  assert.equal(hex(f.get(62, 0)), draw.RADAR_LAKE, 'between the dots');
+  for (const extra of [{ clock: 'age' }, { showTime: false, temp: 63 }, { cond: true, temp: 63 }, { clock: 'none' }]) {
+    const g = at(extra);
+    for (let y = 0; y < 25; y++) for (let x = 33; x < 64; x++) assert.notDeepEqual(g.get(x, y), [0, 0, 0], `black at ${x},${y} ${JSON.stringify(extra)}`);
   }
+  // No frame on hand yet: the empty radar still shows the lake.
+  assert.equal(hex(at({}, { frames: {} }).get(50, 20)), draw.RADAR_LAKE);
+  // rb dims the rain, not the lake.
+  assert.equal(hex(at({ rb: 50 }).get(50, 20)), draw.RADAR_LAKE);
+  // Without the mask (an older server): the shoreline outline on black.
+  const old = at({ lake: undefined });
+  assert.equal(hex(old.get(32, 20)), draw.RADAR[6]);
+  assert.deepEqual(old.get(50, 20), [0, 0, 0]);
 });
 
 test('weather strip: Tom Thumb temperature at x0 and condition word ending at x63, both dark grey, on rows 27-31', () => {

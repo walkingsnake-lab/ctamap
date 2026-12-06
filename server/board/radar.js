@@ -91,6 +91,22 @@ function hexRows(rows, width) {
   rows.forEach((hex, y) => { for (let x = 0; x < width; x++) if ((parseInt(hex[x >> 2], 16) >> (3 - (x & 3))) & 1) out[y * width + x] = 1; });
   return out;
 }
+// The 64 radar's water as 32 hex rows of 64 columns (16 digits, high bit
+// leftmost), for the payload's `radar.lake`; null with no water.
+function lakeRows(water, width) {
+  if (!water || !water.some((v) => v)) return null;
+  const rows = [];
+  for (let y = 0; y < H; y++) {
+    let row = '';
+    for (let n = 0; n < W / 4; n++) {
+      let d = 0;
+      for (let b = 0; b < 4; b++) { const x = n * 4 + b; if (x < width && water[y * width + x]) d |= 8 >> b; }
+      row += d.toString(16);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
 // A wide key (mapid + "w") gets the file's 128-wide masks (`wide`).
 function loadLocation(key) {
   if (locCache.has(key)) return locCache.get(key);
@@ -99,7 +115,10 @@ function loadLocation(key) {
     : { split: true, width: SPLIT_W, timeBox: SPLIT_TIME_BOX, water: null, shore: null };
   try {
     const j = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'locations', `${mapid}.json`), 'utf8'));
-    if (!wide) loc = { split: j.split, width: j.width, timeBox: j.timeBox, water: hexRows(j.water, j.width), shore: hexRows(j.shore, j.width) };
+    if (!wide) {
+      loc = { split: j.split, width: j.width, timeBox: j.timeBox, water: hexRows(j.water, j.width), shore: hexRows(j.shore, j.width) };
+      loc.lake = lakeRows(loc.water, loc.width);
+    }
     else if (j.wide) loc = { ...loc, water: hexRows(j.wide.water, WIDE_W), shore: hexRows(j.wide.shore, WIDE_W) };
   } catch (e) { /* no file: split layout, no masks */ }
   locCache.set(key, loc);
@@ -393,7 +412,7 @@ function createRadar({
       };
       const narrow = loop(mapid);
       const loc = loadLocation(mapid);
-      if (!wide) return { ...narrow, timeBox: loc.timeBox, split: loc.split };
+      if (!wide) return { ...narrow, timeBox: loc.timeBox, split: loc.split, ...(loc.lake ? { lake: loc.lake } : {}) };
       const w = loop(wideKey(mapid));
       return { on: narrow.on, frames: w.frames, ft: w.ft, timeBox: loc.timeBox, split: loc.split, wide: 1 };
     },
