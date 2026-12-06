@@ -2562,7 +2562,8 @@
       wheelNight: '#4a4a66', pier: { day: ['#6a6460', '#2e2a2c'], night: ['#2a2834', '#14121a'], bulb: '#c09050' },
       win: ['#8a5c20', '#ffb050'], beacon: ['#401010', '#ff2020'], moon: '#a89c70',
       rain: { day: ['#5a7aaa', '#3a5070'], night: ['#2c4468', '#1e3050'] }, snow: ['#8a909c', '#e8ecf2'],
-      sail: '#e8ecf0', hull: ['#c02828', '#7a1818'],
+      sail: '#e8ecf0', sailNight: '#2c2e3a', boatLight: '#f0f0e0', port: '#ff3030', starboard: '#30d060',
+      hulls: [['#c02828', '#7a1818'], ['#2aa05a', '#1a6038'], ['#e8b020', '#8a6814'], ['#e8701c', '#8a4010']],   // [deck, keel]: red, green, yellow, orange (no blue: the water; no white: the sail)
       seadog: { Y: '#ffb020', p: '#3a5aa8', q: '#d8dce4', O: '#d86a10' }, spray: '#f4f8fc',
       glow: '#8a80b0', boltSoft: '#b8b0e8',
       light: { W: ['#c8ccd4', '#30323c'], R: ['#b03028', '#3a1410'], glass: '#8a8e96', dark: '#14161c', lamp: '#eef3ff' },   // [day, night]
@@ -3345,7 +3346,8 @@
       if (qi === 0 || qi === 2) {
         const step = Math.floor(e / SAIL_STEP);
         if (step > W + 6) return null;
-        return qi === 0 ? { kind: 'sail', x0: W - step, dir: -1 } : { kind: 'sail', x0: -6 + step, dir: 1 };
+        const hull = Math.floor(q / 2) % 4;     // a hull color per crossing (SK.hulls)
+        return qi === 0 ? { kind: 'sail', x0: W - step, dir: -1, hull } : { kind: 'sail', x0: -6 + step, dir: 1, hull };
       }
       const span = W + 23, leg = span * SPEED_STEP;
       if (e < leg) return { kind: 'speed', x0: W - Math.floor(e / SPEED_STEP), dir: -1 };
@@ -3353,13 +3355,19 @@
       if (e2 >= 0 && e2 < leg) return { kind: 'speed', x0: -14 + Math.floor(e2 / SPEED_STEP), dir: 1 };
       return null;
     }
-    function drawBoat(f, b, wat, W = 64) {
+    // `night` (0-1, the window level) dims the sailboat: its sail to a faint
+    // grey, its hull to 35%; `lit` (the scene's lights are on) gives it a
+    // masthead light and a side light on the bow, red (port) heading left,
+    // green (starboard) heading right, as it would show them to the lake.
+    function drawBoat(f, b, wat, W = 64, night = 0, lit = false) {
       const S = SKY.SHORE;
       if (b.kind === 'sail') {
         const put = (dx, y, c) => { const x = b.dir < 0 ? b.x0 + dx : b.x0 + 5 - dx; if (x >= 0 && x < W) f.fill(x, y, 1, 1, c); };
-        SAIL.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === '#') put(dx, S - 4 + dy, SK.sail); }));
-        for (let dx = 0; dx < 6; dx++) put(dx, S, SK.hull[0]);
-        for (let dx = 1; dx < 5; dx++) put(dx, S + 1, SK.hull[1]);
+        const hull = SK.hulls[b.hull || 0].map((c) => mixHex(c, mixHex('#000000', c, 0.35), night)), sail = mixHex(SK.sail, SK.sailNight, night);
+        SAIL.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === '#') put(dx, S - 4 + dy, sail); }));
+        for (let dx = 0; dx < 6; dx++) put(dx, S, hull[0]);
+        for (let dx = 1; dx < 5; dx++) put(dx, S + 1, hull[1]);
+        if (lit) { put(2, S - 4, SK.boatLight); put(0, S, b.dir < 0 ? SK.port : SK.starboard); }
         return;
       }
       const n = SEADOG[0].length;
@@ -3594,9 +3602,10 @@
       f.fill(24 + O, S, 16, 1, s.roof || mixHex(SK.pier.day[0], SK.pier.night[0], night));
       f.fill(24 + O, S + 1, 16, 1, mixHex(SK.pier.day[1], SK.pier.night[1], night));
       if (s.lit) for (let x = 24 + O; x <= 39 + O; x += 3) f.fill(x, S, 1, 1, SK.pier.bulb);
-      // The quarter-hour boat.
-      const b = s.boats ? boatAt(ms, W) : null;
-      if (b) drawBoat(f, b, s.wat, W);
+      // The quarter-hour boat: by day both (s.boats); in the evening the
+      // sailboat alone, under lights (s.nb).
+      const b = s.boats || s.nb ? boatAt(ms, W) : null;
+      if (b && (s.boats || b.kind === 'sail')) drawBoat(f, b, s.wat, W, night, !!s.lit);
       if (K.light) drawLighthouse(f, K, s, ms, night, fogc);
       // Rain: 2 px streaks moving 1 px every s.fall ms (200 by default)
       // along their own line, straight down (pcp.sl 0) or 45° left or right

@@ -640,6 +640,15 @@ async function build() {
       add('skyline boats off', p3, ms(q, 20000), undefined, undefined, { s3only: true });
       const [p4] = sky({ code: 0, clouds: 0, temp: 20 }, q, { temp: 20 });
       add('skyline cold, no boats', p4, ms(q, 20000), undefined, undefined, { s3only: true });
+      // A hull color per crossing: four successive sailboats.
+      add('skyline sailboat hulls', p, ms(q, 16000, 30 * 60000 + 16000, 60 * 60000 + 16000, 90 * 60000 + 16000), undefined, undefined, { s3only: true });
+      // In the evening the sailboat alone, under lights: heading left on the hour, right on the half hour; no speedboat.
+      const qn = at('2026-11-01T02:00:00Z');
+      const [pn] = sky({ code: 0, clouds: 0, temp: 60 }, qn, { temp: 60 });
+      add('skyline night sailboat left', pn, ms(qn, 8000, 30000), undefined, undefined, { s3only: true });
+      add('skyline night sailboat right', pn, ms(qn, 30 * 60000 + 16000, 30 * 60000 + 40000), undefined, undefined, { s3only: true });
+      add('skyline night, no speedboat', pn, ms(qn, 15 * 60000 + 1500), undefined, undefined, { s3only: true });
+      add('wide skyline night sailboat behind the lighthouse', { ...pn, cols: 128 }, ms(qn, 24000, 27200, 31000), undefined, undefined, { s3only: true });
       // The wide board's lighthouse stands in front of the boats' track.
       add('wide skyline lighthouse sailboat behind', { ...p, cols: 128 }, ms(q, 24000, 27200, 31000), undefined, undefined, { s3only: true });
     }

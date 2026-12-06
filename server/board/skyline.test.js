@@ -264,3 +264,17 @@ test('wide: the glitter path is decided against the wide outline', () => {
   assert.ok(rows.length > 20, 'sunsets found');
   assert.ok(differ > 0, 'the two outlines disagree on some evenings');
 });
+
+test('night sailboats (nb): evenings up to midnight, with the boats setting, dry and 40°F or warmer; boats stays daytime', () => {
+  assert.deepEqual([sky({}, AFTERNOON).boats, sky({}, AFTERNOON).nb], [1, 0], 'day');
+  assert.deepEqual([sky({}, NIGHT).boats, sky({}, NIGHT).nb], [0, 1], '8 PM');
+  assert.deepEqual([sky({}, DUSK).boats, sky({}, DUSK).nb], [0, 1], 'from sunset on');
+  assert.equal(sky({}, at('2026-11-01T04:59:00Z')).nb, 1, '11:59 PM');
+  assert.equal(sky({}, at('2026-11-01T05:00:00Z')).nb, 0, 'midnight');
+  assert.equal(sky({}, at('2026-11-01T10:00:00Z')).nb, 0, '5 AM: not before sunrise');
+  assert.equal(sky({ code: 61, clouds: 100 }, NIGHT).nb, 0, 'rain');
+  assert.equal(sky({ code: 45, clouds: 100 }, NIGHT).nb, 0, 'fog');
+  assert.equal(sky({ temp: 39 }, NIGHT).nb, 0, 'cold');
+  assert.equal(sky({ code: 3, clouds: 100 }, NIGHT).nb, 1, 'overcast is fine');
+  assert.equal(sky({}, NIGHT, { boats: false }).nb, 0, 'the board\'s boats setting');
+});

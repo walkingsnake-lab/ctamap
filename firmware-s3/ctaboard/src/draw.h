@@ -477,6 +477,7 @@ class SkylineFader {
 struct Boat {
   bool sail;  // false: the speedboat
   int x0, dir;
+  int hull = 0;  // a sailboat's hull color (0-3), one per crossing
 };
 std::optional<Boat> boat_at(double ms, int w = 64);
 double strike_level(double ms);

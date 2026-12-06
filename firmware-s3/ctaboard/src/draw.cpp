@@ -3416,8 +3416,10 @@ const RGB WHEEL_NIGHT = hexc(0x4a4a66), PIER_DAY0 = hexc(0x6a6460), PIER_DAY1 = 
           RAIN_DAY1 = hexc(0x3a5070), RAIN_NIGHT0 = hexc(0x2c4468), RAIN_NIGHT1 = hexc(0x1e3050), SNOW0 = hexc(0x8a909c),
           LIGHT_W0 = hexc(0xc8ccd4), LIGHT_W1 = hexc(0x30323c), LIGHT_R0 = hexc(0xb03028), LIGHT_R1 = hexc(0x3a1410),
           LIGHT_GLASS = hexc(0x8a8e96), LIGHT_DARK = hexc(0x14161c), LIGHT_LAMP = hexc(0xeef3ff),
-          SNOW1 = hexc(0xe8ecf2), SAIL = hexc(0xe8ecf0), HULL0 = hexc(0xc02828), HULL1 = hexc(0x7a1818), SPRAY = hexc(0xf4f8fc),
+          SNOW1 = hexc(0xe8ecf2), SAIL = hexc(0xe8ecf0), SAIL_NIGHT = hexc(0x2c2e3a), BOAT_LIGHT = hexc(0xf0f0e0), BOAT_PORT = hexc(0xff3030), BOAT_STBD = hexc(0x30d060), SPRAY = hexc(0xf4f8fc),
           GLOW = hexc(0x8a80b0), BOLT_SOFT = hexc(0xb8b0e8), STAR_BRIGHT = hexc(0xa8aebc), STAR_DIM = hexc(0x5a6070);
+// Sailboat hulls [deck, keel]: red, green, yellow, orange (draw.js SK.hulls).
+const RGB HULLS[4][2] = {{hexc(0xc02828), hexc(0x7a1818)}, {hexc(0x2aa05a), hexc(0x1a6038)}, {hexc(0xe8b020), hexc(0x8a6814)}, {hexc(0xe8701c), hexc(0x8a4010)}};
 const char *const SEADOG[3] = {"..pqpqpqpqpqp.", "YYYYYYYYYYYYYY", ".OOOOOOOOOOOO."};
 const char *const SAILS[4] = {"..#...", "..##..", "..###.", "..####"};
 const int BOLT[][2] = {{21, 0}, {21, 1}, {20, 2}, {21, 3}, {22, 3}, {23, 3}, {23, 4}, {24, 5}, {23, 6}, {24, 7}, {25, 7}, {25, 8}, {25, 9}};
@@ -3478,7 +3480,8 @@ std::optional<Boat> boat_at(double ms, int w) {
   if (qi == 0 || qi == 2) {
     long long step = fdiv(e, sky::SAIL_STEP);
     if (step > w + 6) return std::nullopt;
-    return qi == 0 ? Boat{true, (int)(w - step), -1} : Boat{true, (int)(-6 + step), 1};
+    int hull = (int)fmod_floor(fdiv(q, 2), 4);  // a hull color per crossing
+    return qi == 0 ? Boat{true, (int)(w - step), -1, hull} : Boat{true, (int)(-6 + step), 1, hull};
   }
   long long leg = (w + 23) * sky::SPEED_STEP;
   if (e < leg) return Boat{false, (int)(w - fdiv(e, sky::SPEED_STEP)), -1};
@@ -3487,15 +3490,22 @@ std::optional<Boat> boat_at(double ms, int w) {
   return std::nullopt;
 }
 
-static void draw_boat(Frame &f, const Boat &b, int W) {
+// `night` (the window level) dims the sailboat, its sail to a faint grey and
+// its hull to 35%; `lit` gives it a masthead light and a side light on the
+// bow, red heading left, green heading right (draw.js drawBoat).
+static void draw_boat(Frame &f, const Boat &b, int W, double night, bool lit) {
   const int S = sky::SHORE;
   if (b.sail) {
     auto put = [&](int dx, int y, RGB c) { int x = b.dir < 0 ? b.x0 + dx : b.x0 + 5 - dx; if (x >= 0 && x < W) f.fill(x, y, 1, 1, c); };
+    const RGB *hc = sky::HULLS[b.hull & 3];
+    const RGB deck = mix_rgb(hc[0], mix_rgb(hexc(0x000000), hc[0], 0.35), night), keel = mix_rgb(hc[1], mix_rgb(hexc(0x000000), hc[1], 0.35), night);
+    const RGB sail = mix_rgb(sky::SAIL, sky::SAIL_NIGHT, night);
     for (int dy = 0; dy < 4; dy++)
       for (int dx = 0; sky::SAILS[dy][dx]; dx++)
-        if (sky::SAILS[dy][dx] == '#') put(dx, S - 4 + dy, sky::SAIL);
-    for (int dx = 0; dx < 6; dx++) put(dx, S, sky::HULL0);
-    for (int dx = 1; dx < 5; dx++) put(dx, S + 1, sky::HULL1);
+        if (sky::SAILS[dy][dx] == '#') put(dx, S - 4 + dy, sail);
+    for (int dx = 0; dx < 6; dx++) put(dx, S, deck);
+    for (int dx = 1; dx < 5; dx++) put(dx, S + 1, keel);
+    if (lit) { put(2, S - 4, sky::BOAT_LIGHT); put(0, S, b.dir < 0 ? sky::BOAT_PORT : sky::BOAT_STBD); }
     return;
   }
   const int n = 14;
@@ -3754,9 +3764,10 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   f.fill(24 + O, S + 1, 16, 1, mix_rgb(sky::PIER_DAY1, sky::PIER_NIGHT1, night));
   if (lit)
     for (int x = 24 + O; x <= 39 + O; x += 3) f.fill(x, S, 1, 1, sky::PIER_BULB);
-  if (s["boats"].truthy()) {
+  // By day both boats (boats); in the evening the sailboat alone, under lights (nb).
+  if (s["boats"].truthy() || s["nb"].truthy()) {
     std::optional<Boat> b = boat_at(ms, W);
-    if (b) draw_boat(f, *b, W);
+    if (b && (s["boats"].truthy() || b->sail)) draw_boat(f, *b, W, night, lit);
   }
   if (G.light) draw_lighthouse(f, s, ms, night, fogged, fogc);
   const Value &pcp = s["pcp"];

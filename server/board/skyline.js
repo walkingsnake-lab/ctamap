@@ -8,6 +8,7 @@
 // sun) and scripts/mock-weather-lake.js (weather palettes).
 
 const { sunPos, moonPhase } = require('./sun');
+const { tzOffset } = require('./time');
 const clouds = require('./clouds');
 
 // ---- color helpers (hex strings, as the payload sends them) ----
@@ -239,6 +240,9 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
 
   const wet = kind === 'rain' || kind === 'storm' ? { k: 'r', n: RAIN_N[lvl - 1], sl: rainSlant(w, kind) } : kind === 'snow' ? { k: 's', n: SNOW_N[lvl - 1] } : null;
   const tempF = typeof w.temp === 'number' ? w.temp : null;
+  // Boat weather: dry, not foggy, 40°F or warmer, and the board's setting on.
+  const boatWx = boats && (clearish || kind === 'overcast') && tempF != null && tempF >= 40;
+  const localS = (((now + tzOffset(now)) % 86400) + 86400) % 86400, pm = localS >= 43200;   // noon up to midnight on the local clock
 
   return {
     st: kind,                                      // for the simulator and logs; the board doesn't branch on it
@@ -255,7 +259,8 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
     roof: look.roof || null,
     pcp: wet,
     storm: kind === 'storm' ? 1 : 0,
-    boats: boats && el > 0 && (clearish || kind === 'overcast') && tempF != null && tempF >= 40 ? 1 : 0,
+    boats: boatWx && el > 0 ? 1 : 0,                // the quarter-hour boats (daytime)
+    nb: boatWx && el <= 0 && pm ? 1 : 0,            // the sailboat alone, under lights: from sunset up to midnight
     cl,                                            // clouds: strip id (GET /board/sky/<id>) and its colors
     temp: temp == null ? null : Math.round(temp),
     wheel: pick(WHEEL_MS, wheel, 'normal'),        // ms a turn of the night rainbow (0: still)

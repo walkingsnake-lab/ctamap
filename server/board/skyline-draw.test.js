@@ -16,6 +16,7 @@ function draw(w, now, { ms, warn = null, temp = 52, blink = false, sky } = {}) {
   return render({ now, screen: 'clock', bright: 100, warn, skyline }, { screen: 'clock', now, ms: ms != null ? ms : now * 1000, blink });
 }
 const px = (f, x, y) => hex(f.get(x, y));
+const HULLS = ['#c02828', '#2aa05a', '#e8b020', '#e8701c'];   // sailboat decks: red, green, yellow, orange
 
 test('buildings stay black by day and night, apart from windows, roof snow and fog', () => {
   for (const f of [draw({}, DAY), draw({}, NIGHT)]) {
@@ -159,10 +160,11 @@ test('windows: the same set shows at every level, fading up together as `win` ri
 
 test('boats: the sailboat on :00 and :30, the speedboat out and back on :15 and :45', () => {
   const q = at('2026-10-31T19:00:00Z') * 1000;
-  assert.deepEqual(boatAt(q), { kind: 'sail', x0: 64, dir: -1 });
-  assert.deepEqual(boatAt(q + 8000), { kind: 'sail', x0: 54, dir: -1 });
+  const h0 = Math.floor(Math.floor(q / 900000) / 2) % 4;     // this crossing's hull color
+  assert.deepEqual(boatAt(q), { kind: 'sail', x0: 64, dir: -1, hull: h0 });
+  assert.deepEqual(boatAt(q + 8000), { kind: 'sail', x0: 54, dir: -1, hull: h0 });
   assert.equal(boatAt(q + 57000), null, 'across and gone in under a minute');
-  assert.deepEqual(boatAt(q + 30 * 60000 + 800), { kind: 'sail', x0: -5, dir: 1 });
+  assert.deepEqual(boatAt(q + 30 * 60000 + 800), { kind: 'sail', x0: -5, dir: 1, hull: (h0 + 1) % 4 });
   const s = q + 15 * 60000;
   assert.deepEqual(boatAt(s + 1500), { kind: 'speed', x0: 54, dir: -1 });
   assert.equal(boatAt(s + 15000), null, 'turning around off the panel');
@@ -171,7 +173,7 @@ test('boats: the sailboat on :00 and :30, the speedboat out and back on :15 and 
   assert.equal(boatAt(q + 5 * 60000), null);
   // Drawn only when the payload allows boats.
   const sky = toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now: q / 1000, temp: 52 });
-  const hull = (f) => { let n = 0; for (let x = 0; x < 64; x++) if (px(f, x, 25) === '#c02828') n++; return n; };
+  const hull = (f) => { let n = 0; for (let x = 0; x < 64; x++) if (px(f, x, 25) === HULLS[h0]) n++; return n; };
   assert.equal(hull(draw({}, q / 1000, { ms: q + 20000, sky })), 6);
   assert.equal(hull(draw({}, q / 1000, { ms: q + 20000, sky: { ...sky, boats: 0 } })), 0);
 });
@@ -560,4 +562,51 @@ test('wide: the sun setting behind the lighthouse stays behind it, and so does i
   assert.equal(px(f, 96, 19), '#b03028', 'the cap, not the sun');
   for (let x = 89; x <= 103; x++) assert.equal(px(f, x, 28), '#6a6460', `the breakwater at ${x}, not the path`);
   for (const x of [95, 97]) assert.equal(px(f, x, 19), '#ffd040', 'the sun shows either side of the cap');
+});
+
+// ---- sailboats: hull colors by crossing, and under lights at night ----
+test('sailboats: the hull color changes with the crossing; red, green, yellow, orange', () => {
+  const q = at('2026-10-31T19:00:00Z') * 1000, h0 = boatAt(q).hull;
+  const seen = [];
+  for (let k = 0; k < 4; k++) {
+    const t = q + k * 30 * 60000, b = boatAt(t + 16000);
+    assert.equal(b.kind, 'sail');
+    assert.equal(b.hull, (h0 + k) % 4, 'the next color each crossing');
+    const sky = { ...still(DAY), boats: 1 }, f = draw({}, t / 1000, { ms: t + 16000, sky });
+    const deck = b.dir < 0 ? b.x0 + 2 : b.x0 + 3;
+    assert.equal(px(f, deck, 25), HULLS[b.hull], `crossing ${k}`);
+    seen.push(b.hull);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  assert.equal(boatAt(q + 15 * 60000 + 1500).hull, undefined, 'the speedboat has none');
+});
+
+test('night sailboat: a masthead light, a red bow light heading left and a green one heading right', () => {
+  const q = at('2026-11-01T02:00:00Z') * 1000;               // 9:00 PM: heading left
+  const sky = still(NIGHT, { win: 100, lit: 1, boats: 0, nb: 1 });
+  const left = draw({}, q / 1000, { ms: q + 8000, sky }), b = boatAt(q + 8000);
+  assert.deepEqual([b.x0, b.dir], [54, -1]);
+  assert.equal(px(left, 56, 21), '#f0f0e0', 'masthead light');
+  assert.equal(px(left, 54, 25), '#ff3030', 'port light on the bow');
+  assert.equal(px(left, 57, 22), '#2c2e3a', 'the sail is a dim grey');
+  assert.notEqual(px(left, 56, 25), HULLS[b.hull], 'the hull is dimmed');
+  assert.notEqual(px(left, 56, 25), '#000000');
+  const t = q + 30 * 60000 + 16000, right = draw({}, t / 1000, { ms: t, sky }), b2 = boatAt(t);
+  assert.deepEqual([b2.x0, b2.dir], [14, 1]);
+  assert.equal(px(right, 17, 21), '#f0f0e0', 'masthead light');
+  assert.equal(px(right, 19, 25), '#30d060', 'starboard light on the bow');
+  // By day: no lights, the white sail.
+  const day = draw({}, q / 1000, { ms: q + 8000, sky: still(DAY, { boats: 1 }) });
+  assert.equal(px(day, 56, 21), '#e8ecf0');
+  assert.equal(px(day, 54, 25), HULLS[b.hull]);
+});
+
+test('night: sailboats only, and only when the payload says so', () => {
+  const q = at('2026-11-01T02:00:00Z') * 1000, s = q + 15 * 60000 + 1500;      // 9:15 PM: the speedboat's quarter
+  const on = still(NIGHT, { win: 100, lit: 1, boats: 0, nb: 1 }), off = still(NIGHT, { win: 100, lit: 1, boats: 0, nb: 0 });
+  assert.equal(boatAt(s).kind, 'speed');
+  const a = draw({}, s / 1000, { ms: s, sky: on }), c = draw({}, s / 1000, { ms: s, sky: off });
+  for (let y = 20; y <= 26; y++) for (let x = 0; x < 64; x++) assert.equal(px(a, x, y), px(c, x, y), `no speedboat at night (${x},${y})`);
+  const none = draw({}, q / 1000, { ms: q + 8000, sky: off });
+  assert.notEqual(px(none, 56, 21), '#f0f0e0', 'no sailboat without nb');
 });

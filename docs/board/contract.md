@@ -365,7 +365,7 @@ The clock screen's skyline face (design spec §14). The server turns the weather
 ```json
 {"face": "skyline", "st": "clear", "sky": [[0, "#08245a"], [18, "#1a4a8e"], [25, "#3a6eb0"]], "wat": ["#082549", "#082549", "#1a3a68"],
  "lit": 0, "win": 0, "stars": 0, "sun": {"x": 41, "y": 5, "c": "#ffd040"}, "moon": null, "gl": null,
- "whl": 0, "fog": null, "roof": null, "pcp": null, "storm": 0, "boats": 1, "temp": 52,
+ "whl": 0, "fog": null, "roof": null, "pcp": null, "storm": 0, "boats": 1, "nb": 0, "temp": 52,
  "wheel": 30000, "rip": 500, "twk": 1, "fall": 200}
 ```
 
@@ -386,7 +386,8 @@ The clock screen's skyline face (design spec §14). The server turns the weather
 | `roof` | Snow on roof edges and the pier: its color, or `null`. |
 | `pcp` | Precipitation: `{k, n, sl}`, `r` rain or `s` snow, how many streaks or flakes are on screen, and (rain) the slant: `0` straight down, `-1` / `1` 45° left / right (the wind across the view, 8 mph or more; storms without wind data `-1`); or `null`. Rain streaks move 1 px every `fall` ms along their own line with sub-pixel coverage; snow falls 1 px every `fall × 3.5` ms; both fall past the shore into the water (each to its own row, 26–31), never over the text boxes. |
 | `storm` | `1`: lightning every 20–40 s: the sky flashes, brightest around the bolt, rising over 0.15 s and fading over 1.2 s. |
-| `boats` | `1`: the quarter-hour boats run (daytime, dry, 40°F or warmer). |
+| `boats` | `1`: the quarter-hour boats run: the sailboat on :00 and :30, the speedboat on :15 and :45 (daytime, dry, 40°F or warmer). A sailboat's hull color changes with the crossing (the board picks it from the quarter-hour's index). |
+| `nb` | `1`: night sailboats. From sunset up to midnight on the local clock, under the same weather, temperature and `boats` setting, the sailboat keeps crossing on :00 and :30 under lights (a masthead light, a red or green bow light, a dim sail); no speedboat. `boats` is 0 then, so builds before Dec 6, 2026 draw no boat after dark. |
 | `temp` | Temperature in the board's unit, or `null` (also when the board's `showTemp` is off). A top-level `warn` replaces it on screen. |
 | `wheel` | Ms per turn of the night rainbow (`wheelSpeed`: 0 still, 60000, 30000, 15000). Absent: 30000. |
 | `rip` | Water highlight speed in ms (`rippleSpeed`: 0 still, 1000, 500, 250): a highlight fades over `rip` × 6.4–9.2 ms and the cells drift 1 px every `rip` × (10 − row) ms (design spec §14 *Water*). Builds before Dec 5, 2026: ms per pixel for the sliding dashes. Absent: 500. |
