@@ -185,10 +185,10 @@ Train Tracker `rt` values map to `ln`: `Red`→`RD`, `Blue`→`BL`, `Brn`→`BR`
 |---|---|
 | `ln` | Line code for the color block: `RD` `BL` `BR` `GR` `OR` `PK` `PR` `YL`, or `BUS` (a bus, grey `#8a8a8a`; only for boards that report the `bus` capability). The board owns the color palette. |
 | `lbl` | Label, uppercase, fitted. |
-| `t` | Up to 3 arrival times (epoch), ascending. |
+| `t` | Up to 3 arrival times (epoch), ascending. Fewer on an alerted row whose name and alert circle leave no room for them (`al`). |
 | `s` | Parallel to `t`: `1` if that time is schedule-based (`isSch`), drawn grey instead of amber. |
 | `a` | `1` if the line has an active **major** CTA alert: the row shows `al` instead of `lbl`, then the red alert circle (static); see *CTA alerts* below. The frozen M4 ignores `al` and dims the block to 20% under a full-color "!" instead. |
-| `al` | With `a` `1` only: the label to draw before the alert circle, uppercase. Fitted so the label, a 2px gap, the 5px circle and a 2px gap fit before the **widest** times the row's count can reach (the first `DUE`, the rest two digits, 2px apart; chronological rows: `99m`), so it never changes length as the times count down. The whole name when it fits (typically with two times or fewer); otherwise cut and ended with the two-dot `CUT` glyph (U+E009), e.g. `KIMB‥`. |
+| `al` | With `a` `1` only: the label to draw before the alert circle, uppercase. The label, a 2px gap, the 5px circle and a 2px gap fit before the **widest** times the row's count can reach (the first `DUE`, the rest two digits, 2px apart; chronological rows: `99m`), so it never changes length as the times count down. On a 64 board's destination rows the server keeps the name whole and sends fewer times instead (since Dec 6, 2026: the third time is dropped, so `t` and `s` have two entries), as it does for a wide board's halves; a name still too long beside two times is cut and ended with the two-dot `CUT` glyph (U+E009), e.g. `ROSEMO‥`. |
 | `k` | `1` on a bus row: the row is kept when it has no times left, and shows `--` (`#555555`) where they go. The `--` fades in after the last time fades out, and out before a new time fades in. Train rows don't carry it: a row with no times leaves. |
 | `rn` | `chrono` only: Train Tracker run number (string). The board keys rows by it, so trains keep their identity when they swap order. |
 
