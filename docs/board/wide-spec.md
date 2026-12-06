@@ -81,7 +81,7 @@ Spelled out: glyph, `TORNADO WARNING` and `UNTIL 7:45 PM` in a dimmer red, the t
 The current-conditions bar (icon, temperature, condition, ↑high ↓low) becomes a **per-board setting**. Off, its eight rows go to the layout below; on, layouts give something up (below).
 
 ### 7-day forecast (built)
-Seven 18-px columns split by dim dividers: weekday, icon, high (temperature color), low (60 %). With the top bar on, the lows drop out. Today first (NWS gives today and six more days, not seven after today); without NWS (WeatherAPI's 3 days) the 64 layout shows on both panels (open, Dec 6, 2026).
+Seven 18-px columns split by dim dividers: weekday, icon, high (temperature color), low (60 %). With the top bar on, the lows drop out. Today first (NWS gives today and six more days, not seven after today); without NWS, a **3-day layout** (decided and built Dec 6, 2026): WeatherAPI's today and two more in three 42 px columns, each the 16 × 16 icon, the full day name (`TODAY` first; three letters with the top bar), the high in 5x7 and the low under it. No rain chance (Jake). It showed the 64 layout on both panels before. The knob strip calls it `3-DAY`.
 
 ### Hourly, 24 hours (built)
 Eight 16-px columns, 3 hours apart, on the hours divisible by 3 (3P, 6P, …): time, icon, temperature. With the top bar off, a fourth line shows each slot's rain chance (blue from 20 %, dim below, grey at 0). From the NWS hourly feed; without it, WeatherAPI's own hours (Dec 6, 2026; it showed the 64 layout on both panels).
