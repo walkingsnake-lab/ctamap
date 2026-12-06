@@ -116,7 +116,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | **Clocks** | 80% white `#cccccc` (overnight, no-games); the transit header clock uses the transit dark grey `#555555`, the ticker's the header grey `#808080` |
 | First arrival time | amber `#ffb000` |
 | Later times | dim amber `#664600` (~40% of the first time; at ~61% it was hard to tell apart on the panel). With **time dim steps** on (per board, `timeSteps`), the third time drops to `#332300` (20%), so the three read 100/40/20% |
-| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber; with time dim steps the third is `#151515` |
+| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber; with time dim steps the third is `#151515`. A schedule-only train can read `DUE`, in grey: reviewed Dec 6, 2026 and kept. At Morse a grey `DUE` is generally followed by a train within a minute (owner), and Train Tracker itself marks such predictions as approaching (`isSch` with `isApp` in the recorded fixtures) |
 | Secondary text (station name, high/low) | grey `#8f8f8f` |
 | Dividers (header line, weather screens) | `#333333` |
 | Shoreline | `#34485e` |
@@ -132,7 +132,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 ## 5. Screen 1: Transit station
 
 ### Rows
-- 3px line-color block, Tom Thumb label (uppercase), **3 times**, right-aligned as a group, not in columns (amber first, dim the rest; optionally the third dimmer still, see §4). Times are 3px apart, tightening to 2px when the row is full, so long names like `KIMBALL` and `COTTAGE` always fit.
+- 3px line-color block, Tom Thumb label (uppercase), **3 times**, right-aligned as a group, not in columns (amber first, dim the rest; optionally the third dimmer still, see §4). Times are 3px apart, tightening to 2px when the row is full, so long names like `KIMBALL` and `COTTAGE` always fit. Fixed columns (each time right-aligned at x44 / x54 / x63, so the next train sits in one place down the screen) were mocked Dec 6, 2026 (`mockups/rows-review/columns-64.png`) and declined by the owner: a lone time leaves the right edge ragged.
 - **Schedule-based predictions** (`isSch`, e.g. southbound trains at Morse that haven't left the Howard terminal) are shown, with the time in grey instead of amber. `isFlt` (possible fault) predictions are shown normally.
 - **Trains ending at this station** are not shown (Terminal Arrival at Howard; "63rd Street" trains at Ashland/63rd, which only shows Harlem trains).
 - **Minutes round up**, like CTA's own predictions: `DUE` within 60 s (when CTA flags the train as approaching), then 2, 3, …; never 1.
@@ -147,7 +147,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 - **No edge padding:** text runs to the screen edges (x0 and x63) everywhere outside filled bands.
 - Rows fill the remaining space (5px rows, gaps of 1px or more).
 - **Without the header, rows are spread evenly** from the top of the panel to the weather strip (rows 0–25) (or the bottom edge): equal gaps above, between, and below. The between-row gap is the ideal gap rounded to the nearest pixel; the leftover is split top and bottom, any odd pixel going to the bottom.
-- **Fitting:** the header and weather toggles are the most the board shows; each takes one row. When more destinations are running than fit, the **weather strip is hidden first, then the header**, so up to 5 destinations stay as rows. **Past 5, the board shows the destinations with the soonest trains** (*Busy stations*, below) with the header (if on) and **no weather strip**. Re-checked on every update, so it adapts as service changes through the day (e.g. Merchandise Mart with rush-only Purple). The ticker always shows its header, even with the header toggle off (hiding it frees no space the ticker uses). Row order isn't a concern.
+- **Fitting:** the header and weather toggles are the most the board shows; each takes one row. When more destinations are running than fit, the **weather strip is hidden first, then the header**, so up to 5 destinations stay as rows. **Past 5, a 64 board shows the five destinations with the soonest trains** (*Busy stations*, below), with neither the header nor the weather strip (since Dec 6, 2026; before, the header came back and four showed, so six destinations showed fewer rows than five). Re-checked on every update, so it adapts as service changes through the day (e.g. Merchandise Mart with rush-only Purple). The ticker always shows its header, even with the header toggle off (hiding it frees no space the ticker uses). Row order isn't a concern.
 - Scrolling or paging for more than 5 rows (some Loop stations need up to 7) is **out of scope for v1**; *Busy stations* covers those stations.
 
 **Geometry (from the mocks):**
@@ -180,7 +180,8 @@ A `trains to` / `min` key on top with the station line at the bottom was an opti
 ### Busy stations (more destinations than rows)
 Decided Nov 23, 2026, replacing the chronological view below (the position digit and the `3m` times never sat right). Mockup: [`mockups/bus/sheet-busy.png`](mockups/bus/sheet-busy.png) (D).
 
-- **Rows:** the destinations whose next trains are soonest, as many as fit (4 with the header, 5 without), each an ordinary row with up to 3 times. So a busy station looks like any other.
+- **Rows:** the five destinations whose next trains are soonest, each an ordinary row with up to 3 times, with no header (changed Dec 6, 2026, owner's choice A of `mockups/rows-review/busy-64.png`: was 4 with the header). So a busy station looks like any other, and Belmont at rush hides one destination instead of two.
+- **Nothing marks the hidden destinations** (the phone's Transit tab lists what's hidden). Mocked Dec 6 on the same sheet and not taken: a 1 px sliver of each hidden line's color on the bottom row (B: reads as part of the block above), 2x5 bars in the header (B2: collides with a long station name), and one row for the same name on two lines, with a two-color block (C: fits Belmont whole, but loses which line each time is).
 - **Order:** the usual row order (line, direction, name), not by time: rows hold their place and one swaps at a time.
 - **Swapping:** a shown row stays while its next train is the same one, unless a hidden destination's next train is more than a minute sooner. Once its train leaves, the soonest destinations are picked again; the outgoing row fades out and the new one fades in, as rows always have. At Belmont at rush that's about one swap a minute.
 - **Accepted trade-off:** a row's later times can show while a hidden destination has a sooner train.

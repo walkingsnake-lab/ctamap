@@ -163,7 +163,7 @@ The board's `showHeader` / `showWeather` are the most it shows; each takes one r
 | fit with both (up to 3) | shown | shown | rows |
 | fit without the weather strip (4) | shown | hidden | rows |
 | 5 | hidden | hidden | rows |
-| 6 or more | shown | hidden | rows: the 4 soonest destinations (5 with the header off) |
+| 6 or more | hidden | hidden | rows: the 5 soonest destinations (since Dec 6, 2026; before, the header stayed and 4 showed). Two panels' layouts keep the header past their own cap (**Width**) |
 
 So a station with rush-only service (Purple at Merchandise Mart) gains and loses the weather strip on its own. The weather strip never shows at a station with more destinations than rows.
 
