@@ -227,3 +227,40 @@ test('motion settings map to ms per pixel or turn; defaults when unset', () => {
   assert.deepEqual([opts({ fall: 'slow' }).fall, opts({ fall: 'fast' }).fall], [400, 100]);
   assert.equal(opts({ wheel: 'bogus' }).wheel, 30000);
 });
+
+// The wide board draws the sun on its right panel (64 px in), behind other
+// towers: whether it shows there decides the glitter path.
+const discShows = (K, cx, cy) => {
+  let n = 0;
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx + K.SX - 3; x <= cx + K.SX + 3; x++) {
+    if ((x - cx - K.SX) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > K.SHORE || x < 0 || x >= K.W || K.isB(x, y)) continue;
+    if (!K.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
+  }
+  return n >= 4;
+};
+// [now, 64 gl, wide gl] for every minute of the last two hours before four sunsets where a glitter path is due.
+function sunsetMinutes() {
+  const out = [];
+  for (const end of ['2026-10-31T22:45:00Z', '2026-12-21T22:25:00Z', '2027-03-21T00:05:00Z', '2026-06-22T01:30:00Z']) {
+    for (let m = 0; m < 120; m++) {
+      const now = at(end) - m * 60, a = sky({}, now), b = sky({}, now, { wide: true });
+      if (a.sun && (a.gl || b.gl || discShows(require('./render').SKY, a.sun.x, a.sun.y))) out.push([now, a, b]);
+    }
+  }
+  return out;
+}
+
+test('wide: the glitter path is decided against the wide outline', () => {
+  const { SKY, SKYW } = require('./render');
+  const rows = sunsetMinutes();
+  let differ = 0;
+  for (const [now, a, b] of rows) {
+    assert.deepEqual(b.sun, a.sun, 'the sun keeps its 64-scene coordinates; the board moves it');
+    if (a.gl) assert.ok(discShows(SKY, a.sun.x, a.sun.y), `64 path with the sun hidden at ${now}`);
+    if (b.gl) { assert.ok(discShows(SKYW, a.sun.x, a.sun.y), `wide path with the sun hidden at ${now}`); assert.equal(b.gl.x, a.sun.x); }
+    if (a.gl && !discShows(SKYW, a.sun.x, a.sun.y)) assert.equal(b.gl, null, `wide path behind a tower at ${now}`);
+    if (!!a.gl !== !!b.gl) differ++;
+  }
+  assert.ok(rows.length > 20, 'sunsets found');
+  assert.ok(differ > 0, 'the two outlines disagree on some evenings');
+});

@@ -689,6 +689,13 @@ async function build() {
       add('skyline crossfade shown skyline in place of the payload', pn, [{ screen: 'clock', ms: NIGHT * 1000, sky: pa.skyline }, { screen: 'clock', ms: NIGHT * 1000, sky: null }], undefined, undefined, { s3only: true });
     }
     { const [p, clouds] = sky({ code: 2, clouds: 35 }, NIGHT, { bright: 40 }); add('skyline dimmed', p, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
+    // The wide board's sunsets (the sun 4 degrees up): left of the lighthouse in
+    // December, behind it at the equinox, toward the clock in June. The
+    // glitter path is the server's call against the wide outline.
+    for (const [name, iso] of [['december', '2026-12-21T21:51:00Z'], ['march', '2026-03-20T23:37:00Z'], ['june', '2026-06-22T00:59:00Z']]) {
+      const now = at(iso), skyline = toSkyline({ temp: 60, code: 0, clouds: 0 }, { ...PLACE, now, temp: 60, wide: true });
+      add(`wide skyline sunset ${name}`, { now, tzo: tzOffset(now), screen: 'clock', bright: 100, warn: null, skyline, cols: 128 }, ms(now, 0, 3300), undefined, undefined, { s3only: true });
+    }
     // The lighthouse's lamp through one turn (it faces the viewer 3 s in),
     // at the wrap, and at another epoch.
     {

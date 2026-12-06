@@ -552,3 +552,12 @@ test('beam: dark by day', () => {
   const a = drawWide({}, DAY, { ms: TURN, sky }), b = drawWide({}, DAY, { ms: TURN + 3000, sky });
   for (let y = 18; y <= 30; y++) for (let x = 88; x <= 104; x++) assert.equal(px(b, x, y), px(a, x, y), `${x},${y}`);
 });
+
+test('wide: the sun setting behind the lighthouse stays behind it, and so does its path on the water', () => {
+  const sky = still(DAY, { sun: { x: 32, y: 21, c: '#ffd040' }, gl: { x: 32, c: '#ffd080', p: 100 }, rip: 500 });   // the equinox: the sun at column 96
+  const f = drawWide({}, DAY, { sky, ms: DAY * 1000 + 3300 });
+  assert.equal(px(f, 96, 22), '#c8ccd4', 'the tower, not the sun');
+  assert.equal(px(f, 96, 19), '#b03028', 'the cap, not the sun');
+  for (let x = 89; x <= 103; x++) assert.equal(px(f, x, 28), '#6a6460', `the breakwater at ${x}, not the path`);
+  for (const x of [95, 97]) assert.equal(px(f, x, 19), '#ffd040', 'the sun shows either side of the cap');
+});

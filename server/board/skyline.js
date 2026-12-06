@@ -169,13 +169,16 @@ const RIPPLE_MS = { off: 0, slow: 1000, normal: 500, fast: 250 };
 const FALL_MS = { slow: 400, normal: 200, fast: 100 };
 const pick = (table, key, def) => (table[key] != null ? table[key] : table[def]);
 
-// Whether at least 4 pixels of the sun's disc (radius 3.5) clear the skyline.
-function sunShows(cx, cy) {
-  const { SKY } = require('./render');
+// Whether at least 4 pixels of the sun's disc (radius 3.5) clear the skyline:
+// the 64 scene's, or the wide board's, which draws the sun SX px in, on its
+// right panel (cx stays in the 64 scene's coordinates).
+function sunShows(cx, cy, wide = false) {
+  const { SKY, SKYW } = require('./render');
+  const K = wide ? SKYW : SKY, X = cx + K.SX;
   let n = 0;
-  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) {
-    if ((x - cx) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > SKY.SHORE || x < 0 || x > 63 || SKY.isB(x, y)) continue;
-    if (!SKY.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = X - 3; x <= X + 3; x++) {
+    if ((x - X) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > K.SHORE || x < 0 || x >= K.W || K.isB(x, y)) continue;
+    if (!K.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
   }
   return n >= 4;
 }
@@ -189,7 +192,7 @@ function rainSlant(w, kind) {
   return across >= 8 ? 1 : across <= -8 ? -1 : 0;
 }
 
-function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel = 'normal', ripple = 'normal', twinkle = true, fall = 'normal' }) {
+function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel = 'normal', ripple = 'normal', twinkle = true, fall = 'normal', wide = false }) {
   const { el, az } = sunPos(now, lat, lon);
   const { kind, lvl } = weatherKind(w.code, w.clouds);
   const night = sstep(1, -6, el);                 // 0 day .. 1 night
@@ -225,7 +228,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
   // glint sparkles are gone; `gl` stays for the path (and older firmware,
   // which sparkles wherever it's sent, so it's sent only with a path).
   const p = sun ? Math.round(100 * sstep(-2, 1, el) * sstep(8, 4, el)) : 0;
-  const gl = p > 0 && sunShows(sun.x, sun.y) ? { x: sun.x, c: '#ffd080', p } : null;
+  const gl = p > 0 && sunShows(sun.x, sun.y, wide) ? { x: sun.x, c: '#ffd080', p } : null;
 
   // The wheel by day: white rim with a darker frame, lighter on mid greys,
   // all dark on bright skies (fog, snow) so it keeps its contrast.
