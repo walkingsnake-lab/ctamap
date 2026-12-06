@@ -82,17 +82,21 @@ function alertLabel(name, px) {
 
 // The header and weather strip are the most the board shows. When the live
 // destinations don't fit as rows, the weather strip goes first, then the
-// header, so up to 5 destinations stay as rows. Past 5 the board lists one
-// train per row (chooseView): the header comes back if it's on, the weather
-// strip stays off. Re-evaluated on every update, so a station like
-// Merchandise Mart gains and loses the weather strip as rush-only Purple
-// service comes and goes. Returns the bars to show and which were hidden.
-function fitBars(n, showHeader, showWeather) {
+// header, so up to 5 destinations stay as rows. Past 5:
+//   - rowsFirst (a 64 board's rows, since Dec 6, 2026): the header stays
+//     off, so the five soonest destinations show. Six destinations never
+//     show fewer rows than five did.
+//   - otherwise (two panels' layouts, the old chronological list): the
+//     header comes back if it's on, the weather strip stays off.
+// Re-evaluated on every update, so a station like Merchandise Mart gains
+// and loses the weather strip as rush-only Purple service comes and goes.
+// Returns the bars to show and which were hidden.
+function fitBars(n, showHeader, showWeather, rowsFirst = false) {
   const hidden = [];
   let h = showHeader, w = showWeather;
   if (n > maxRows(h, w)) {
     if (w) { w = false; hidden.push('weather'); }
-    if (n > maxRows(h, w) && n <= maxRows(false, false) && h) { h = false; hidden.push('header'); }
+    if (n > maxRows(h, w) && (rowsFirst || n <= maxRows(false, false)) && h) { h = false; hidden.push('header'); }
   }
   return { showHeader: h, showWeather: w, hidden };
 }
@@ -275,7 +279,7 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
   }
   const bars = cfg.autoFit === false
     ? { showHeader: cfg.showHeader, showWeather: cfg.showWeather, hidden: [] }
-    : fitBars(ordered.length, cfg.showHeader, cfg.showWeather);
+    : fitBars(ordered.length, cfg.showHeader, cfg.showWeather, cfg.busyView !== 'chrono');
   const max = maxRows(bars.showHeader, bars.showWeather);
   // More destinations than rows: the soonest ones as rows (soonest()), or
   // with cfg.busyView 'chrono' the old one-train-per-row list (no board is

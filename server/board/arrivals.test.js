@@ -84,28 +84,30 @@ function clarkLakeRush() {
   return { arr, now };
 }
 
-test('more than 5 destinations -> the soonest ones as normal rows, header kept, weather off', () => {
+test('more than 5 destinations -> the five soonest as normal rows; the header gives way as it does at five', () => {
   const { arr, now } = clarkLakeRush();
   const { view, rows, bars, viewState } = format(arr, { ...base, showWeather: true }, { now });
   assert.equal(view, 'dest');
-  assert.deepEqual(bars, { showHeader: true, showWeather: false, hidden: ['weather'] });
-  assert.equal(rows.length, 4);
+  assert.deepEqual(bars, { showHeader: false, showWeather: false, hidden: ['weather', 'header'] });
+  assert.equal(rows.length, 5);
   // Normal rows: up to three times, no run number.
   assert.ok(rows.every((r) => r.t.length >= 1 && r.t.length <= 3 && !('rn' in r)));
   assert.ok(rows.some((r) => r.t.length > 1));
-  // The rows are the four destinations with the soonest next trains...
+  // The rows are the five destinations with the soonest next trains...
   const all = format(arr, { ...base, showHeader: false, autoFit: false, rows: [] }, { now });
   const next = new Map();
   for (const a of arr.filter((x) => !x.arr).sort((x, y) => x.t - y.t)) if (!next.has(`${a.ln}:${a.dest}`)) next.set(`${a.ln}:${a.dest}`, a.t);
-  const cut = [...next.values()].sort((x, y) => x - y)[3];
+  const cut = [...next.values()].sort((x, y) => x - y)[4];
   assert.ok(rows.every((r) => r.t[0] <= cut));
-  assert.equal(Object.keys(viewState.soon).length, 4);
+  assert.equal(Object.keys(viewState.soon).length, 5);
   // ...in the usual row order (line, direction, name), not by time.
   const order = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
   assert.ok(rows.every((r, i) => !i || order.indexOf(r.ln) >= order.indexOf(rows[i - 1].ln)));
   void all;
-  // Header off: five rows.
-  assert.equal(format(arr, { ...base, showHeader: false, showWeather: true }, { now }).rows.length, 5);
+  // Header off to begin with: the same five rows, and only the weather strip counts as hidden.
+  const off = format(arr, { ...base, showHeader: false, showWeather: true }, { now });
+  assert.deepEqual(off.rows.map((r) => `${r.ln}:${r.lbl}`), rows.map((r) => `${r.ln}:${r.lbl}`));
+  assert.deepEqual(off.bars.hidden, ['weather']);
 });
 
 test('busy station: a shown row keeps its place until its train leaves or a hidden one is clearly sooner', () => {
@@ -142,10 +144,12 @@ test('busy station: rows only change when a train leaves, across updates', () =>
     a('RD', 'Howard', 1, 4, '802'), a('BR', 'Loop', 5, 5, '402'), a('PR', 'Linden', 1, 7, '502')];
   const labels = (r) => r.rows.map((x) => `${x.ln} ${x.lbl}`);
   let r = format(arr, base, { now: t0 });
-  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR KIMBALL', 'PR LOOP']);
-  // 100 s on, the Kimball train has left; its next is at 8, behind Brown's Loop train.
+  // Five rows (the header gives way): all but Linden, whose train is last, at 7.
+  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR KIMBALL', 'BR LOOP', 'PR LOOP']);
+  assert.equal(r.bars.showHeader, false);
+  // 100 s on, the Kimball train has left; its next is at 8, behind Linden's.
   r = format(arr, base, { now: t0 + 100, prevView: r.viewState });
-  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR LOOP', 'PR LOOP']);
+  assert.deepEqual(labels(r), ['RD HOWARD', 'RD 95TH', 'BR LOOP', 'PR LINDEN', 'PR LOOP']);
   // The legacy list is still there for the renderers' tests.
   assert.equal(format(arr, { ...base, busyView: 'chrono' }, { now: t0 }).view, 'chrono');
 });
@@ -161,13 +165,22 @@ test('busyView chrono (legacy): one train per row, header kept, weather off', ()
   assert.equal(format(arr, { ...base, showHeader: false, showWeather: true, busyView: 'chrono' }, { now }).rows.length, 5 + CHRONO_EXTRA);
 });
 
-test('fitBars: weather goes first, then the header; past 5 the header comes back', () => {
+test('fitBars: weather goes first, then the header; past 5 the header comes back (two panels, the old list)', () => {
   const { fitBars } = require('./arrivals');
   const f = (n, h, w) => { const b = fitBars(n, h, w); return `${b.showHeader ? 'H' : '-'}${b.showWeather ? 'W' : '-'}`; };
   assert.deepEqual([1, 2, 3, 4, 5, 6, 9].map((n) => f(n, true, true)), ['HW', 'HW', 'HW', 'H-', '--', 'H-', 'H-']);
   assert.deepEqual([1, 3, 4, 5, 6].map((n) => f(n, false, true)), ['-W', '-W', '-W', '--', '--']);
   assert.deepEqual([4, 5, 6].map((n) => f(n, true, false)), ['H-', '--', 'H-']);
   assert.deepEqual([5, 6].map((n) => f(n, false, false)), ['--', '--']);
+});
+
+test('fitBars, a 64 board\'s rows: past 5 the header stays off, so six destinations never show fewer rows than five', () => {
+  const { fitBars } = require('./arrivals');
+  const f = (n, h, w) => { const b = fitBars(n, h, w, true); return `${b.showHeader ? 'H' : '-'}${b.showWeather ? 'W' : '-'}:${b.hidden.join('+')}`; };
+  assert.deepEqual([3, 4, 5, 6, 9, 18].map((n) => f(n, true, true)), ['HW:', 'H-:weather', '--:weather+header', '--:weather+header', '--:weather+header', '--:weather+header']);
+  assert.deepEqual([5, 6].map((n) => f(n, true, false)), ['--:header', '--:header']);
+  assert.deepEqual([5, 6].map((n) => f(n, false, true)), ['--:weather', '--:weather']);
+  for (const n of [6, 9, 18]) assert.equal(maxRows(fitBars(n, true, true, true).showHeader, false), 5);
 });
 
 
