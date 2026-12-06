@@ -842,6 +842,9 @@ View build_transit_view(const Value &p, double now) {
 // station line at the bottom) or cols2 (two columns under the header). Rows
 // carry `h`; both halves share row tops, set by the fuller one.
 static const int HALVES[2][2] = {{0, 61}, {66, 127}};
+// The two-column list's line (draw.js GUTTER_X): 1 px clear of the left
+// times, 2 of the right blocks.
+static const int GUTTER_X = 63;
 static std::vector<int> split_tops(int n) {
   if (n <= 0) return {};
   if (n == 1) return {14};
@@ -902,6 +905,12 @@ static View build_halves_view(const Value &p, double now) {
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
+  // Two columns are two lists: a line parts them, from the first row's top
+  // to the last row's bottom. Not in the split or one row per line.
+  if (!split && !per[0].empty() && !per[1].empty()) {
+    v.gut0 = tops[0];
+    v.gut1 = tops[n - 1] + 4;
+  }
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
   if (split) v.wx = nullptr;
@@ -1093,6 +1102,7 @@ static void draw_transit_view(Frame &f, const View &view) {
     // Rows stay off the bars and their lines (mid-slide too).
     int clip_top = view.has_header ? (view.hdiv ? 8 : 7) : 0;
     int clip_bottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
+    if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
     f.push_clip(0, clip_top, f.w - 1, clip_bottom);
     for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
     f.pop_clip();

@@ -1108,6 +1108,17 @@ async function build() {
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
       add('wide transit split dividers no station line', dn, [{ screen: 'transit' }], undefined, undefined, S3);
+      // The two-column list (more destinations than a row per line holds):
+      // a line between the columns, first row to last; none with one column.
+      {
+        const t1 = 1_800_000_000;
+        const lr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 7) * 60], s: [0, 0], a: 0, h });
+        const list = [lr('RD', 'HOWARD', 0, 3), lr('RD', '95TH', 0, 1), lr('GR', 'HARLEM', 0, 6), lr('GR', 'ASHLAND', 0, 2), lr('GR', 'COTTAGE', 1, 11), lr('OR', 'LOOP', 1, 4), lr('OR', 'MIDWAY', 1, 9)];
+        const c7 = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'ROOSEVELT', view: 'cols2', rows: list, wx: null, warn: null };
+        add('wide transit cols2 list, the line between the columns', c7, at(c7), undefined, undefined, S3);
+        add('wide transit cols2 list, weather strip, no header', { ...c7, header: null, wx: WX, rows: list.filter((r, i) => i !== 3) }, [{ screen: 'transit' }], undefined, undefined, S3);
+        add('wide transit cols2 list, one column: no line', { ...c7, rows: list.filter((r) => !r.h) }, [{ screen: 'transit' }], undefined, undefined, S3);
+      }
       // Six destinations at a station without the split: two columns.
       const t0 = 1_800_000_000;
       const six = ['Howard', '95th', 'Kimball', 'Loop', 'Linden', 'Midway'].map((d, i) => ({ ln: ['RD', 'RD', 'BR', 'BR', 'PR', 'OR'][i], dest: d, full: d, known: true, dir: 1 + (i % 2) * 4, t: t0 + (i + 2) * 60 + i * 37, s: i === 3 ? 1 : 0, rn: String(900 + i) }));

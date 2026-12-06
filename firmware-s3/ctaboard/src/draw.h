@@ -215,6 +215,7 @@ struct View {
   std::string mode;  // "dest", "chrono", or a wide board's "split" / "cols2"
   int w = 64;        // the frame it draws in: 128 for a wide payload (cols)
   std::vector<ustr> halves;  // split: the halves' labels
+  int gut0 = -1, gut1 = -1;  // cols2 with rows in both columns: the line between them, first and last row (-1: none)
   bool has_header = false;
   ustr header;
   const Value *wx = nullptr;    // null when absent or falsy
