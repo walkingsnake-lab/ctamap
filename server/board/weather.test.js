@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toDayHours, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
+const { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toDayHours, toDays3, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS } = require('./weather');
 const { measure } = require('./fonts');
 const { ICONS } = require('./icons');
 const { createNws } = require('./nws');
@@ -448,4 +448,13 @@ test('24-hour layout without NWS: WeatherAPI\'s own hours fill all eight slots, 
   assert.deepEqual(slots.map((x) => x.h), ['12P', '3P', '6P', '9P', '12A', '3A', '6A', '9A']);
   assert.ok(slots.every((x) => typeof x.t === 'number' && x.icon && (x.p === null || typeof x.p === 'number')));
   assert.equal(slots[0].p, 0);
+});
+
+test('3-day layout without NWS: today (its forecast icon, high and low) and the next two days, full names', () => {
+  const d3 = toDays3(parse(MORSE));
+  assert.deepEqual(d3.map((x) => x.d), ['SUNDAY', 'MONDAY', 'TUESDAY']);
+  assert.deepEqual(d3[0], { d: 'SUNDAY', icon: 'sun', hi: 69, lo: 51 });
+  assert.equal(d3[1].icon, 'rain');
+  assert.equal(toDays3({ ...parse(MORSE), days: [] }), null, 'not without the next two days');
+  assert.deepEqual(toDays3(inUnit(parse(MORSE), 'C')).map((x) => x.hi), [21, 22, 19]);
 });

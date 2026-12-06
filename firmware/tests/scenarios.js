@@ -1025,6 +1025,10 @@ async function build() {
       add('wide peek strip shifts to the chosen word', p, [[2, 4], [2, 5], [2, 6], [2, 7], [1, 1]].map(([k, vi]) => ({ ...base, peek: { k, vi } })).concat([{ ...base, peek: { k: 2, vi: 7, drop: 4 } }]), bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       const one = { ...s.payload, knob: { ...s.payload.knob, vars: s.payload.knob.vars.map((v, i) => (i === 2 ? ['skyline'] : v)) } };
       add('wide peek a category with one variant', one, [{ ...base, peek: { k: 2, vi: 0 } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
+      // Without NWS's week: the strip says 3-DAY and the view is the 3-day layout.
+      const d3 = [{ d: 'TUESDAY', icon: 'sun', hi: 45, lo: 31 }, { d: 'WEDNESDAY', icon: 'snow', hi: 34, lo: 22 }, { d: 'THURSDAY', icon: 'pcloudy_day', hi: 38, lo: 29 }];
+      const pv3 = { ...s.payload, pv: { ...s.payload.pv, week: undefined, days3: d3 } };
+      add('wide peek 3-DAY without the week', pv3, [{ ...base, peek: { k: 1, vi: 1 } }, { ...base, peek: { k: 1, vi: 1, chosen: true } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       // A variant past the list (the payload changed under the chooser): no shift, none lit.
       add('wide peek variant past the list', s.payload, [{ ...base, peek: { k: 2, vi: 11 } }, { ...base, peek: { k: 2, vi: -2 } }], bytes(s.frames), undefined, { s3only: true, clouds: bytes(s.clouds) });
       // Glides on the strip: categories scroll up or down the band as the
@@ -1054,6 +1058,14 @@ async function build() {
       add('wide weather week', wp({ ...sw, days: [{}], week }), one, undefined, undefined, { s3only: true });
       add('wide weather week, no top bar', wp({ ...sw, days: [{}], week, notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather week, tornado warning', wp({ ...sw, days: [{}], week }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', blink: true }], undefined, undefined, { s3only: true });
+      // 3 days (no NWS week: WeatherAPI's today and two more), with and
+      // without the top bar, a warning, extremes and a missing low.
+      const days3 = W.toDays3(base);
+      add('wide weather 3 days', wp({ ...sw, days: [{}], days3 }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, no top bar', wp({ ...sw, days: [{}], days3, notop: 1 }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, tornado warning', wp({ ...sw, days: [{}], days3 }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', pulse: 0.3 }], undefined, undefined, { s3only: true });
+      add('wide weather 3 days, extremes', wp({ ...sw, days: [{}], notop: 1, days3: [{ d: 'MONDAY', icon: 'snow', hi: -15, lo: -24 }, { d: 'WEDNESDAY', icon: 'storm', hi: 100, lo: 82 }, { d: 'THURSDAY', icon: 'ice', hi: 32, lo: null }] }), one, undefined, undefined, { s3only: true });
+      add('wide weather 3 days, celsius', wp({ ...W.toScreenWx(cold), c: 1, days: [{}], days3: W.toDays3({ ...cold, week: undefined }), notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather week, celsius below zero', wp({ ...W.toScreenWx(cold), c: 1, days: [{}], week: W.toWeek(cold), notop: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather 24 hours', wp({ ...sw, hours: [{}], hours24, tempShadow: true }), one, undefined, undefined, { s3only: true });
       add('wide weather 24 hours, no top bar', wp({ ...sw, hours: [{}], hours24, notop: 1 }), one, undefined, undefined, { s3only: true });

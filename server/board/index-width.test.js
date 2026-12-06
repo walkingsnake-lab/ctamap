@@ -187,6 +187,21 @@ test('width: without weather, wide day/night works out today\'s sunrise and suns
   await s.close();
 });
 
+test('width: without NWS a wide board\'s 5-day view gets days3 (today and two more), not the week', async () => {
+  const { parse } = require('./weather');
+  const om = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'weatherapi', 'morse-cell-2026-10-04-1045.json'), 'utf8'));
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }), weather: fakeWeather(parse(om)) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  s.store.update('home', { screen: 'weather', wxView: '5day' });
+  const wide = (await s.req('/board/update?b=home&hk=skyline&w=128', h)).body;
+  assert.equal(wide.radar.wx.week, undefined);
+  assert.deepEqual(wide.radar.wx.days3.map((x) => x.d), ['SUNDAY', 'MONDAY', 'TUESDAY']);
+  const narrow = (await s.req('/board/update?b=home&hk=skyline', h)).body;
+  assert.equal(narrow.radar.wx.days3, undefined, 'a 64 board keeps its 5-day');
+  await s.close();
+});
+
 test('width: the word clock goes only to wide boards that draw it; the analog accent is sent as cacc', async () => {
   const now = Math.floor(Date.now() / 1000);
   const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });

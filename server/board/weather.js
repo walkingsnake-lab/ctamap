@@ -38,6 +38,10 @@ const KEEP_HOURS = 1 + DAY_SLOTS * SLOT_HOURS + 1;
 // keeps on the same Chicago date).
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' });
 const dayName = (t) => dayFmt.format(new Date((t + 12 * 3600) * 1000)).slice(0, 2).toUpperCase();
+const dayLongFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' });
+const dayLong = (t) => dayLongFmt.format(new Date((t + 12 * 3600) * 1000)).toUpperCase();
+// The wide 3-day layout: today and the two days after (WeatherAPI's free plan).
+const DAYS3 = 3;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -140,6 +144,9 @@ function parse(json) {
     clouds: num(c.cloud),
     pop: maxPop(hours),
     days: forecastDays(fd),
+    // Today's forecast condition (the 3-day layout's first icon), not the current one.
+    today: num(today.date_epoch) == null || wmo(today.day.condition) == null ? null
+      : { time: today.date_epoch, code: wmo(today.day.condition), wa: waCode(today.day.condition) },
     hrs: hours.map((h) => ({ time: h.time_epoch, temp: num(h.temp_f), code: wmo(h.condition), wa: waCode(h.condition), isDay: h.is_day === 1, pop: hourPop(h) })),
   };
 }
@@ -292,6 +299,18 @@ function toWeek(w) {
     hi: Math.round(x.hi), lo: x.lo == null ? null : Math.round(x.lo) }));
 }
 
+// Parsed weather -> the wide 3-day layout's days, when there's no week
+// (WeatherAPI alone has today and two more): [{d: 'SATURDAY', icon, hi, lo}],
+// today first (its forecast icon, today's high and low), or null without
+// all three.
+function toDays3(w) {
+  const after = (w.days || []).slice(0, DAYS3 - 1);
+  if (after.length < DAYS3 - 1 || w.hi == null || w.lo == null) return null;
+  const t0 = w.today || { time: w.time, code: w.code, wa: w.wa };
+  const day = (x) => ({ d: dayLong(x.time), icon: x.icon || condition(x.code, true, x.wa)[0], hi: Math.round(x.hi), lo: x.lo == null ? null : Math.round(x.lo) });
+  return [day({ ...t0, hi: w.hi, lo: w.lo }), ...after.map(day)];
+}
+
 // Parsed weather -> the wide 24-hour layout's slots: [{h: '3P', icon, t, p}]
 // for the first eight hours after the current one that fall on a multiple of
 // 3 (3P, 6P, 9P, 12A, ...); p the rain chance (%, null when missing). Null
@@ -388,4 +407,4 @@ function createWeather({ key = process.env.WEATHERAPI_KEY || '', fetch = null, c
   return w;
 }
 
-module.exports = { url, parse, precipKind, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };
+module.exports = { url, parse, precipKind, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDays3, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };

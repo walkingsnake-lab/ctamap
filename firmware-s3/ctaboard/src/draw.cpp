@@ -1984,6 +1984,34 @@ static void draw_icon16(Frame &f, int icon, int x, int y) {
     }
 }
 
+// 3 days without NWS's week (draw.js drawThreeDay): today and two more in
+// three 42 px columns, the 16 x 16 icon, the high in 5x7 and the low under it.
+static const int D3_COL_W = 42, D3_X[] = {0, 43, 86};
+static void draw_three_day(Frame &f, const Value &wx, bool shadow, const Value *warn) {
+  bool bar = !wx["notop"].truthy();
+  if (bar) draw_top_bar_wide(f, wx, shadow, warn);
+  int y0 = bar ? 10 : 0;
+  for (int x : {42, 85}) f.fill(x, y0, 1, 32 - y0, C::divider);
+  int iY = bar ? 13 : 10, nB = bar ? 16 : 6, hB = bar ? 24 : 17, lB = bar ? 31 : 25;
+  const Value &days = wx["days3"];
+  for (size_t i = 0; i < days.size() && i < 3; i++) {
+    const Value &d = days[i];
+    int x = D3_X[i];
+    ustr name = i == 0 ? ustr(U"TODAY") : bar ? vstr(d["d"]).substr(0, 3) : vstr(d["d"]);
+    int icon = icon_index(d["icon"]);
+    if (icon >= 0) draw_icon16(f, icon, x + 2, iY);
+    RGB nc = i == 0 ? C::label : C::grey;
+    if (bar) f.text(FONT_SMALL, name, x + 21, nB, nc);
+    else ctext(f, FONT_SMALL, name, x + D3_COL_W / 2, nB, nc);
+    RGB hc = temp_color(d["hi"].num(), wx["c"]);
+    f.text(FONT_SMALL, U"°", f.text(FONT_5X7, vstr(d["hi"]), x + 21, hB, hc), hB - 1, hc);
+    if (!d["lo"].is_null()) {
+      RGB lc = scale_color(temp_color(d["lo"].num(), wx["c"]), 0.6);
+      f.text(FONT_SMALL, U"°", f.text(FONT_SMALL, vstr(d["lo"]), x + 21, lB, lc), lB, lc);
+    }
+  }
+}
+
 static const int CONW_X0 = 58, CONW_L5[] = {6, 12, 18, 24, 30}, CONW_L4[] = {7, 15, 23, 31};
 static void draw_conditions_wide(Frame &f, const Value &p, double now, const Value &wx, bool shadow, const Value *warn) {
   int icon = icon_index(wx["icon"]);
@@ -2185,6 +2213,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
       bool hours = wx["hours"].truthy() && wx["hours"].size(), days = wx["days"].truthy() && wx["days"].size();
       if (wx["hours24"].truthy() && wx["hours24"].size() >= 8) { f.w = WIDE; draw_day_hours(f, wx, shadow, warnp); return; }
       if (wx["week"].truthy() && wx["week"].size() >= 7) { f.w = WIDE; draw_week(f, wx, shadow, warnp); return; }
+      if (wx["days3"].truthy() && wx["days3"].size() >= 3) { f.w = WIDE; draw_three_day(f, wx, shadow, warnp); return; }
       if (!hours && !days) { f.w = WIDE; draw_conditions_wide(f, p, now ? *now : p["now"].num(), wx, shadow, warnp); return; }
     }
     if (wx["hours"].truthy()) draw_hourly(f, wx, shadow, warnp);
@@ -3009,6 +3038,7 @@ PeekView peek_view(const Value &p, int k, int vi) {
       member(wx, "hours") = v == "hourly" && pv["hours"].truthy() ? pv["hours"] : Value();
       member(wx, "week") = v == "5day" && pv["week"].truthy() ? pv["week"] : Value();
       member(wx, "hours24") = v == "hourly" && pv["hours24"].truthy() ? pv["hours24"] : Value();
+      member(wx, "days3") = v == "5day" && pv["days3"].truthy() ? pv["days3"] : Value();
     } else {
       member(nr, "wx") = Value();
     }
@@ -3053,11 +3083,12 @@ static void draw_peek_view(const Value &q, const std::string &screen, Frame &f, 
 // one dot per category on column 126.
 static const int PW_X0 = 14, PW_RIGHT = 123, PW_GAP = 5, PW_DOT_X = 126;
 static const RGB PW_OFF = hexc(0x4a4a4a);
-static ustr peek_name(const std::string &v, bool week) {
+static ustr peek_name(const std::string &v, bool week, bool days3) {
   static const char *const names[][2] = {{"transit", "'L'"}, {"rows", "'L'"}, {"ticker", "TICKER"}, {"bus", "BUS"}, {"metra", "METRA"}, {"now", "NOW"}, {"5day", "5-DAY"},
                                          {"hourly", "HOURLY"}, {"radar", "RADAR"}, {"skyline", "SKY"}, {"seventies", "70S"}, {"analog", "DIAL"},
                                          {"daynight", "MAP"}, {"gradient", "GRAD"}, {"digits", "BIG"}, {"daydate", "DATE"}, {"words", "WORDS"}};
   if (v == "5day" && week) return U"7-DAY";
+  if (v == "5day" && days3) return U"3-DAY";
   for (const auto &n : names)
     if (v == n[0]) return U(n[1]);
   std::string up = v;
@@ -3088,12 +3119,12 @@ static void draw_peek_wide_entry(Frame &f, const Value &p, int k, int vi, int dy
   const Value &vars = kn["vars"][k];
   int nv = (int)vars.size();
   if (nv > 1) {
-    bool week = p["pv"]["week"].truthy();
+    bool week = p["pv"]["week"].truthy(), days3 = p["pv"]["days3"].truthy();
     std::vector<ustr> words;
     std::vector<int> xs;
     int x = PW_X0;
     for (int i = 0; i < nv; i++) {
-      words.push_back(peek_name(vars[i].is_str() ? vars[i].s : "", week));
+      words.push_back(peek_name(vars[i].is_str() ? vars[i].s : "", week, days3));
       xs.push_back(x);
       x += measure(FONT_SMALL, words.back()) + 1 + PW_GAP;
     }

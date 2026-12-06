@@ -11,7 +11,7 @@ const { createMetraSchedule } = require('./metra-schedule');
 const { metraView, stopsByLine } = require('./metra');
 const { format } = require('./arrivals');
 const { stationDestinations } = require('./destinations');
-const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, autoBright } = require('./weather');
+const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDays3, toDayHours, testWeather, TEST_WX, autoBright } = require('./weather');
 const { boardAlertLines, boardAlertWords } = require('./cta-alerts');
 const { createNws, pickWarn, warnUntil } = require('./nws');
 const { createNwsForecast, withForecast } = require('./nws-forecast');
@@ -551,7 +551,7 @@ function createBoard({
     if ((caps.face('digits') || caps.face('daydate')) && digitOf(board)) faces.cdig = digitOf(board);
     if (caps.face('digits') && shadowOf(board)) faces.cshd = shadowOf(board);
     const wide = board.cols === 128;
-    return { days: wd ? toDays(wd) : null, hours: wd ? toHours(wd) : null, ...(wide && wd ? { week: toWeek(wd), hours24: toDayHours(wd) } : {}), ...faces };
+    return { days: wd ? toDays(wd) : null, hours: wd ? toHours(wd) : null, ...(wide && wd ? { week: toWeek(wd), hours24: toDayHours(wd), ...(toWeek(wd) ? {} : { days3: toDays3(wd) }) } : {}), ...faces };
   }
 
   async function update(board, id, boot, preview = {}, caps = capsOf(id)) {
@@ -653,6 +653,8 @@ function createBoard({
     // conditions bar off; the 64 fields stay for firmware without them.
     const wide = board.cols === 128;
     const week = wide && days ? toWeek(wd) : null;
+    // Without the week (no NWS): the 3-day layout, today and two more.
+    const days3 = wide && days && !week ? toDays3(wd) : null;
     const dayHours = wide && hours ? toDayHours(wd) : null;
     // The wide conditions' last line: the next sunrise or sunset (WeatherAPI's
     // times for today; after sunset, tomorrow's sunrise as today's + 1 day).
@@ -662,7 +664,7 @@ function createBoard({
     const rlKey = `${id}:${board.station.mapid}`;
     const rl = wd ? rainLine(rainLines.get(rlKey), wd.pop) : false;
     if (wd) rainLines.set(rlKey, rl);
-    if (wd) radarState = { ...radarState, wx: { ...toScreenWx(wd), ...(rl ? { rl: 1 } : {}), ...(board.tempUnit === 'C' ? { c: 1 } : {}), ...(days ? { days } : {}), ...(hours ? { hours } : {}), ...(week ? { week } : {}), ...(dayHours ? { hours24: dayHours } : {}), ...(wide && board.wxTop === false ? { notop: 1 } : {}), ...(sun ? { sun } : {}) } };
+    if (wd) radarState = { ...radarState, wx: { ...toScreenWx(wd), ...(rl ? { rl: 1 } : {}), ...(board.tempUnit === 'C' ? { c: 1 } : {}), ...(days ? { days } : {}), ...(hours ? { hours } : {}), ...(week ? { week } : {}), ...(days3 ? { days3 } : {}), ...(dayHours ? { hours24: dayHours } : {}), ...(wide && board.wxTop === false ? { notop: 1 } : {}), ...(sun ? { sun } : {}) } };
     let alertLines = new Set(), alertWords = new Map();
     try {
       const list = alerts && alerts.get() ? alerts.get().alerts : [];

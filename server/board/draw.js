@@ -1410,6 +1410,32 @@
         if (!bar && d.lo != null) drawDegTemp(f, d.lo, cx, 30, scaleColor(tempColor(d.lo, wx.c), 0.6));
       });
     }
+    // 3 days (wide-spec §4, Dec 6, 2026): without NWS's week, WeatherAPI's
+    // today and two more (wx.days3) in three 42 px columns from x0, 43, 86,
+    // #333333 dividers on columns 42 and 85. Each: the 16 x 16 icon at x + 2,
+    // the high in 5x7 (its temperature color, a small degree sign) and the
+    // low under it (60%) from x + 21. Without the top bar: the day's full
+    // name centered on baseline 6 (TODAY white, the rest grey), the icon on
+    // rows 10-25, high baseline 17, low baseline 25. With it: the icon on
+    // rows 13-28, the name from x + 21 on baseline 16 (TODAY, or three
+    // letters), high baseline 24, low baseline 31.
+    const D3 = { colW: 42, x: [0, 43, 86] };
+    function drawThreeDay(f, wx, top) {
+      const bar = !wx.notop;
+      if (bar) drawTopBarWide(f, wx, top);
+      const y0 = bar ? 10 : 0;
+      for (const x of [42, 85]) f.fill(x, y0, 1, 32 - y0, C.divider);
+      const [iY, nB, hB, lB] = bar ? [13, 16, 24, 31] : [10, 6, 17, 25];
+      wx.days3.slice(0, 3).forEach((d, i) => {
+        const x = D3.x[i], name = i === 0 ? 'TODAY' : bar ? String(d.d).slice(0, 3) : String(d.d);
+        if (icons.ICONS16[d.icon]) drawIcon16(f, d.icon, x + 2, iY);
+        if (bar) f.text('small', name, x + 21, nB, i === 0 ? C.label : C.grey);
+        else ctext(f, 'small', name, x + D3.colW / 2, nB, i === 0 ? C.label : C.grey);
+        const hc = tempColor(d.hi, wx.c);
+        f.text('small', '°', f.text('5x7', String(d.hi), x + 21, hB, hc), hB - 1, hc);
+        if (d.lo != null) { const lc = scaleColor(tempColor(d.lo, wx.c), 0.6); f.text('small', '°', f.text('small', String(d.lo), x + 21, lB, lc), lB, lc); }
+      });
+    }
     // 24 hours: eight 16 px columns (centers 7, 23, ... 119; dividers on
     // columns 15, 31, ... 111) for the hours divisible by 3 ahead
     // (wx.hours24): time label (grey), icon, temperature. With the top bar:
@@ -1531,6 +1557,7 @@
           const wx = r.wx, g = newFrame(WIDE);
           if (wx.hours24 && wx.hours24.length >= 8) { drawDayHours(g, wx, top); return g; }
           if (wx.week && wx.week.length >= 7) { drawWeek(g, wx, top); return g; }
+          if (wx.days3 && wx.days3.length >= 3) { drawThreeDay(g, wx, top); return g; }
           if (!(wx.hours && wx.hours.length) && !(wx.days && wx.days.length)) { drawConditionsWide(g, { ...p, now: o.now != null ? o.now : p.now }, wx, top); return g; }
         }
         if (r.wx.hours && r.wx.hours.length) drawHourly(f, r.wx, top);
@@ -2243,10 +2270,11 @@
         let wx = r.wx || null;
         if (wx) {
           wx = { ...wx };
-          delete wx.days; delete wx.hours; delete wx.week; delete wx.hours24;
+          delete wx.days; delete wx.hours; delete wx.week; delete wx.hours24; delete wx.days3;
           if (v === '5day' && pv.days) wx.days = pv.days;
           if (v === 'hourly' && pv.hours) wx.hours = pv.hours;
           if (v === '5day' && pv.week) wx.week = pv.week;
+          if (v === '5day' && pv.days3) wx.days3 = pv.days3;
           if (v === 'hourly' && pv.hours24) wx.hours24 = pv.hours24;
         }
         return { p: { ...p, radar: { ...r, frames, ft, wx, vo: undefined } }, screen: 'weather' };
@@ -2302,8 +2330,8 @@
       f.fill(2, sh(31), 7, 1, col);
       const vars = (kn.vars || [])[k] || [];
       if (vars.length > 1) {
-        // The week's name follows what the 7-day view shows (7-DAY with the week).
-        const words = vars.map((v) => (v === '5day' && p.pv && p.pv.week ? '7-DAY' : PEEK_NAMES[v] || String(v).toUpperCase()));
+        // The week's name follows what the view shows (7-DAY with the week, 3-DAY with days3).
+        const words = vars.map((v) => (v === '5day' && p.pv && p.pv.week ? '7-DAY' : v === '5day' && p.pv && p.pv.days3 ? '3-DAY' : PEEK_NAMES[v] || String(v).toUpperCase()));
         const xs = [];
         let x = PEEK_WIDE.x0;
         for (const w of words) { xs.push(x); x += measure('small', w) + 1 + PEEK_WIDE.gap; }
