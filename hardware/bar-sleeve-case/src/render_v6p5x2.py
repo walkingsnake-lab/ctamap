@@ -132,7 +132,7 @@ if 'parts' in WHICH:
     ps = moved([p for p in parts(colour=True) if p.grp != 'screws'], off)
     cam = persp((0.55, -1.3, 0.8), size=(2200, 1400), dist=1900, target=CENTRE + np.array([0, 10, 0]))
     im = R.Scene(ps).render(cam, ground=False)
-    save(R.titled(im, '128 P5 V6: the parts', 'Two planks and two caps (the caps slide on along the bar); chassis in three pieces; diffuser in three; two P5 panels on ten standoffs.'), '2-parts')
+    save(R.titled(im, '128 P5 V6: the parts', 'Two planks and two caps (the caps slide on along the bar); chassis in three pieces; diffuser in three; two P5 panels on twelve standoffs.'), '2-parts')
 
 if 'back' in WHICH:
     sc = R.Scene(parts(colour=True, cleat=True, front=False), ground=-0.3)
@@ -167,7 +167,7 @@ if 'line' in WHICH:
     ps2 = [p for p in parts(chassis=True, inside=False, front=False, knob=False, screws=False) if p.grp in ('plank_top', 'cap_right', 'cm', 'cr')]
     cam2 = ortho((0, 1, 0), (1600, 520), 26.0, target=(SEAM + 8, D, H - 4))
     im2 = annotate(R.Scene(ps2).render(cam2, ground=False, flip=True), cam2, [('Plank', (SEAM - 12, D, H - 1), (-40, -80), 'rm'), ('Cap', (SEAM + 26, D, H - 1), (40, -80), 'lm'),
-                                                                          ('Tongue', (SEAM + 8, D, H - M.WALL + 1.2), (-120, 110), 'rm'), ('Chassis', (SEAM + 26, D, H - M.WALL - 2), (60, 110), 'lm')])
+                                                                          ('Tongue, 2 mm in behind the line', (SEAM, D, H - M.WALL + 1.2), (-120, 110), 'rm'), ('Chassis', (SEAM + 26, D, H - M.WALL - 2), (60, 110), 'lm')])
     im = R.stack([im, im2])
     save(R.titled(im, '128 P5 V6: a line', f'Above: from below and behind, the cap pulled 30 mm off. Below: end-on from behind, the cap home. Tongue {M.TONGUE_T:g} x {M.LAP_L:g}.'), '5-line')
 

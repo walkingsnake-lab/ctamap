@@ -6,21 +6,26 @@ drawing, +/-1 mm). A one-off for the owner, like the 128 P4 V6.
     V6P5X2_KNOB=0 python3 v6p5x2.py ../stl/p5x2-v6    # the no-knob version: adds the two parts that differ (-noknob)
 
 What it is: the 128 P4 V6 (v6p4x2.py) moved to panel.py's 'p5x2' profile (one 640 x 160 "panel": A's centre at x -160,
-B's at +160) with a 5 mm skin wall. The case is 668 x 188 x 79. What is new:
+B's at +160) with a 5 mm skin wall. The case is 668 x 188 x 77. What is new:
 - **Skin** (walnut), four pieces, no glue: a top and a bottom plank (|x| < SEAM) and two U-shaped end caps. A half of
   this bar is 668 long and a quarter's L does not fit the bed; a cap (193 x 188) and a plank (312 x 15, across the bed's
   diagonal) do. V6 had planks and caps once (Nov 15-16) and dropped them for their screws (17 more, 8 on show) and the
   seams through the hood. Here the planks have no screw on top: each plank end carries a TONGUE_T tongue in the inner
-  part of its wall (TONGUE_Y0 to the back edge), and it lies in a pocket under the cap's return. A cap slides on along
+  part of its wall (TONGUES: in front of the screen rim and behind it), and it lies in a pocket under the cap's return. A cap slides on along
   the bar (over the knob's tower on the right), its end wall takes two flat heads into the chassis's end wall, and its
   returns hold the planks' ends down. The top plank is placed along the bar by a rib on the chassis in a groove under it
   (PEG); the bottom plank by its two flat heads underneath. The lines (SKIN_GAP) are at x = +/-SEAM.
 - **Knob** on the right end wall, its axis KNOB_DROP under the top, as the single P5 (the owner: "I want the knob to be
   on the side for this"). It is the V6 top knob turned onto the end wall: the tower, rails, M2.5 bosses, pocket, trim
-  ring and knob are v6's and p4's, built at the top and turned (to_end()). The right cap's lower flat head and the
-  knob's two M2.5 hold that end. V6P5X2_KNOB=0: no knob, two flat heads in the right cap too.
+  ring and knob are v6's and p4's, built at the top and turned (to_end()). The right cap's two flat heads sit under
+  the trim ring (z 94 and 44) and the knob's two M2.5 hold the corner above. V6P5X2_KNOB=0: no knob, the left cap's screws.
+  The encoder goes in before panel B (it sits behind the panel's right edge): servicing it means taking that panel out.
 - **Chassis** (black PETG): one tray cut at JOINTS into three, as the P4 pair. S3 inboard on the right piece (S3_XU),
   the USB-C jack on a shelf over a pocket in the middle piece's back plate (the P4 pair's jack(), ASSUMED size).
+- **Lines**: the planks print last. Build the chassis and caps, measure the caps' ends W apart (top and bottom), and set
+  V6P5X2_PLANK_DX = (W - 2 (SEAM + G)) / 2 for 0.7 mm lines: walnut and PETG shrink differently over 333 mm, and the
+  joints may sit open. TIP_CL leaves 1.5 past each tongue's tip so a cap always seats. The peg centres the plank, so the
+  two lines differ by as much as the two joints do.
 - **Diffuser** in three, seams at SEAMS on grid lines (5 mm pitch); the 3.0 mm grid the P5 profile asks for.
 - **Cleats**: a case cleat across both joints, a 300 mm wall cleat with slotted outer holes.
 The FM6127 driver chip on Waveshare's P5 is not in the matrix library's list: try one panel before building.
@@ -31,6 +36,8 @@ os.environ.setdefault('CASE_WALL', '5.0')
 os.environ.setdefault('P4_PANEL_T', '14.8')          # the P5's drawing (p5.py's settings)
 os.environ.setdefault('P4_HOUSE_H', '160.0')
 os.environ.setdefault('P4_GRID_H', '3.0')            # the P5 profile's grid depth (p4.py's default, 2.4, is the P4's)
+os.environ.setdefault('GRID_H', '1.5')               # ... and case.py's left at the P4's: p4 adds the grid's extra depth itself
+                                                     # (panel_extra), so the profile's 3.0 here counted it twice (review, Dec 5)
 KNOB = os.environ.get('V6P5X2_KNOB', '1') not in ('0', '', 'no', 'false')
 if not KNOB:
     os.environ['TOP_SCREWS'] = '0'                   # p4: no M2.5 beside a knob that is not there (the ring's holes go with them)
@@ -52,11 +59,16 @@ v6.LEG_SCREW_Y, v6.LEG_Y1 = (45.0, 54.0), DR.Y1 - 5.5
 SEAM = 141.0                     # the skin's lines: a plank 282 between them (312 with its tongues: across the bed's diagonal)
 G = v6.SKIN_GAP / 2
 LAP_L = 16.0                     # a tongue's length under the cap, past the line
-TONGUE_T, TONGUE_CL, TIP_CL = 2.4, 0.15, 0.5    # tongue thickness (of the 5 mm wall; 2.45 of the cap's return over it), its
-                                 # clearance in the pocket, and past its tip (the plank is placed by PEG, not by the pockets)
-TONGUE_Y0 = {1: 24.0, -1: 24.0}  # the tongue's front (at the wall's inner face; 45 deg back from there, so the pocket's roof
-                                 # needs no support back-down), top and bottom: behind the screen rim's ridge (y 17.8-20.4), which
-                                 # a pocket over it would cut off the cap's return. In front of it the line is open through the hood
+TONGUE_T, TONGUE_CL, TIP_CL = 2.4, 0.15, 1.5    # tongue thickness (of the 5 mm wall; 2.45 of the cap's return over it), its
+                                 # clearance in the pocket, and past its tip: room for the lines to differ from drawn (shrink, joints)
+LAP_END = 2.0                    # the tongues stop this short of the wall's front and back edges (v6's lap: no step in the line end-on)
+# the tongues under each line, (front at the wall's inner face, back), y: in front of the screen rim's ridge (top only: the
+# bottom wall starts at y 15, the front slants) and behind it. The cap keeps its whole section across the ridge (y 17-21.5):
+# a pocket there would cut the ridge off its return. Each tongue's front is 45 deg back from the inner face (the pocket's roof,
+# printed back-down), its back end 45 deg in plan (it hangs off the plank's end, printed back-down)
+TONGUES = {1: ((LAP_END, 17.0), (21.6, None)), -1: ((21.6, None),)}
+PLANK_DX = float(os.environ.get('V6P5X2_PLANK_DX', '0'))   # each plank end this much longer: print the planks last, to the caps
+                                 # as built (README: the caps' ends measured W apart, PLANK_DX = (W - 2 (SEAM + G)) / 2)
 PEG_HW, PEG_H, PEG_Y = 2.0, 1.5, (DR.YF + 6.0, DR.YF + 36.0)    # the top plank's locating rib on the chassis at x = 0
 PEG_CL = 0.2
 JOINTS = (-115.0, 115.0)         # the chassis's two joints: the middle piece 240 with its tongues and knuckles
@@ -142,30 +154,40 @@ def shell():
     return (sh - xs(c, 400)) + (sh ^ xs(-400, -c)).mirror([1, 0, 0])
 
 
-def tongue_cs(sz, grow=0.0):
-    """a tongue's section in (y, z), in the top (sz +1) or bottom wall: TONGUE_T of its inner face, its front 45 deg"""
-    t, zi, y0 = TONGUE_T, (H - WALL if sz > 0 else WALL), TONGUE_Y0[sz]
-    pts = [(y0 - t, zi - sz * 0.01), (D + 1, zi - sz * 0.01), (D + 1, zi + sz * t), (y0, zi + sz * t)]
-    if not grow:
-        return v6.ccw(pts)
-    # grown TONGUE_CL above, in front and at the back, its floor 0.01 under the wall's inner face (the tongue's own)
-    cs = v6.ccw(pts).offset(grow, JoinType.Miter)
-    keep = v6.ccw([(-5, zi - sz * 0.02), (D + 5, zi - sz * 0.02), (D + 5, zi + sz * 10), (-5, zi + sz * 10)])
-    return cs ^ keep
-
-
 def prism_x(cs, x0, x1):
     return Manifold.extrude(cs, x1 - x0).rotate([90, 0, 90]).translate([x0, 0, 0])
 
 
+def tongue_body(sz, sx, yf, yb, grow=0.0, tip=0.0):
+    """one tongue (grow 0) or its pocket (grow TONGUE_CL, tip TIP_CL), at the line on side sx, in the top (sz +1) or
+    bottom wall: TONGUE_T of the wall's inner face from yf (at that face) to yb, LAP_L past the line"""
+    t, zi = TONGUE_T, (H - WALL if sz > 0 else WALL)
+    yb = D - LAP_END if yb is None else yb
+    cs = v6.ccw([(yf, zi - sz * 0.01), (yb, zi - sz * 0.01), (yb, zi + sz * t), (yf + t, zi + sz * t)])
+    if grow:                                              # the floor stays 0.02 under the inner face: the pocket shaves nothing below it
+        cs = cs.offset(grow, JoinType.Miter) ^ v6.ccw([(-5, zi - sz * 0.02), (D + 5, zi - sz * 0.02), (D + 5, zi + sz * 10), (-5, zi + sz * 10)])
+    dx = 0.0 if grow else PLANK_DX                        # the caps are printed first: their pockets never move with PLANK_DX
+    root, end = SEAM - G + dx, SEAM + LAP_L + dx + tip
+    lo = (SEAM + G - 1.0) if grow else (root - 1.0)
+    m = prism_x(cs, *sorted((sx * lo, sx * end)))
+    b = yb + (1.5 * grow + 0.75 if grow else 0.0)          # the back end, 45 deg in plan from the plank's end face; the pocket's
+                                                           # 0.75 further: a plank moving out until its line shuts stays clear
+    plan = [(sx * (root - 5), -5), (sx * (end + 5), -5), (sx * (end + 5), b - (end + 5 - root)), (sx * (root - 5), b + 5)]
+    m = m ^ v6.along_z(plan, -5, H + 5)
+    if not grow:                                          # a 0.5 lead-in on the tip's outer edge
+        zo = zi + sz * t
+        m = m - v6.along_y([(sx * (end - 0.5), zo + sz * 0.01), (sx * (end + 0.01), zo + sz * 0.01), (sx * (end + 0.01), zo - sz * 0.5)], -1, D + 1)
+    return m
+
+
 def tongues(sh, sz):
-    """the plank's two tongues: its wall's inner TONGUE_T, LAP_L past each line"""
-    return u(sh ^ prism_x(tongue_cs(sz), *sorted((sx * (SEAM - G - 1.0), sx * (SEAM + LAP_L)))) for sx in (-1, 1))
+    """the plank's tongues, at both ends"""
+    return u(sh ^ tongue_body(sz, sx, yf, yb) for sx in (-1, 1) for yf, yb in TONGUES[sz])
 
 
 def pockets(sz):
-    """the pockets in the caps' returns: the tongues TONGUE_CL larger, TIP_CL past their tips, open at the line and the back"""
-    return u(prism_x(tongue_cs(sz, TONGUE_CL), *sorted((sx * (SEAM + G - 1.0), sx * (SEAM + LAP_L + TIP_CL)))) for sx in (-1, 1))
+    """the pockets in the caps' returns: the tongues TONGUE_CL larger, TIP_CL past their tips, open only at the line"""
+    return u(tongue_body(sz, sx, yf, yb, TONGUE_CL, TIP_CL) for sx in (-1, 1) for yf, yb in TONGUES[sz])
 
 
 def peg_groove():
@@ -180,7 +202,7 @@ def knob_skin_cuts():
 def skin():
     """{name: manifold}: plank_top, plank_bottom, cap_left, cap_right"""
     sh = shell()
-    mid = xs(-SEAM + G, SEAM - G)
+    mid = xs(-SEAM + G - PLANK_DX, SEAM - G + PLANK_DX)
     top_half, bot_half = box(-400, 400, -5, D + 5, ZC, H + 5), box(-400, 400, -5, D + 5, -5, ZC)
     out = dict(plank_top=(sh ^ mid ^ top_half) + tongues(sh, 1) - peg_groove(),
                plank_bottom=((sh ^ mid ^ bot_half) + tongues(sh, -1)) - u(v6.csk(x, y, 0.0, 'z', -1) for x, y in BOT_SCREWS))
@@ -491,6 +513,21 @@ def check(P):
     near = lambda c, sx: c ^ xs(*sorted((sx * SEAM, sx * (SEAM + LAP_L + 2.0))))      # a cap's end at the line
     through = sum(holes(near(c, sx).rotate([90, 0, 0])) for c, sx in ((cl, -1), (cr, 1)))
     rows.append((f'the pockets reach no front edge: openings through the caps\' ends seen from the front: {through} (0)', float(through)))
+    # walnut behind each line: sample a 0.1 strip along x = +/-SEAM through each wall, front to back
+    def bare(sz):
+        out = []
+        for sx in (-1, 1):
+            for y in np.arange(0.25, D, 0.5):
+                z0, z1 = (H - WALL, H) if sz > 0 else (0.0, WALL)
+                if (sk ^ box(sx * SEAM - 0.05, sx * SEAM + 0.05, y - 0.05, y + 0.05, z0 - 2.0, z1)).volume() < 1e-4:
+                    out.append(round(float(y), 2))
+        return out
+    ok_bare = {1: lambda y: y < LAP_END + 0.6 or 16.4 < y < 21.9 or y > D - LAP_END - 1.2, -1: lambda y: y < 21.9 or y > D - LAP_END - 1.2}
+    for sz, name in ((1, 'top'), (-1, 'bottom')):
+        b = bare(sz)
+        print(name, 'bare at', b) if os.environ.get('V6P5X2_DEBUG') else None
+        rows.append((f'the {name} lines: open through (no walnut behind) at y {min(b) if b else "-"}-{max(b) if b else "-"}, {len(b) // 2} half-mm a line, all where meant (front, rim{"" if sz > 0 else " and the bottom hood"}, back)',
+                     float(sum(1 for y in b if not ok_bare[sz](y)))))
     sx_, sy_ = DR.SLED_SCREW
     rows.append((f'the sensor sled\'s screw hole at x {sx_:g}: chassis in it, mm3', v(cyl_z(sx_, sy_, ZIN1 - 0.5, ZO1 + 0.5, 2.4, 24), ch)))
     # openings, seen from above and from the end: the holes meant, and no more
