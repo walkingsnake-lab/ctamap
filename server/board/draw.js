@@ -2476,6 +2476,7 @@
       const wins = [];
       for (let y = 1; y < SHORE; y++) for (let x = 0; x < W; x++) {
         const r = role[y * W + x];
+        if (cfg.light && Math.abs(x - cfg.light.x) <= 7 && y >= 16) continue;   // none behind the lighthouse: its lamp is the only light there
         if (!r || (r === 1 && x < 38 + O) || (x >= 19 + O && x <= 44 + O && y >= SHORE - 6)) continue;
         const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
         if (dx * dx + dy * dy < 49 || x % 2 !== 0 || y % 2 !== 1 || !isB(x, y - 1)) continue;
@@ -2518,7 +2519,7 @@
           const pa = dy >= 0 ? (dx >= 0 ? dy / (ax + ay) : 1 + ax / (ax + ay)) : (dx < 0 ? 2 + ay / (ax + ay) : 3 + ax / (ax + ay));
           return [x, y, pa * 90];
         });
-      return { W, O, SX, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim };
+      return { W, O, SX, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim, light: cfg.light || null };
     }
     const SKY = buildSky({ W: 64, O: 0, extra: [], ants: [], stars: 14 });
     // The wide board (wide-spec §6): the 64 scene on the left panel, so the
@@ -2526,8 +2527,13 @@
     // on the P4 and P5 cases), and generic towers on the right, with a tall
     // one across 63|64 and one across 83|84. The sun and moon sit on the
     // right panel (SX). Decided Dec 6, 2026; was the scene 32 px in.
+    // The wide board's lighthouse (wide-spec §6; loosely the Chicago Harbor
+    // Light): a white tower between two low red-roofed wings, its lamp (L)
+    // under a red cap, on a short breakwater two rows into the water. Its
+    // bottom row is row base - 1; x is its middle column.
+    const LIGHT = { x: 96, base: 28, rows: ['....R....', '...LLL...', '...WWW...', '...WWW...', '...WWW...', '.R.WWW.R.', 'RRRWWWRRR', 'WWWWWWWWW', 'WWWWWWWWW'] };
     const SKYW = buildSky({
-      W: 128, O: 0, SX: 64, stars: 28,
+      W: 128, O: 0, SX: 64, stars: 28, light: LIGHT,
       extra: [
         [66, 5, 9, 1], [71, 4, 7, 1], [75, 5, 10, 1], [80, 3, 8, 1], [86, 5, 7, 1], [91, 4, 9, 1], [95, 5, 6, 1], [100, 4, 8, 1], [104, 5, 10, 1], [109, 4, 7, 1], [113, 5, 9, 1], [118, 4, 8, 1], [122, 6, 10, 1],
         [62, 5, 16, 2], [69, 3, 12, 2], [76, 3, 13, 2], [82, 4, 16, 2], [88, 3, 11, 2], [102, 3, 12, 2], [107, 4, 14, 2], [115, 3, 13, 2], [120, 3, 11, 2], [125, 3, 12, 2],
@@ -2559,6 +2565,7 @@
       sail: '#e8ecf0', hull: ['#c02828', '#7a1818'],
       seadog: { Y: '#ffb020', p: '#3a5aa8', q: '#d8dce4', O: '#d86a10' }, spray: '#f4f8fc',
       glow: '#8a80b0', boltSoft: '#b8b0e8',
+      light: { W: ['#c8ccd4', '#30323c'], R: ['#b03028', '#3a1410'], glass: '#8a8e96', dark: '#14161c', lamp: '#eef3ff' },   // [day, night]
     };
     // Shown when there's no weather yet: a plain clear night.
     const SKY_NONE = { sky: [[0, '#000006'], [25, '#0c1430']], wat: ['#06123c', '#06123c', '#141664'], lit: 1, win: 100, stars: 14, sun: null, moon: null, gl: null, whl: 0, fog: null, roof: null, pcp: null, storm: 0, boats: 0, temp: null };
@@ -3367,6 +3374,24 @@
       }
     }
 
+    // The wide board's lighthouse and its breakwater, drawn over the boats
+    // (it stands further out than their track). The breakwater takes the
+    // pier deck's color, the tower and roofs dim with the night level, snow
+    // lies on the roofs, and fog fades it by row as it does the buildings.
+    function drawLighthouse(f, K, s, ms, night, fogc) {
+      const L = K.light, w = L.rows[0].length, x0 = L.x - (w >> 1), y0 = L.base - L.rows.length, C = SK.light;
+      f.fill(x0 - 3, L.base, w + 6, 1, s.roof || mixHex(SK.pier.day[0], SK.pier.night[0], night));
+      const fogged = (c, y) => { const k = fogc ? Math.max(0, Math.min(1, (21 - y) / 18)) * 0.85 : 0; return k ? mixRgb(c, fogc, k) : c; };
+      L.rows.forEach((row, r) => {
+        for (let i = 0; i < w; i++) {
+          const ch = row[i], y = y0 + r;
+          if (ch === '.') continue;
+          if (ch === 'L') { f.set(x0 + i, y, s.lit ? hex(C.dark) : fogged(hex(C.glass), y)); continue; }
+          f.set(x0 + i, y, fogged(hex(ch === 'R' && s.roof ? s.roof : mixHex(C[ch][0], C[ch][1], night)), y));
+        }
+      });
+    }
+
     // A change of skyline crossfades over SKY_FADE_MS (eased) rather than
     // switching in one frame: opts.skyFrom (the skyline faded from), skyK
     // (0..1, how far) and skyBare (draw skyFrom without clouds: the strip
@@ -3537,6 +3562,7 @@
       // The quarter-hour boat.
       const b = s.boats ? boatAt(ms, W) : null;
       if (b) drawBoat(f, b, s.wat, W);
+      if (K.light) drawLighthouse(f, K, s, ms, night, fogc);
       // Rain: 2 px streaks moving 1 px every s.fall ms (200 by default)
       // along their own line, straight down (pcp.sl 0) or 45° left or right
       // (-1, 1), with sub-pixel coverage so they glide rather than step: a

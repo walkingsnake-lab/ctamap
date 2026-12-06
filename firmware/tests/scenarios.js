@@ -640,6 +640,8 @@ async function build() {
       add('skyline boats off', p3, ms(q, 20000), undefined, undefined, { s3only: true });
       const [p4] = sky({ code: 0, clouds: 0, temp: 20 }, q, { temp: 20 });
       add('skyline cold, no boats', p4, ms(q, 20000), undefined, undefined, { s3only: true });
+      // The wide board's lighthouse stands in front of the boats' track.
+      add('wide skyline lighthouse sailboat behind', { ...p, cols: 128 }, ms(q, 24000, 27200, 31000), undefined, undefined, { s3only: true });
     }
     {
       // A strike near NIGHT: rising, peak, fading.
@@ -687,6 +689,7 @@ async function build() {
       add('skyline crossfade shown skyline in place of the payload', pn, [{ screen: 'clock', ms: NIGHT * 1000, sky: pa.skyline }, { screen: 'clock', ms: NIGHT * 1000, sky: null }], undefined, undefined, { s3only: true });
     }
     { const [p, clouds] = sky({ code: 2, clouds: 35 }, NIGHT, { bright: 40 }); add('skyline dimmed', p, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
+    { const [p, clouds] = sky({ code: 0, clouds: 5 }, NIGHT, { bright: 40 }); add('wide skyline lighthouse dimmed', { ...p, cols: 128 }, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
     {
       const p = { now: NIGHT, tzo: tzOffset(NIGHT), screen: 'clock', bright: 100, warn: null, skyline: null };
       add('skyline no weather yet', p, [{ screen: 'clock' }, ...ms(NIGHT, 5000)], undefined, undefined, { s3only: true });

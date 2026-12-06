@@ -435,3 +435,59 @@ test('64: the scene geometry is unchanged', () => {
   h.update(Buffer.from(SKY.role)); h.update(JSON.stringify([SKY.wins, SKY.stars, SKY.rim, SKY.legs, SKY.bar, SKY.ants]));
   assert.equal(h.digest('hex'), '5f6cfcdd3183f498ee0cfc21df5cba7a015a9aa5');
 });
+
+// ---- the wide board's lighthouse (wide-spec §6) ----
+const still = (now, extra = {}) => ({ ...toSkyline({ temp: 52, code: 0, clouds: 0 }, { ...PLACE, now, temp: 52 }), rip: 0, twk: 0, wheel: 0, cl: null, ...extra });   // nothing moving
+
+test('wide: the lighthouse stands on columns 92-100, rows 19-27, on a 15 px breakwater on row 28', () => {
+  const f = drawWide({}, DAY, { sky: still(DAY) }), water = px(f, 60, 28);
+  assert.equal(px(f, 96, 22), '#c8ccd4', 'tower');
+  assert.equal(px(f, 96, 19), '#b03028', 'cap');
+  assert.equal(px(f, 92, 25), '#b03028', 'a wing\'s roof');
+  assert.equal(px(f, 96, 20), '#8a8e96', 'the lamp, unlit by day');
+  assert.equal(px(f, 92, 27), '#c8ccd4', 'the base is 9 wide');
+  for (let x = 89; x <= 103; x++) assert.equal(px(f, x, 28), '#6a6460', `breakwater at ${x}`);
+  assert.equal(px(f, 88, 28), water);
+  assert.equal(px(f, 104, 28), water);
+  assert.equal(px(f, 96, 29), water, 'nothing under the breakwater');
+});
+
+test('wide: at night the tower and roofs go dim and no window is lit behind the lighthouse', () => {
+  const f = drawWide({}, NIGHT, { sky: still(NIGHT, { win: 100, lit: 1 }) });
+  assert.equal(px(f, 96, 22), '#30323c');
+  assert.equal(px(f, 92, 25), '#3a1410');
+  for (const [x, y] of SKYW.wins) assert.ok(!(Math.abs(x - 96) <= 7 && y >= 16), `window at ${x},${y}`);
+});
+
+test('wide: the sailboat passes behind the lighthouse', () => {
+  const q = at('2026-10-31T19:00:00Z');                       // the sailboat sets off from the right; 27.2 s on, its mast is at column 96
+  const f = drawWide({}, q, { ms: q * 1000 + 27200, sky: still(q, { boats: 1 }) });
+  assert.equal(px(f, 96, 22), '#c8ccd4', 'the tower hides the sail');
+  assert.equal(px(f, 98, 23), '#e8ecf0', 'the sail shows beside the tower');
+  assert.equal(px(f, 94, 25), '#b03028', 'the wing hides the hull');
+});
+
+test('wide: fog fades the lighthouse and snow lies on its roofs', () => {
+  const plain = drawWide({}, DAY, { sky: still(DAY) });
+  const snow = drawWide({}, DAY, { sky: still(DAY, { roof: '#e0e4ea' }) });
+  assert.equal(px(snow, 96, 19), '#e0e4ea', 'snow on the cap');
+  assert.equal(px(snow, 92, 25), '#e0e4ea', 'snow on a wing\'s roof');
+  assert.equal(px(snow, 96, 22), '#c8ccd4', 'the tower is not snow');
+  for (let x = 89; x <= 103; x++) if (x < 92 || x > 100) assert.equal(px(snow, x, 28), '#e0e4ea', 'snow on the breakwater, as on the pier');
+  const fog = drawWide({}, DAY, { sky: still(DAY, { fog: '#808890' }) });
+  assert.notEqual(px(fog, 96, 19), px(plain, 96, 19), 'the cap (row 19) takes some fog');
+  assert.notEqual(px(fog, 96, 19), '#808890', 'but is not lost in it');
+  assert.equal(px(fog, 96, 23), px(plain, 96, 23), 'no fog from row 21 down, as on the buildings');
+});
+
+test('wide: the lighthouse and breakwater stay clear of the text at its widest', () => {
+  const clockW = measure('small', '12:59'), warnW = 8 + 3 + measure('small', 'WARNING');   // the widest clock; a warning tag: icon (8 px at most), gap, word
+  assert.ok(103 + 1 < 128 - 1 - clockW, 'right of the breakwater');
+  assert.ok(89 - 1 > warnW, 'left of the breakwater');
+});
+
+test('64: no lighthouse', () => {
+  assert.equal(SKY.light, null);
+  const f = draw({}, DAY, { sky: still(DAY) });
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) assert.notEqual(px(f, x, y), '#c8ccd4');
+});
