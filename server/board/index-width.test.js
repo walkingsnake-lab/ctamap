@@ -167,6 +167,41 @@ test('width: wide day/night gets its spot on the 4.5° map and sunrise/sunset; w
   await s.close();
 });
 
+test('width: without weather, wide day/night works out today\'s sunrise and sunset; the skyline still follows the sun', async () => {
+  const { tzOffset } = require('./time');
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  const get = async () => (await s.req('/board/update?b=home&hk=skyline:seventies:analog:daynight&w=128', h)).body;
+  s.store.update('home', { screen: 'clock', clockFace: 'daynight' });
+  const b = await get();
+  assert.ok(b.dn.sr != null && b.dn.ss != null, 'sunrise and sunset without WeatherAPI');
+  const day = (t) => Math.floor((t + tzOffset(t)) / 86400);
+  assert.equal(day(b.dn.sr), day(now), 'today\'s sunrise');
+  assert.equal(day(b.dn.ss), day(now), 'today\'s sunset');
+  const len = b.dn.ss - b.dn.sr;
+  assert.ok(len > 9 * 3600 && len < 15.5 * 3600, `Chicago day length ${len / 3600} h`);
+  s.store.update('home', { clockFace: 'skyline' });
+  const sk = (await s.req('/board/update?b=home&hk=skyline', h)).body.skyline;
+  assert.ok(sk && sk.face === 'skyline' && Array.isArray(sk.sky), 'a sky for the time of day, not none');
+  await s.close();
+});
+
+test('width: without NWS a wide board\'s 5-day view gets days3 (today and two more), not the week', async () => {
+  const { parse } = require('./weather');
+  const om = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'weatherapi', 'morse-cell-2026-10-04-1045.json'), 'utf8'));
+  const now = Math.floor(Date.now() / 1000);
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }), weather: fakeWeather(parse(om)) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  s.store.update('home', { screen: 'weather', wxView: '5day' });
+  const wide = (await s.req('/board/update?b=home&hk=skyline&w=128', h)).body;
+  assert.equal(wide.radar.wx.week, undefined);
+  assert.deepEqual(wide.radar.wx.days3.map((x) => x.d), ['SUNDAY', 'MONDAY', 'TUESDAY']);
+  const narrow = (await s.req('/board/update?b=home&hk=skyline', h)).body;
+  assert.equal(narrow.radar.wx.days3, undefined, 'a 64 board keeps its 5-day');
+  await s.close();
+});
+
 test('width: the word clock goes only to wide boards that draw it; the analog accent is sent as cacc', async () => {
   const now = Math.floor(Date.now() / 1000);
   const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }) });

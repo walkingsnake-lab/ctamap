@@ -260,7 +260,6 @@ class Board {
 
   player::Player player;
   control::ScreenOverride override_;
-  control::Chooser chooser;
   control::PeekChooser peek;
   control::Menu menu;
   sched::Scheduler sched;
@@ -339,7 +338,7 @@ class Board {
   // Screen-change transition: the last frame shown and what it showed (a
   // Screen, or one of these); a change of that slides (knob, buttons) or
   // fades (anything else) the new screen in over a copy of it.
-  static const int SHOWN_NONE = -1, SHOWN_STATUS = -2, SHOWN_CHOOSER = -3, SHOWN_PEEK = -4, SHOWN_MENU = -5;
+  static const int SHOWN_NONE = -1, SHOWN_STATUS = -2, SHOWN_PEEK = -4, SHOWN_MENU = -5;
   static constexpr double SCREEN_SLIDE_QUICK_MS = 250;  // a slide that interrupts a running one
   enum Trans { NO_TRANS, SLIDE, FADE };
   // last_w_ / slide_w_: how wide those pixels are (draw::slide_frames and
@@ -353,7 +352,6 @@ class Board {
   long long trans_start_ = -1;
   int slide_dir_ = 1;
   double slide_ms_ = draw::SCREEN_SLIDE_MS;  // this slide's length (quicker when it interrupts one)
-  long long chooser_travel_ = 0;  // where the knob's last turn went (ring steps, + clockwise)
   int button_dir_ = 0;            // a button press waiting for its frame: -1 UP, +1 DOWN
   control::Debounce knob_press_;  // the knob's push button
   bool knob_held_ = false;
@@ -368,7 +366,7 @@ class Board {
   void send_set();
   std::string set_key_, set_value_;
   void after_set(Flight &f, long long ended);
-  // The knob's light: the hovered category's color while a chooser is open (KNOB_LIGHT of it), off otherwise.
+  // The knob's light: the hovered category's color while the peek chooser is open (KNOB_LIGHT of it), off otherwise.
   draw::RGB knob_rgb_{0, 0, 0};
   bool knob_lit_ = false;
   // The peek chooser's views, built once per payload (draw::peek_view):
@@ -414,7 +412,6 @@ class Board {
   void do_buttons(long long ms);
   void do_knob(long long ms);
   void knob_light();
-  void commit_choice(long long ms);
   void say(const std::string &s) {
     if (log) log(s);
   }

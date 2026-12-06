@@ -1242,7 +1242,7 @@
     if (document.activeElement !== $('tickerFill')) { $('tickerFill').value = board.tickerFill || 55; $('tickerFillV').textContent = `${board.tickerFill || 55}%`; }
     // The split leaves weather out by design, not to fit: the footer's last sentence says so.
     const hid = ((pay && pay.hidden) || []).filter((h) => !(h === 'weather' && pay.view === 'split'));
-    $('rowsFt').textContent = 'With more destinations than fit, the weather goes first, then the top line; past 5, the ones with the soonest trains.'
+    $('rowsFt').textContent = 'With more destinations than fit, the weather goes first, then the top line; past 5, the five with the soonest trains.'
       + (hid.length ? ` Hidden now: ${hid.map((h) => (h === 'header' ? 'top line' : h)).join(' and ')}.` : '')
       + (board.cols === 128 ? (board.wideLayout === 'rows'
         ? ' Two panels: full names, up to 5 times; past 5 destinations, two columns.'

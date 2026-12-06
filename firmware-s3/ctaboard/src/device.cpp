@@ -61,6 +61,8 @@ Settings settings_from(const config::Config &c) {
   s.double_buffer = c.double_buffer;
   s.color_order = c.color_order;
   s.cols = c.cols == 128 ? 128 : 64;
+  s.max_ma = c.max_ma;
+  s.panel_ma = c.panel_ma;
   return s;
 }
 
@@ -85,7 +87,18 @@ bool nvs_put(const char *key, const std::string &value) {
 Panel::Panel(const Settings &s)
     : rotation_(s.rotation), pipe_(s.curve), scene_pipe_(s.night_curve), day_curve_(s.curve), night_curve_(s.night_curve), hw_dim_(s.hw_dim),
       clk_phase_(s.clk_phase), double_buffer_(s.double_buffer), color_order_(s.color_order.empty() ? "RGB" : s.color_order),
-      panels_(s.cols == 128 ? 2 : 1) {}
+      panels_(s.cols == 128 ? 2 : 1) {
+  limiter_ = power::Limiter(s.max_ma, s.panel_ma);
+}
+
+// The window the driver gets: the brightness's, or the current limiter's cap when that is lower.
+void Panel::apply_oe() {
+  int oe = oe_ < cap_oe_ ? oe_ : cap_oe_;
+  if (oe != shown_oe_ && dma_) {
+    dma_->setBrightness8((uint8_t)oe);
+    shown_oe_ = oe;
+  }
+}
 
 void Panel::set_curves(int day, int night) {
   day_curve_ = day;
@@ -110,10 +123,8 @@ double Panel::dim(double k, bool hw) {
     oe = d.oe;
     share = d.share;
   }
-  if (oe != oe_ && dma_) {
-    dma_->setBrightness8((uint8_t)oe);
-    oe_ = oe;
-  }
+  oe_ = oe;
+  apply_oe();
   return share;
 }
 
@@ -144,7 +155,8 @@ bool Panel::begin() {
     Serial.println("[board] panel: not enough memory to double buffer; using one buffer");
     double_buffer_ = false;
   }
-  dma_->setBrightness8((uint8_t)oe_);  // full until the first payload's brightness
+  dma_->setBrightness8((uint8_t)oe_);  // full until the first payload's brightness (the current limiter still caps it)
+  shown_oe_ = oe_;
   dma_->clearScreen();
   if (double_buffer_) {
     dma_->flipDMABuffer();
@@ -239,6 +251,7 @@ void Panel::show(const std::function<void(draw::Frame &)> &fn) {
   // panels) shows on each panel. Upside down, the whole chain turns:
   // column 0 lands at the far end.
   const int W = panels_ * 64, fw = frame_.w > 0 ? frame_.w : 64;
+  uint64_t level_sum = 0;  // the light the frame asks for (power.h)
   for (int y = 0; y < 32; y++) {
     int dy = flip ? 31 - y : y;
     for (int x = 0; x < W; x++) {
@@ -247,10 +260,18 @@ void Panel::show(const std::function<void(draw::Frame &)> &fn) {
       // The chosen curve, compensated for the driver's own (color.h). The
       // skyline (floor = false) always takes the night curve: the day one's
       // 565 / 6-bit truncation flattens its dark gradients into a few colors.
-      (frame_.floor ? pipe_ : scene_pipe_).map(r, g, b, frame_.floor);
+      (frame_.floor ? pipe_ : scene_pipe_).map(r, g, b, frame_.floor, level_sum);
       dma_->drawPixelRGB888(flip ? W - 1 - x : x, dy, r, g, b);
     }
   }
+  // The current limiter: the widest window that keeps this frame under budget, set before the frame is flipped in.
+  if (limiter_.on()) {
+    cap_oe_ = limiter_.cap(level_sum, W * 32, panels_, oe_, esp_timer_get_time() / 1000);
+    apply_oe();
+    if (limiter_.limited()) limited++;
+  }
+  est_ma = power::estimate_ma(level_sum, W * 32, panels_, limiter_.full_ma(), shown_oe_);
+  if (est_ma > peak_ma) peak_ma = est_ma;
   if (double_buffer_) {
     dma_->flipDMABuffer();
     flipped_at_ = esp_timer_get_time();

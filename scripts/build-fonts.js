@@ -312,6 +312,26 @@ function build5x7() {
     '.#.#.',
     '.....',
   ]), -1));
+  // M and m widened to 5px with a middle stem (the stock 4px ones read as
+  // H and н: Midway, Kimball, Belmont). m matches the "min" glyph's m.
+  f.glyphs.set(77, glyph('M', 77, art([
+    '#...#',
+    '##.##',
+    '#.#.#',
+    '#.#.#',
+    '#...#',
+    '#...#',
+    '.....',
+  ]), -1));
+  f.glyphs.set(109, glyph('m', 109, art([
+    '.....',
+    '.....',
+    '##.#.',
+    '#.#.#',
+    '#.#.#',
+    '#.#.#',
+    '.....',
+  ]), -1));
   // 0 widened from 3px to the 4px digit cell (the stock one is a skinny
   // diamond next to the 4px 8 and 6).
   f.glyphs.set(48, glyph('zero', 48, art([
@@ -372,6 +392,11 @@ function buildClock() {
   const rows = Array.from({ length: 15 }, () => [0, 0]);
   for (const r of [4, 5, 8, 9]) rows[r] = [1, 1];
   f.glyphs.set(58, { name: 'colon', code: 58, dw: 4, bbx: [2, 15, 1, -3], rows });
+  // Minus for negative temperatures (the wide conditions screen): a 5 x 2
+  // bar on the digits' middle rows (6-7), the digits' 2 px stroke.
+  const minus = Array.from({ length: 15 }, () => [0, 0, 0, 0, 0]);
+  for (const r of [6, 7]) minus[r] = [1, 1, 1, 1, 1];
+  f.glyphs.set(45, { name: 'minus', code: 45, dw: 7, bbx: [5, 15, 1, -3], rows: minus });
 
   rename(f, '-ctamap-BoardClock-Bold-R-Normal--15-140-75-75-C-90-ISO10646-1',
     'Board clock font. Based on X11 misc-fixed 9x15 Bold (public domain).');

@@ -29,11 +29,19 @@ const HOURS = HOUR_STEPS[HOUR_STEPS.length - 1] + 1;
 // divisible by 3).
 const WEEK_DAYS = 7;
 const DAY_SLOTS = 8, SLOT_HOURS = 3;
+// WeatherAPI hours kept from the current one: enough for the 24-hour layout's
+// eight slots at worst (the first a whole SLOT_HOURS away), so a wide board
+// gets it without NWS (Dec 6, 2026; it kept HOURS, and showed the 64 layout).
+const KEEP_HOURS = 1 + DAY_SLOTS * SLOT_HOURS + 1;
 // Two-letter weekday at a daily slot's time (noon keeps it clear of DST
 // changes; WeatherAPI's date_epoch is the date's UTC midnight, which noon
 // keeps on the same Chicago date).
 const dayFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'short' });
 const dayName = (t) => dayFmt.format(new Date((t + 12 * 3600) * 1000)).slice(0, 2).toUpperCase();
+const dayLongFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', weekday: 'long' });
+const dayLong = (t) => dayLongFmt.format(new Date((t + 12 * 3600) * 1000)).toUpperCase();
+// The wide 3-day layout: today and the two days after (WeatherAPI's free plan).
+const DAYS3 = 3;
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
@@ -96,6 +104,9 @@ const wmo = (cond) => {
 // its own icon (WMO only has thunderstorms).
 const WA_FOG = { 1012: 'HAZE', 1015: 'DUST', 1018: 'DUST', 1021: 'DUST', 1024: 'DUST', 1027: 'DUST', 1030: 'MIST', 1033: 'SMOKE', 1036: 'SMOKE', 1039: 'SMOG', 1042: 'SMOG', 1045: 'DUST', 1048: 'DUST' };
 const THUNDERSNOW = new Set([1279, 1282]);
+// Sleet and ice pellets (WeatherAPI's "sleet" is a rain and snow mix): the
+// ice icon with the word SLEET; freezing rain and drizzle keep FRZ RAIN.
+const SLEET = new Set([1069, 1204, 1207, 1237, 1249, 1252, 1261, 1264]);
 
 // "06:51 AM" on "2026-10-04" (Chicago) -> epoch seconds, or null
 // ("No sunrise", missing).
@@ -115,7 +126,7 @@ function parse(json) {
   // The response's own time picks the current hour (hours are fetched with
   // the forecast, not at request time).
   const ref = num(json.location && json.location.localtime_epoch) ?? c.last_updated_epoch;
-  const hours = fd.flatMap((d) => d.hour || []).filter((h) => num(h.time_epoch) != null && h.time_epoch + 3600 > ref).slice(0, HOURS);
+  const hours = fd.flatMap((d) => d.hour || []).filter((h) => num(h.time_epoch) != null && h.time_epoch + 3600 > ref).slice(0, KEEP_HOURS);
   return {
     time: c.last_updated_epoch,
     temp: c.temp_f,
@@ -133,7 +144,10 @@ function parse(json) {
     clouds: num(c.cloud),
     pop: maxPop(hours),
     days: forecastDays(fd),
-    hrs: hours.map((h) => ({ time: h.time_epoch, temp: num(h.temp_f), code: wmo(h.condition), wa: waCode(h.condition), isDay: h.is_day === 1 })),
+    // Today's forecast condition (the 3-day layout's first icon), not the current one.
+    today: num(today.date_epoch) == null || wmo(today.day.condition) == null ? null
+      : { time: today.date_epoch, code: wmo(today.day.condition), wa: waCode(today.day.condition) },
+    hrs: hours.map((h) => ({ time: h.time_epoch, temp: num(h.temp_f), code: wmo(h.condition), wa: waCode(h.condition), isDay: h.is_day === 1, pop: hourPop(h) })),
   };
 }
 
@@ -156,6 +170,11 @@ function forecastDays(fd) {
 
 // Highest rain or snow chance over the first POP_HOURS hourly slots (from
 // the current hour), or null.
+// One hour's chance of rain or snow, whichever is higher (%), or null.
+function hourPop(h) {
+  const v = [num(h.chance_of_rain), num(h.chance_of_snow)].filter((x) => x != null);
+  return v.length ? Math.max(...v) : null;
+}
 function maxPop(hours) {
   const v = hours.slice(0, POP_HOURS).flatMap((h) => [num(h.chance_of_rain), num(h.chance_of_snow)]).filter((x) => x != null);
   return v.length ? Math.max(...v) : null;
@@ -180,6 +199,7 @@ function windText(speed, dir) {
 function condition(code, isDay, wa) {
   if (THUNDERSNOW.has(wa)) return ['tsnow', 'THNDRSNOW'];
   if (WA_FOG[wa]) return ['fog', WA_FOG[wa]];
+  if (SLEET.has(wa)) return ['ice', 'SLEET'];
   if (code === 0 || code === 1) return isDay ? ['sun', 'SUNNY'] : ['moon', 'CLEAR'];
   if (code === 2) return [isDay ? 'pcloudy_day' : 'pcloudy_night', 'PT CLOUDY'];
   if (code === 3) return ['cloudy', 'CLOUDY'];
@@ -215,12 +235,29 @@ function toWx(w) {
 // Parsed weather -> the weather screen's `radar.wx`: the weather row plus
 // feels-like (board unit), wind text, and rain chance (%); each null when missing.
 function toScreenWx(w) {
+  const pk = precipKind(w);
   return {
     ...toWx(w),
     feels: w.feels == null ? null : Math.round(w.feels),
     wind: windText(w.windSpeed, w.windDir),
     pop: w.pop == null ? null : Math.round(w.pop),
+    ...(pk ? { pk } : {}),
   };
+}
+
+// What the conditions screen's chance line is a chance of, so its label
+// matches the sky: 'snow', 'mix', or null (rain, the label's default).
+// Falling now, the current condition decides (snow, or sleet and freezing
+// rain as mix); otherwise the precipitating hours among the next POP_HOURS
+// (chance 20% and up): snow alone is snow; ice, or rain and snow both, mix.
+const PRECIP = { snow: 's', tsnow: 's', ice: 'm', rain: 'r', storm: 'r' };
+function precipKind(w) {
+  const iconOf = (x) => x.icon || (x.code == null ? null : condition(x.code, x.isDay, x.wa)[0]);
+  const now = PRECIP[iconOf(w)];
+  const kinds = new Set(now ? [now] : (w.hrs || []).slice(0, POP_HOURS)
+    .filter((x) => x.pop == null || x.pop >= RAIN_ON).map((x) => PRECIP[iconOf(x)]).filter(Boolean));
+  if (kinds.has('m') || (kinds.has('s') && kinds.has('r'))) return 'mix';
+  return kinds.has('s') ? 'snow' : null;
 }
 
 // The conditions screen's RAIN line, with a buffer so a chance hovering
@@ -262,10 +299,22 @@ function toWeek(w) {
     hi: Math.round(x.hi), lo: x.lo == null ? null : Math.round(x.lo) }));
 }
 
+// Parsed weather -> the wide 3-day layout's days, when there's no week
+// (WeatherAPI alone has today and two more): [{d: 'SATURDAY', icon, hi, lo}],
+// today first (its forecast icon, today's high and low), or null without
+// all three.
+function toDays3(w) {
+  const after = (w.days || []).slice(0, DAYS3 - 1);
+  if (after.length < DAYS3 - 1 || w.hi == null || w.lo == null) return null;
+  const t0 = w.today || { time: w.time, code: w.code, wa: w.wa };
+  const day = (x) => ({ d: dayLong(x.time), icon: x.icon || condition(x.code, true, x.wa)[0], hi: Math.round(x.hi), lo: x.lo == null ? null : Math.round(x.lo) });
+  return [day({ ...t0, hi: w.hi, lo: w.lo }), ...after.map(day)];
+}
+
 // Parsed weather -> the wide 24-hour layout's slots: [{h: '3P', icon, t, p}]
 // for the first eight hours after the current one that fall on a multiple of
 // 3 (3P, 6P, 9P, 12A, ...); p the rain chance (%, null when missing). Null
-// without all eight (NWS only: WeatherAPI's hours are cut at 9).
+// without all eight (from NWS's hours, or WeatherAPI's when NWS has none).
 function toDayHours(w) {
   const out = [];
   for (const x of (w.hrs || []).slice(1)) {
@@ -358,4 +407,4 @@ function createWeather({ key = process.env.WEATHERAPI_KEY || '', fetch = null, c
   return w;
 }
 
-module.exports = { url, parse, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };
+module.exports = { url, parse, precipKind, rainLine, RAIN_ON, RAIN_OFF, cellPoint, stationCells, WMO_OF, WA_FOG, MAX_AGE, inUnit, condition, toWx, toScreenWx, toDays, toHours, toWeek, toDays3, toDayHours, testWeather, TEST_WX, dayName, windText, compass, autoBright, createWeather, NIGHT_BRIGHT, POP_HOURS, FORECAST_DAYS, HOUR_STEPS, WEEK_DAYS };

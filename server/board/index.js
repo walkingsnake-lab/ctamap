@@ -11,7 +11,7 @@ const { createMetraSchedule } = require('./metra-schedule');
 const { metraView, stopsByLine } = require('./metra');
 const { format } = require('./arrivals');
 const { stationDestinations } = require('./destinations');
-const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDayHours, testWeather, TEST_WX, autoBright } = require('./weather');
+const { createWeather, inUnit, toWx, toScreenWx, rainLine, toDays, toHours, toWeek, toDays3, toDayHours, testWeather, TEST_WX, autoBright } = require('./weather');
 const { boardAlertLines, boardAlertWords } = require('./cta-alerts');
 const { createNws, pickWarn, warnUntil } = require('./nws');
 const { createNwsForecast, withForecast } = require('./nws-forecast');
@@ -26,6 +26,7 @@ const { team } = require('./teams');
 const { tzOffset } = require('./time');
 const { toSkyline } = require('./skyline');
 const { sunPos, sunTime, subsolar } = require('./sun');
+const SUN_HORIZON = -0.833; // degrees: sunrise and sunset (the top limb, with refraction)
 const { stripBytes } = require('./clouds');
 const fs = require('fs');
 const path = require('path');
@@ -504,6 +505,14 @@ function createBoard({
     if (!wide) return out;
     out.hw = st && st.lat <= 84 && st.lat > -60 ? [Math.min(79, Math.floor((st.lon + 180) / 4.5)), Math.floor((84 - st.lat) / 4.5)] : null;
     if (w && w.sunrise != null && w.sunset != null) { out.sr = w.sunrise; out.ss = w.sunset; }
+    else if (st) {
+      // Without WeatherAPI's times: today's, worked out from the sun (the
+      // top limb at the horizon, -0.833°, as almanacs give them), searched
+      // within 12 hours of local noon so both fall on today's date.
+      const local = now + tzOffset(now), noon = now - (((local % 86400) + 86400) % 86400) + 43200;
+      const sr = sunTime(noon, st.lat, st.lon, SUN_HORIZON, 1), ss = sunTime(noon, st.lat, st.lon, SUN_HORIZON, -1);
+      if (sr != null && ss != null) { out.sr = sr; out.ss = ss; }
+    }
     return out;
   }
   // The analog face's accent color, or null for the original amber.
@@ -514,10 +523,13 @@ function createBoard({
   // The analog face's weather (and the wide Seventies face's temperature).
   const cwxOf = (wd) => (wd ? { temp: toWx(wd).temp, icon: toWx(wd).icon } : null);
 
-  // The skyline face's parameters, or null without weather or a station.
+  // The skyline face's parameters, or null without a station.
+  // Without weather the sky still follows the sun: drawn as clear (no
+  // clouds or rain to show), not a fixed night.
+  const SKY_NO_WX = { code: 0, clouds: 0 };
   function skylineOf(board, w, wd, st, now) {
-    if (!w || !st) return null;
-    try { return { face: 'skyline', ...toSkyline(w, {
+    if (!st) return null;
+    try { return { face: 'skyline', ...toSkyline(w || SKY_NO_WX, {
       lat: st.lat, lon: st.lon, now, temp: wd && board.showTemp !== false ? wd.temp : null,
       boats: board.boats !== false, drift: board.cloudDrift, wheel: board.wheelSpeed,
       ripple: board.rippleSpeed, twinkle: board.twinkle !== false, fall: board.rainSpeed,
@@ -539,7 +551,7 @@ function createBoard({
     if ((caps.face('digits') || caps.face('daydate')) && digitOf(board)) faces.cdig = digitOf(board);
     if (caps.face('digits') && shadowOf(board)) faces.cshd = shadowOf(board);
     const wide = board.cols === 128;
-    return { days: wd ? toDays(wd) : null, hours: wd ? toHours(wd) : null, ...(wide && wd ? { week: toWeek(wd), hours24: toDayHours(wd) } : {}), ...faces };
+    return { days: wd ? toDays(wd) : null, hours: wd ? toHours(wd) : null, ...(wide && wd ? { week: toWeek(wd), hours24: toDayHours(wd), ...(toWeek(wd) ? {} : { days3: toDays3(wd) }) } : {}), ...faces };
   }
 
   async function update(board, id, boot, preview = {}, caps = capsOf(id)) {
@@ -641,6 +653,8 @@ function createBoard({
     // conditions bar off; the 64 fields stay for firmware without them.
     const wide = board.cols === 128;
     const week = wide && days ? toWeek(wd) : null;
+    // Without the week (no NWS): the 3-day layout, today and two more.
+    const days3 = wide && days && !week ? toDays3(wd) : null;
     const dayHours = wide && hours ? toDayHours(wd) : null;
     // The wide conditions' last line: the next sunrise or sunset (WeatherAPI's
     // times for today; after sunset, tomorrow's sunrise as today's + 1 day).
@@ -650,7 +664,7 @@ function createBoard({
     const rlKey = `${id}:${board.station.mapid}`;
     const rl = wd ? rainLine(rainLines.get(rlKey), wd.pop) : false;
     if (wd) rainLines.set(rlKey, rl);
-    if (wd) radarState = { ...radarState, wx: { ...toScreenWx(wd), ...(rl ? { rl: 1 } : {}), ...(board.tempUnit === 'C' ? { c: 1 } : {}), ...(days ? { days } : {}), ...(hours ? { hours } : {}), ...(week ? { week } : {}), ...(dayHours ? { hours24: dayHours } : {}), ...(wide && board.wxTop === false ? { notop: 1 } : {}), ...(sun ? { sun } : {}) } };
+    if (wd) radarState = { ...radarState, wx: { ...toScreenWx(wd), ...(rl ? { rl: 1 } : {}), ...(board.tempUnit === 'C' ? { c: 1 } : {}), ...(days ? { days } : {}), ...(hours ? { hours } : {}), ...(week ? { week } : {}), ...(days3 ? { days3 } : {}), ...(dayHours ? { hours24: dayHours } : {}), ...(wide && board.wxTop === false ? { notop: 1 } : {}), ...(sun ? { sun } : {}) } };
     let alertLines = new Set(), alertWords = new Map();
     try {
       const list = alerts && alerts.get() ? alerts.get().alerts : [];

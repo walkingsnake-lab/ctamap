@@ -204,6 +204,19 @@ test('rain slants 45° with a cross wind of 8 mph or more (north is right), else
   assert.equal(sl(3, 180, 95), 0, 'a calm storm falls straight');
 });
 
+test('water: one solid color in every look; the same navy every night', () => {
+  const kinds = [{ code: 0, clouds: 5 }, { code: 2, clouds: 35 }, { code: 3, clouds: 95 }, { code: 63, clouds: 100 }, { code: 73, clouds: 100 }, { code: 45, clouds: 100 }, { code: 95, clouds: 100 }];
+  const night = Date.parse('2026-11-01T04:00:00Z') / 1000;
+  for (const w of kinds) {
+    for (let h = 0; h < 24; h++) {
+      const s = toSkyline({ temp: 50, ...w }, { ...PLACE, now: night + h * 3600, temp: 50 });
+      assert.equal(s.wat.length, 3);
+      assert.equal(s.wat[0], s.wat[1], `${JSON.stringify(w)} +${h} h: solid`);
+    }
+    assert.deepEqual(toSkyline({ temp: 50, ...w }, { ...PLACE, now: night, temp: 50 }).wat, ['#06123c', '#06123c', '#141664'], `${JSON.stringify(w)} at night`);
+  }
+});
+
 test('motion settings map to ms per pixel or turn; defaults when unset', () => {
   const opts = (o) => toSkyline({ temp: 60, code: 0, clouds: 0 }, { ...PLACE, now: NIGHT, temp: 60, ...o });
   const d = opts({});

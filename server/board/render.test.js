@@ -80,7 +80,7 @@ test('transit: header without a band, line blocks, amber and grey times', () => 
   assert.ok(!colors.has(C.amber));
 });
 
-test('transit: an alerted line keeps its block; its label (cut to fit) is followed by the red alert circle', () => {
+test('transit: an alerted line keeps its block; its label is followed by the red alert circle', () => {
   const p = payload('belmont-2026-10-03-2316.json', {}, { alerts: new Set(['BR']) });
   const a = render(p);
   const b = render(p, { blink: true });
@@ -100,8 +100,9 @@ test('transit: an alerted line keeps its block; its label (cut to fit) is follow
     assert.equal(hex(a.get(ix + 2, k)), C.white);
     assert.equal(hex(a.get(ix + 2, k + 3)), C.red);  // the gap in the "!"
   }
-  // Kimball (three times) is cut; Loop (two) stays whole.
-  assert.equal(p.rows[2].al, 'KIMB' + String.fromCodePoint(G.CUT));
+  // Kimball (three trains coming) keeps its name and shows two times; Loop (two) is as it was.
+  assert.equal(p.rows[2].al, 'KIMBALL');
+  assert.equal(p.rows[2].t.length, 2);
   assert.equal(p.rows[3].al, 'LOOP');
 });
 
@@ -193,34 +194,6 @@ test('weather strip: temperature left, condition right; a warning tag replaces t
   assert.ok(colors(warned, 0, 10).has(C.dimHead));  // the temperature stays
   assert.ok(colors(warned, 30, 63).has(C.warnTornado));
   assert.ok(!colors(warned, 30, 63).has(C.dimHead));
-});
-
-test('knob chooser: wheel across the top, one pip per entry, the selection amber; commit drops the neighbors', () => {
-  const p = { bright: 100, knob: { ring: ['auto', 'transit', 'weather', 'sports'], at: 1 } };
-  const at = (pos, commit) => render(p, { screen: 'chooser', chooser: { pos, commit } });
-  const lit = (f, y0, y1) => { const xs = []; for (let x = 0; x < 64; x++) for (let y = y0; y <= y1; y++) if (f.get(x, y).some((v) => v)) { xs.push(x); break; } return xs; };
-  const pipColors = (f) => [23, 28, 33, 38].map((x) => hex(f.get(x, 9)));
-  let f = at(2);
-  assert.deepEqual(pipColors(f), [C.indicator, C.indicator, C.amber, C.indicator]);
-  assert.deepEqual(lit(f, 9, 9), [23, 24, 25, 28, 29, 30, 33, 34, 35, 38, 39, 40]);
-  // WEATHER in 5x7, centered, on rows 1-6, label white.
-  const w = measure('5x7', 'WEATHER');
-  const x0 = Math.round(32 - w / 2);
-  const mid = lit(f, 1, 7).filter((x) => x >= x0 && x < x0 + w);
-  assert.equal(mid[0], x0);
-  assert.ok(lit(f, 0, 0).length === 0 && lit(f, 10, 31).length === 0, 'rows 0 and 10-31 dark');
-  // Neighbors clipped at the edges, darker than the selection.
-  assert.ok(lit(f, 1, 6).some((x) => x < 6) && lit(f, 1, 6).some((x) => x > 58));
-  // Wraps both ways: -1 and 3 are both SPORTS.
-  assert.deepEqual(at(-1).px, at(3).px);
-  assert.deepEqual(pipColors(at(-1)), [C.indicator, C.indicator, C.indicator, C.amber]);
-  // Commit: only the selection, in amber; the pips stay.
-  f = at(2, true);
-  assert.ok(lit(f, 1, 6).every((x) => x >= x0 && x < x0 + w));
-  assert.ok(lit(f, 1, 6).length && lit(f, 1, 6).every((x) => [1, 2, 3, 4, 5, 6].every((y) => !f.get(x, y).some((v) => v) || hex(f.get(x, y)) === C.amber)));
-  assert.deepEqual(pipColors(f), [C.indicator, C.indicator, C.amber, C.indicator]);
-  // No ring: blank.
-  assert.equal(lit(render({ bright: 100 }, { screen: 'chooser', chooser: { pos: 0 } }), 0, 31).length, 0);
 });
 
 test('peek chooser: the icon bar over the screen behind, dimmed; the chosen variant drawn from pv', () => {
@@ -493,7 +466,7 @@ test('clock screen, day/date face: weekday, time with AM/PM, date, each centered
   // The time and AM/PM centered as a pair; AM is dim and two columns after the digits.
   const [t0, t1] = span(lit(9, 21));
   assert.ok(Math.abs(t0 - (63 - t1)) <= 1, 'time + AM centered');
-  assert.equal(hex(f.get(t1, 21)), '#555555', 'AM/PM at the right, on the digits\' bottom row');
+  assert.equal(hex(f.get(t1, 21)), '#8f8f8f', 'AM/PM at the right, on the digits\' bottom row');
   const digitsEnd = Math.max(...lit(9, 16));
   assert.equal(lit(17, 21).filter((x) => x > digitsEnd && x < digitsEnd + 3).length, 0, 'a two-column gap before AM');
 });

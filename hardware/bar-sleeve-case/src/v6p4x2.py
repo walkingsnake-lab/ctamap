@@ -105,6 +105,10 @@ T.BLIND = dict(top=_blind, bottom=_blind)
 TOP_XS = (-XE,) if KNOB else (-XE, XE)       # flat heads on top: the knob's two M2.5 hold the right end
 BOT_XS = (-XE, XE)
 SKIN_SCREWS = [(x, KY, 1) for x in TOP_XS] + [(x, KY, -1) for x in BOT_XS]      # (x, y, top / bottom)
+# the fallback centre screws: a boss, a land and an insert hole in the chassis at the centre line, top and bottom, and no
+# hole in the skin. If a glued half bows at the centre, drill it there (on the line, KY from the back edge, through the
+# key), countersink it and fit an M3 x 10 flat head like the others; until then the insert is never seen.
+CENTRE_SCREWS = [(0.0, KY, 1), (0.0, KY, -1)]
 
 
 def u(l):
@@ -200,7 +204,7 @@ def skin():
 def lands():
     """v6.lands() for this bar's screws"""
     out = []
-    for x, y, sz in SKIN_SCREWS:
+    for x, y, sz in SKIN_SCREWS + CENTRE_SCREWS:
         zo = ZO1 if sz > 0 else ZO0
         out.append(cyl_z(x, y, *sorted((zo - sz * 0.3, zo + sz * v6.LAND_H)), v6.LAND_OD, 64) - cyl_z(x, y, zo - 1, zo + 1, v6.LAND_ID, 48))
     xo = v6.XIN + DR.TRAY_WT
@@ -217,7 +221,7 @@ def pads(t):
     out = v6.pads(t)
     for s in (-220.0, 220.0):
         out = out + (v6.pads(t.translate([-s, 0, 0])) ^ xs(-112.0, 112.0)).translate([s, 0, 0])
-    keep = [box(x - 4.5, x + 4.5, KY - 4.5, KY + 4.5, -5, H + 5) for x in BOT_XS]
+    keep = [box(x - 4.5, x + 4.5, KY - 4.5, KY + 4.5, -5, H + 5) for x in BOT_XS + (0.0,)]
     keep += [box(xj + v6.TONGUE / 2 - 4.5, xj + v6.TONGUE / 2 + 4.5, y - 4.5, y + 4.5, -5, H + 5) for xj in JOINTS for y in v6.LEG_SCREW_Y]   # the tongue screws' countersinks
     return out - u(keep)
 
@@ -264,7 +268,7 @@ def tray():
     t = t - v6.s3_post_relief()
     t = t ^ C.prism_y(outer, 0, D)                                                   # no crush ribs
     t = t - box(-400, 400, 0, DR.YF + v6.RIM_GAP + v6.FRONT_CL, -5, H + 5)
-    adds = [v6.boss_wall(x, y, sz) for x, y, sz in SKIN_SCREWS] + [v6.boss_end(y, z, sx) for sx in (-1, 1) for y, z in v6.CAP_SCREWS]
+    adds = [v6.boss_wall(x, y, sz) for x, y, sz in SKIN_SCREWS + CENTRE_SCREWS] + [v6.boss_end(y, z, sx) for sx in (-1, 1) for y, z in v6.CAP_SCREWS]
     t = t - u(cyl_y(x, z, v6.BOSS_Y - v6.WASHER_REC[1] - 1, v6.BOSS_Y, v6.WASHER_REC[0], 48) for x, z in v6.insert_xz())
     t = t + u(adds) + pads(t) + lands()
     if KNOB:
@@ -276,7 +280,7 @@ def tray():
         t = (t + at_knob(tw_add)) - at_knob(tw_cut) - rec
     j_add, j_cut, _, _ = jack()
     t = (t + j_add) - j_cut
-    cuts = [v6.thread_z(x, y, sz) for x, y, sz in SKIN_SCREWS] + [v6.thread_x(y, z, sx) for sx in (-1, 1) for y, z in v6.CAP_SCREWS]
+    cuts = [v6.thread_z(x, y, sz) for x, y, sz in SKIN_SCREWS + CENTRE_SCREWS] + [v6.thread_x(y, z, sx) for sx in (-1, 1) for y, z in v6.CAP_SCREWS]
     return t - u(cuts)
 
 
@@ -468,6 +472,9 @@ def check(P):
         rows.append((f'{name} (glued, with its key) lifted straight off (0.3-80 mm) / chassis, diffuser, panels, encoder, S3, sensor, the other half',
                      round(max(v(half.translate([0, 0, d * s]), rest + other) for s in (0.3, 0.5, 1, 2, 4, 8, 16, 32, 64, 80)), 2)))
     rows.append((f'top half lowered {v6.SKIN_GAP - 0.02:.2f} (the line shut) / bottom half', v(top.translate([0, 0, -(v6.SKIN_GAP - 0.02)]), bot)))
+    fb = u(v6.flat_screw(x, y, H if sz > 0 else 0.0, 'z', sz) for x, y, sz in CENTRE_SCREWS)
+    rows.append(('fallback centre screws, if fitted / panels, diffuser, S3, jack (their bosses / ribbon hooks below)', v(fb, P['panel'] + dif + P['s3'] + P['jack'])))
+    rows.append(('fallback centre screws, if fitted / chassis (the hole open to its screw)', v(fb, ch)))
     sx_, sy_ = DR.SLED_SCREW
     rows.append((f'the sensor sled\'s screw hole at x {sx_:g}: chassis in it, mm3', v(cyl_z(sx_, sy_, ZIN1 - 0.5, ZO1 + 0.5, 2.4, 24), ch)))
     rows.append(('top half shifted 0.3 left or right / bottom half', round(max(v(top.translate([q, 0, 0]), bot) for q in (-0.3, 0.3)), 2)))
