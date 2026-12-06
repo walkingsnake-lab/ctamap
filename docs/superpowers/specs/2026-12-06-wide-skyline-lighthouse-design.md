@@ -1,6 +1,6 @@
 # Wide skyline: scene on the left panel, a lighthouse on the right (Dec 6, 2026)
 
-Status: approved by the owner Dec 6, 2026, with night sailboats added. Nothing here is built. The mocks were
+Status: approved by the owner Dec 6, 2026, with night sailboats added; built on the branch `claude/wide-skyline-lighthouse-01G1n` (plan: `docs/superpowers/plans/2026-12-06-wide-skyline-lighthouse.md`). The mocks were
 drawn from a scratch copy of `draw.js` outside the repo and have not been seen
 on a panel.
 
