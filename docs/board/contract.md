@@ -361,7 +361,7 @@ Only on the maker's own boards (no key; see **Board keys**). A keyed board's pay
 The clock screen's skyline face (design spec §14). The server turns the weather and the sun into drawing values; the board draws its layers from them and never interprets weather codes or the time of day. When `skyline` changes while the clock screen shows, the board keeps drawing the old one until the new one's cloud strip is on hand, then crossfades over 4 s (keeping both strips until the fade ends). Computed by `server/board/skyline.js` (sun and moon: `sun.js`).
 
 ```json
-{"face": "skyline", "st": "clear", "sky": [[0, "#08245a"], [18, "#1a4a8e"], [25, "#3a6eb0"]], "wat": ["#0a2a52", "#06203f", "#1a3a68"],
+{"face": "skyline", "st": "clear", "sky": [[0, "#08245a"], [18, "#1a4a8e"], [25, "#3a6eb0"]], "wat": ["#082549", "#082549", "#1a3a68"],
  "lit": 0, "win": 0, "stars": 0, "sun": {"x": 41, "y": 5, "c": "#ffd040"}, "moon": null, "gl": null,
  "whl": 0, "fog": null, "roof": null, "pcp": null, "storm": 0, "boats": 1, "temp": 52,
  "wheel": 30000, "rip": 500, "twk": 1, "fall": 200}
@@ -372,13 +372,13 @@ The clock screen's skyline face (design spec §14). The server turns the weather
 | `face` | Always `skyline` (the face is the payload's `cface`). |
 | `st` | Weather kind (`clear`, `partly`, `mostly`, `overcast`, `rain`, `snow`, `fog`, `storm`), for the simulator and logs. The board doesn't branch on it. |
 | `sky` | Sky gradient: `[row, color]` stops from row 0 down to the horizon (row 25). Each row is the linear mix of the stops around it, channels rounded (`Math.round`). Blended by the server from the sun's exact elevation, so it changes a little with every update. |
-| `wat` | Water: top row color, bottom row color, ripple color. |
+| `wat` | Water: top row color, bottom row color, highlight color. The server sends the same color for the top and bottom rows (solid water, Dec 5, 2026); boards mix down the rows if they differ. |
 | `lit` | `1` once the sun is below 0.5°: the wheel's rim turns to its slow pastel rainbow, the Hancock beacons pulse, the pier's bulbs light. |
 | `win` | Night window level (0–100). The S3 draws the whole window pattern at this percent of full brightness, so every window fades up together; the frozen M4 lights this share of the pattern instead (each window has a fixed threshold, so the lit set only grows). |
 | `stars` | Stars to draw (0–14), the first `stars` of the fixed list. |
 | `sun` | `{x, y, c}`: the sun's center and color, or `null` (night, mornings, cloudy skies). Low suns sit behind the buildings. |
 | `moon` | `{ph, fr}`: phase (0–99, 0 new, 50 full) and lit percent, or `null`. Drawn at the day sun's spot. |
-| `gl` | The glitter path at sunset: `{x, c, p}`, its column, color and strength (1–100): the ripples within `1.5 + (y - 25) * 0.8` px of `x` take `c` mixed in at `p`%. Sent only while the low sun shows over the buildings (at least 4 px of its disc); `null` otherwise. (Builds before the options update also scatter 1–3 sparkles around `x` while it's sent; current builds draw none.) |
+| `gl` | The glitter path at sunset: `{x, c, p}`, its column, color and strength (1–100): the water highlights within `1.5 + (y - 25) * 0.8` px of `x` take `c` mixed in at `p`%. Sent only while the low sun shows over the buildings (at least 4 px of its disc); `null` otherwise. (Builds before the options update also scatter 1–3 sparkles around `x` while it's sent; current builds draw none.) |
 | `whl` | The wheel by day: `0` white rim with a `#565c68` frame, `1` `#eef0f4` rim with a `#4a505c` frame, `2` all `#262a32`. |
 | `fog` | Fog color (the city fades into it with height), or `null`. |
 | `roof` | Snow on roof edges and the pier: its color, or `null`. |
@@ -387,7 +387,7 @@ The clock screen's skyline face (design spec §14). The server turns the weather
 | `boats` | `1`: the quarter-hour boats run (daytime, dry, 40°F or warmer). |
 | `temp` | Temperature in the board's unit, or `null` (also when the board's `showTemp` is off). A top-level `warn` replaces it on screen. |
 | `wheel` | Ms per turn of the night rainbow (`wheelSpeed`: 0 still, 60000, 30000, 15000). Absent: 30000. |
-| `rip` | Ms per pixel for the ripples (`rippleSpeed`: 0 still, 1000, 500, 250). Absent: 500. |
+| `rip` | Water highlight speed in ms (`rippleSpeed`: 0 still, 1000, 500, 250): a highlight fades over `rip` × 6.4–9.2 ms and the cells drift 1 px every `rip` × (10 − row) ms (design spec §14 *Water*). Builds before Dec 5, 2026: ms per pixel for the sliding dashes. Absent: 500. |
 | `twk` | `0`: the stars hold steady (`twinkle` off). Absent or `1`: they twinkle. |
 | `fall` | Ms per pixel for rain (`rainSpeed`: 400, 200, 100); snow takes 3.5×. Absent: 200. |
 | `cl` | Clouds: `{id, pal, a}`, or `null` (clear, fog, snow). `id` names a strip (see *Cloud strips*: shapes only, fetched once and kept); `pal[i]` and `a[i]` are index `i`'s color and opacity in percent (index 0 is clear, `pal[0]` empty). The board draws each sky pixel (not buildings) as the mix of what's there and `pal[i]` at `a[i]`, reading the strip at columns `c = (x + floor(ms / step)) % 128` and `(c + 1) % 128`, each laid over the sky, and mixing the two by `(ms % step) / step` (sub-pixel, like the ripples), so the clouds glide left 1 px every `step` ms (`cl.step`: 16000 slow, 4000 normal, 0 still, from the board's `cloudDrift`; absent: 4000). Until the strip is on hand it draws no clouds. Today: `p1` partly cloudy and `m1` mostly cloudy (wisps, indexes 1-2), `o1` overcast, `r1` rain, `s1` storm (decks, indexes 1-15 thin to thick). |
@@ -643,7 +643,7 @@ Settings added after a board's state was saved load with these defaults (today's
 | `boats` | Skyline face: the quarter-hour boats (default `true`). `false` sends `skyline.boats` 0. |
 | `cloudDrift` | Skyline face: how fast the clouds drift, `off` (still), `slow` (default, 1 px every 16 s) or `normal` (1 px every 4 s). Sent as `skyline.cl.step`. |
 | `wheelSpeed` | Skyline face: the night rainbow, `off` (still), `slow`, `normal` (default), `fast`. Sent as `skyline.wheel`. |
-| `rippleSpeed` | Skyline face: the ripples, `off` (still), `slow`, `normal` (default), `fast`. Sent as `skyline.rip`. |
+| `rippleSpeed` | Skyline face: the water highlights, `off` (still), `slow`, `normal` (default), `fast`. Sent as `skyline.rip`. |
 | `rainSpeed` | Skyline face: rain and snow, `slow`, `normal` (default), `fast`. Sent as `skyline.fall`. |
 | `twinkle` | Skyline face: stars twinkle (default `true`). Sent as `skyline.twk`. |
 | `showTemp` | Skyline face: the temperature bottom left (default `true`; `false` sends `skyline.temp` null, a watch or warning still shows). |

@@ -3521,7 +3521,7 @@ static const Value &sky_none() {
   static Value v;
   static bool built = false;
   if (!built) {
-    json::parse(std::string("{\"sky\":[[0,\"#000006\"],[25,\"#0c1430\"]],\"wat\":[\"#030816\",\"#02050f\",\"#0e1a36\"],\"lit\":1,\"win\":100,"
+    json::parse(std::string("{\"sky\":[[0,\"#000006\"],[25,\"#0c1430\"]],\"wat\":[\"#06123c\",\"#06123c\",\"#141664\"],\"lit\":1,\"win\":100,"
                             "\"stars\":14,\"sun\":null,\"moon\":null,\"gl\":null,\"whl\":0,\"fog\":null,\"roof\":null,\"pcp\":null,"
                             "\"storm\":0,\"boats\":0,\"temp\":null}"),
                 v);
@@ -3667,22 +3667,32 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   int lw = has_warn ? measure(FONT_SMALL, ws.glyph) + TAG_GAP - 1 + measure(FONT_SMALL, wword) : !temp_str.empty() ? measure(FONT_SMALL, temp_str) : 0;
   auto quiet = [&](int x, int y) { return y >= S + 2 && ((lw && x <= lw) || x >= W - 1 - cw); };
 
-  double rip_ms = s["rip"].is_num() ? s["rip"].num() : (double)sky::RIPPLE_MS;  // ripples: 1 px every rip_ms, sub-pixel; 0: still
-  double glide = rip_ms > 0 ? std::fmod(ms, rip_ms * 990) / rip_ms : 0;
+  // Water: one color with highlights fading in place and drifting one way
+  // (draw.js renderSkyline has the rules); rip ms sets drift and fade, 0: still.
+  double rip_ms = s["rip"].is_num() ? s["rip"].num() : (double)sky::RIPPLE_MS;
   RGB ripple = hexs(json::str(s["wat"][2]));
   const Value &gl = s["gl"];
   bool path = gl.truthy() && gl["p"].num() > 0;
   RGB path_rgb = path ? mix_rgb(ripple, hexs(json::str(gl["c"])), gl["p"].num() / 100) : RGB{};
   for (int y = S + 1; y < 32; y++) {
     f.fill(0, y, W, 1, mix_rgb(hexs(json::str(s["wat"][0])), hexs(json::str(s["wat"][1])), (double)(y - S - 1) / (32 - S - 2)));
-    int dir = y % 2 ? 1 : -1, len = y - S <= 2 ? 2 : 3, gap = 9 + (y % 3);
+    int row = y - S - 1, cell = 8 + (y % 3) * 2, len0 = row >= 3 ? 3 : 2;
+    double drift = rip_ms > 0 ? ms / (rip_ms * (10 - row)) : 0;
+    double fade = rip_ms > 0 ? ms / (rip_ms * (64 + 7 * ((y * 7) % 5)) / 10) : 0.5;
     for (int x = 0; x < W; x++) {
       if (quiet(x, y)) continue;
-      double u = x - dir * glide + y * 5, a = u - gap * std::floor(u / gap);
-      double cov = std::max(0.0, std::min(a + 1, (double)len) - a) + std::max(0.0, a + 1 - gap);
+      double u = x + drift + y * 13, cif = std::floor(u / cell), loc = u - cif * cell;
+      long long ci = (long long)cif;
+      double tt = fade + (double)(ih(ci, y, 1) % 1000) / 1000, ef = std::floor(tt);
+      uint32_t h = ih(ci, (long long)ef, 7 + y);
+      if (h % 100 >= 60) continue;
+      int len = len0 + (int)((h >> 8) % 2), start = 1 + (int)((h >> 12) % (uint32_t)(cell - len - 1));
+      double cov = std::min(loc + 1, (double)(start + len)) - std::max(loc, (double)start);
       if (cov <= 0) continue;
+      double a = cov * wave(tt - ef) * (0.6 + 0.4 * (double)((h >> 20) % 100) / 100);
+      if (a <= 0) continue;
       bool on_path = path && std::abs(x + 0.5 - O - gl["x"].num()) < 1.5 + (y - S) * 0.8;
-      f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, std::min(1.0, cov)));
+      f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, a));
     }
   }
   f.fill(24 + O, S, 16, 1, s["roof"].truthy() ? hexs(json::str(s["roof"])) : mix_rgb(sky::PIER_DAY0, sky::PIER_NIGHT0, night));
