@@ -517,6 +517,7 @@
     // `h`: columns 0-61 (h 0) or 66-127 (h 1), each a 64-style row. Both
     // halves share row tops, set by the fuller one.
     const HALVES = [[0, 61], [66, 127]];
+    const GUTTER_X = 63; // the two-column list's line: 1 px clear of the left times, 2 of the right blocks
     const SPLIT_TOPS = { 1: [14], 2: [10, 18], 3: [8, 14, 20] };
     // byline rows: at most 5 lines; a row off them (a bad `y`) is left out.
     const BYLINE_ROWS = 5;
@@ -550,6 +551,11 @@
         now,
         mode: split ? 'split' : 'cols2',
         w: WIDE,
+        // Two columns are two lists (one that runs on, or trains | buses):
+        // a line parts them, from the first row's top to the last row's
+        // bottom. Not in the split (its halves are labelled) or one row
+        // per line, where a pair reads across (wide-spec §3).
+        gut: !split && per[0].length && per[1].length ? [tops[0], tops[n - 1] + 4] : null,
         halves: split ? p.halves || [] : null,
         header: p.header,
         hdiv: !!p.headerDivider,
@@ -707,6 +713,7 @@
         // Rows stay off the bars and their lines (mid-slide too).
         const clipTop = view.header ? (view.hdiv ? 8 : 7) : 0;
         const clipBottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
+        if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
         f.withClip(0, clipTop, f.w - 1, clipBottom, () => {
           for (const row of view.rows) drawViewRow(f, row, view.lnc);
         });
@@ -1030,7 +1037,7 @@
             matchCells(st, r.cells, t, isNewRow);
           }
 
-          const view = { now, mode: target.mode, w: target.w, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, lnc: target.lnc, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
+          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, lnc: target.lnc, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
           if (!target.rows.length && ![...rows.values()].some((st) => st.leaving)) { rows.clear(); return view; }
           for (const st of rows.values()) {
             st.shownTop = st.moveStart != null ? tween(st.fromTop, st.top, st.moveStart, MOVE_MS, t) : st.top;
