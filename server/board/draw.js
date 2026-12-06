@@ -1162,19 +1162,31 @@
     const RADAR = radarColors(100);
     // The lake fill (radar.lake), not scaled by rb.
     const RADAR_LAKE = '#060e22';
-    // radar.lake (32 hex rows of 64 columns, high bit leftmost) as one byte
-    // per pixel; the last one is kept (the same rows every frame).
-    let lakeRows = null, lakeBits = null;
-    function lakeMask(rows) {
+    // radar.lake (32 hex rows of `cols` columns, high bit leftmost) as one
+    // byte per pixel; the last one is kept (the same rows every frame).
+    let lakeRows = null, lakeCols = 0, lakeBits = null;
+    function lakeMask(rows, cols) {
       if (!Array.isArray(rows) || rows.length !== 32) return null;
-      if (rows === lakeRows) return lakeBits;
-      const m = new Uint8Array(2048);
+      if (rows === lakeRows && cols === lakeCols) return lakeBits;
+      const m = new Uint8Array(32 * cols);
       for (let y = 0; y < 32; y++) {
         const h = String(rows[y]);
-        for (let x = 0; x < 64; x++) if ((parseInt(h[x >> 2], 16) >> (3 - (x & 3))) & 1) m[y * 64 + x] = 1;
+        for (let x = 0; x < cols; x++) if ((parseInt(h[x >> 2], 16) >> (3 - (x & 3))) & 1) m[y * cols + x] = 1;
       }
-      lakeRows = rows; lakeBits = m;
+      lakeRows = rows; lakeCols = cols; lakeBits = m;
       return m;
+    }
+    // A radar frame (or none) with the lake filled: water pixels at 0 or 6
+    // take the lake color; without the mask, the shoreline draws.
+    function drawRadarBytes(f, r, bytes, cols) {
+      const lake = lakeMask(r.lake, cols);
+      if (!bytes && !lake) return;
+      const rc = radarFor(r.rb);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < cols; x++) {
+        const k = y * cols + x, v = bytes ? bytes[k] : 0;
+        const c = lake && lake[k] && (v === 0 || v === 6) ? RADAR_LAKE : rc[v];
+        if (c) f.fill(x, y, 1, 1, c);
+      }
     }
     let radarRb = 100, radarRc = RADAR;
     const radarFor = (rb) => {
@@ -1539,15 +1551,7 @@
       // The lake (radar.lake: the water mask) fills very dark blue, the
       // shoreline included (no outline); water is masked, so rain never
       // lands on it. Without the mask, the shoreline is drawn.
-      const lake = lakeMask(r.lake);
-      if (bytes || lake) {
-        const rc = radarFor(r.rb);
-        for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
-          const k = y * 64 + x, v = bytes ? bytes[k] : 0;
-          const c = lake && lake[k] && (v === 0 || v === 6) ? RADAR_LAKE : rc[v];
-          if (c) f.fill(x, y, 1, 1, c);
-        }
-      }
+      drawRadarBytes(f, r, bytes, 64);
       // Split layout: gray line on the clock panel's left edge.
       if (r.split && r.timeBox) f.fill(r.timeBox[0] - 1, 0, 1, 32, C.divider);
       // Clock stack, right-aligned in the clock box: frame indicator, clock
@@ -1644,13 +1648,7 @@
     const WIDE_CHIP_X = 110, WIDE_CHIP_Y = 26, WIDE_DOT = '#4a4a4a';
     function renderRadarWide(p, r, ids, idx, bytes, o) {
       const f = newFrame(WIDE);
-      if (bytes) {
-        const rc = radarFor(r.rb);
-        for (let y = 0; y < 32; y++) for (let x = 0; x < WIDE; x++) {
-          const c = rc[bytes[y * WIDE + x]];
-          if (c) f.fill(x, y, 1, 1, c);
-        }
-      }
+      drawRadarBytes(f, r, bytes, WIDE);
       const nowS = o.now != null ? o.now : p.now;
       const nowClock = r.clock === 'now';
       const t = !nowClock && idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
@@ -1675,8 +1673,7 @@
         rollTextWith(f, 'small', cr, clock, rightAt('small', right), 32, C.label);
       }
       // The bottom-left chip: a watch or warning (in place of the
-      // temperature), else the temperature; the frame dots above it.
-      let chip = false;
+      // temperature), else the temperature.
       if (ws) {
         const word = p.warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
         const tw = measure('small', ws.glyph) + TAG_GAP + measure('small', word);
@@ -1685,20 +1682,15 @@
           const gx = f.text('small', ws.glyph, 0, 32, ws.color);
           f.text('small', word, gx + TAG_GAP - 1, 32, ws.color);
         }
-        chip = true;
       } else if (r.temp != null && (r.cond || r.showTime === false)) {
         const tt = `${r.temp}°`, tw = measure('small', tt);
         f.fill(0, WIDE_CHIP_Y, tw + 1, 32 - WIDE_CHIP_Y, '#000000');
         f.text('small', tt, 0, 32, C.label);
-        chip = true;
       }
-      // The dots: with the temperature off (no cond, time on) right-aligned
-      // just above the time chip (Dec 6, 2026); else from x0, above the left
-      // chip or on row 31.
-      const overTime = showTime && !r.cond;
+      // The dots: always right-aligned on row 25, just above the time chip
+      // (Dec 6, 2026), whatever the corner shows, so they never move.
       const dw = ids.length * 2 - 1;
-      const dx = overTime ? WIDE - dw : 0;
-      const dy = overTime || chip ? WIDE_CHIP_Y - 1 : 31;
+      const dx = WIDE - dw, dy = WIDE_CHIP_Y - 1;
       if (ids.length) f.fill(dx, dy, dw, 1, '#000000');
       ids.forEach((id, i) => f.fill(dx + i * 2, dy, 1, 1, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : WIDE_DOT));
       return f;

@@ -2019,19 +2019,38 @@ static int hex_digit(char c) {
   return 0;
 }
 
-// radar.lake (32 hex rows of 64 columns, high bit leftmost) into one byte per
-// pixel; false without a 32-row mask (draw.js lakeMask).
-static bool lake_mask(const Value &rows, uint8_t *m) {
+// radar.lake (32 hex rows of `cols` columns, high bit leftmost) into one byte
+// per pixel; false without a 32-row mask (draw.js lakeMask).
+static bool lake_mask(const Value &rows, int cols, uint8_t *m) {
   if (!rows.is_arr() || rows.size() != 32) return false;
   static const std::string none;
   for (int y = 0; y < 32; y++) {
     const std::string &h = rows[y].str_or(none);
-    for (int x = 0; x < 64; x++) {
+    for (int x = 0; x < cols; x++) {
       size_t n = (size_t)(x >> 2);
-      m[y * 64 + x] = n < h.size() && ((hex_digit(h[n]) >> (3 - (x & 3))) & 1) ? 1 : 0;
+      m[y * cols + x] = n < h.size() && ((hex_digit(h[n]) >> (3 - (x & 3))) & 1) ? 1 : 0;
     }
   }
   return true;
+}
+
+// A radar frame (or none) with the lake filled: water pixels at 0 or 6 take
+// the lake color; without the mask, the shoreline draws (draw.js drawRadarBytes).
+static void draw_radar_bytes(Frame &f, const Value &r, const std::vector<uint8_t> *data, int cols) {
+  static uint8_t lake[32 * 128];
+  bool has_lake = lake_mask(r["lake"], cols, lake);
+  bool has_data = data && !data->empty();
+  if (!has_data && !has_lake) return;
+  const Value &rbv = r["rb"];
+  double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
+  RadarColors rc = radar_colors(rb);
+  for (int y = 0; y < 32; y++)
+    for (int x = 0; x < cols; x++) {
+      int k = y * cols + x;
+      int v = has_data ? radar_value(*data, k, cols) : 0;
+      if (has_lake && lake[k] && (v == 0 || v == 6)) f.fill(x, y, 1, 1, RADAR_LAKE);
+      else if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
+    }
 }
 
 int radar_on_hand(const Value &ids, const Frames *frames) {
@@ -2070,15 +2089,7 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
                               const std::vector<uint8_t> *data, std::optional<double> now_o, bool blink, bool peek,
                               const OnHand &on_hand) {
   f.w = WIDE;
-  if (data && !data->empty()) {
-    const Value &rbv = r["rb"];
-    RadarColors rc = radar_colors(r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100);
-    for (int y = 0; y < 32; y++)
-      for (int x = 0; x < WIDE; x++) {
-        int v = radar_value(*data, y * WIDE + x, WIDE);
-        if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
-      }
-  }
+  draw_radar_bytes(f, r, data, WIDE);
   int nids = (int)ids.size();
   double now_s = now_o ? *now_o : p["now"].num();
   bool now_clock = r["clock"].eq("now");
@@ -2111,7 +2122,6 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
   }
   // The bottom-left chip: a watch or warning (in place of the temperature),
   // else the temperature; the frame dots above it.
-  bool chip = false;
   if (ws) {
     ustr word = (*warnp)["lvl"].eq("warning") ? U"WARNING" : U"WATCH";
     int tw = measure(FONT_SMALL, ws->glyph) + TAG_GAP + measure(FONT_SMALL, word);
@@ -2120,20 +2130,15 @@ static void render_radar_wide(const Value &p, const Value &r, Frame &f, const Va
       int gx = f.text(FONT_SMALL, ws->glyph, 0, 32, ws->color);
       f.text(FONT_SMALL, word, gx + TAG_GAP - 1, 32, ws->color);
     }
-    chip = true;
   } else if (!r["temp"].is_null() && r.has("temp") && (r["cond"].truthy() || r["showTime"].is_false())) {
     ustr tt = vstr(r["temp"]) + U"°";
     int tw = measure(FONT_SMALL, tt);
     f.fill(0, WIDE_CHIP_Y, tw + 1, ch, black);
     f.text(FONT_SMALL, tt, 0, 32, C::label);
-    chip = true;
   }
-  // The dots: with the temperature off (no cond, time on) right-aligned just
-  // above the time chip; else from x0, above the left chip or on row 31.
-  bool over_time = show_time && !r["cond"].truthy();
+  // The dots: always right-aligned on row 25, just above the time chip.
   int dw = nids * 2 - 1;
-  int dx = over_time ? WIDE - dw : 0;
-  int dy = over_time || chip ? WIDE_CHIP_Y - 1 : 31;
+  int dx = WIDE - dw, dy = WIDE_CHIP_Y - 1;
   if (nids) f.fill(dx, dy, dw, 1, black);
   for (int i = 0; i < nids; i++) f.fill(dx + i * 2, dy, 1, 1, i == idx ? C::amber : peek && on_hand(i) ? PEEK_LOADED : WIDE_DOT);
 }
@@ -2185,21 +2190,7 @@ static void render_weather(const Value &p, Frame &f, std::optional<double> now, 
     return;
   }
   // The lake fills very dark blue, the shoreline included (draw.js).
-  static uint8_t lake[2048];
-  bool has_lake = lake_mask(r["lake"], lake);
-  bool has_data = data && !data->empty();
-  if (has_data || has_lake) {
-    const Value &rbv = r["rb"];
-    double rb = r.has("rb") ? (rbv.is_null() ? 100 : rbv.num()) : 100;
-    RadarColors rc = radar_colors(rb);
-    for (int y = 0; y < 32; y++)
-      for (int x = 0; x < 64; x++) {
-        int k = y * 64 + x;
-        int v = has_data ? radar_value(*data, k) : 0;
-        if (has_lake && lake[k] && (v == 0 || v == 6)) f.fill(x, y, 1, 1, RADAR_LAKE);
-        else if (v >= 0 && v < 16 && rc.on[v]) f.fill(x, y, 1, 1, rc.c[v]);
-      }
-  }
+  draw_radar_bytes(f, r, data, 64);
   const Value &tb = r["timeBox"];
   if (r["split"].truthy() && tb.truthy()) f.fill((int)tb[0].num() - 1, 0, 1, 32, C::divider);
   int bx = 40, by = 0, bw = 24;

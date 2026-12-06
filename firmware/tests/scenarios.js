@@ -1163,6 +1163,12 @@ async function build() {
         const q = (radarExtra = {}, extra = {}) => ({ now: t, tzo: tzOffset(t), bright: 100, cols: 128, warn: null, radar: { ...r, ...radarExtra }, ...extra });
         add(`wide radar ${key}`, q(), [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }, { screen: 'weather', idx: 3 }], frames, undefined, S3);
         add(`wide radar ${key} temperature chip`, q({ cond: true, temp: 58 }), [{ screen: 'weather', idx: 2 }], frames, undefined, S3);
+        // The lake fill (radar.lake, Dec 6, 2026).
+        const wl = radar.loadLocation(radar.wideKey(key.split('-')[0])).lake;
+        if (wl) {
+          add(`wide radar ${key} lake`, q({ lake: wl }), [{ screen: 'weather', idx: 5 }, { screen: 'weather', idx: 0 }], frames, undefined, S3);
+          add(`wide radar ${key} lake, no frames`, q({ lake: wl }), [{ screen: 'weather', idx: 5 }], {}, undefined, S3);
+        }
       }
       const [key, bytes] = Object.entries(wideFrames)[0];
       const t = radar.timeOf(key.split('-')[1]);

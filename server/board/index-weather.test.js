@@ -292,3 +292,14 @@ test('radar view (wxView radar): the frames ride along when dry too; peek boards
   assert.deepEqual([sel.body.radar.frames, sel.body.knob.sel[1]], [dry.frames, 3]);
   await s.close();
 });
+
+test('radarLake: the lake mask goes out with fill (the default), not with outline', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const lake = Array.from({ length: 32 }, () => '00000000ffffffff');
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: now }), radar: fakeRadar({ on: false, frames: [], ft: [], timeBox: [40, 0, 24, 22], split: false, lake }) });
+  assert.equal(s.store.get('home').radarLake, 'fill');
+  assert.deepEqual((await s.req('/board/secret123/api/update?b=home')).body.radar.lake, lake);
+  s.store.update('home', { radarLake: 'outline' });
+  assert.equal('lake' in (await s.req('/board/secret123/api/update?b=home')).body.radar, false);
+  await s.close();
+});

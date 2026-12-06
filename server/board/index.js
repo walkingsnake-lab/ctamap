@@ -780,7 +780,8 @@ function createBoard({
       tickerFill: board.tickerFill,
       radar: {
         // `visit`: always null; kept for the frozen M4.
-        ...radarState, visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
+        // The lake mask only with the fill (radarLake 'outline': the shoreline).
+        ...radarState, ...(board.radarLake === 'outline' ? { lake: undefined } : {}), visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
         // Radar clock: the current time instead of the frame's; conditions under it.
         ...(board.radarClock && board.radarClock !== 'frame' ? { clock: board.radarClock } : {}),
         ...(board.radarCond === true ? { cond: true } : {}),

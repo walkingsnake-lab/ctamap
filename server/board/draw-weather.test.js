@@ -567,15 +567,31 @@ test('wide radar: the time at the bottom right edge with no AM/PM, on a black ch
   assert.equal(minX, 111, '17 px wide');
   for (let y = 26; y <= 31; y++) assert.deepEqual(f.get(110, y), [0, 0, 0], 'chip from column 110');
   assert.equal(hex(f.get(109, 28)), draw.RADAR[3], 'radar left of the chip');
-  // Temperature off (no cond): the dots right-aligned just above the time.
-  assert.deepEqual([125, 126, 127].map((x) => hex(f.get(x, 25))), [WIDE_DOT, '#000000', draw.C.amber]);
-  assert.equal(hex(f.get(0, 31)), draw.RADAR[3], 'nothing at the bottom left');
-  // Temperature on (cond): the temperature chip at the bottom left, the dots from x0 above it.
-  const c = draw.render({ ...p, radar: { ...p.radar, cond: true, temp: 63 } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
-  assert.deepEqual([0, 1, 2].map((x) => hex(c.get(x, 25))), [WIDE_DOT, '#000000', draw.C.amber]);
-  assert.equal(hex(c.get(127, 25)), draw.RADAR[3]);
-  // No time (clock none): the dots stay on row 31 from x0.
-  const n = draw.render({ ...p, radar: { ...p.radar, clock: 'none' } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
-  assert.equal(hex(n.get(2, 31)), draw.C.amber);
+  // The dots: right-aligned just above the time, whatever the corner shows
+  // (temperature, a warning, no time), so they never move.
+  const dots = (fr) => [125, 126, 127].map((x) => hex(fr.get(x, 25)));
+  assert.deepEqual(dots(f), [WIDE_DOT, '#000000', draw.C.amber]);
+  const at = (extra, warn = null) => draw.render({ ...p, warn, radar: { ...p.radar, ...extra } }, { screen: 'weather', now, frames: { a: bytes, b: bytes }, idx: 1 });
+  for (const [extra, warn] of [[{ cond: true, temp: 63 }], [{ showTime: false, temp: 63 }], [{ clock: 'none' }], [{ clock: 'age' }], [{}, { kind: 'svr', lvl: 'warning' }]]) {
+    const g = at(extra, warn);
+    assert.deepEqual(dots(g), [WIDE_DOT, '#000000', draw.C.amber], JSON.stringify(extra));
+    assert.equal(hex(g.get(0, 25)), draw.RADAR[3], 'nothing at the left on row 25');
+  }
+});
+
+test('wide radar lake: radar.lake fills the 128 water like the 64', () => {
+  const now = Date.UTC(2026, 9, 4, 17, 46) / 1000;
+  const lake = Array.from({ length: 32 }, () => '0000000000000000ffffffffffffffff'); // columns 64-127
+  const bytes = new Uint8Array(4096);
+  for (let y = 0; y < 32; y++) { bytes[y * 128 + 64] = 6; bytes[y * 128 + 20] = 3; }
+  const p = { now, bright: 100, cols: 128, warn: null, radar: { on: true, wide: 1, frames: ['a'], ft: [now], timeBox: null, split: false, lake } };
+  const f = draw.render(p, { screen: 'weather', now, frames: { a: bytes }, idx: 0 });
+  assert.equal(hex(f.get(64, 10)), draw.RADAR_LAKE, 'no outline');
+  assert.equal(hex(f.get(100, 10)), draw.RADAR_LAKE);
+  assert.equal(hex(f.get(20, 10)), draw.RADAR[3]);
+  assert.deepEqual(f.get(40, 10), [0, 0, 0]);
+  const old = draw.render({ ...p, radar: { ...p.radar, lake: undefined } }, { screen: 'weather', now, frames: { a: bytes }, idx: 0 });
+  assert.equal(hex(old.get(64, 10)), draw.RADAR[6], 'outline without the mask');
+  assert.deepEqual(old.get(100, 10), [0, 0, 0]);
 });
 const WIDE_DOT = '#4a4a4a';
