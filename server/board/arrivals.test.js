@@ -271,17 +271,47 @@ test('active alerts flag every row and ticker item of that line', () => {
   assert.ok(ticker.every((x) => x.a === (x.ln === 'BR' ? 1 : 0)));
 });
 
-test('alerted rows: label cut with the two dots to fit the alert circle against the widest times', () => {
-  const CUT = String.fromCodePoint(G.CUT);
+test('alerted rows (64): the name stays whole and the third time drops, as in a wide board\'s halves', () => {
   const { rows } = run('belmont-2026-10-03-2316.json', base, { alerts: new Set(['RD', 'BR']) });
-  // Three times: room for 4 letters; two or fewer: the whole name.
-  assert.deepEqual(rows.map((r) => r.t.length), [3, 2, 3, 2]);
-  assert.deepEqual(rows.map((r) => r.al), ['HOWA' + CUT, '95TH', 'KIMB' + CUT, 'LOOP']);
-  assert.deepEqual(rows.map((r) => r.lbl), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']); // lbl unchanged
+  // HOWARD and KIMBALL have three trains coming: beside the circle only two fit.
+  assert.deepEqual(rows.map((r) => r.al), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']);
+  assert.deepEqual(rows.map((r) => r.t.length), [2, 2, 2, 2]);
+  assert.deepEqual(rows.map((r) => r.s.length), [2, 2, 2, 2]);
+  assert.deepEqual(rows.map((r) => r.lbl), ['HOWARD', '95TH', 'KIMBALL', 'LOOP']);
   // label, 2px, the 5px circle, 2px, the widest times: within the row.
   for (const r of rows) assert.ok(5 + measure('small', r.al) + 2 + 5 + 2 + widestTimesWidth(r.t.length) <= 64);
-  // No alert, no `al`.
-  assert.ok(run('belmont-2026-10-03-2316.json').rows.every((r) => !('al' in r)));
+  // No alert: three times and no `al`.
+  const plain = run('belmont-2026-10-03-2316.json').rows;
+  assert.deepEqual(plain.map((r) => r.t.length), [3, 2, 3, 2]);
+  assert.ok(plain.every((r) => !('al' in r)));
+});
+
+test('alerted rows (64): a name short enough keeps its three times; one too long beside two is cut, and keeps both', () => {
+  const CUT = String.fromCodePoint(G.CUT);
+  const t0 = 1_800_000_000;
+  const trains = (dest, n) => Array.from({ length: n }, (_, i) => ({ ln: 'BR', dest, known: true, dir: 1, t: t0 + 180 + i * 420, s: 0, rn: String(400 + i) }));
+  const row = (dest, n) => format(trains(dest, n), base, { now: t0, alerts: new Set(['BR']) }).rows[0];
+  const loop = row('Loop', 3);
+  assert.equal(loop.al, 'LOOP');
+  assert.equal(loop.t.length, 3);
+  const long = row('Washington/Wells', 3);
+  // Only the third time is given up: 30 px beside two times, WASHING and the dots are 33.
+  assert.equal(long.t.length, 2);
+  assert.equal(long.al, 'WASHIN' + CUT);
+  assert.ok(5 + measure('small', long.al) + 2 + 5 + 2 + widestTimesWidth(2) <= 64);
+});
+
+test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the two longest', () => {
+  const { LINE_DESTS, shortDest } = require('./destinations');
+  const t0 = 1_800_000_000;
+  for (const [ln, dests] of Object.entries(LINE_DESTS)) for (const d of dests) {
+    const name = shortDest(d).name;
+    const arr = [180, 600, 1020].map((m, i) => ({ ln, dest: name, known: true, dir: 1, t: t0 + m, s: 0, rn: String(i) }));
+    const row = format(arr, base, { now: t0, alerts: new Set([ln]) }).rows[0];
+    const cut = { ROSEMONT: 'ROSEMO', CUMBERLAND: 'CUMBER' }[name.toUpperCase()];
+    assert.equal(row.al, cut ? cut + String.fromCodePoint(G.CUT) : name.toUpperCase(), `${ln} ${name}`);
+    assert.ok(row.t.length >= 2, `${ln} ${name}: ${row.t.length} time(s)`);
+  }
 });
 
 test('alert labels: whole when the row has room, the cut never depends on the times shown', () => {

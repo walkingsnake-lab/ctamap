@@ -50,11 +50,14 @@ const CHRONO_TIME_PX = Math.max(measure('small', '99m'), measure('small', 'DUE')
 // Alerted rows (design spec §5, CTA alerts): the label, then the 5x5 alert
 // circle 2px after it, at least 2px clear of the times. The label (`al`) is
 // fitted against the widest times this row's count can reach, so it doesn't
-// change length as the times count down; when it's cut it ends with the
-// two-dot CUT glyph.
+// change length as the times count down. The name stays whole and the row
+// shows fewer times instead (format: the third only; halfRow and wideRow:
+// down to one); a name still too long is cut and ends with the two-dot CUT
+// glyph.
 const ALERT_ICON_PX = 5;
 const ALERT_ICON_GAP = 2;  // blank px between the label and the circle
 const ALERT_TIME_GAP = 2;  // blank px between the circle and the times
+const ALERT_MIN_TIMES = 2; // a 64 board's alerted row gives up its third time for the name, no more
 const CUT = String.fromCodePoint(G.CUT);
 
 // Widest `n` times can be: the first may read DUE (later ones can't: one DUE
@@ -296,21 +299,33 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
       rn: a.rn != null ? String(a.rn) : undefined,
     };
   }) : pick.groups.map((g) => {
-    const items = g.items.slice(0, MAX_TIMES);
+    const alerted = alerts.has(g.ln);
+    const name = g.dest.toUpperCase();
+    // Room from the label's x to the end of the alert circle, beside the
+    // widest the first k times can get.
+    const alertRoom = (k) => {
+      const t = g.items.slice(0, k).map((a) => a.t);
+      return RIGHT_X - ALERT_TIME_GAP - Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) - LABEL_X + 1;
+    };
+    // An alerted line's circle counts against the times: the name stays
+    // whole and the third time drops instead (design spec §5, CTA alerts).
+    // Only the third: a name still too long beside two is cut (alertLabel).
+    let k = Math.min(MAX_TIMES, g.items.length);
+    if (alerted && k > ALERT_MIN_TIMES) {
+      const nameW = measure('small', fit('small', name, Infinity)) + ALERT_ICON_GAP + ALERT_ICON_PX;
+      if (nameW > alertRoom(k)) k = ALERT_MIN_TIMES;
+    }
+    const items = g.items.slice(0, k);
     const t = items.map((a) => a.t);
     const labelPx = RIGHT_X - LABEL_GAP - worstTimesWidth(t, now) - LABEL_X + 1;
-    const alerted = alerts.has(g.ln);
     const row = {
       ln: g.ln,
-      lbl: fit('small', g.dest.toUpperCase(), labelPx),
+      lbl: fit('small', name, labelPx),
       t,
       s: items.map((a) => a.s),
       a: alerted ? 1 : 0,
     };
-    if (alerted) {
-      const timesPx = Math.max(widestTimesWidth(t.length), worstTimesWidth(t, now));
-      row.al = alertLabel(g.dest.toUpperCase(), RIGHT_X - ALERT_TIME_GAP - timesPx - LABEL_X + 1);
-    }
+    if (alerted) row.al = alertLabel(name, alertRoom(k));
     return row;
   });
 

@@ -80,7 +80,7 @@ test('transit: header without a band, line blocks, amber and grey times', () => 
   assert.ok(!colors.has(C.amber));
 });
 
-test('transit: an alerted line keeps its block; its label (cut to fit) is followed by the red alert circle', () => {
+test('transit: an alerted line keeps its block; its label is followed by the red alert circle', () => {
   const p = payload('belmont-2026-10-03-2316.json', {}, { alerts: new Set(['BR']) });
   const a = render(p);
   const b = render(p, { blink: true });
@@ -100,8 +100,9 @@ test('transit: an alerted line keeps its block; its label (cut to fit) is follow
     assert.equal(hex(a.get(ix + 2, k)), C.white);
     assert.equal(hex(a.get(ix + 2, k + 3)), C.red);  // the gap in the "!"
   }
-  // Kimball (three times) is cut; Loop (two) stays whole.
-  assert.equal(p.rows[2].al, 'KIMB' + String.fromCodePoint(G.CUT));
+  // Kimball (three trains coming) keeps its name and shows two times; Loop (two) is as it was.
+  assert.equal(p.rows[2].al, 'KIMBALL');
+  assert.equal(p.rows[2].t.length, 2);
   assert.equal(p.rows[3].al, 'LOOP');
 });
 
