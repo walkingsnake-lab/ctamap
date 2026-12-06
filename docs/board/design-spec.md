@@ -119,7 +119,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber; with time dim steps the third is `#151515` |
 | Secondary text (station name, high/low) | grey `#8f8f8f` |
 | Dividers (header line, weather screens) | `#333333` |
-| Shoreline | `#184896` (since Dec 6, 2026; `#34485e` before, kept by the frozen M4) |
+| Shoreline | `#10357a` (navy, since Dec 6, 2026; `#34485e` before, kept by the frozen M4) |
 | Alert circle (transit and ticker) | red `#ff2020` with white `#ffffff` "!" |
 
 - **Global brightness:** 100% sunrise to sunset, ~40% overnight (times from WeatherAPI); the night level is set per board on the phone. An S3 with the optional light sensor (VEML7700) follows the room instead, from full down to the night level (§10). Every dim element has a **minimum floor** so it never drops to black at night.

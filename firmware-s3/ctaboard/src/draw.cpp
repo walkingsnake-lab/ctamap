@@ -366,7 +366,7 @@ static RadarColors radar_colors(double rb) {
       {5, 0xff1a1a, 1},   {8, 0x4f86ff, 1},   {9, 0xa9c9ff, 1}, {10, 0xffffff, 1}};
   RadarColors out;
   out.on[6] = true;
-  out.c[6] = hexc(0x184896);
+  out.c[6] = hexc(0x10357a);
   out.on[7] = true;
   out.c[7] = hexc(0xffffff);
   for (const auto &b : BASE) {

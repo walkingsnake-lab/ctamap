@@ -1164,7 +1164,7 @@
       [8, '#4f86ff', 1], [9, '#a9c9ff', 1], [10, '#ffffff', 1],
     ];
     function radarColors(rb) {
-      const out = { 6: '#184896', 7: '#ffffff' };
+      const out = { 6: '#10357a', 7: '#ffffff' };
       for (const [v, c, trim] of RADAR_BASE) out[v] = scaleColor(c, RADAR_FILL * trim * rb / 100);
       return out;
     }
