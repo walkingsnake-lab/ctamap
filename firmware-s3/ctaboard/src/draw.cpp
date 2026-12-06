@@ -3641,9 +3641,13 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
     for (const auto &b : sky::BOLT_BRANCH) put(b[0] + O, b[1], hexc(0x9a8ae0));
     for (const auto &b : sky::BOLT) put(b[0] + O, b[1], hexc(0xffffff));
   }
+  // Antennas: after the lightning, faded by the fog for their row (draw.js).
   RGB beacon = mix_rgb(sky::BEACON0, sky::BEACON1, wave(ms / 4000));
+  bool fogged = s["fog"].truthy();
+  RGB fogc = fogged ? hexs(json::str(s["fog"])) : RGB{};
   for (const sky::Ant &a : G.ants) {
-    f.fill(a.x, a.t, 1, a.roof - a.t, hexc(0x000000));
+    for (int y = a.t; y < a.roof; y++)
+      f.set(a.x, y, fogged ? mix_rgb(hexc(0x000000), fogc, std::max(0.0, std::min(1.0, (21 - y) / 18.0)) * 0.85) : hexc(0x000000));
     if (a.beacon && s["lit"].truthy()) f.fill(a.x, a.t, 1, 1, beacon);
   }
   bool lit = s["lit"].truthy();

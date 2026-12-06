@@ -611,7 +611,7 @@ The server picks the state; the board never interprets weather codes.
 | Overcast | a full textured deck: noise, lighter where thin, darker where thick, lighter toward the horizon |
 | Rain | a darker deck, 2 px slanted blue streaks |
 | Snow | grey sky, flakes, snow on every roof edge and on the pier |
-| Fog | the city fades into the fog with height; tower tops disappear |
+| Fog | the city fades into the fog with height, the antennas with it (Dec 5, 2026: they were drawn black over the fog); tower tops disappear |
 | Sunrise | pastel blue to peach; no sun (it rises behind the viewer, over the lake) |
 | Sunset | purple to orange, sun setting behind the buildings, lit cloud bands, glitter path |
 | Twilight | deep blue, city lit, a few stars |

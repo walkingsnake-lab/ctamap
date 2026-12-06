@@ -3473,8 +3473,15 @@
         for (const [x, y] of BOLT) put(x + O, y, '#ffffff');
       }
       // Antennas (unlit) and the Hancock beacons: dark red to bright red over 4 s.
+      // Drawn after the lightning (it lights only the sky), so in fog they take
+      // the fog's fade for their row, as the buildings under them did; the
+      // beacons glow through it.
       const beacon = mixHex(SK.beacon[0], SK.beacon[1], wave(ms / 4000));
-      for (const [x, t, roof, b] of K.ants) { f.fill(x, t, 1, roof - t, '#000000'); if (b && s.lit) f.fill(x, t, 1, 1, beacon); }
+      const fogc = s.fog ? hex(s.fog) : null;
+      for (const [x, t, roof, b] of K.ants) {
+        for (let y = t; y < roof; y++) f.set(x, y, fogc ? mixRgb([0, 0, 0], fogc, Math.max(0, Math.min(1, (21 - y) / 18)) * 0.85) : [0, 0, 0]);
+        if (b && s.lit) f.fill(x, t, 1, 1, beacon);
+      }
       // The wheel: white rim and darker frame by day, a slow pastel rainbow
       // (one turn a minute) at night.
       const wp = s.lit ? { leg: SK.wheelNight } : SK.wheel[s.whl || 0];

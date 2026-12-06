@@ -65,6 +65,18 @@ test('a watch or warning replaces the temperature; a tornado warning blinks', ()
   assert.equal(white, 0, 'no temperature under the watch label');
 });
 
+test('fog: the antennas fade with height like the roofs under them', () => {
+  const f = draw({ code: 45, clouds: 100 }, DAY);
+  for (const [x, t, roof] of SKY.ants) {
+    const roofTop = f.get(x, roof)[0], ant = f.get(x, roof - 1)[0], tip = f.get(x, t)[0];
+    assert.ok(ant > 0, `antenna at ${x} faded, not black`);
+    assert.ok(Math.abs(ant - roofTop) <= 12, `antenna at ${x} close to the roof under it (${ant} vs ${roofTop})`);
+    assert.ok(tip >= ant, `antenna at ${x} lighter toward its tip`);
+  }
+  const clear = draw({}, DAY);
+  for (const [x, t] of SKY.ants) assert.equal(px(clear, x, t), '#000000', 'clear: antennas stay black');
+});
+
 test('highlights and the glitter path stay off the text and its 1 px margin', () => {
   for (const now of [DAY, at('2026-09-20T23:20:00Z')]) {          // midday; a sunset with the path
     const sky = toSkyline({ temp: 52, code: 0, clouds: 5 }, { ...PLACE, now, temp: 52 });
