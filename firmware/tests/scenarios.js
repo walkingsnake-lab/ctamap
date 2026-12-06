@@ -60,10 +60,13 @@ async function build() {
   // label, shortened if needed, then the red alert circle; the M4 still dims
   // the block under a "!"), so any scenario with one is S3 only.
   const alerted = (p) => (p.rows || []).some((r) => r.a);
+  // A tornado warning on its blink phase pulses dim on the S3 (Dec 6, 2026);
+  // the M4 still hides it, so those scenarios are S3 only too.
+  const pulsing = (p, optsList) => p.warn && p.warn.kind === 'tor' && p.warn.lvl === 'warning' && optsList.some((o) => o.blink);
   const add = (name, payload, optsList, frames, logos, extra = {}) => {
     const { clouds, ...rest } = extra;
     S.push({
-      ...(alerted(payload) ? { s3only: true } : {}),
+      ...(alerted(payload) || pulsing(payload, optsList) ? { s3only: true } : {}),
       ...rest,
       name, payload,
       frames: arrays(frames),
@@ -1068,6 +1071,8 @@ async function build() {
       add('wide weather conditions, sunrise', wp({ ...sw, sun: { k: 'rise', t: t + 9 * 3600 } }), one, undefined, undefined, { s3only: true });
       add('wide weather conditions, no rain line, sunset', { ...wp({ ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } }), radar: { ...wp(sw).radar, tempShadow: true, wx: { ...sw, rl: 0, sun: { k: 'set', t: t + 3600 } } } }, one, undefined, undefined, { s3only: true });
       add('wide weather conditions, tornado warning', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [{ screen: 'weather' }, { screen: 'weather', blink: true }], undefined, undefined, { s3only: true });
+      // The pulse (never off): its dim end, a step on the way, and full.
+      add('wide weather conditions, tornado warning pulse', wp({ ...sw }, { warn: { kind: 'tor', lvl: 'warning' } }), [0, 250, 1000].map((ms) => ({ screen: 'weather', pulse: draw.warnPulse(ms) })), undefined, undefined, { s3only: true });
       add('wide weather conditions, celsius', wp({ ...W.toScreenWx(cold), c: 1, rl: 1 }), one, undefined, undefined, { s3only: true });
       add('wide weather hours without 24-hour data', wp({ ...sw, hours: W.toHours(base) }), one, undefined, undefined, { s3only: true });
     }

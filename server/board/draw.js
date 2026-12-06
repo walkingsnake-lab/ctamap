@@ -188,6 +188,18 @@
   // ---- easing ----
   const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
+  // ---- warning pulse ----
+  // A tornado warning pulses rather than blinks (Dec 6, 2026): its color
+  // eases from WARN_PULSE_MIN % up to full and back over two BLINK_MS, never
+  // off. 16 steps each way (warnPulseStep: 0..31, what the board redraws
+  // on); the level is a whole percent so the board's math matches.
+  const WARN_PULSE_MIN = 30, PULSE_STEPS = 16;
+  const warnPulseStep = (ms) => { const n = Math.floor(ms / (1000 / PULSE_STEPS)); return ((n % (2 * PULSE_STEPS)) + 2 * PULSE_STEPS) % (2 * PULSE_STEPS); };
+  function warnPulse(ms) {
+    const ph = warnPulseStep(ms), step = ph < PULSE_STEPS ? ph : 2 * PULSE_STEPS - ph;
+    return (WARN_PULSE_MIN + Math.round((100 - WARN_PULSE_MIN) * easeInOut(step / PULSE_STEPS))) / 100;
+  }
+
   // ---- width ----
   // A board of two chained panels is 128 x 32: the payload says so with
   // `cols` (contract "Width"; absent on a 64-wide board). A screen without a
@@ -266,6 +278,9 @@
     }
     // The board's icon clock (opts.iconT): drives the overnight owl.
     let ICON_T = null;
+    // A pulsing warning's level during render() (opts.pulse, warnPulse();
+    // with only opts.blink, the dim end on its on phase).
+    let PULSE = 1;
 
     // ---- clock rolls ----
     // The header clock (transit, ticker), the radar's current time, and the
@@ -346,10 +361,10 @@
     }
 
     // NWS warning tag style: watches yellow, severe warnings orange, tornado
-    // warnings red and blinking (hidden on the blink's "on" phase).
+    // warnings red, pulsing (PULSE: never off, so a tag never leaves a hole).
     const warnStyle = (warn) => ({
       glyph: s(warn.kind === 'tor' ? G.FUNNEL : G.BOLT),
-      color: warn.lvl === 'watch' ? C.watch : warn.kind === 'tor' ? C.warnTornado : C.warnSevere,
+      color: warn.lvl === 'watch' ? C.watch : warn.kind === 'tor' && warn.lvl === 'warning' ? (PULSE < 1 ? scaleColor(C.warnTornado, PULSE) : C.warnTornado) : C.warnSevere,
       blinks: warn.kind === 'tor' && warn.lvl === 'warning',
     });
 
@@ -392,14 +407,13 @@
       f.text('small', pick[0], nx, base, color);
       if (pick[1]) rtext(f, 'small', pick[1], WIDE - 1, base, scaleColor(color, 0.6));
     }
-    function drawWeather(f, wx, warn, blink, tzo) {
+    function drawWeather(f, wx, warn, tzo) {
       const base = 32;
       rollText(f, 'small', 'wx.temp', `${wx.temp}°`, () => 0, base, C.dimHead);
       if (warn && f.w === WIDE) {
-        if (!(warnStyle(warn).blinks && blink)) drawWarnWide(f, wx, warn, base, tzo);
+        drawWarnWide(f, wx, warn, base, tzo);
       } else if (warn) {
-        const { glyph, color, blinks } = warnStyle(warn);
-        if (blinks && blink) return;
+        const { glyph, color } = warnStyle(warn);
         const word = warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
         const x = f.w - 1 - (measure('small', glyph) + TAG_GAP + measure('small', word)) + 1;
         f.text('small', word, f.text('small', glyph, x, base, color) + TAG_GAP - 1, base, color);
@@ -682,7 +696,7 @@
       if (p.stale) f.fill(0, 0, f.w, 1, C.red);
     }
 
-    function drawTransitView(f, view, blink) {
+    function drawTransitView(f, view) {
       if (!view.rows.length) {
         drawOvernight(f, view, view.now);
       } else if (view.mode === 'split') {
@@ -697,7 +711,7 @@
           for (const row of view.rows) drawViewRow(f, row, view.lnc);
         });
       }
-      if (view.wx) drawWeather(f, view.wx, view.warn, blink, view.tzo);
+      if (view.wx) drawWeather(f, view.wx, view.warn, view.tzo);
     }
 
     // Wide board, northbound | southbound: each half's label on rows 1-5 in
@@ -720,7 +734,7 @@
       });
     }
 
-    // opts: now, blink (alert "!" phase), rolls ({slotKey: {from, p}}),
+    // opts: now, pulse (a tornado warning's level, warnPulse), rolls ({slotKey: {from, p}}),
     // view (a frame from createTransitAnimator; overrides the static layout)
     // A wide payload's rows draw 128 across; with none (overnight) the 64
     // layout shows on both panels.
@@ -734,7 +748,7 @@
         if (o.rolls) for (const row of view.rows) for (const c of row.cells) if (o.rolls[c.id]) c.roll = o.rolls[c.id];
       }
       const f = newFrame(colsOf(p) === WIDE ? WIDE : 64);
-      drawTransitView(f, view, !!o.blink);
+      drawTransitView(f, view);
       drawStale(f, p);
       return f;
     }
@@ -1276,11 +1290,11 @@
     }
     // Today on rows 0-7, shared by the 5-day and hourly layouts.
     // top: {shadow: the board's temperature shadow setting, warn: the NWS
-    // watch/warning, blink: the blink phase}. The warning takes over the
+    // watch/warning}. The warning takes over the
     // high/low line: glyph + WATCH / WARN in its color, right-aligned to x62;
-    // a tornado warning blinks (hidden on the blink's "on" phase).
+    // a tornado warning pulses (warnStyle).
     function drawTopBar(f, wx, top) {
-      const { shadow, warn, blink } = top || {};
+      const { shadow, warn } = top || {};
       if (icons.ICONS[wx.icon]) drawIcon(f, wx.icon, FD_ICON_X, 0);
       // The optional 1px shadow down and right in the temperature's color
       // (20%, as on the conditions screen), under the white temperature.
@@ -1295,7 +1309,6 @@
       const tempRight = x + 1 + (shadow ? 1 : 0);
       if (warn) {
         const ws = warnStyle(warn);
-        if (ws.blinks && blink) return;
         const word = warn.lvl === 'warning' ? 'WARN' : 'WATCH';
         const gx = FD_HL_RIGHT - (measure('small', ws.glyph) + TAG_GAP + measure('small', word)) + 1;
         const wordX = f.text('small', ws.glyph, gx, 7, ws.color);
@@ -1352,7 +1365,7 @@
     // tornado warning.
     const WW = { right: 126, cols7: 18, cols8: 16, pop0: '#3a3a3a', popLow: '#24538c' };
     function drawTopBarWide(f, wx, top) {
-      const { shadow, warn, blink } = top || {};
+      const { shadow, warn } = top || {};
       if (icons.ICONS[wx.icon]) drawIcon(f, wx.icon, FD_ICON_X, 0);
       if (shadow) {
         const sh = scaleColor(tempColor(wx.temp, wx.c), 0.2);
@@ -1363,7 +1376,6 @@
       if (wx.word) f.text('small', wx.word, x + 1 + 5, 7, C.wxText);
       if (warn) {
         const ws = warnStyle(warn);
-        if (ws.blinks && blink) return;
         const word = warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
         const gx = WW.right - (measure('small', ws.glyph) + TAG_GAP + measure('small', word)) + 1;
         f.text('small', word, f.text('small', ws.glyph, gx, 7, ws.color) + TAG_GAP - 1, 7, ws.color);
@@ -1431,7 +1443,7 @@
       icons.ICONS16[name].forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') f.fill(x + i, y + j, 1, 1, icons.PALETTE16[c]); }));
     }
     function drawConditionsWide(f, p, wx, top) {
-      const { shadow, warn, blink } = top || {};
+      const { shadow, warn } = top || {};
       if (icons.ICONS16[wx.icon]) drawIcon16(f, wx.icon, 1, 0);
       const temp = String(wx.temp);
       if (shadow) {
@@ -1442,10 +1454,8 @@
       f.text('small', '°', tx, 6, C.label);
       if (warn) {
         const ws = warnStyle(warn);
-        if (!(ws.blinks && blink)) {
-          const word = warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
-          f.text('small', word, f.text('small', ws.glyph, 0, 25, ws.color) + TAG_GAP - 1, 25, ws.color);
-        }
+        const word = warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
+        f.text('small', word, f.text('small', ws.glyph, 0, 25, ws.color) + TAG_GAP - 1, 25, ws.color);
       } else if (wx.hi != null && wx.lo != null) {
         let hx = f.text('small', s(G.UP), 0, 25, FD_LETTER) + 1;
         hx = drawTempText(f, String(wx.hi), hx, 25, FD_NUM) + 3;
@@ -1513,7 +1523,7 @@
       // empty radar, its frame indicator filling in as they land.
       if ((!ids.length || (!o.peek && o.frames && !radarOnHand(ids, o.frames))) && r.wx) {
         // The forecast layouts' top bar carries a warning on its high/low line.
-        const top = { shadow: !!r.tempShadow, warn: p.warn, blink: o.blink };
+        const top = { shadow: !!r.tempShadow, warn: p.warn };
         // Wide (contract "Width"): 24 hours, the week, or the wide
         // conditions; hours or days without the wide data (WeatherAPI only)
         // show the 64 layout on both panels.
@@ -1560,17 +1570,14 @@
         ids.forEach((id, i) => { f.fill(x, top, segW, segH, i === idx ? C.amber : o.peek && o.frames && o.frames[id] ? PEEK_LOADED : C.indicator); x += segW + segGap; });
       };
       const ws = p.warn ? warnStyle(p.warn) : null;
-      const hideWarn = ws && ws.blinks && o.blink;
-      // Warning tag (icon + WATCH/WARN) at the screen's bottom right on a
+            // Warning tag (icon + WATCH/WARN) at the screen's bottom right on a
       // black backing (it may run past the time box).
       const drawWarnTag = () => {
         const word = p.warn.lvl === 'warning' ? 'WARN' : 'WATCH';
         const x0 = 64 - (measure('small', ws.glyph) + TAG_GAP + measure('small', word));
         f.fill(x0 - 1, 25, 64 - x0 + 1, 7, '#000000');
-        if (!hideWarn) {
-          const x = f.text('small', ws.glyph, x0, 31, ws.color);
-          f.text('small', word, x + TAG_GAP - 1, 31, ws.color);
-        }
+        const x = f.text('small', ws.glyph, x0, 31, ws.color);
+        f.text('small', word, x + TAG_GAP - 1, 31, ws.color);
       };
       if (r.showTime === false && r.temp != null) {
         // Time off: the temperature right-aligned right under the indicator,
@@ -1646,7 +1653,7 @@
       // The current time rolls when it changes.
       rollTextWith(f, '5x7', cr, clock, cx, top + 11, nowClock ? C.clock : C.radarTime);
       f.text('small', ap, apX, top + 18, C.radarAmpm);
-      if (ws && !hideWarn) f.text('small', ws.glyph, wX, top + 18, ws.color);
+      if (ws) f.text('small', ws.glyph, wX, top + 18, ws.color);
       return f;
     }
 
@@ -1675,8 +1682,7 @@
       const nowClock = r.clock === 'now';
       const t = !nowClock && idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
       const ws = p.warn ? warnStyle(p.warn) : null;
-      const hideWarn = ws && ws.blinks && o.blink;
-      const showTime = r.showTime !== false && r.clock !== 'none';
+            const showTime = r.showTime !== false && r.clock !== 'none';
       // The time chip: AM/PM at the right edge, the time before it.
       if (showTime && r.clock === 'age') {
         const ft = idx >= 0 && r.ft && r.ft[idx] != null ? r.ft[idx] : nowS;
@@ -1702,10 +1708,8 @@
         const word = p.warn.lvl === 'warning' ? 'WARNING' : 'WATCH';
         const tw = measure('small', ws.glyph) + TAG_GAP + measure('small', word);
         f.fill(0, WIDE_CHIP_Y, tw + 1, 32 - WIDE_CHIP_Y, '#000000');
-        if (!hideWarn) {
-          const gx = f.text('small', ws.glyph, 0, 32, ws.color);
-          f.text('small', word, gx + TAG_GAP - 1, 32, ws.color);
-        }
+        const gx = f.text('small', ws.glyph, 0, 32, ws.color);
+        f.text('small', word, gx + TAG_GAP - 1, 32, ws.color);
         chip = true;
       } else if (r.temp != null && (r.cond || r.showTime === false)) {
         const tt = `${r.temp}°`, tw = measure('small', tt);
@@ -3593,7 +3597,7 @@
         }
       }
       if (ws) {
-        if (!(ws.blinks && o.blink)) f.text('small', wword, f.text('small', ws.glyph, 0, 32, ws.color) + TAG_GAP - 1, 32, ws.color);
+        f.text('small', wword, f.text('small', ws.glyph, 0, 32, ws.color) + TAG_GAP - 1, 32, ws.color);
       } else if (tempStr) f.text('small', tempStr, 0, 32, C.label);
       f.text('small', clock, W - cw, 32, C.label);
       return f;
@@ -3667,10 +3671,11 @@
       const screen = o.screen || p.screen;
       NR = o.roller || o.nums ? { roller: o.roller, rolls: o.nums, still: p.croll === false } : null;
       ICON_T = o.iconT != null ? o.iconT : null;
+      PULSE = o.pulse != null ? o.pulse : o.blink ? WARN_PULSE_MIN / 100 : 1;
       let f;
       try {
         f = renderScreen(p, o, screen);
-      } finally { NR = null; ICON_T = null; }
+      } finally { NR = null; ICON_T = null; PULSE = 1; }
       f = widen(f, colsOf(p));
       applyBrightness(f, p.bright);
       if (o.slide && o.slide.from) slideFrames(o.slide.from, f, slideOffset(o.slide.t || 0, f.w), o.slide.dir == null ? 1 : o.slide.dir);
@@ -3726,7 +3731,7 @@
       Frame, LINE, C, BB, RADAR, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
       renderBaseball, renderMetra, renderChooser, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
-      ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
+      ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
     };
   }
 

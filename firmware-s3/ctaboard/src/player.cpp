@@ -311,7 +311,7 @@ void Player::draw(draw::Frame &frame, double ms, long long now, bool bright_here
     prune_clouds();  // a finished fade frees the old strip
     sky_fade.view(ms, o);
     o.clouds = &clouds;
-    o.blink = blink_on(ms);
+    o.pulse = draw::warn_pulse(ms);
     draw::render(p, frame, o);
     return;
   }
@@ -328,7 +328,7 @@ void Player::draw(draw::Frame &frame, double ms, long long now, bool bright_here
     o.visit = !overridden && visiting(now);
     o.idx = radar_idx(ms);
     o.frames = &radar_frames;
-    o.blink = blink_on(ms);
+    o.pulse = draw::warn_pulse(ms);
     o.t = ms - loop_start;
     draw::render(p, frame, o);
     return;
@@ -337,21 +337,20 @@ void Player::draw(draw::Frame &frame, double ms, long long now, bool bright_here
   night = view.rows.empty();
   o.screen = "transit";
   o.view = &view;
-  o.blink = blink_on(ms);
+  o.pulse = draw::warn_pulse(ms);
   o.icon_t = ms;  // the overnight owl blinks on the icon clock
   draw::render(p, frame, o);
 }
 
-// ---- alert blink ----
-
-bool Player::blink_on(double ms) const { return fmod_floor((long long)floor(ms / draw::BLINK_MS), 2) == 1; }
+// ---- warning pulse ----
+// A tornado warning pulses (draw::warn_pulse): never off.
 
 bool Player::blinking() const {
   if (!has_p || (screen != Screen::Transit && screen != Screen::Weather && screen != Screen::Clock)) return false;
   const Value &w = p["warn"];
   bool tornado = w["kind"].eq("tor") && w["lvl"].eq("warning");
-  if (screen == Screen::Weather || screen == Screen::Clock) return tornado;  // the clock's warning label blinks too
-  // Line alerts are static; only the weather strip's tornado tag blinks.
+  if (screen == Screen::Weather || screen == Screen::Clock) return tornado;  // the clock's warning label pulses too
+  // Line alerts are static; only the weather strip's tornado tag pulses.
   return tornado && p["wx"].truthy();
 }
 
@@ -396,7 +395,7 @@ std::optional<screen::FrameKey> Player::frame_key(double ms, long long now) {
   k.v[0] = (long long)screen;
   k.v[1] = gen;
   k.v[2] = now;
-  k.v[3] = blinking() && blink_on(ms);
+  k.v[3] = blinking() ? draw::warn_pulse_step(ms) + 1 : 0;  // the pulse's steps
   switch (screen) {
     case Screen::Ticker: {
       draw::Timing tm = draw::timing(p);

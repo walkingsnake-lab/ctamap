@@ -1355,6 +1355,25 @@ static void test_line_alerts_dont_blink() {
   CHECK(!r.board->player.blinking(), "");
 }
 
+// A tornado warning's tag pulses (never off): the board redraws on each of
+// the pulse's 32 steps over two seconds, and only while a warning is up.
+static void test_tornado_warning_pulses() {
+  Rig r;
+  r.server.tornado = 1;
+  r.board->connect();
+  r.run_for(40000);
+  CHECK(r.board->player.blinking(), "");
+  long frames = r.display.frames;
+  r.run_for(2000);
+  CHECK(r.display.frames - frames >= 30, "%ld redraws in 2 s", r.display.frames - frames);
+  Rig q;
+  q.board->connect();
+  q.run_for(40000);
+  frames = q.display.frames;
+  q.run_for(2000);
+  CHECK(q.display.frames - frames < 10, "%ld redraws in 2 s without a warning", q.display.frames - frames);
+}
+
 static void test_time_follows_the_server() {
   Rig r;
   r.board->connect();
@@ -2563,6 +2582,7 @@ int main() {
       T_(test_first_retries_come_quickly),
       T_(test_reconnects_after_repeated_failures),
       T_(test_line_alerts_dont_blink),
+      T_(test_tornado_warning_pulses),
       T_(test_time_follows_the_server),
       T_(test_syncs_never_set_the_clock_back_while_it_is_right),
       T_(test_a_drifting_clock_is_pulled_back_in),

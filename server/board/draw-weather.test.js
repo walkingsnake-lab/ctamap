@@ -492,13 +492,25 @@ test('radar time off: the temperature under the indicator, no icon; WATCH/WARN t
   assert.equal(count(torOn(true), draw.C.warnTornado, 40, 15, 63, 19), 0);
 });
 
-test('weather strip: a tornado warning tag blinks; watches and severe warnings stay', () => {
+test('weather strip: a tornado warning tag pulses, never off; watches and severe warnings stay', () => {
   const p = (warn) => ({ ...payload([{ ln: 'RD', lbl: 'HOWARD', t: [min(5)], s: [0], a: 0 }]), wx: { icon: 'storm', temp: 54, word: 'STORMS' }, warn });
-  const tag = (warn, blink, c) => count(draw.renderTransit(p(warn), { blink }), c, 20, 27, 63, 31); // the tag sits at the right
-  assert.ok(tag({ kind: 'tor', lvl: 'warning' }, false, draw.C.warnTornado) > 15);
-  assert.equal(tag({ kind: 'tor', lvl: 'warning' }, true, draw.C.warnTornado), 0);
-  assert.ok(tag({ kind: 'tor', lvl: 'watch' }, true, draw.C.watch) > 15);
-  assert.ok(tag({ kind: 'svr', lvl: 'warning' }, true, draw.C.warnSevere) > 15);
+  const tag = (warn, o, c) => count(draw.render(p(warn), { screen: 'transit', ...o }), c, 20, 27, 63, 31); // the tag sits at the right
+  const TOR = { kind: 'tor', lvl: 'warning' };
+  const n = tag(TOR, {}, draw.C.warnTornado);
+  assert.ok(n > 15);
+  // The pulse: full at the top of its swing, 30% at the bottom, never off.
+  assert.equal(draw.warnPulse(0), 0.3);
+  assert.equal(draw.warnPulse(1000), 1);
+  assert.ok(draw.warnPulse(500) > 0.3 && draw.warnPulse(500) < 1);
+  assert.equal(tag(TOR, { pulse: 1 }, draw.C.warnTornado), n);
+  assert.equal(tag(TOR, { pulse: 0.3 }, draw.C.warnTornado), 0);
+  assert.equal(tag(TOR, { pulse: 0.3 }, '#4d0a0a'), n, 'the dim end: #ff2020 at 30%');
+  assert.equal(tag(TOR, { blink: true }, '#4d0a0a'), n, 'blink alone: the dim end');
+  // 32 steps over two seconds, then round again.
+  assert.deepEqual([0, 62, 63, 1999, 2000].map(draw.warnPulseStep), [0, 0, 1, 31, 0]);
+  // Watches and severe warnings stay steady.
+  assert.ok(tag({ kind: 'tor', lvl: 'watch' }, { pulse: 0.3 }, draw.C.watch) > 15);
+  assert.ok(tag({ kind: 'svr', lvl: 'warning' }, { pulse: 0.3 }, draw.C.warnSevere) > 15);
 });
 
 test('radar corner: shoreline in the clock box keeps a 1px margin from the time, AM/PM, temperature, and icon', () => {
