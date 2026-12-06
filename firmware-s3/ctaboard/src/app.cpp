@@ -187,9 +187,8 @@ void Board::apply(Value &in, long long st, long long ms) {
 
 void Board::shown(int what, long long ms) {
   // A different screen than the last frame's (spec §2, "Screen change"). The
-  // first frame ever, status screens, and the knob's chooser (a turn should
-  // answer at once) just appear, cutting any transition short. A change the
-  // knob or a button made slides in over the old frame, the way it was
+  // first frame ever and status screens just appear, cutting any transition
+  // short. A change a button made slides in over the old frame, the way it was
   // turned or pressed (UP from the left, DOWN from the right); any other
   // (the phone, the auto rotation, leaving a status screen) fades through
   // black. A change during a transition starts from what's on the panel
@@ -204,16 +203,16 @@ void Board::shown(int what, long long ms) {
     // The knob menu takes the panel at once, like a status screen; leaving
     // it fades back to the screen.
     if (shown_ == SHOWN_PEEK && what != SHOWN_STATUS && what != SHOWN_MENU) {
-    } else if (what == SHOWN_STATUS || what == SHOWN_CHOOSER || what == SHOWN_PEEK || what == SHOWN_MENU) {
+    } else if (what == SHOWN_STATUS || what == SHOWN_PEEK || what == SHOWN_MENU) {
       trans_ = NO_TRANS;
     } else {
       bool chained = transitioning(ms);
       memcpy(slide_px_, last_px_, (size_t)last_w_ * draw::Frame::H * 3);
       slide_w_ = last_w_;
       trans_start_ = ms;
-      if (shown_ == SHOWN_CHOOSER || button_dir_) {
+      if (button_dir_) {
         trans_ = SLIDE;
-        slide_dir_ = shown_ == SHOWN_CHOOSER ? (chooser_travel_ < 0 ? -1 : 1) : button_dir_;
+        slide_dir_ = button_dir_;
         slide_ms_ = chained ? SCREEN_SLIDE_QUICK_MS : draw::SCREEN_SLIDE_MS;
       } else {
         trans_ = FADE;
@@ -237,8 +236,7 @@ static draw::RenderOpts::Bump bump_opts(const control::Bump &b, double ms) {
 }
 
 bool Board::draw_frame(long long ms, long long n) {
-  int what = menu.open ? SHOWN_MENU : chooser.open ? SHOWN_CHOOSER : peek.open ? SHOWN_PEEK : (int)player.screen;
-  if (chooser.open) chooser_travel_ = chooser.target - chooser.start;
+  int what = menu.open ? SHOWN_MENU : peek.open ? SHOWN_PEEK : (int)player.screen;
   player.wall_ms = (double)now_ms(ms);  // the skyline's animation clock
   display->show([&](draw::Frame &f) {
     if (menu.open) {
@@ -249,14 +247,6 @@ bool Board::draw_frame(long long ms, long long n) {
       m.confirm = menu.confirm;
       m.bump = bump_opts(menu.bump, (double)ms);
       o.menu = m;
-      o.apply_bright = !player.hw_bright;
-      o.bright = player.bright;
-      draw::render(player.p, f, o);
-    } else if (chooser.open) {
-      draw::RenderOpts o;
-      o.screen = "chooser";
-      o.chooser_pos = chooser.pos((double)ms);
-      o.chooser_commit = chooser.committing;
       o.apply_bright = !player.hw_bright;
       o.bright = player.bright;
       draw::render(player.p, f, o);
@@ -525,10 +515,6 @@ void Board::step() {
   }
   do_buttons(ms);
   do_knob(ms);
-  if (chooser.rested((double)ms) && !flight_) {
-    commit_choice(ms);
-    ms = clock->ms();
-  }
   // The peek chooser at rest: the bar drops away, and unless the knob came
   // back to where it started, the choice goes out as soon as nothing else
   // is in flight. It closes once the bar is gone and the answer is in.
@@ -572,10 +558,9 @@ void Board::step() {
   }
   bool anim = player.busy((double)ms) || transitioning(ms);
   if (!flight_ && !(peek.committing && !peek.sent) && !(menu.busy && !menu.sent)) {
-    // While the chooser is open only overdue requests run, so the commit
-    // goes out the moment the knob rests. (The peek chooser lets them run:
-    // the radar frames it shows may still be on their way.)
-    sched::Job *job = sched.pick((double)ms, chooser.open);
+    // Jobs run while the peek chooser is open: the radar frames it shows
+    // may still be on their way.
+    sched::Job *job = sched.pick((double)ms, false);
     if (job) {
       long long st = clock->ms();
       job_err_.clear();
@@ -598,11 +583,10 @@ void Board::step() {
   // screen can have changed.
   n = now(ms);
   player.wall_ms = (double)now_ms(ms);
-  std::optional<screen::FrameKey> key = menu.open      ? menu.frame_key(player.p["tu"].eq("C"), (double)ms)
-                                       : chooser.open ? chooser.frame_key((double)ms)
-                                       : peek.open    ? std::nullopt  // live views: every frame
-                                                      : player.frame_key((double)ms, n);
-  if (transitioning(ms) || (menu.open ? SHOWN_MENU : chooser.open ? SHOWN_CHOOSER : peek.open ? SHOWN_PEEK : (int)player.screen) != shown_) key.reset();
+  std::optional<screen::FrameKey> key = menu.open   ? menu.frame_key(player.p["tu"].eq("C"), (double)ms)
+                                       : peek.open ? std::nullopt  // live views: every frame
+                                                   : player.frame_key((double)ms, n);
+  if (transitioning(ms) || (menu.open ? SHOWN_MENU : peek.open ? SHOWN_PEEK : (int)player.screen) != shown_) key.reset();
   if (last_draw_ < 0 || (!key ? ms - last_draw_ >= 33 : key != last_key_)) {
     if (draw_frame(ms, n)) {
       last_draw_ = ms;
@@ -663,7 +647,7 @@ void Board::maybe_install(long long ms, bool busy) {
     return;
   }
   if (!wanted_since_) wanted_since_ = ms;
-  if (ms < install_after_ || chooser.open || peek.open) return;
+  if (ms < install_after_ || peek.open) return;
   // The install blocks the loop for a while: start it between animations,
   // or anyway once it has waited long enough.
   if (busy && ms - *wanted_since_ < ota::WAIT_FOR_GAP_MS) return;
@@ -788,11 +772,11 @@ void Board::do_knob(long long ms) {
     knob_held_ = false;
     up = true;
   }
-  if (chooser.committing || (peek.open && peek.committing) || menu.busy) return;
+  if ((peek.open && peek.committing) || menu.busy) return;
   int c = knob->clicks();
   if (!player.has_p) return;
   // The knob menu (spec §10, "Knob menu"). Held down MENU_HOLD_MS without a
-  // turn: it opens over whatever is up (a chooser the press opened just
+  // turn: it opens over whatever is up (a peek the press opened just
   // closes, nothing chosen), or closes if it's open. The release after that
   // does nothing.
   if (c && knob_held_) hold_turned_ = true;
@@ -805,7 +789,6 @@ void Board::do_knob(long long ms) {
     if (menu.open) {
       menu.close();
     } else {
-      chooser.close();
       peek.open = false;
       menu.start((double)ms);
       say("[board] knob: menu");
@@ -823,7 +806,7 @@ void Board::do_knob(long long ms) {
   const Value &k = player.p["knob"];
   int n = (int)k["ring"].size();
   if (n < 1) return;  // a server without the knob ring
-  bool idle = !chooser.open && !peek.open;
+  bool idle = !peek.open;
   // A board that's off: the first turn or press turns it back on (the
   // server sets Auto brightness on any select), on the screen it was on.
   if (idle && (c || down) && player.p["bright"].is_num() && player.p["bright"].num() == 0 && !player.p["ab"].truthy()) {
@@ -838,7 +821,7 @@ void Board::do_knob(long long ms) {
     return;
   }
   // A Rain nearby visit (spec §10, "Interruptions"): the first turn or
-  // press only ends it; the next one opens the chooser. Dormant (no visits).
+  // press only ends it; the next one opens the peek. Dormant (no visits).
   long long nw = now(ms);
   if (idle && (c || down) && !override_.screen && player.visiting(nw)) {
     long long every = (long long)player.p["radar"]["visit"]["every"].num(60);
@@ -848,10 +831,9 @@ void Board::do_knob(long long ms) {
     sched.due_now(&version_job, (double)ms);  // tell the server (hq) now
     return;
   }
-  if (!peek_mode()) {
-    if (c) chooser.turn(c, (int)k["at"].num(0), n, (double)ms);
-    return;
-  }
+  // Every server sends the knob's variants to firmware that reports peek
+  // (contract "Peek"); without them there's nothing to choose from.
+  if (!peek_mode()) return;
   // Peek: a turn or a press opens it on the screen the board is on (a
   // press there then steps to the next variant on release).
   if ((c || down) && (!peek.open || peek.closing)) open_peek(ms);
@@ -861,11 +843,11 @@ void Board::do_knob(long long ms) {
   if (up) peek.release((double)ms);
 }
 
-// The knob's light (spec §10, "Knob"): while a chooser is open it shows the
-// hovered category's color (the peek chooser's icon color, dimmed to
-// KNOB_LIGHT), so the hand on the knob sees the choice without looking up at
-// the panel; it holds through the rest and the commit, and goes out as the
-// chooser closes. Dark otherwise, so it isn't a lamp at night.
+// The knob's light (spec §10, "Knob"): while the peek chooser is open it
+// shows the hovered category's color (its icon color, dimmed to KNOB_LIGHT),
+// so the hand on the knob sees the choice without looking up at the panel;
+// it holds through the rest and the commit, and goes out as the chooser
+// closes. Dark otherwise, so it isn't a lamp at night.
 // The knob is written only when the color changes (one I2C transaction).
 static const double KNOB_LIGHT = 0.25;
 
@@ -878,7 +860,6 @@ void Board::knob_light() {
     int n = (int)k["ring"].size();
     int at = -1;
     if (peek.open && n) at = peek.k;
-    else if (chooser.open && n) at = chooser.selected();
     if (at >= 0 && at < n) {
       want = draw::scale_color(draw::peek_color(player.p, json::str(k["ring"][(size_t)at])), KNOB_LIGHT);
       on = true;
@@ -1058,28 +1039,8 @@ void Board::start_fade(long long ms) {
   trans_ = FADE;
 }
 
-void Board::commit_choice(long long ms) {
-  // Twist and rest: the chooser has rested. Back on the starting screen it
-  // just closes; otherwise the selection goes to the server, which answers
-  // with the update for its screen. The amber frame holds while it's sent.
-  const Value &ring = player.p["knob"]["ring"];
-  if (chooser.cancelled() || chooser.selected() >= (int)ring.size()) {
-    chooser.close();
-    return;
-  }
-  chooser.committing = true;
-  if (!worker) draw_frame(ms, now(ms));  // the amber frame, before the request blocks
-  if (watchdog) watchdog->feed();
-  job_err_.clear();
-  Flight f;
-  f.id = json::str(ring[chooser.selected()]);
-  f.work = [this] { return net->select(flight_->id, "", flight_->v, flight_->err); };
-  launch(std::move(f));
-}
-
 void Board::after_select(Flight &f, long long ended) {
   stats.fetches++;
-  chooser.close();
   peek.committing = false;  // the peek closes once its bar is gone
   if (f.ok) {
     say("[board] knob: " + f.id + (f.variant.empty() ? "" : " " + f.variant));

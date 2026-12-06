@@ -475,16 +475,6 @@ async function build() {
     const d = { headerDivider: true, wx: WX };
     seq('anim dividers row leaves', [{ p: { ...d, rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t) => ({ p: { ...d, rows: rowsAt(true) }, now: NOW + 60, t }))], { s3only: true });
   }
-  // Knob chooser (S3 only): the wheel resting, mid-slide, wrapped, and committed.
-  {
-    const ring = ['auto', 'transit', 'weather', 'sports'];
-    const p = { now: NOW, tzo: tzOffset(NOW), bright: 100, knob: { ring, at: 1 } };
-    const at = (pos, commit) => ({ screen: 'chooser', chooser: commit ? { pos, commit: true } : { pos } });
-    add('knob chooser', p, [at(0), at(1), at(2), at(3), at(-1), at(1.55), at(2.4), at(2.5), at(-0.3), at(7), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser five entries', { ...p, knob: { ring: [...ring, 'clock'], at: 0 } }, [at(0), at(4.2), at(3, true)], undefined, undefined, { s3only: true });
-    add('knob chooser dimmed', { ...p, bright: 40 }, [at(2), at(2, true)], undefined, undefined, { s3only: true });
-    add('knob chooser no ring', { ...p, knob: null }, [at(0)], undefined, undefined, { s3only: true });
-  }
   // Knob menu (S3 only): each item chosen, both units, the two that ask
   // first, dimmed, and on two panels.
   {
@@ -997,7 +987,7 @@ async function build() {
     const wide = (p) => ({ ...p, cols: 128 });
     const bytes = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Uint8Array.from(v)])) : undefined);
     const WIDE = ['transit morse-2026-10-03-2316.json header=true wx=true', 'chrono clark/lake alerts', 'stale', 'ticker header kept', 'weather screen normal',
-      'radar time off split=true svr warning', 'knob chooser five entries', 'peek glides', 'peek bars',
+      'radar time off split=true svr warning', 'peek glides', 'peek bars',
       'peek bar over other screens', 'peek every variant', 'skyline clear day', 'seventies 9:42', 'daynight December solstice dimmed', 'brightness 50'];
     // The skyline panorama (wide-spec §6): every weather and time of day,
     // the boats crossing all 128 columns, lightning, rain and snow, the

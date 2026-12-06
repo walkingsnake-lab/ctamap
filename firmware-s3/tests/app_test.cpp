@@ -1682,50 +1682,21 @@ static void test_light_sensor_scales_colors_without_hardware_dimming() {
 
 // ---- knob ----
 
-static Rig *knob_rig() {
+// A board with the knob, on a server that sends its variants (every S3
+// build draws the peek chooser; the old wheel is gone).
+static Rig *peek_rig() {
   Rig *r = new Rig({"ok"}, false, false, 0, "", "", true);
+  r->server.peek = true;
   r->board->connect();
   r->run_for(5000);
   return r;
 }
 
-static bool amber(const draw::Frame &f, int x, int y) { return f.get(x, y) == draw::C::amber; }
-
-static void test_knob_twist_and_rest_selects_once() {
-  std::unique_ptr<Rig> r(knob_rig());
-  size_t before = r->server.calls.size();
-  long long opened = r->clock.t;
-  r->knob.pending = 1;
-  r->run_for(300);
-  CHECK(r->board->chooser.open, "the first click opens the chooser");
-  // Pips start at x23, 5 apart: WEATHER (2) is the selection.
-  CHECK(amber(r->display.last, 33, 9) && !amber(r->display.last, 28, 9), "WEATHER's pip");
-  CHECK(S(r->board) == "transit", "nothing switches while turning: %s", S(r->board).c_str());
-  r->knob.pending = 1;
-  r->run_for(600);
-  CHECK(r->board->chooser.open, "still turning");
-  CHECK(r->server.selects.empty(), "no commit before the rest");
-  r->run_for(1500 + LATENCY);
-  CHECK(!r->board->chooser.open, "closed after committing");
-  CHECK(r->server.selects == std::vector<std::string>({"sports"}), "%zu", r->server.selects.size());
-  CHECK(S(r->board) == "baseball", "%s", S(r->board).c_str());
-  // Nothing else ran while the chooser was open (the version check waited).
-  for (size_t i = before; i < r->server.calls.size(); i++) {
-    const Call &c = r->server.calls[i];
-    if (c.name.compare(0, 7, "select:") == 0) break;
-    CHECK(c.ms < opened, "%s at %lld while choosing", c.name.c_str(), c.ms);
-  }
-  // The select's payload is the new screen's: no extra update right after.
-  long long sel = r->server.times("select:")[0];
-  r->run_for(5000);
-  for (long long t : r->server.times("update")) CHECK(t < sel || t > sel + 5000, "update at %lld", t);
-}
-
 static void test_knob_first_turn_only_ends_a_rain_visit() {
   // Rain nearby (spec §10, "Interruptions"): during a visit the first turn
   // ends it (back to the chosen screen until the next visit); the next turn
-  // opens the chooser. Dormant: the server sends radar.visit null.
-  std::unique_ptr<Rig> r(knob_rig());
+  // opens the peek chooser. Dormant: the server sends radar.visit null.
+  std::unique_ptr<Rig> r(peek_rig());
   r->server.radar_on = true;
   r->server.visit = "{\"every\":240,\"for\":60}";
   r->board->sched.due_now(&r->board->update_job, (double)r->clock.t);
@@ -1734,7 +1705,7 @@ static void test_knob_first_turn_only_ends_a_rain_visit() {
   CHECK(S(r->board) == "weather", "visiting: %s", S(r->board).c_str());
   r->knob.pending = 1;
   r->run_for(300);
-  CHECK(!r->board->chooser.open, "the first turn doesn't open the chooser");
+  CHECK(!r->board->peek.open, "the first turn doesn't open the chooser");
   CHECK(S(r->board) == "transit", "the visit ended: %s", S(r->board).c_str());
   r->run_for(3000);
   CHECK(!r->server.health.empty() && r->server.health.back().find("&hq=" + jnum(r->board->player.visit_skip_until)) != std::string::npos,
@@ -1744,7 +1715,7 @@ static void test_knob_first_turn_only_ends_a_rain_visit() {
   CHECK(r->server.count("select:") == 0, "%d", r->server.count("select:"));
   r->knob.pending = 1;
   r->run_for(300);
-  CHECK(r->board->chooser.open, "the next turn opens it");
+  CHECK(r->board->peek.open, "the next turn opens it");
   r->run_for(3000);
   // The next visit comes as usual.
   while (draw::fmod_floor(r->board->now(r->clock.t), 240) >= 3) r->run_for(500);
@@ -1774,49 +1745,17 @@ static void test_rain_visits_interrupt_the_clock_too() {
 }
 
 static void test_knob_turns_an_off_panel_back_on() {
-  std::unique_ptr<Rig> r(knob_rig());
+  std::unique_ptr<Rig> r(peek_rig());
   r->server.bright = 0;
   r->board->sched.due_now(&r->board->update_job, (double)r->clock.t);
   r->run_for(2000);
+  // The peek rig's update can take a cycle longer to land; wait for the dark panel.
+  for (int i = 0; i < 20 && r->board->player.p["bright"].num(-1) != 0; i++) r->run_for(1000);
+  CHECK(r->board->player.p["bright"].num(-1) == 0, "the panel is off");
   r->knob.pending = 1;
   r->run_for(300 + LATENCY);
-  CHECK(!r->board->chooser.open, "no chooser on a dark panel");
+  CHECK(!r->board->peek.open, "no chooser on a dark panel");
   CHECK(r->server.selects.size() == 1 && r->server.selects[0] == "transit", "%zu", r->server.selects.size());
-}
-
-static void test_knob_back_to_the_start_cancels() {
-  std::unique_ptr<Rig> r(knob_rig());
-  r->knob.pending = 1;
-  r->run_for(300);
-  r->knob.pending = -1;
-  r->run_for(2000);
-  CHECK(!r->board->chooser.open, "");
-  CHECK(r->server.count("select:") == 0, "%d", r->server.count("select:"));
-  CHECK(S(r->board) == "transit", "%s", S(r->board).c_str());
-  CHECK(!amber(r->display.last, 28, 9), "the transit screen is back");
-}
-
-static void test_knob_wraps_around_the_ring() {
-  std::unique_ptr<Rig> r(knob_rig());
-  r->knob.pending = -2;  // TRANSIT, AUTO, then around to SPORTS
-  r->run_for(2000);
-  CHECK(r->server.selects == std::vector<std::string>({"sports"}), "%s", r->server.selects.empty() ? "" : r->server.selects[0].c_str());
-  r->knob.pending = 2;  // SPORTS, AUTO, TRANSIT... from SPORTS: AUTO then TRANSIT
-  r->run_for(2000);
-  CHECK(r->server.selects.size() == 2 && r->server.selects[1] == "transit", "%zu", r->server.selects.size());
-}
-
-static void test_knob_select_failure_keeps_the_screen() {
-  std::unique_ptr<Rig> r(knob_rig());
-  r->server.fail_next = 1;
-  r->knob.pending = 1;
-  r->run_for(2000 + LATENCY);
-  CHECK(!r->board->chooser.open, "");
-  CHECK(S(r->board) == "transit", "%s", S(r->board).c_str());
-  CHECK(r->board->last_error == "select:OSError", "%s", r->board->last_error.c_str());
-  r->knob.pending = 1;  // works again next time
-  r->run_for(2000 + LATENCY);
-  CHECK(S(r->board) == "weather", "%s", S(r->board).c_str());
 }
 
 static void test_knob_waits_for_the_ring() {
@@ -1826,18 +1765,10 @@ static void test_knob_waits_for_the_ring() {
   r.board->connect();
   r.knob.pending = 1;
   r.run_for(2000);
-  CHECK(!r.board->chooser.open && r.server.count("select:") == 0, "");
+  CHECK(!r.board->peek.open && r.server.count("select:") == 0, "");
 }
 
 // ---- peek chooser (contract "Peek") ----
-
-static Rig *peek_rig() {
-  Rig *r = new Rig({"ok"}, false, false, 0, "", "", true);
-  r->server.peek = true;
-  r->board->connect();
-  r->run_for(5000);
-  return r;
-}
 
 static draw::RGB px(const std::unique_ptr<Rig> &r, int x, int y) { return r->display.last.get(x, y); }
 static const draw::RGB SUN = draw::hexc(0xffd040), CLOCK_C = draw::hexc(0xf0e2c8);
@@ -1864,7 +1795,7 @@ static void test_peek_turn_shows_the_view_press_steps_the_variant_rest_commits()
   std::unique_ptr<Rig> r(peek_rig());
   r->knob.pending = 1;
   r->run_for(400);
-  CHECK(r->board->peek.open && !r->board->chooser.open, "the peek chooser, not the wheel");
+  CHECK(r->board->peek.open, "the peek chooser");
   CHECK(r->board->peek.k == 1 && r->board->peek.vi() == 0, "weather, conditions: %d %d", r->board->peek.k, r->board->peek.vi());
   // The bar is up: the sun icon (x16, rows 23-29) lit in its color, the underline under it.
   CHECK(px(r, 19, 23) == SUN && px(r, 16, 31) == SUN, "weather lit");
@@ -2391,49 +2322,6 @@ static void test_presses_in_a_row_chain_quick_slides_without_a_jump() {
   CHECK(r.board->slide_ms() == draw::SCREEN_SLIDE_MS, "%g", r.board->slide_ms());
 }
 
-static void test_a_turn_mid_slide_shows_the_chooser_at_once() {
-  std::unique_ptr<Rig> r(knob_rig());
-  r->knob.pending = 1;
-  r->run_for(1100);
-  while (r->board->chooser.open) {
-    r->board->step();
-    r->clock.sleep_ms(5);
-  }
-  CHECK(r->board->sliding(r->clock.t), "");
-  r->run_for(100);
-  r->knob.pending = 1;  // turned again mid-slide
-  long seen = r->display.frames;
-  while (r->display.frames == seen || !r->board->chooser.open) {
-    r->board->step();
-    r->clock.sleep_ms(5);
-  }
-  CHECK(r->clock.t - r->board->trans_start() < draw::SCREEN_SLIDE_MS, "still inside the old slide's time");
-  CHECK(r->board->chooser.open && !r->board->transitioning(r->clock.t), "the chooser cuts the slide short");
-}
-
-static void test_knob_choice_slides_the_way_the_knob_turned() {
-  std::unique_ptr<Rig> r(knob_rig());
-  r->knob.pending = 1;  // clockwise to WEATHER
-  r->run_for(1100);
-  while (r->board->chooser.open) {
-    r->board->step();
-    r->clock.sleep_ms(5);
-  }
-  CHECK(S(r->board) == "weather", "%s", S(r->board).c_str());
-  CHECK(r->board->sliding(r->clock.t) && r->board->slide_dir() == 1, "%d", r->board->slide_dir());
-  r->run_for(2000);
-  r->knob.pending = -1;  // back to TRANSIT
-  r->run_for(1100);
-  while (r->board->chooser.open) {
-    r->board->step();
-    r->clock.sleep_ms(5);
-  }
-  CHECK(S(r->board) == "transit", "%s", S(r->board).c_str());
-  CHECK(r->board->sliding(r->clock.t) && r->board->slide_dir() == -1, "%d", r->board->slide_dir());
-}
-
-// ---- the network worker (S3): requests off the draw loop ----
-
 static void test_worker_animations_never_wait_for_a_request() {
   Rig r;
   r.server.screen = "ticker";  // a slide every few seconds
@@ -2492,7 +2380,7 @@ static void test_worker_a_hung_request_lets_the_watchdog_restart_the_board() {
 }
 
 static void test_worker_knob_commit_waits_for_the_request_out() {
-  std::unique_ptr<Rig> r(knob_rig());
+  std::unique_ptr<Rig> r(peek_rig());
   r->server.latency = [] { return 4000LL; };  // a slow request
   // Start a request, then turn: the choice goes out after it lands.
   r->board->update_job.due_at = 0;
@@ -2504,7 +2392,7 @@ static void test_worker_knob_commit_waits_for_the_request_out() {
   r->run_for(10000);
   CHECK(r->server.selects == std::vector<std::string>({"weather"}), "%zu", r->server.selects.size());
   CHECK(S(r->board) == "weather", "%s", S(r->board).c_str());
-  CHECK(!r->board->chooser.open, "");
+  CHECK(!r->board->peek.open, "");
 }
 
 static void test_without_a_worker_requests_block_but_still_run() {
@@ -2603,13 +2491,9 @@ int main() {
       T_(test_light_sensor_reports_lux_with_health),
       T_(test_light_sensor_scales_colors_without_hardware_dimming),
       T_(test_low_levels_dim_in_hardware_then_in_the_colors),
-      T_(test_knob_twist_and_rest_selects_once),
-      T_(test_knob_back_to_the_start_cancels),
       T_(test_knob_first_turn_only_ends_a_rain_visit),
       T_(test_rain_visits_interrupt_the_clock_too),
       T_(test_knob_turns_an_off_panel_back_on),
-      T_(test_knob_wraps_around_the_ring),
-      T_(test_knob_select_failure_keeps_the_screen),
       T_(test_knob_waits_for_the_ring),
       T_(test_peek_turn_shows_the_view_press_steps_the_variant_rest_commits),
       T_(test_knob_light_follows_the_chooser_and_goes_out_after),
@@ -2645,8 +2529,6 @@ int main() {
       T_(test_phone_screen_change_fades),
       T_(test_buttons_slide_the_way_pressed),
       T_(test_presses_in_a_row_chain_quick_slides_without_a_jump),
-      T_(test_a_turn_mid_slide_shows_the_chooser_at_once),
-      T_(test_knob_choice_slides_the_way_the_knob_turned),
       T_(test_worker_animations_never_wait_for_a_request),
       T_(test_worker_keeps_data_fresh_one_request_at_a_time),
       T_(test_worker_a_hung_request_lets_the_watchdog_restart_the_board),

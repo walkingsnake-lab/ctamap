@@ -2117,40 +2117,6 @@
       return { key: `${g.id}:${g.st}`, texts };
     }
 
-    // Knob chooser (spec §10, "Knob"): the payload's knob.ring as a sideways
-    // wheel across the top of a blank panel. The selection is in 5x7 on
-    // baseline 7, centered; its neighbors are Tom Thumb on baseline 6,
-    // CHOOSER_PITCH px either side, fading to dark grey with distance and
-    // clipped at the panel edges. Row 9 has one 3x1 pip per entry, the
-    // selection amber. opts.chooser: {pos, commit}. pos is the wheel position
-    // as an entry index: fractional mid-slide, and any integer offset (it
-    // wraps). commit: only the selection, in amber (held while the board
-    // asks the server for the new screen).
-    const CHOOSER_PITCH = 38;
-    function renderChooser(p, opts) {
-      const f = newFrame();
-      const ring = (p.knob && p.knob.ring) || [];
-      const n = ring.length;
-      if (!n) return f;
-      const c = opts.chooser || {};
-      const pos = c.pos || 0;
-      const sel = ((Math.round(pos) % n) + n) % n;
-      for (let k = 0; k < n; k++) {
-        const d = k - pos - n * Math.floor((k - pos + n / 2) / n); // wrapped into [-n/2, n/2)
-        const ad = Math.abs(d);
-        if (ad > 1.6) continue;
-        const big = ad < 0.5;
-        if (c.commit && !big) continue;
-        const name = String(ring[k]).toUpperCase();
-        const font = big ? '5x7' : 'small';
-        const color = big && c.commit ? C.amber : lerpColor(C.label, C.dimHead, Math.min(1, ad));
-        f.text(font, name, Math.round(32 + d * CHOOSER_PITCH - measure(font, name) / 2), big ? 7 : 6, color);
-      }
-      const x0 = 32 - Math.floor((n * 5 - 2) / 2);
-      for (let i = 0; i < n; i++) f.fill(x0 + i * 5, 9, 3, 1, i === sel ? C.amber : C.indicator);
-      return f;
-    }
-
     // ---- knob menu (spec §10, "Knob menu") ----
     // Holding the knob opens it over the whole panel: five 9x9 icons low on
     // the panel (rows 19-27, MENU.pitch apart, centered), the chosen one lit
@@ -2449,7 +2415,7 @@
     function renderPeek(p, opts) {
       const o = opts || {}, pk = o.peek || {};
       if (pk.chosen) return drawPeekView(p, pk.k || 0, pk.vi || 0, o);
-      const under = pk.under && pk.under !== 'peek' && pk.under !== 'chooser' ? pk.under : p.screen;
+      const under = pk.under && pk.under !== 'peek' ? pk.under : p.screen;
       const f = widen(renderScreen(p, { ...o, peek: undefined, screen: under }, under), colsOf(p));
       return peekOverlay(f, p, pk);
     }
@@ -3684,7 +3650,7 @@
     }
 
     function renderScreen(p, o, screen) {
-      return screen === 'menu' ? renderMenu(p, o) : screen === 'peek' ? renderPeek(p, o) : screen === 'chooser' ? renderChooser(p, o) : screen === 'ticker' ? renderTicker(p, o) : screen === 'weather' ? renderWeather(p, o)
+      return screen === 'menu' ? renderMenu(p, o) : screen === 'peek' ? renderPeek(p, o) : screen === 'ticker' ? renderTicker(p, o) : screen === 'weather' ? renderWeather(p, o)
         : screen === 'baseball' ? renderBaseball(p, o) : screen === 'clock' ? renderClock(p, o)
         : screen === 'announce' ? renderAnnounce(p, o) : renderTransit(p, o);
     }
@@ -3729,7 +3695,7 @@
 
     return {
       Frame, LINE, C, BB, RADAR, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
-      renderBaseball, renderMetra, renderChooser, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
+      renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
     };

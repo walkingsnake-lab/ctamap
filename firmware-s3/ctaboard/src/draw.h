@@ -299,9 +299,6 @@ struct RenderOpts {
   const Rolls *nums = nullptr;  // fixed clock rolls (tests)
   bool apply_bright = true;     // false: the display dims in hardware (payload `bright`)
   std::optional<double> bright;  // percent in place of the payload's `bright` (the light sensor)
-  // Knob chooser (screen "chooser"): wheel position and commit (draw.js opts.chooser).
-  std::optional<double> chooser_pos;
-  bool chooser_commit = false;
   // A turn past the end of the knob's lists (draw.js knobBump: opts
   // menu.bump, peek.bump): ms in, +1 past the last or -1 past the first,
   // and for the peek whether it's the variants (axis 'y').

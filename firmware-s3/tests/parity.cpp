@@ -132,10 +132,6 @@ int main(int argc, char **argv) {
         if (!o["skyK"].is_null()) ro.sky_k = o["skyK"].num();
         ro.sky_bare = o["skyBare"].truthy();
         ro.nums = o["nums"].is_null() ? nullptr : &nums;
-        if (!o["chooser"].is_null()) {
-          ro.chooser_pos = o["chooser"]["pos"].num(0);
-          ro.chooser_commit = o["chooser"]["commit"].truthy();
-        }
         if (!o["menu"].is_null()) {
           draw::RenderOpts::Menu m;
           m.sel = (int)o["menu"]["sel"].num(0);
