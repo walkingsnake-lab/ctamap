@@ -167,6 +167,7 @@ function bandLuma(sky, cl, rows) {
 const DRIFT_MS = { off: 0, slow: 16000, normal: 4000 };
 const WHEEL_MS = { off: 0, slow: 60000, normal: 30000, fast: 15000 };
 const RIPPLE_MS = { off: 0, slow: 1000, normal: 500, fast: 250 };
+const WINDY_RIP = { 1000: 500, 500: 250, 250: 180 };   // one step faster in wind
 const FALL_MS = { slow: 400, normal: 200, fast: 100 };
 const pick = (table, key, def) => (table[key] != null ? table[key] : table[def]);
 
@@ -240,6 +241,9 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
 
   const wet = kind === 'rain' || kind === 'storm' ? { k: 'r', n: RAIN_N[lvl - 1], sl: rainSlant(w, kind) } : kind === 'snow' ? { k: 's', n: SNOW_N[lvl - 1] } : null;
   const tempF = typeof w.temp === 'number' ? w.temp : null;
+  // Wind of 15 mph or more chops the water: the highlights a step faster
+  // than the board's setting and lighter. Still water (off) stays still.
+  const rip0 = pick(RIPPLE_MS, ripple, 'normal'), windy = rip0 > 0 && typeof w.windSpeed === 'number' && w.windSpeed >= 15;
   // Boat weather: dry, not foggy, 40°F or warmer, and the board's setting on.
   const boatWx = boats && (clearish || kind === 'overcast') && tempF != null && tempF >= 40;
   const localS = (((now + tzOffset(now)) % 86400) + 86400) % 86400, pm = localS >= 43200;   // noon up to midnight on the local clock
@@ -247,7 +251,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
   return {
     st: kind,                                      // for the simulator and logs; the board doesn't branch on it
     sky: look.sky,
-    wat: look.water,
+    wat: windy ? [look.water[0], look.water[1], mix(look.water[2], '#ffffff', 0.35)] : look.water,
     lit: el < 0.5 ? 1 : 0,                          // wheel rainbow, beacons, pier bulbs
     win: Math.round(100 * night),                   // window level: the 45% pattern fades up as it darkens
     stars: clearish ? Math.round(14 * sstep(-4, -9, el)) : 0,
@@ -264,7 +268,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
     cl,                                            // clouds: strip id (GET /board/sky/<id>) and its colors
     temp: temp == null ? null : Math.round(temp),
     wheel: pick(WHEEL_MS, wheel, 'normal'),        // ms a turn of the night rainbow (0: still)
-    rip: pick(RIPPLE_MS, ripple, 'normal'),        // ms a pixel for the ripples (0: still)
+    rip: windy ? WINDY_RIP[rip0] : rip0,           // ms a pixel for the ripples (0: still)
     twk: twinkle ? 1 : 0,                          // stars twinkle
     fall: pick(FALL_MS, fall, 'normal'),           // ms a pixel for rain (snow: 3.5x)
   };

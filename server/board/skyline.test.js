@@ -278,3 +278,20 @@ test('night sailboats (nb): evenings up to midnight, with the boats setting, dry
   assert.equal(sky({ code: 3, clouds: 100 }, NIGHT).nb, 1, 'overcast is fine');
   assert.equal(sky({}, NIGHT, { boats: false }).nb, 0, 'the board\'s boats setting');
 });
+
+test('windy (15 mph or more): the water highlights run a step faster and lighter; off stays off; calm is unchanged', () => {
+  const lum = (h) => parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16);
+  for (const now of [AFTERNOON, NIGHT]) {
+    const calm = sky({}, now), windy = sky({ windSpeed: 20 }, now);
+    assert.equal(calm.rip, 500);
+    assert.equal(windy.rip, 250, 'one step faster');
+    assert.deepEqual(windy.wat.slice(0, 2), calm.wat.slice(0, 2), 'the water itself keeps its color');
+    assert.ok(lum(windy.wat[2]) > lum(calm.wat[2]), 'lighter highlights');
+    assert.deepEqual({ ...windy, rip: 0, wat: 0 }, { ...calm, rip: 0, wat: 0 }, 'nothing else changes');
+    assert.deepEqual(sky({ windSpeed: 14 }, now), calm, 'a breeze is calm');
+    assert.deepEqual(sky({ windSpeed: 15 }, now).rip, 250);
+  }
+  assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'slow' }).rip, 500);
+  assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'fast' }).rip, 180);
+  assert.deepEqual(sky({ windSpeed: 40 }, AFTERNOON, { ripple: 'off' }), sky({}, AFTERNOON, { ripple: 'off' }), 'still water stays still');
+});
