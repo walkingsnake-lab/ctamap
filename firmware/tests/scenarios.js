@@ -689,6 +689,13 @@ async function build() {
       add('skyline crossfade shown skyline in place of the payload', pn, [{ screen: 'clock', ms: NIGHT * 1000, sky: pa.skyline }, { screen: 'clock', ms: NIGHT * 1000, sky: null }], undefined, undefined, { s3only: true });
     }
     { const [p, clouds] = sky({ code: 2, clouds: 35 }, NIGHT, { bright: 40 }); add('skyline dimmed', p, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
+    // The lighthouse's lamp through one turn (it faces the viewer 3 s in),
+    // at the wrap, and at another epoch.
+    {
+      const [p] = sky({ code: 0, clouds: 0 }, NIGHT);
+      const turn = Math.ceil(NIGHT * 1000 / 6000) * 6000;
+      add('wide skyline beam', { ...p, cols: 128 }, [...[0, 1, 900, 1500, 2100, 2600, 3000, 3350, 3900, 4500, 5999].map((dt) => turn + dt), 1796584461000, 1796584461000 + 2999].map((t) => ({ screen: 'clock', ms: t })), undefined, undefined, { s3only: true });
+    }
     { const [p, clouds] = sky({ code: 0, clouds: 5 }, NIGHT, { bright: 40 }); add('wide skyline lighthouse dimmed', { ...p, cols: 128 }, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
     {
       const p = { now: NIGHT, tzo: tzOffset(NIGHT), screen: 'clock', bright: 100, warn: null, skyline: null };

@@ -3511,12 +3511,31 @@ static void draw_boat(Frame &f, const Boat &b, int W) {
     }
 }
 
+// The lighthouse's lamp at night (draw.js beamAt): levels 0-1 for the lamp's
+// three pixels and for the pixels 2-4 px either side of its middle
+// (side[o + 4] for o -4..-2 and 2..4). One turn every BEAM_MS.
+static const double BEAM_MS = 6000, BEAM_FLARE[5] = {0, 0, 0.6, 0.35, 0.15}, BEAM_TRAIL[5] = {0, 0, 0.32, 0.22, 0.12};
+static void beam_at(double ms, double lamp[3], double side[9]) {
+  double s = -8 + 16 * (std::fmod(ms, BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - std::fabs(s) / 1.1);
+  for (int o = -1; o <= 1; o++) lamp[o + 1] = std::max(0.2 + 0.8 * std::max(0.0, 1 - std::fabs(s - o) / 1.2), 0.2 + 0.8 * face);
+  double left = 3 - (s + 4.7) * 3 / 3.5, right = 3 - (s - 1.2) * 3 / 3.5;
+  for (int o = -4; o <= 4; o++) {
+    side[o + 4] = 0;
+    int a = std::abs(o);
+    if (a < 2) continue;
+    double g = BEAM_FLARE[a] * face;
+    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.6) / 0.7) * std::max(0.0, std::min(1.0, left - (a - 2))));
+    if (o > 0 && s > 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * std::max(0.0, std::min(1.0, right - (a - 2))));
+    side[o + 4] = g;
+  }
+}
+
 // The wide board's lighthouse and breakwater (draw.js drawLighthouse), over
 // the boats: the breakwater in the pier deck's color, the tower and roofs
 // dimmed by the night level, snow on the roofs, fog by row as on the
-// buildings.
+// buildings. At night the lamp turns (beam_at): its glow mixes over the
+// pixels beside it, and a reflection follows it on the water row below.
 static void draw_lighthouse(Frame &f, const Value &s, double ms, double night, bool fogged, RGB fogc) {
-  (void)ms;
   const int w = sky::LIGHT_W, x0 = sky::LIGHT_X - (w >> 1), y0 = sky::LIGHT_BASE - sky::LIGHT_H;
   const bool roof = s["roof"].truthy(), lit = s["lit"].truthy();
   const RGB roofc = roof ? hexs(json::str(s["roof"])) : RGB{};
@@ -3530,10 +3549,22 @@ static void draw_lighthouse(Frame &f, const Value &s, double ms, double night, b
       char ch = sky::LIGHT_ROWS[r][i];
       int y = y0 + r;
       if (ch == '.') continue;
-      if (ch == 'L') { f.set(x0 + i, y, lit ? sky::LIGHT_DARK : fog(sky::LIGHT_GLASS, y)); continue; }
+      if (ch == 'L') { if (!lit) f.set(x0 + i, y, fog(sky::LIGHT_GLASS, y)); continue; }
       RGB c = ch == 'R' ? (roof ? roofc : mix_rgb(sky::LIGHT_R0, sky::LIGHT_R1, night)) : mix_rgb(sky::LIGHT_W0, sky::LIGHT_W1, night);
       f.set(x0 + i, y, fog(c, y));
     }
+  if (!lit) return;
+  double lamp[3], side[9];
+  beam_at(ms, lamp, side);
+  const int ly = y0 + 1;  // the lamp's row
+  for (int i = 0; i < 3; i++) {
+    int x = sky::LIGHT_X - 1 + i;
+    double k = 0.45 * std::max(0.0, (lamp[i] - 0.2) / 0.8);
+    f.set(x, ly, mix_rgb(sky::LIGHT_DARK, sky::LIGHT_LAMP, lamp[i]));
+    if (k > 0) f.set(x, sky::LIGHT_BASE + 1, mix_rgb(f.get(x, sky::LIGHT_BASE + 1), sky::LIGHT_LAMP, k));
+  }
+  for (int o = -4; o <= 4; o++)
+    if (side[o + 4] > 0) f.set(sky::LIGHT_X + o, ly, mix_rgb(f.get(sky::LIGHT_X + o, ly), sky::LIGHT_LAMP, side[o + 4]));
 }
 
 static const Value &sky_none() {

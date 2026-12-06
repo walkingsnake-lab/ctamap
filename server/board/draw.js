@@ -3374,10 +3374,37 @@
       }
     }
 
+    // The lighthouse's lamp at night: a beam turning once every BEAM_MS, as
+    // levels 0-1 for the lamp's three pixels (left, middle, right) and for
+    // the pixels 2-4 px either side of its middle (`side`, keyed -4..-2 and
+    // 2..4). The phase s runs -8..8; at 0 the beam faces the viewer and the
+    // whole lamp flares, with the strongest glow either side. Before that a
+    // fainter trail, attached to the lamp and lit out to 3 px, goes dark
+    // from its far end inward on the left; after it, the same on the right.
+    // The lamp rests at 0.2 for about half of each turn. No trig, so
+    // draw.cpp matches it.
+    const BEAM_MS = 6000, BEAM_FLARE = [0, 0, 0.6, 0.35, 0.15], BEAM_TRAIL = [0, 0, 0.32, 0.22, 0.12];
+    function beamAt(ms) {
+      const s = -8 + 16 * ((ms % BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - Math.abs(s) / 1.1);
+      const lamp = [-1, 0, 1].map((o) => Math.max(0.2 + 0.8 * Math.max(0, 1 - Math.abs(s - o) / 1.2), 0.2 + 0.8 * face));
+      const left = 3 - (s + 4.7) * 3 / 3.5, right = 3 - (s - 1.2) * 3 / 3.5;   // trail pixels still lit on each side
+      const side = {};
+      for (const o of [-4, -3, -2, 2, 3, 4]) {
+        const a = Math.abs(o);
+        let g = BEAM_FLARE[a] * face;
+        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.6) / 0.7) * Math.max(0, Math.min(1, left - (a - 2))));
+        if (o > 0 && s > 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * Math.max(0, Math.min(1, right - (a - 2))));
+        side[o] = g;
+      }
+      return { lamp, side };
+    }
     // The wide board's lighthouse and its breakwater, drawn over the boats
     // (it stands further out than their track). The breakwater takes the
     // pier deck's color, the tower and roofs dim with the night level, snow
     // lies on the roofs, and fog fades it by row as it does the buildings.
+    // At night the lamp turns (beamAt): its glow mixes over the pixels beside
+    // it, and a reflection 1 px tall follows it on the water row under the
+    // breakwater.
     function drawLighthouse(f, K, s, ms, night, fogc) {
       const L = K.light, w = L.rows[0].length, x0 = L.x - (w >> 1), y0 = L.base - L.rows.length, C = SK.light;
       f.fill(x0 - 3, L.base, w + 6, 1, s.roof || mixHex(SK.pier.day[0], SK.pier.night[0], night));
@@ -3386,10 +3413,18 @@
         for (let i = 0; i < w; i++) {
           const ch = row[i], y = y0 + r;
           if (ch === '.') continue;
-          if (ch === 'L') { f.set(x0 + i, y, s.lit ? hex(C.dark) : fogged(hex(C.glass), y)); continue; }
+          if (ch === 'L') { if (!s.lit) f.set(x0 + i, y, fogged(hex(C.glass), y)); continue; }
           f.set(x0 + i, y, fogged(hex(ch === 'R' && s.roof ? s.roof : mixHex(C[ch][0], C[ch][1], night)), y));
         }
       });
+      if (!s.lit) return;
+      const b = beamAt(ms), lampC = hex(C.lamp), ly = y0 + L.rows.findIndex((row) => row.includes('L'));
+      b.lamp.forEach((lv, i) => {
+        const x = L.x - 1 + i, k = 0.45 * Math.max(0, (lv - 0.2) / 0.8);
+        f.set(x, ly, mixRgb(hex(C.dark), lampC, lv));
+        if (k > 0) f.set(x, L.base + 1, mixRgb(f.get(x, L.base + 1), lampC, k));
+      });
+      for (const o of [-4, -3, -2, 2, 3, 4]) if (b.side[o] > 0) f.set(L.x + o, ly, mixRgb(f.get(L.x + o, ly), lampC, b.side[o]));
     }
 
     // A change of skyline crossfades over SKY_FADE_MS (eased) rather than
@@ -3735,7 +3770,7 @@
 
     return {
       Frame, LINE, C, BB, RADAR, RADAR_LAKE, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
-      renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
+      renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, beamAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
     };

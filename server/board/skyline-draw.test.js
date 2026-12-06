@@ -491,3 +491,64 @@ test('64: no lighthouse', () => {
   const f = draw({}, DAY, { sky: still(DAY) });
   for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) assert.notEqual(px(f, x, y), '#c8ccd4');
 });
+
+// ---- the lighthouse's lamp: a beam turning once every 6 s (wide-spec §6) ----
+const { beamAt } = require('./render');
+const TURN = Math.ceil(NIGHT * 1000 / 6000) * 6000;    // a moment the beam points away
+const steps = (a, b) => { const out = []; for (let t = a; t <= b; t += 50) out.push(t); return out; };
+const lastLit = (ts, o) => Math.max(...ts.filter((t) => beamAt(TURN + t).side[o] > 0));
+
+test('beam: the lamp rests at 0.2 and flares to 1 on all three pixels as it faces the viewer', () => {
+  assert.deepEqual(beamAt(TURN).lamp, [0.2, 0.2, 0.2]);
+  assert.deepEqual(beamAt(TURN + 3000).lamp, [1, 1, 1]);
+  assert.deepEqual(beamAt(1796584461000 - (1796584461000 % 6000) + 3000).lamp, [1, 1, 1], 'the same at any epoch');
+});
+
+test('beam: the left trail is attached to the lamp and goes dark from the far end inward', () => {
+  const ts = steps(900, 2400);
+  for (const t of ts) {
+    const { side } = beamAt(TURN + t);
+    assert.ok(side[-2] >= side[-3] && side[-3] >= side[-4], `brightest beside the lamp at ${t} ms`);
+    assert.deepEqual([side[2], side[3], side[4]], [0, 0, 0], `nothing on the right at ${t} ms`);
+  }
+  assert.ok(beamAt(TURN + 1300).side[-4] > 0, 'it reaches 3 px out');
+  assert.ok(lastLit(ts, -4) < lastLit(ts, -3) && lastLit(ts, -3) < lastLit(ts, -2), 'the far pixel goes first, the one beside the lamp last');
+});
+
+test('beam: the right trail does the same after the flare', () => {
+  const ts = steps(3450, 4900);
+  for (const t of ts) {
+    const { side } = beamAt(TURN + t);
+    assert.ok(side[2] >= side[3] && side[3] >= side[4], `brightest beside the lamp at ${t} ms`);
+    assert.deepEqual([side[-2], side[-3], side[-4]], [0, 0, 0], `nothing on the left at ${t} ms`);
+  }
+  assert.ok(beamAt(TURN + 3500).side[4] > 0, 'it reaches 3 px out');
+  assert.ok(lastLit(ts, 4) < lastLit(ts, 3) && lastLit(ts, 3) < lastLit(ts, 2), 'the far pixel goes first, the one beside the lamp last');
+  assert.equal(beamAt(TURN + 5000).side[2], 0, 'then dark until the next turn');
+});
+
+test('beam: the trails stay weaker than the flare on the same pixel', () => {
+  const flare = beamAt(TURN + 3000).side;
+  assert.deepEqual([flare[2], flare[3], flare[4]], [0.6, 0.35, 0.15]);
+  assert.deepEqual([flare[-2], flare[-3], flare[-4]], [0.6, 0.35, 0.15]);
+  for (const o of [2, 3, 4]) {
+    const trailL = Math.max(...steps(0, 2500).map((t) => beamAt(TURN + t).side[-o]));
+    const trailR = Math.max(...steps(3450, 5950).map((t) => beamAt(TURN + t).side[o]));
+    assert.ok(trailL > 0 && trailL < flare[-o] && trailR > 0 && trailR < flare[o], `offset ${o}`);
+  }
+});
+
+test('beam: drawn on the lamp, its row and a reflection 1 px tall and 3 px wide', () => {
+  const sky = still(NIGHT, { win: 100, lit: 1 });
+  const rest = drawWide({}, NIGHT, { ms: TURN, sky }), face = drawWide({}, NIGHT, { ms: TURN + 3000, sky });
+  for (const x of [95, 96, 97]) { assert.equal(px(face, x, 20), '#eef3ff', 'the lamp at full'); assert.notEqual(px(rest, x, 20), '#eef3ff'); }
+  for (const x of [93, 94, 98, 99]) assert.notEqual(px(face, x, 20), px(rest, x, 20), `glow beside the lamp at ${x}`);
+  for (const x of [95, 96, 97]) assert.notEqual(px(face, x, 29), px(rest, x, 29), `reflection at ${x}`);
+  for (const [x, y] of [[94, 29], [98, 29], [95, 30], [96, 30], [97, 30], [96, 28]]) assert.equal(px(face, x, y), px(rest, x, y), `nothing at ${x},${y}`);
+});
+
+test('beam: dark by day', () => {
+  const sky = still(DAY);
+  const a = drawWide({}, DAY, { ms: TURN, sky }), b = drawWide({}, DAY, { ms: TURN + 3000, sky });
+  for (let y = 18; y <= 30; y++) for (let x = 88; x <= 104; x++) assert.equal(px(b, x, y), px(a, x, y), `${x},${y}`);
+});
