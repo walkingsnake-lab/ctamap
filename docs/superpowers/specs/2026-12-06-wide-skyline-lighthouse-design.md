@@ -57,7 +57,8 @@ The 128 P4 and P5 cases put their diffuser seams at 43|44 and 83|84 instead, so
 
 ### Layout (128 only)
 - The 64 scene is drawn at offset 0 (columns 0-63): wheel centre on the 31|32
-  boundary, pier deck on 24-39. Nothing changes inside it.
+  boundary, pier deck on 24-39. Nothing changes inside it up to column 61; the
+  seam tower replaces its 7-row mass on columns 62-63.
 - Columns 64-127 are filler: plain slabs like today's side towers, no antennas.
   Rules for the outline:
   - a tower at least 16 rows tall across the 63|64 boundary, and one across
@@ -112,7 +113,7 @@ can match it.
   colour over whatever is there:
   - flare, both sides: `0.6 / 0.35 / 0.15 * face`;
   - left trail, while `s < 0`: `0.32 / 0.22 / 0.12`, faded in over
-    `smoothstep((s + 5.6) / 0.7)`, times its remaining length
+    `smoothstep((s + 7.4) / 2.7)` (about a second, so it comes up gently: a quarter-second fade read as a flash), times its remaining length
     `clamp(3 - (s + 4.7) * 3 / 3.5 - (offset - 2), 0, 1)`;
   - right trail, while `s > 0`: the same strengths, faded in over
     `smoothstep(s / 0.6)`, length `clamp(3 - (s - 1.2) * 3 / 3.5 - (offset - 2), 0, 1)`.
@@ -134,6 +135,12 @@ can match it.
   `toSkyline` is told the board's width. No payload field changes.
 - The glitter path is drawn under the breakwater and lighthouse where they
   overlap.
+- Added after the branch review (Dec 6): followed exactly, the bearing scale
+  left the winter sun's disc across 63|64 for about half an hour an afternoon,
+  and across 83|84 in February and October. The server now moves the wide
+  board's sun to the nearest column whose disc clears both seams (68, 79 or
+  88). For the owner to confirm; the alternative is to keep the sun, the moon
+  and the sunset together between columns 65 and 82.
 
 ### Boats
 - No change to the track or the daytime schedule. The lighthouse and

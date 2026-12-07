@@ -238,6 +238,8 @@ const discShows = (K, cx, cy) => {
   }
   return n >= 4;
 };
+// Whether the sun's 7 px disc, centred on column X of the wide board, lies across a diffuser seam (63|64 or 83|84).
+const onSeam = (X) => [63, 64, 83, 84].some((c) => c >= X - 3 && c <= X + 3);
 // [now, 64 gl, wide gl] for every minute of the last two hours before four sunsets where a glitter path is due.
 function sunsetMinutes() {
   const out = [];
@@ -255,10 +257,11 @@ test('wide: the glitter path is decided against the wide outline', () => {
   const rows = sunsetMinutes();
   let differ = 0;
   for (const [now, a, b] of rows) {
-    assert.deepEqual(b.sun, a.sun, 'the sun keeps its 64-scene coordinates; the board moves it');
+    assert.deepEqual({ ...b.sun, x: 0 }, { ...a.sun, x: 0 }, 'the same sun');
+    if (!onSeam(a.sun.x + 64)) assert.equal(b.sun.x, a.sun.x, 'in the 64 scene\'s coordinates (the board moves it), unless that would put it on a seam');
     if (a.gl) assert.ok(discShows(SKY, a.sun.x, a.sun.y), `64 path with the sun hidden at ${now}`);
-    if (b.gl) { assert.ok(discShows(SKYW, a.sun.x, a.sun.y), `wide path with the sun hidden at ${now}`); assert.equal(b.gl.x, a.sun.x); }
-    if (a.gl && !discShows(SKYW, a.sun.x, a.sun.y)) assert.equal(b.gl, null, `wide path behind a tower at ${now}`);
+    if (b.gl) { assert.ok(discShows(SKYW, b.sun.x, b.sun.y), `wide path with the sun hidden at ${now}`); assert.equal(b.gl.x, b.sun.x); }
+    if (a.gl && !discShows(SKYW, b.sun.x, b.sun.y)) assert.equal(b.gl, null, `wide path behind a tower at ${now}`);
     if (!!a.gl !== !!b.gl) differ++;
   }
   assert.ok(rows.length > 20, 'sunsets found');
@@ -294,4 +297,21 @@ test('windy (15 mph or more): the water highlights run a step faster and lighter
   assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'slow' }).rip, 500);
   assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'fast' }).rip, 180);
   assert.deepEqual(sky({ windSpeed: 40 }, AFTERNOON, { ripple: 'off' }), sky({}, AFTERNOON, { ripple: 'off' }), 'still water stays still');
+});
+
+test('wide: the sun\'s disc never rests on a diffuser seam; the 64 board\'s sun is untouched', () => {
+  // Found in review: on winter afternoons the low sun sat across 63|64 for half an hour, and in February and October across 83|84.
+  let moved = 0, seen = 0;
+  for (const day of ['2026-12-06', '2026-12-21', '2026-10-20', '2026-02-20', '2026-03-20', '2026-06-21']) {
+    for (let now = at(day + 'T17:00:00Z'); now < at(day + 'T17:00:00Z') + 9 * 3600; now += 60) {
+      const a = sky({}, now), b = sky({}, now, { wide: true });
+      if (!a.sun) { assert.equal(b.sun, null); continue; }
+      seen++;
+      assert.ok(!onSeam(b.sun.x + 64), `${day} ${now}: the wide sun at column ${b.sun.x + 64}`);
+      assert.ok(Math.abs(b.sun.x - a.sun.x) <= 5, 'moved the least it can');
+      if (b.gl) assert.equal(b.gl.x, b.sun.x, 'the path stays under the sun');
+      if (b.sun.x !== a.sun.x) moved++;
+    }
+  }
+  assert.ok(seen > 1000 && moved > 50, 'the cases above do occur');
 });

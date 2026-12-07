@@ -3387,8 +3387,9 @@
     // the pixels 2-4 px either side of its middle (`side`, keyed -4..-2 and
     // 2..4). The phase s runs -8..8; at 0 the beam faces the viewer and the
     // whole lamp flares, with the strongest glow either side. Before that a
-    // fainter trail, attached to the lamp and lit out to 3 px, goes dark
-    // from its far end inward on the left; after it, the same on the right.
+    // fainter trail, attached to the lamp and lit out to 3 px, comes up over
+    // about a second and goes dark from its far end inward on the left;
+    // after it, the same on the right (under the flare, so with no rise).
     // The lamp rests at 0.2 for about half of each turn. No trig, so
     // draw.cpp matches it.
     const BEAM_MS = 6000, BEAM_FLARE = [0, 0, 0.6, 0.35, 0.15], BEAM_TRAIL = [0, 0, 0.32, 0.22, 0.12];
@@ -3400,7 +3401,7 @@
       for (const o of [-4, -3, -2, 2, 3, 4]) {
         const a = Math.abs(o);
         let g = BEAM_FLARE[a] * face;
-        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.6) / 0.7) * Math.max(0, Math.min(1, left - (a - 2))));
+        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 7.4) / 2.7) * Math.max(0, Math.min(1, left - (a - 2))));
         if (o > 0 && s > 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * Math.max(0, Math.min(1, right - (a - 2))));
         side[o] = g;
       }
@@ -3510,7 +3511,9 @@
         for (const [x, y, th, bright] of K.wins) if (th < 450) f.fill(x, y, 1, 1, wc[bright ? 1 : 0]);
       }
       // Snow on the roofs: the top pixel of every building column.
-      if (s.roof) for (let x = 0; x < W; x++) for (let y = 0; y <= S; y++) if (K.role[y * W + x]) { f.fill(x, y, 1, 1, s.roof); break; }
+      // (None inside the lighthouse's outline: a low roof behind it would light up beside its lamp.)
+      const behindLight = (x, y) => K.light && Math.abs(x - K.light.x) <= 4 && y >= K.light.base - K.light.rows.length && y < K.light.base;
+      if (s.roof) for (let x = 0; x < W; x++) for (let y = 0; y <= S; y++) if (K.role[y * W + x]) { if (!behindLight(x, y)) f.fill(x, y, 1, 1, s.roof); break; }
       // Fog: everything fades toward it with height (strongest at the top).
       if (s.fog) {
         const fc = hex(s.fog);

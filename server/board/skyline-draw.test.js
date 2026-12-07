@@ -610,3 +610,27 @@ test('night: sailboats only, and only when the payload says so', () => {
   const none = draw({}, q / 1000, { ms: q + 8000, sky: off });
   assert.notEqual(px(none, 56, 21), '#f0f0e0', 'no sailboat without nb');
 });
+
+test('beam: the left trail comes up gently, with no flash before it draws in', () => {
+  // The owner saw a flash of full glow on the left before the trail went soft: it faded in over a quarter second.
+  const ts = steps(0, 2500);
+  for (const o of [-2, -3, -4]) {
+    let prev = beamAt(TURN).side[o], rise = 0;
+    for (const t of ts) { const g = beamAt(TURN + t).side[o]; rise = Math.max(rise, g - prev); prev = g; }
+    assert.ok(rise <= 0.03, `offset ${o} brightens by at most 0.03 per 50 ms (was ${rise.toFixed(3)})`);
+  }
+  assert.ok(beamAt(TURN + 1300).side[-4] > 0.1, 'and still reaches its full strength 3 px out');
+});
+
+test('wide: no roof snow inside the lighthouse\'s outline, so nothing lights up beside the lamp', () => {
+  // A low roof behind it reaches the lamp's row: its snow showed as two bright pixels right of the lamp (review, Dec 6).
+  const roof = '#e0e4ea', plain = drawWide({}, DAY, { sky: still(DAY) }), snow = drawWide({}, DAY, { sky: still(DAY, { roof }) });
+  let snowy = 0;
+  for (let y = 19; y <= 27; y++) for (let x = 92; x <= 100; x++) {
+    if (px(snow, x, y) === roof && px(plain, x, y) === '#000000') snowy++;       // snow on a building pixel, not on the sprite's own roofs
+  }
+  assert.equal(snowy, 0);
+  assert.equal(px(snow, 98, 20), px(plain, 98, 20), 'beside the lamp');
+  assert.equal(px(snow, 96, 19), roof, 'the cap keeps its snow');
+  assert.ok([...Array(128).keys()].some((x) => px(snow, x, 17) === roof || px(snow, x, 16) === roof), 'roofs elsewhere keep theirs');
+});

@@ -343,7 +343,7 @@ test('skyline: a 128 board\'s glitter path is decided for the wide outline, a 64
     const a = (await s.req('/board/update?b=home', h)).body, b = (await s.req('/board/update?b=two&w=128', h)).body;
     assert.equal(b.cols, 128);
     assert.equal(a.skyline.face, 'skyline');
-    assert.deepEqual(b.skyline.sun, a.skyline.sun, 'the same sun, in 64-scene coordinates');
+    if (a.skyline.sun) assert.deepEqual({ ...b.skyline.sun, x: 0 }, { ...a.skyline.sun, x: 0 }, 'the same sun (its column may differ: the wide board keeps it off its seams)');
     if (a.skyline.sun) seen++;
     if (!!a.skyline.gl !== !!b.skyline.gl) differ++;
   }

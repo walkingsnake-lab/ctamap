@@ -3534,7 +3534,7 @@ static void beam_at(double ms, double lamp[3], double side[9]) {
     int a = std::abs(o);
     if (a < 2) continue;
     double g = BEAM_FLARE[a] * face;
-    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.6) / 0.7) * std::max(0.0, std::min(1.0, left - (a - 2))));
+    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 7.4) / 2.7) * std::max(0.0, std::min(1.0, left - (a - 2))));
     if (o > 0 && s > 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * std::max(0.0, std::min(1.0, right - (a - 2))));
     side[o + 4] = g;
   }
@@ -3671,9 +3671,14 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   }
   if (s["roof"].truthy()) {
     RGB rc = hexs(json::str(s["roof"]));
+    // None inside the lighthouse's outline: a low roof behind it would light up beside its lamp.
     for (int x = 0; x < W; x++)
       for (int y = 0; y <= S; y++)
-        if (G.role[y * W + x]) { f.fill(x, y, 1, 1, rc); break; }
+        if (G.role[y * W + x]) {
+          bool behind = G.light && std::abs(x - sky::LIGHT_X) <= 4 && y >= sky::LIGHT_BASE - sky::LIGHT_H && y < sky::LIGHT_BASE;
+          if (!behind) f.fill(x, y, 1, 1, rc);
+          break;
+        }
   }
   if (s["fog"].truthy()) {
     RGB fc = hexs(json::str(s["fog"]));

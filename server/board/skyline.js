@@ -171,6 +171,18 @@ const WINDY_RIP = { 1000: 500, 500: 250, 250: 180 };   // one step faster in win
 const FALL_MS = { slow: 400, normal: 200, fast: 100 };
 const pick = (table, key, def) => (table[key] != null ? table[key] : table[def]);
 
+// The two-panel board draws the sun 64 px in, on its right panel. Its 7 px
+// disc must never rest across a diffuser seam (columns 63|64 on the pairs,
+// 83|84 on the P4 and P5 cases: the reason that scene was redone), so a
+// column that would is moved to the nearest one that clears both: the disc's
+// middle stays off 60-67 and 80-87. In the 64 scene's coordinates, as sun.x is.
+function offSeams(x) {
+  const X = x + 64;
+  if (X >= 60 && X <= 67) return 68 - 64;
+  if (X >= 80 && X <= 87) return (X <= 83 ? 79 : 88) - 64;
+  return x;
+}
+
 // Whether at least 4 pixels of the sun's disc (radius 3.5) clear the skyline:
 // the 64 scene's, or the wide board's, which draws the sun SX px in, on its
 // right panel (cx stays in the 64 scene's coordinates).
@@ -217,6 +229,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
     const setX = 32 + (az - 270) * 0.8, cy = SUN_HORIZON_ROW - el * ROWS_PER_DEG;
     const k = sstep(8, 14, el);
     sun = { x: Math.round(setX + (SUN_DAY[0] - setX) * k), y: Math.round(cy + (SUN_DAY[1] - cy) * k), c: mix('#ffd040', '#fff0a0', sstep(6, 0, el)) };
+    if (wide) sun.x = offSeams(sun.x);
   }
 
   // Moon: at night under a clear-family sky, whenever at least 3% is lit.
