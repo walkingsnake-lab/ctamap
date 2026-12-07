@@ -3414,8 +3414,8 @@ const RGB WHEEL_NIGHT = hexc(0x4a4a66), PIER_DAY0 = hexc(0x6a6460), PIER_DAY1 = 
           PIER_NIGHT1 = hexc(0x14121a), PIER_BULB = hexc(0xc09050), WIN_DIM = hexc(0x8a5c20), WIN_BRIGHT = hexc(0xffb050),
           BEACON0 = hexc(0x401010), BEACON1 = hexc(0xff2020), MOON = hexc(0xa89c70), RAIN_DAY0 = hexc(0x5a7aaa),
           RAIN_DAY1 = hexc(0x3a5070), RAIN_NIGHT0 = hexc(0x2c4468), RAIN_NIGHT1 = hexc(0x1e3050), SNOW0 = hexc(0x8a909c),
-          LIGHT_W0 = hexc(0xc8ccd4), LIGHT_W1 = hexc(0x30323c), LIGHT_R0 = hexc(0xb03028), LIGHT_R1 = hexc(0x3a1410),
-          LIGHT_GLASS = hexc(0x8a8e96), LIGHT_DARK = hexc(0x14161c), LIGHT_LAMP = hexc(0xeef3ff),
+          LIGHT_W0 = hexc(0xa4a8b0), LIGHT_W1 = hexc(0x30323c), LIGHT_R0 = hexc(0xb03028), LIGHT_R1 = hexc(0x3a1410),
+          LIGHT_GLASS = hexc(0xf2f4f8), LIGHT_DARK = hexc(0x14161c), LIGHT_LAMP = hexc(0xeef3ff),
           SNOW1 = hexc(0xe8ecf2), SAIL = hexc(0xe8ecf0), SAIL_NIGHT = hexc(0x2c2e3a), BOAT_LIGHT = hexc(0xf0f0e0), BOAT_PORT = hexc(0xff3030), BOAT_STBD = hexc(0x30d060), SPRAY = hexc(0xf4f8fc),
           GLOW = hexc(0x8a80b0), BOLT_SOFT = hexc(0xb8b0e8), STAR_BRIGHT = hexc(0xa8aebc), STAR_DIM = hexc(0x5a6070);
 // Sailboat hulls [deck, keel]: red, green, yellow, orange (draw.js SK.hulls).
@@ -3528,13 +3528,13 @@ static const double BEAM_MS = 6000, BEAM_FLARE[5] = {0, 0, 0.6, 0.35, 0.15}, BEA
 static void beam_at(double ms, double lamp[3], double side[9]) {
   double s = -8 + 16 * (std::fmod(ms, BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - std::fabs(s) / 1.1);
   for (int o = -1; o <= 1; o++) lamp[o + 1] = std::max(0.2 + 0.8 * std::max(0.0, 1 - std::fabs(s - o) / 1.2), 0.2 + 0.8 * face);
-  double left = 3 - (s + 4.7) * 3 / 3.5, right = 3 - (s - 1.2) * 3 / 3.5;
+  double left = 3 - (s + 3.5) * 3 / 2.3, right = 3 - (s - 1.2) * 3 / 3.5;
   for (int o = -4; o <= 4; o++) {
     side[o + 4] = 0;
     int a = std::abs(o);
     if (a < 2) continue;
     double g = BEAM_FLARE[a] * face;
-    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 7.4) / 2.7) * std::max(0.0, std::min(1.0, left - (a - 2))));
+    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.9) / 2.4) * std::max(0.0, std::min(1.0, left - (a - 2))));
     if (o > 0 && s > 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * std::max(0.0, std::min(1.0, right - (a - 2))));
     side[o + 4] = g;
   }
@@ -3543,8 +3543,10 @@ static void beam_at(double ms, double lamp[3], double side[9]) {
 // The wide board's lighthouse and breakwater (draw.js drawLighthouse), over
 // the boats: the breakwater in the pier deck's color, the tower and roofs
 // dimmed by the night level, snow on the roofs, fog by row as on the
-// buildings. At night the lamp turns (beam_at): its glow mixes over the
-// pixels beside it, and a reflection follows it on the water row below.
+// buildings. By day the lamp's row is white on a light grey tower. Once the
+// pier's lights are on the lamp turns (beam_at), resting at that white while
+// the sky is light and darkening with the night level: its glow mixes over
+// the pixels beside it, and a reflection follows it on the water row below.
 static void draw_lighthouse(Frame &f, const Value &s, double ms, double night, bool fogged, RGB fogc) {
   const int w = sky::LIGHT_W, x0 = sky::LIGHT_X - (w >> 1), y0 = sky::LIGHT_BASE - sky::LIGHT_H;
   const bool roof = s["roof"].truthy(), lit = s["lit"].truthy();
@@ -3567,10 +3569,11 @@ static void draw_lighthouse(Frame &f, const Value &s, double ms, double night, b
   double lamp[3], side[9];
   beam_at(ms, lamp, side);
   const int ly = y0 + 1;  // the lamp's row
+  const RGB rest = mix_rgb(sky::LIGHT_GLASS, mix_rgb(sky::LIGHT_DARK, sky::LIGHT_LAMP, 0.2), night);
   for (int i = 0; i < 3; i++) {
     int x = sky::LIGHT_X - 1 + i;
-    double k = 0.45 * std::max(0.0, (lamp[i] - 0.2) / 0.8);
-    f.set(x, ly, mix_rgb(sky::LIGHT_DARK, sky::LIGHT_LAMP, lamp[i]));
+    double up = std::max(0.0, (lamp[i] - 0.2) / 0.8), k = 0.45 * up;
+    f.set(x, ly, mix_rgb(rest, sky::LIGHT_LAMP, up));
     if (k > 0) f.set(x, sky::LIGHT_BASE + 1, mix_rgb(f.get(x, sky::LIGHT_BASE + 1), sky::LIGHT_LAMP, k));
   }
   for (int o = -4; o <= 4; o++)

@@ -443,11 +443,11 @@ const still = (now, extra = {}) => ({ ...toSkyline({ temp: 52, code: 0, clouds: 
 
 test('wide: the lighthouse stands on columns 92-100, rows 19-27, on a 15 px breakwater on row 28', () => {
   const f = drawWide({}, DAY, { sky: still(DAY) }), water = px(f, 60, 28);
-  assert.equal(px(f, 96, 22), '#c8ccd4', 'tower');
+  assert.equal(px(f, 96, 22), '#a4a8b0', 'tower');
   assert.equal(px(f, 96, 19), '#b03028', 'cap');
   assert.equal(px(f, 92, 25), '#b03028', 'a wing\'s roof');
-  assert.equal(px(f, 96, 20), '#8a8e96', 'the lamp, unlit by day');
-  assert.equal(px(f, 92, 27), '#c8ccd4', 'the base is 9 wide');
+  assert.equal(px(f, 96, 20), '#f2f4f8', 'the lamp row, white by day');
+  assert.equal(px(f, 92, 27), '#a4a8b0', 'the base is 9 wide');
   for (let x = 89; x <= 103; x++) assert.equal(px(f, x, 28), '#6a6460', `breakwater at ${x}`);
   assert.equal(px(f, 88, 28), water);
   assert.equal(px(f, 104, 28), water);
@@ -464,7 +464,7 @@ test('wide: at night the tower and roofs go dim and no window is lit behind the 
 test('wide: the sailboat passes behind the lighthouse', () => {
   const q = at('2026-10-31T19:00:00Z');                       // the sailboat sets off from the right; 27.2 s on, its mast is at column 96
   const f = drawWide({}, q, { ms: q * 1000 + 27200, sky: still(q, { boats: 1 }) });
-  assert.equal(px(f, 96, 22), '#c8ccd4', 'the tower hides the sail');
+  assert.equal(px(f, 96, 22), '#a4a8b0', 'the tower hides the sail');
   assert.equal(px(f, 98, 23), '#e8ecf0', 'the sail shows beside the tower');
   assert.equal(px(f, 94, 25), '#b03028', 'the wing hides the hull');
 });
@@ -474,7 +474,7 @@ test('wide: fog fades the lighthouse and snow lies on its roofs', () => {
   const snow = drawWide({}, DAY, { sky: still(DAY, { roof: '#e0e4ea' }) });
   assert.equal(px(snow, 96, 19), '#e0e4ea', 'snow on the cap');
   assert.equal(px(snow, 92, 25), '#e0e4ea', 'snow on a wing\'s roof');
-  assert.equal(px(snow, 96, 22), '#c8ccd4', 'the tower is not snow');
+  assert.equal(px(snow, 96, 22), '#a4a8b0', 'the tower is not snow');
   for (let x = 89; x <= 103; x++) if (x < 92 || x > 100) assert.equal(px(snow, x, 28), '#e0e4ea', 'snow on the breakwater, as on the pier');
   const fog = drawWide({}, DAY, { sky: still(DAY, { fog: '#808890' }) });
   assert.notEqual(px(fog, 96, 19), px(plain, 96, 19), 'the cap (row 19) takes some fog');
@@ -491,7 +491,7 @@ test('wide: the lighthouse and breakwater stay clear of the text at its widest',
 test('64: no lighthouse', () => {
   assert.equal(SKY.light, null);
   const f = draw({}, DAY, { sky: still(DAY) });
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) assert.notEqual(px(f, x, y), '#c8ccd4');
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) assert.notEqual(px(f, x, y), '#a4a8b0');
 });
 
 // ---- the lighthouse's lamp: a beam turning once every 6 s (wide-spec §6) ----
@@ -558,7 +558,7 @@ test('beam: dark by day', () => {
 test('wide: the sun setting behind the lighthouse stays behind it, and so does its path on the water', () => {
   const sky = still(DAY, { sun: { x: 32, y: 21, c: '#ffd040' }, gl: { x: 32, c: '#ffd080', p: 100 }, rip: 500 });   // the equinox: the sun at column 96
   const f = drawWide({}, DAY, { sky, ms: DAY * 1000 + 3300 });
-  assert.equal(px(f, 96, 22), '#c8ccd4', 'the tower, not the sun');
+  assert.equal(px(f, 96, 22), '#a4a8b0', 'the tower, not the sun');
   assert.equal(px(f, 96, 19), '#b03028', 'the cap, not the sun');
   for (let x = 89; x <= 103; x++) assert.equal(px(f, x, 28), '#6a6460', `the breakwater at ${x}, not the path`);
   for (const x of [95, 97]) assert.equal(px(f, x, 19), '#ffd040', 'the sun shows either side of the cap');
@@ -619,7 +619,7 @@ test('beam: the left trail comes up gently, with no flash before it draws in', (
     for (const t of ts) { const g = beamAt(TURN + t).side[o]; rise = Math.max(rise, g - prev); prev = g; }
     assert.ok(rise <= 0.03, `offset ${o} brightens by at most 0.03 per 50 ms (was ${rise.toFixed(3)})`);
   }
-  assert.ok(beamAt(TURN + 1300).side[-4] > 0.1, 'and still reaches its full strength 3 px out');
+  assert.ok(beamAt(TURN + 1650).side[-4] > 0.1, 'and still reaches its full strength 3 px out');
 });
 
 test('wide: no roof snow inside the lighthouse\'s outline, so nothing lights up beside the lamp', () => {
@@ -633,4 +633,23 @@ test('wide: no roof snow inside the lighthouse\'s outline, so nothing lights up 
   assert.equal(px(snow, 98, 20), px(plain, 98, 20), 'beside the lamp');
   assert.equal(px(snow, 96, 19), roof, 'the cap keeps its snow');
   assert.ok([...Array(128).keys()].some((x) => px(snow, x, 17) === roof || px(snow, x, 16) === roof), 'roofs elsewhere keep theirs');
+});
+
+test('beam: the lamp starts to brighten soon after the left trail shows', () => {
+  // The owner wanted the white dot sooner after the leftward glow: it came 1.7 s after.
+  const ts = steps(0, 3000);
+  const glow = ts.find((t) => beamAt(TURN + t).side[-2] > 0.05), dot = ts.find((t) => beamAt(TURN + t).lamp[0] > 0.2);
+  assert.ok(dot - glow >= 800 && dot - glow <= 1250, `the lamp follows the glow by about a second (was ${dot - glow} ms)`);
+  const gone = ts.find((t) => t > glow && beamAt(TURN + t).side[-2] === 0);
+  assert.ok(gone >= dot, 'and the trail is still there when it does');
+});
+
+test('wide: as the lamp comes on at dusk it rests at its day white, and darkens with the night', () => {
+  // The unlit lamp row is white by day; a lamp resting dark the moment it came on would cut a dark band across a light tower.
+  const dusk = drawWide({}, DAY, { ms: TURN, sky: still(DAY, { lit: 1, win: 0 }) });
+  for (const x of [95, 96, 97]) assert.equal(px(dusk, x, 20), '#f2f4f8', `column ${x}`);
+  const night = drawWide({}, NIGHT, { ms: TURN, sky: still(NIGHT, { lit: 1, win: 100 }) });
+  assert.equal(px(night, 96, 20), '#404249', 'at full night, a fifth of the way from dark to the lamp');
+  const face = drawWide({}, DAY, { ms: TURN + 3000, sky: still(DAY, { lit: 1, win: 0 }) });
+  assert.equal(px(face, 96, 20), '#eef3ff', 'facing the viewer it is the lamp\'s white at any hour');
 });

@@ -2566,7 +2566,7 @@
       hulls: [['#c02828', '#7a1818'], ['#2aa05a', '#1a6038'], ['#e8b020', '#8a6814'], ['#e8701c', '#8a4010']],   // [deck, keel]: red, green, yellow, orange (no blue: the water; no white: the sail)
       seadog: { Y: '#ffb020', p: '#3a5aa8', q: '#d8dce4', O: '#d86a10' }, spray: '#f4f8fc',
       glow: '#8a80b0', boltSoft: '#b8b0e8',
-      light: { W: ['#c8ccd4', '#30323c'], R: ['#b03028', '#3a1410'], glass: '#8a8e96', dark: '#14161c', lamp: '#eef3ff' },   // [day, night]
+      light: { W: ['#a4a8b0', '#30323c'], R: ['#b03028', '#3a1410'], glass: '#f2f4f8', dark: '#14161c', lamp: '#eef3ff' },   // [day, night]
     };
     // Shown when there's no weather yet: a plain clear night.
     const SKY_NONE = { sky: [[0, '#000006'], [25, '#0c1430']], wat: ['#06123c', '#06123c', '#141664'], lit: 1, win: 100, stars: 14, sun: null, moon: null, gl: null, whl: 0, fog: null, roof: null, pcp: null, storm: 0, boats: 0, temp: null };
@@ -3388,20 +3388,21 @@
     // 2..4). The phase s runs -8..8; at 0 the beam faces the viewer and the
     // whole lamp flares, with the strongest glow either side. Before that a
     // fainter trail, attached to the lamp and lit out to 3 px, comes up over
-    // about a second and goes dark from its far end inward on the left;
-    // after it, the same on the right (under the flare, so with no rise).
+    // 0.9 s and goes dark from its far end inward on the left, the lamp
+    // starting to brighten about a second after the trail shows; after the
+    // flare, the same on the right (under the flare, so with no rise).
     // The lamp rests at 0.2 for about half of each turn. No trig, so
     // draw.cpp matches it.
     const BEAM_MS = 6000, BEAM_FLARE = [0, 0, 0.6, 0.35, 0.15], BEAM_TRAIL = [0, 0, 0.32, 0.22, 0.12];
     function beamAt(ms) {
       const s = -8 + 16 * ((ms % BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - Math.abs(s) / 1.1);
       const lamp = [-1, 0, 1].map((o) => Math.max(0.2 + 0.8 * Math.max(0, 1 - Math.abs(s - o) / 1.2), 0.2 + 0.8 * face));
-      const left = 3 - (s + 4.7) * 3 / 3.5, right = 3 - (s - 1.2) * 3 / 3.5;   // trail pixels still lit on each side
+      const left = 3 - (s + 3.5) * 3 / 2.3, right = 3 - (s - 1.2) * 3 / 3.5;   // trail pixels still lit on each side
       const side = {};
       for (const o of [-4, -3, -2, 2, 3, 4]) {
         const a = Math.abs(o);
         let g = BEAM_FLARE[a] * face;
-        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 7.4) / 2.7) * Math.max(0, Math.min(1, left - (a - 2))));
+        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.9) / 2.4) * Math.max(0, Math.min(1, left - (a - 2))));
         if (o > 0 && s > 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * Math.max(0, Math.min(1, right - (a - 2))));
         side[o] = g;
       }
@@ -3411,8 +3412,11 @@
     // (it stands further out than their track). The breakwater takes the
     // pier deck's color, the tower and roofs dim with the night level, snow
     // lies on the roofs, and fog fades it by row as it does the buildings.
-    // At night the lamp turns (beamAt): its glow mixes over the pixels beside
-    // it, and a reflection 1 px tall follows it on the water row under the
+    // By day the lamp's row is white (`glass`) on a light grey tower. Once
+    // the pier's lights are on the lamp turns (beamAt): it rests at that
+    // white while the sky is light and darkens with the night level, so no
+    // dark band appears at dusk; its glow mixes over the pixels beside it,
+    // and a reflection 1 px tall follows it on the water row under the
     // breakwater.
     function drawLighthouse(f, K, s, ms, night, fogc) {
       const L = K.light, w = L.rows[0].length, x0 = L.x - (w >> 1), y0 = L.base - L.rows.length, C = SK.light;
@@ -3428,9 +3432,10 @@
       });
       if (!s.lit) return;
       const b = beamAt(ms), lampC = hex(C.lamp), ly = y0 + L.rows.findIndex((row) => row.includes('L'));
+      const rest = mixRgb(hex(C.glass), mixRgb(hex(C.dark), lampC, 0.2), night);
       b.lamp.forEach((lv, i) => {
-        const x = L.x - 1 + i, k = 0.45 * Math.max(0, (lv - 0.2) / 0.8);
-        f.set(x, ly, mixRgb(hex(C.dark), lampC, lv));
+        const x = L.x - 1 + i, up = Math.max(0, (lv - 0.2) / 0.8), k = 0.45 * up;
+        f.set(x, ly, mixRgb(rest, lampC, up));
         if (k > 0) f.set(x, L.base + 1, mixRgb(f.get(x, L.base + 1), lampC, k));
       });
       for (const o of [-4, -3, -2, 2, 3, 4]) if (b.side[o] > 0) f.set(L.x + o, ly, mixRgb(f.get(L.x + o, ly), lampC, b.side[o]));

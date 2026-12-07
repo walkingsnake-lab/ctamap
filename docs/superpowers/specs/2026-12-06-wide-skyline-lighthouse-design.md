@@ -89,8 +89,9 @@ The 128 P4 and P5 cases put their diffuser seams at 43|44 and 83|84 instead, so
 - Breakwater: one row in the pier deck's colours on row 28, columns 89-103
   (15 px). It sits two rows into the water, clear of the warning text (which
   reaches about column 40) and of the clock (from about column 105).
-- Colours: tower `#c8ccd4` by day, a dim `#30323c` at night; red `#b03028` by
-  day, `#3a1410` at night; lamp glass `#8a8e96` unlit. They follow the same
+- Colours: tower light grey `#a4a8b0` by day, a dim `#30323c` at night; red `#b03028` by
+  day, `#3a1410` at night; the lamp's row white `#f2f4f8` unlit (owner, Dec 6: it was
+  a `#c8ccd4` tower with `#8a8e96` glass). They follow the same
   night level as the windows.
 - No windows are lit within 7 columns of the lighthouse's centre from row 16
   down, so the lamp is the only light there (as around the wheel and pier).
@@ -108,13 +109,17 @@ can match it.
   faces the viewer. `face = smoothstep(1 - |s| / 1.1)`.
 - Lamp pixels (columns 95, 96, 97, offsets -1, 0, 1): level
   `max(0.2 + 0.8 * max(0, 1 - |s - o| / 1.2), 0.2 + 0.8 * face)`, mixed from
-  `#14161c` to `#eef3ff`. It rests at 0.2 for about half of each turn.
+  `#14161c` to `#eef3ff`. It rests at 0.2 for about half of each turn. The rest
+  colour is mixed from the day white to that 0.2 by the night level, so the
+  lamp does not go dark the moment it comes on at dusk.
 - Side pixels (offsets 2, 3, 4 either side, row 20), mixed toward the lamp
   colour over whatever is there:
   - flare, both sides: `0.6 / 0.35 / 0.15 * face`;
   - left trail, while `s < 0`: `0.32 / 0.22 / 0.12`, faded in over
-    `smoothstep((s + 7.4) / 2.7)` (about a second, so it comes up gently: a quarter-second fade read as a flash), times its remaining length
-    `clamp(3 - (s + 4.7) * 3 / 3.5 - (offset - 2), 0, 1)`;
+    `smoothstep((s + 5.9) / 2.4)` (0.9 s, so it comes up gently: a quarter-second fade read as a flash), times its remaining length
+    `clamp(3 - (s + 3.5) * 3 / 2.3 - (offset - 2), 0, 1)`. The lamp starts to
+    brighten about a second after the trail shows (owner, Dec 6: at 1.7 s the
+    white dot came too late);
   - right trail, while `s > 0`: the same strengths, faded in over
     `smoothstep(s / 0.6)`, length `clamp(3 - (s - 1.2) * 3 / 3.5 - (offset - 2), 0, 1)`.
   Each pixel takes the larger of its flare and its trail.
