@@ -227,3 +227,91 @@ test('motion settings map to ms per pixel or turn; defaults when unset', () => {
   assert.deepEqual([opts({ fall: 'slow' }).fall, opts({ fall: 'fast' }).fall], [400, 100]);
   assert.equal(opts({ wheel: 'bogus' }).wheel, 30000);
 });
+
+// The wide board draws the sun on its right panel (64 px in), behind other
+// towers: whether it shows there decides the glitter path.
+const discShows = (K, cx, cy) => {
+  let n = 0;
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx + K.SX - 3; x <= cx + K.SX + 3; x++) {
+    if ((x - cx - K.SX) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > K.SHORE || x < 0 || x >= K.W || K.isB(x, y)) continue;
+    if (!K.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
+  }
+  return n >= 4;
+};
+// Whether the sun's 7 px disc, centred on column X of the wide board, lies across a diffuser seam (63|64 or 83|84).
+const onSeam = (X) => [63, 64, 83, 84].some((c) => c >= X - 3 && c <= X + 3);
+// [now, 64 gl, wide gl] for every minute of the last two hours before four sunsets where a glitter path is due.
+function sunsetMinutes() {
+  const out = [];
+  for (const end of ['2026-10-31T22:45:00Z', '2026-12-21T22:25:00Z', '2027-03-21T00:05:00Z', '2026-06-22T01:30:00Z']) {
+    for (let m = 0; m < 120; m++) {
+      const now = at(end) - m * 60, a = sky({}, now), b = sky({}, now, { wide: true });
+      if (a.sun && (a.gl || b.gl || discShows(require('./render').SKY, a.sun.x, a.sun.y))) out.push([now, a, b]);
+    }
+  }
+  return out;
+}
+
+test('wide: the glitter path is decided against the wide outline', () => {
+  const { SKY, SKYW } = require('./render');
+  const rows = sunsetMinutes();
+  let differ = 0;
+  for (const [now, a, b] of rows) {
+    assert.deepEqual({ ...b.sun, x: 0 }, { ...a.sun, x: 0 }, 'the same sun');
+    if (!onSeam(a.sun.x + 64)) assert.equal(b.sun.x, a.sun.x, 'in the 64 scene\'s coordinates (the board moves it), unless that would put it on a seam');
+    if (a.gl) assert.ok(discShows(SKY, a.sun.x, a.sun.y), `64 path with the sun hidden at ${now}`);
+    if (b.gl) { assert.ok(discShows(SKYW, b.sun.x, b.sun.y), `wide path with the sun hidden at ${now}`); assert.equal(b.gl.x, b.sun.x); }
+    if (a.gl && !discShows(SKYW, b.sun.x, b.sun.y)) assert.equal(b.gl, null, `wide path behind a tower at ${now}`);
+    if (!!a.gl !== !!b.gl) differ++;
+  }
+  assert.ok(rows.length > 20, 'sunsets found');
+  assert.ok(differ > 0, 'the two outlines disagree on some evenings');
+});
+
+test('night sailboats (nb): evenings up to midnight, with the boats setting, dry and 40°F or warmer; boats stays daytime', () => {
+  assert.deepEqual([sky({}, AFTERNOON).boats, sky({}, AFTERNOON).nb], [1, 0], 'day');
+  assert.deepEqual([sky({}, NIGHT).boats, sky({}, NIGHT).nb], [0, 1], '8 PM');
+  assert.deepEqual([sky({}, DUSK).boats, sky({}, DUSK).nb], [0, 1], 'from sunset on');
+  assert.equal(sky({}, at('2026-11-01T04:59:00Z')).nb, 1, '11:59 PM');
+  assert.equal(sky({}, at('2026-11-01T05:00:00Z')).nb, 0, 'midnight');
+  assert.equal(sky({}, at('2026-11-01T10:00:00Z')).nb, 0, '5 AM: not before sunrise');
+  assert.equal(sky({ code: 61, clouds: 100 }, NIGHT).nb, 0, 'rain');
+  assert.equal(sky({ code: 45, clouds: 100 }, NIGHT).nb, 0, 'fog');
+  assert.equal(sky({ temp: 39 }, NIGHT).nb, 0, 'cold');
+  assert.equal(sky({ code: 3, clouds: 100 }, NIGHT).nb, 1, 'overcast is fine');
+  assert.equal(sky({}, NIGHT, { boats: false }).nb, 0, 'the board\'s boats setting');
+});
+
+test('windy (15 mph or more): the water highlights run a step faster and lighter; off stays off; calm is unchanged', () => {
+  const lum = (h) => parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16);
+  for (const now of [AFTERNOON, NIGHT]) {
+    const calm = sky({}, now), windy = sky({ windSpeed: 20 }, now);
+    assert.equal(calm.rip, 500);
+    assert.equal(windy.rip, 250, 'one step faster');
+    assert.deepEqual(windy.wat.slice(0, 2), calm.wat.slice(0, 2), 'the water itself keeps its color');
+    assert.ok(lum(windy.wat[2]) > lum(calm.wat[2]), 'lighter highlights');
+    assert.deepEqual({ ...windy, rip: 0, wat: 0 }, { ...calm, rip: 0, wat: 0 }, 'nothing else changes');
+    assert.deepEqual(sky({ windSpeed: 14 }, now), calm, 'a breeze is calm');
+    assert.deepEqual(sky({ windSpeed: 15 }, now).rip, 250);
+  }
+  assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'slow' }).rip, 500);
+  assert.equal(sky({ windSpeed: 20 }, AFTERNOON, { ripple: 'fast' }).rip, 180);
+  assert.deepEqual(sky({ windSpeed: 40 }, AFTERNOON, { ripple: 'off' }), sky({}, AFTERNOON, { ripple: 'off' }), 'still water stays still');
+});
+
+test('wide: the sun\'s disc never rests on a diffuser seam; the 64 board\'s sun is untouched', () => {
+  // Found in review: on winter afternoons the low sun sat across 63|64 for half an hour, and in February and October across 83|84.
+  let moved = 0, seen = 0;
+  for (const day of ['2026-12-06', '2026-12-21', '2026-10-20', '2026-02-20', '2026-03-20', '2026-06-21']) {
+    for (let now = at(day + 'T17:00:00Z'); now < at(day + 'T17:00:00Z') + 9 * 3600; now += 60) {
+      const a = sky({}, now), b = sky({}, now, { wide: true });
+      if (!a.sun) { assert.equal(b.sun, null); continue; }
+      seen++;
+      assert.ok(!onSeam(b.sun.x + 64), `${day} ${now}: the wide sun at column ${b.sun.x + 64}`);
+      assert.ok(Math.abs(b.sun.x - a.sun.x) <= 5, 'moved the least it can');
+      if (b.gl) assert.equal(b.gl.x, b.sun.x, 'the path stays under the sun');
+      if (b.sun.x !== a.sun.x) moved++;
+    }
+  }
+  assert.ok(seen > 1000 && moved > 50, 'the cases above do occur');
+});

@@ -533,6 +533,7 @@ function createBoard({
       lat: st.lat, lon: st.lon, now, temp: wd && board.showTemp !== false ? wd.temp : null,
       boats: board.boats !== false, drift: board.cloudDrift, wheel: board.wheelSpeed,
       ripple: board.rippleSpeed, twinkle: board.twinkle !== false, fall: board.rainSpeed,
+      wide: board.cols === 128,   // the two-panel board's sun sets behind other towers (wide-spec §6)
     }) }; }
     catch (e) { log.error('[board] skyline:', e.message); return null; }
   }

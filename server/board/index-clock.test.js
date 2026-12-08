@@ -322,3 +322,31 @@ test('peek: firmware that draws the peek chooser gets every section, each varian
   assert.deepEqual(Object.keys(old.knob), ['ring', 'at']);
   await s.close();
 });
+
+test('skyline: a 128 board\'s glitter path is decided for the wide outline, a 64 board\'s for its own', async (t) => {
+  // Oct 31, 2026, the half hour before sunset: on the 64 the low sun is behind St. Regis; on the 128 it sets 64 px
+  // further right, where it shows between the towers for some of those minutes.
+  const start = Date.parse('2026-10-31T22:15:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: start });
+  const { parse } = require('./weather');
+  const om = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'weatherapi', 'morse-cell-2026-10-04-1045.json'), 'utf8'));
+  const w = parse({ ...om, current: { ...om.current, cloud: 0, condition: { ...om.current.condition, code: 1000 } } });
+  const s = await serve({ tracker: fakeTracker({ arrivals: [], fetchedAt: start / 1000 }), weather: fakeWeather(w) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  s.store.update('home', { screen: 'clock' });
+  await s.req('/board/version?b=home&hu=60&hk=skyline', h);
+  await s.req('/board/update?b=two&w=128', h);
+  await s.req('/board/version?b=two&hu=60&hk=skyline&w=128', h);
+  let differ = 0, seen = 0;
+  for (let m = 0; m <= 30; m++) {
+    t.mock.timers.setTime(start + m * 60000);
+    const a = (await s.req('/board/update?b=home', h)).body, b = (await s.req('/board/update?b=two&w=128', h)).body;
+    assert.equal(b.cols, 128);
+    assert.equal(a.skyline.face, 'skyline');
+    if (a.skyline.sun) assert.deepEqual({ ...b.skyline.sun, x: 0 }, { ...a.skyline.sun, x: 0 }, 'the same sun (its column may differ: the wide board keeps it off its seams)');
+    if (a.skyline.sun) seen++;
+    if (!!a.skyline.gl !== !!b.skyline.gl) differ++;
+  }
+  assert.ok(seen > 10, 'the sun was up');
+  assert.ok(differ > 0, 'the wide board decides its own glitter path');
+});

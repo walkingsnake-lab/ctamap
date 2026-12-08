@@ -8,6 +8,7 @@
 // sun) and scripts/mock-weather-lake.js (weather palettes).
 
 const { sunPos, moonPhase } = require('./sun');
+const { tzOffset } = require('./time');
 const clouds = require('./clouds');
 
 // ---- color helpers (hex strings, as the payload sends them) ----
@@ -166,16 +167,32 @@ function bandLuma(sky, cl, rows) {
 const DRIFT_MS = { off: 0, slow: 16000, normal: 4000 };
 const WHEEL_MS = { off: 0, slow: 60000, normal: 30000, fast: 15000 };
 const RIPPLE_MS = { off: 0, slow: 1000, normal: 500, fast: 250 };
+const WINDY_RIP = { 1000: 500, 500: 250, 250: 180 };   // one step faster in wind
 const FALL_MS = { slow: 400, normal: 200, fast: 100 };
 const pick = (table, key, def) => (table[key] != null ? table[key] : table[def]);
 
-// Whether at least 4 pixels of the sun's disc (radius 3.5) clear the skyline.
-function sunShows(cx, cy) {
-  const { SKY } = require('./render');
+// The two-panel board draws the sun 64 px in, on its right panel. Its 7 px
+// disc must never rest across a diffuser seam (columns 63|64 on the pairs,
+// 83|84 on the P4 and P5 cases: the reason that scene was redone), so a
+// column that would is moved to the nearest one that clears both: the disc's
+// middle stays off 60-67 and 80-87. In the 64 scene's coordinates, as sun.x is.
+function offSeams(x) {
+  const X = x + 64;
+  if (X >= 60 && X <= 67) return 68 - 64;
+  if (X >= 80 && X <= 87) return (X <= 83 ? 79 : 88) - 64;
+  return x;
+}
+
+// Whether at least 4 pixels of the sun's disc (radius 3.5) clear the skyline:
+// the 64 scene's, or the wide board's, which draws the sun SX px in, on its
+// right panel (cx stays in the 64 scene's coordinates).
+function sunShows(cx, cy, wide = false) {
+  const { SKY, SKYW } = require('./render');
+  const K = wide ? SKYW : SKY, X = cx + K.SX;
   let n = 0;
-  for (let y = cy - 3; y <= cy + 3; y++) for (let x = cx - 3; x <= cx + 3; x++) {
-    if ((x - cx) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > SKY.SHORE || x < 0 || x > 63 || SKY.isB(x, y)) continue;
-    if (!SKY.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
+  for (let y = cy - 3; y <= cy + 3; y++) for (let x = X - 3; x <= X + 3; x++) {
+    if ((x - X) ** 2 + (y - cy) ** 2 > 3.5 * 3.5 || y < 0 || y > K.SHORE || x < 0 || x >= K.W || K.isB(x, y)) continue;
+    if (!K.ants.some(([ax, t, roof]) => ax === x && y >= t && y < roof)) n++;
   }
   return n >= 4;
 }
@@ -189,7 +206,7 @@ function rainSlant(w, kind) {
   return across >= 8 ? 1 : across <= -8 ? -1 : 0;
 }
 
-function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel = 'normal', ripple = 'normal', twinkle = true, fall = 'normal' }) {
+function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel = 'normal', ripple = 'normal', twinkle = true, fall = 'normal', wide = false }) {
   const { el, az } = sunPos(now, lat, lon);
   const { kind, lvl } = weatherKind(w.code, w.clouds);
   const night = sstep(1, -6, el);                 // 0 day .. 1 night
@@ -212,6 +229,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
     const setX = 32 + (az - 270) * 0.8, cy = SUN_HORIZON_ROW - el * ROWS_PER_DEG;
     const k = sstep(8, 14, el);
     sun = { x: Math.round(setX + (SUN_DAY[0] - setX) * k), y: Math.round(cy + (SUN_DAY[1] - cy) * k), c: mix('#ffd040', '#fff0a0', sstep(6, 0, el)) };
+    if (wide) sun.x = offSeams(sun.x);
   }
 
   // Moon: at night under a clear-family sky, whenever at least 3% is lit.
@@ -225,7 +243,7 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
   // glint sparkles are gone; `gl` stays for the path (and older firmware,
   // which sparkles wherever it's sent, so it's sent only with a path).
   const p = sun ? Math.round(100 * sstep(-2, 1, el) * sstep(8, 4, el)) : 0;
-  const gl = p > 0 && sunShows(sun.x, sun.y) ? { x: sun.x, c: '#ffd080', p } : null;
+  const gl = p > 0 && sunShows(sun.x, sun.y, wide) ? { x: sun.x, c: '#ffd080', p } : null;
 
   // The wheel by day: white rim with a darker frame, lighter on mid greys,
   // all dark on bright skies (fog, snow) so it keeps its contrast.
@@ -236,11 +254,17 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
 
   const wet = kind === 'rain' || kind === 'storm' ? { k: 'r', n: RAIN_N[lvl - 1], sl: rainSlant(w, kind) } : kind === 'snow' ? { k: 's', n: SNOW_N[lvl - 1] } : null;
   const tempF = typeof w.temp === 'number' ? w.temp : null;
+  // Wind of 15 mph or more chops the water: the highlights a step faster
+  // than the board's setting and lighter. Still water (off) stays still.
+  const rip0 = pick(RIPPLE_MS, ripple, 'normal'), windy = rip0 > 0 && typeof w.windSpeed === 'number' && w.windSpeed >= 15;
+  // Boat weather: dry, not foggy, 40°F or warmer, and the board's setting on.
+  const boatWx = boats && (clearish || kind === 'overcast') && tempF != null && tempF >= 40;
+  const localS = (((now + tzOffset(now)) % 86400) + 86400) % 86400, pm = localS >= 43200;   // noon up to midnight on the local clock
 
   return {
     st: kind,                                      // for the simulator and logs; the board doesn't branch on it
     sky: look.sky,
-    wat: look.water,
+    wat: windy ? [look.water[0], look.water[1], mix(look.water[2], '#ffffff', 0.35)] : look.water,
     lit: el < 0.5 ? 1 : 0,                          // wheel rainbow, beacons, pier bulbs
     win: Math.round(100 * night),                   // window level: the 45% pattern fades up as it darkens
     stars: clearish ? Math.round(14 * sstep(-4, -9, el)) : 0,
@@ -252,11 +276,12 @@ function toSkyline(w, { lat, lon, now, temp, boats = true, drift = 'slow', wheel
     roof: look.roof || null,
     pcp: wet,
     storm: kind === 'storm' ? 1 : 0,
-    boats: boats && el > 0 && (clearish || kind === 'overcast') && tempF != null && tempF >= 40 ? 1 : 0,
+    boats: boatWx && el > 0 ? 1 : 0,                // the quarter-hour boats (daytime)
+    nb: boatWx && el <= 0 && pm ? 1 : 0,            // the sailboat alone, under lights: from sunset up to midnight
     cl,                                            // clouds: strip id (GET /board/sky/<id>) and its colors
     temp: temp == null ? null : Math.round(temp),
     wheel: pick(WHEEL_MS, wheel, 'normal'),        // ms a turn of the night rainbow (0: still)
-    rip: pick(RIPPLE_MS, ripple, 'normal'),        // ms a pixel for the ripples (0: still)
+    rip: windy ? WINDY_RIP[rip0] : rip0,           // ms a pixel for the ripples (0: still)
     twk: twinkle ? 1 : 0,                          // stars twinkle
     fall: pick(FALL_MS, fall, 'normal'),           // ms a pixel for rain (snow: 3.5x)
   };

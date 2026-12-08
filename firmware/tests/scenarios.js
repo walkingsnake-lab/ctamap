@@ -640,6 +640,17 @@ async function build() {
       add('skyline boats off', p3, ms(q, 20000), undefined, undefined, { s3only: true });
       const [p4] = sky({ code: 0, clouds: 0, temp: 20 }, q, { temp: 20 });
       add('skyline cold, no boats', p4, ms(q, 20000), undefined, undefined, { s3only: true });
+      // A hull color per crossing: four successive sailboats.
+      add('skyline sailboat hulls', p, ms(q, 16000, 30 * 60000 + 16000, 60 * 60000 + 16000, 90 * 60000 + 16000), undefined, undefined, { s3only: true });
+      // In the evening the sailboat alone, under lights: heading left on the hour, right on the half hour; no speedboat.
+      const qn = at('2026-11-01T02:00:00Z');
+      const [pn] = sky({ code: 0, clouds: 0, temp: 60 }, qn, { temp: 60 });
+      add('skyline night sailboat left', pn, ms(qn, 8000, 30000), undefined, undefined, { s3only: true });
+      add('skyline night sailboat right', pn, ms(qn, 30 * 60000 + 16000, 30 * 60000 + 40000), undefined, undefined, { s3only: true });
+      add('skyline night, no speedboat', pn, ms(qn, 15 * 60000 + 1500), undefined, undefined, { s3only: true });
+      add('wide skyline night sailboat behind the lighthouse', { ...pn, cols: 128 }, ms(qn, 24000, 27200, 31000), undefined, undefined, { s3only: true });
+      // The wide board's lighthouse stands in front of the boats' track.
+      add('wide skyline lighthouse sailboat behind', { ...p, cols: 128 }, ms(q, 24000, 27200, 31000), undefined, undefined, { s3only: true });
     }
     {
       // A strike near NIGHT: rising, peak, fading.
@@ -687,6 +698,21 @@ async function build() {
       add('skyline crossfade shown skyline in place of the payload', pn, [{ screen: 'clock', ms: NIGHT * 1000, sky: pa.skyline }, { screen: 'clock', ms: NIGHT * 1000, sky: null }], undefined, undefined, { s3only: true });
     }
     { const [p, clouds] = sky({ code: 2, clouds: 35 }, NIGHT, { bright: 40 }); add('skyline dimmed', p, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
+    // The wide board's sunsets (the sun 4 degrees up): left of the lighthouse in
+    // December, behind it at the equinox, toward the clock in June. The
+    // glitter path is the server's call against the wide outline.
+    for (const [name, iso] of [['december', '2026-12-21T21:51:00Z'], ['march', '2026-03-20T23:37:00Z'], ['june', '2026-06-22T00:59:00Z']]) {
+      const now = at(iso), skyline = toSkyline({ temp: 60, code: 0, clouds: 0 }, { ...PLACE, now, temp: 60, wide: true });
+      add(`wide skyline sunset ${name}`, { now, tzo: tzOffset(now), screen: 'clock', bright: 100, warn: null, skyline, cols: 128 }, ms(now, 0, 3300), undefined, undefined, { s3only: true });
+    }
+    // The lighthouse's lamp through one turn (it faces the viewer 3 s in),
+    // at the wrap, and at another epoch.
+    {
+      const [p] = sky({ code: 0, clouds: 0 }, NIGHT);
+      const turn = Math.ceil(NIGHT * 1000 / 6000) * 6000;
+      add('wide skyline beam', { ...p, cols: 128 }, [...[0, 1, 900, 1500, 2100, 2600, 3000, 3350, 3900, 4500, 5999].map((dt) => turn + dt), 1796584461000, 1796584461000 + 2999].map((t) => ({ screen: 'clock', ms: t })), undefined, undefined, { s3only: true });
+    }
+    { const [p, clouds] = sky({ code: 0, clouds: 5 }, NIGHT, { bright: 40 }); add('wide skyline lighthouse dimmed', { ...p, cols: 128 }, [{ screen: 'clock' }], undefined, undefined, { s3only: true, clouds }); }
     {
       const p = { now: NIGHT, tzo: tzOffset(NIGHT), screen: 'clock', bright: 100, warn: null, skyline: null };
       add('skyline no weather yet', p, [{ screen: 'clock' }, ...ms(NIGHT, 5000)], undefined, undefined, { s3only: true });

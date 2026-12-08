@@ -2442,11 +2442,12 @@
     // `o.ms` is the animation clock, epoch milliseconds (boats and lightning
     // are scheduled on the wall clock); it defaults to now.
     // The scene, built once per width: the 64 scene, and the wide board's
-    // (wide-spec §6, panorama) with the same scene 32 px in (O) and generic
-    // towers either side (cfg.extra: [x, width, rows, role]; cfg.ants; twice
-    // the stars).
+    // (wide-spec §6): the same scene O px in (0: on the left panel), generic
+    // towers beside it (cfg.extra: [x, width, rows, role]; cfg.ants; twice
+    // the stars) and the sun and moon SX px in.
     function buildSky(cfg) {
       const W = cfg.W, O = cfg.O, SHORE = 25, CX = 32 + O, CY = 17, R = 6, SPREAD = 5;
+      const SX = cfg.SX != null ? cfg.SX : O;   // where the sun, the moon and the glitter path sit (the wide board: its right panel)
       // 0 sky, 1 background mass, 2 tower (only towers and mass right of the
       // wheel get windows).
       const role = new Uint8Array(W * 32);
@@ -2475,6 +2476,7 @@
       const wins = [];
       for (let y = 1; y < SHORE; y++) for (let x = 0; x < W; x++) {
         const r = role[y * W + x];
+        if (cfg.light && Math.abs(x - cfg.light.x) <= 7 && y >= 16) continue;   // none behind the lighthouse: its lamp is the only light there
         if (!r || (r === 1 && x < 38 + O) || (x >= 19 + O && x <= 44 + O && y >= SHORE - 6)) continue;
         const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
         if (dx * dx + dy * dy < 49 || x % 2 !== 0 || y % 2 !== 1 || !isB(x, y - 1)) continue;
@@ -2487,7 +2489,7 @@
       for (let i = 0; stars.length < cfg.stars && i < cfg.stars * 1000 / 14; i++) {
         const x = ih(i, 1, 3) % W, y = ih(i, 2, 3) % 14;
         const dx = x + 0.5 - CX, dy = y + 0.5 - CY;
-        if (isB(x, y) || (x > 35 + O && x < 49 + O && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || stars.some((s) => Math.abs(s[0] - x) <= 1 && Math.abs(s[1] - y) <= 1)) continue;
+        if (isB(x, y) || (x > 35 + SX && x < 49 + SX && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || stars.some((s) => Math.abs(s[0] - x) <= 1 && Math.abs(s[1] - y) <= 1)) continue;
         stars.push([x, y, ih(i, 3, 3) % 10 < 3, ih(i, 4, 3) % 2 === 1, ih(i, 5, 3) % 1000, [4000, 6000, 12000][stars.length % 3]]);
       }
       // Wheel: hard-edged shapes, a pixel on when at least half covered (6x6
@@ -2517,20 +2519,24 @@
           const pa = dy >= 0 ? (dx >= 0 ? dy / (ax + ay) : 1 + ax / (ax + ay)) : (dx < 0 ? 2 + ay / (ax + ay) : 3 + ax / (ax + ay));
           return [x, y, pa * 90];
         });
-      return { W, O, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim };
+      return { W, O, SX, SHORE, CX, CY, role, isB, ants, wins, stars, legs, bar, rim, light: cfg.light || null };
     }
     const SKY = buildSky({ W: 64, O: 0, extra: [], ants: [], stars: 14 });
-    // The wide board's panorama: the 64 scene on columns 32-95 and generic
-    // towers both sides, no step down to the lake (decided Nov 5).
+    // The wide board (wide-spec §6): the 64 scene on the left panel, so the
+    // wheel clears every diffuser seam (63|64 on the pairs; 43|44 and 83|84
+    // on the P4 and P5 cases), and generic towers on the right, with a tall
+    // one across 63|64 and one across 83|84. The sun and moon sit on the
+    // right panel (SX). Decided Dec 6, 2026; was the scene 32 px in.
+    // The wide board's lighthouse (wide-spec §6; loosely the Chicago Harbor
+    // Light): a white tower between two low red-roofed wings, its lamp (L)
+    // under a red cap, on a short breakwater two rows into the water. Its
+    // bottom row is row base - 1; x is its middle column.
+    const LIGHT = { x: 96, base: 28, rows: ['....R....', '...LLL...', '...WWW...', '...WWW...', '...WWW...', '.R.WWW.R.', 'RRRWWWRRR', 'WWWWWWWWW', 'WWWWWWWWW'] };
     const SKYW = buildSky({
-      W: 128, O: 32, stars: 28,
+      W: 128, O: 0, SX: 64, stars: 28, light: LIGHT,
       extra: [
-        // Left: the South Loop.
-        [0, 5, 6, 1], [5, 4, 8, 1], [10, 3, 5, 1], [13, 5, 7, 1], [18, 4, 9, 1], [22, 3, 6, 1], [25, 4, 8, 1], [29, 3, 6, 1],
-        [2, 3, 11, 2], [6, 5, 16, 2], [14, 3, 13, 2], [20, 4, 10, 2], [26, 3, 12, 2],
-        // Right: more towers to the edge.
-        [96, 4, 8, 1], [100, 5, 10, 1], [105, 4, 7, 1], [109, 5, 9, 1], [114, 4, 8, 1], [118, 5, 10, 1], [123, 5, 8, 1],
-        [97, 3, 13, 2], [102, 4, 15, 2], [107, 3, 11, 2], [110, 5, 16, 2], [116, 3, 12, 2], [120, 4, 14, 2], [125, 3, 12, 2],
+        [66, 5, 9, 1], [71, 4, 7, 1], [75, 5, 10, 1], [80, 3, 8, 1], [86, 5, 7, 1], [91, 4, 9, 1], [95, 5, 6, 1], [100, 4, 8, 1], [104, 5, 10, 1], [109, 4, 7, 1], [113, 5, 9, 1], [118, 4, 8, 1], [122, 6, 10, 1],
+        [62, 5, 16, 2], [69, 3, 12, 2], [76, 3, 13, 2], [82, 4, 16, 2], [88, 3, 11, 2], [102, 3, 12, 2], [107, 4, 14, 2], [115, 3, 13, 2], [120, 3, 11, 2], [125, 3, 12, 2],
       ],
       ants: [],  // [x, top rows, roof rows, beacon]
     });
@@ -2556,9 +2562,11 @@
       wheelNight: '#4a4a66', pier: { day: ['#6a6460', '#2e2a2c'], night: ['#2a2834', '#14121a'], bulb: '#c09050' },
       win: ['#8a5c20', '#ffb050'], beacon: ['#401010', '#ff2020'], moon: '#a89c70',
       rain: { day: ['#5a7aaa', '#3a5070'], night: ['#2c4468', '#1e3050'] }, snow: ['#8a909c', '#e8ecf2'],
-      sail: '#e8ecf0', hull: ['#c02828', '#7a1818'],
+      sail: '#e8ecf0', sailNight: '#2c2e3a', boatLight: '#f0f0e0', port: '#ff3030', starboard: '#30d060',
+      hulls: [['#c02828', '#7a1818'], ['#2aa05a', '#1a6038'], ['#e8b020', '#8a6814'], ['#e8701c', '#8a4010']],   // [deck, keel]: red, green, yellow, orange (no blue: the water; no white: the sail)
       seadog: { Y: '#ffb020', p: '#3a5aa8', q: '#d8dce4', O: '#d86a10' }, spray: '#f4f8fc',
       glow: '#8a80b0', boltSoft: '#b8b0e8',
+      light: { W: ['#a4a8b0', '#30323c'], R: ['#b03028', '#3a1410'], glass: '#f2f4f8', dark: '#14161c', lamp: '#eef3ff' },   // [day, night]
     };
     // Shown when there's no weather yet: a plain clear night.
     const SKY_NONE = { sky: [[0, '#000006'], [25, '#0c1430']], wat: ['#06123c', '#06123c', '#141664'], lit: 1, win: 100, stars: 14, sun: null, moon: null, gl: null, whl: 0, fog: null, roof: null, pcp: null, storm: 0, boats: 0, temp: null };
@@ -3338,7 +3346,8 @@
       if (qi === 0 || qi === 2) {
         const step = Math.floor(e / SAIL_STEP);
         if (step > W + 6) return null;
-        return qi === 0 ? { kind: 'sail', x0: W - step, dir: -1 } : { kind: 'sail', x0: -6 + step, dir: 1 };
+        const hull = Math.floor(q / 2) % 4;     // a hull color per crossing (SK.hulls)
+        return qi === 0 ? { kind: 'sail', x0: W - step, dir: -1, hull } : { kind: 'sail', x0: -6 + step, dir: 1, hull };
       }
       const span = W + 23, leg = span * SPEED_STEP;
       if (e < leg) return { kind: 'speed', x0: W - Math.floor(e / SPEED_STEP), dir: -1 };
@@ -3346,13 +3355,19 @@
       if (e2 >= 0 && e2 < leg) return { kind: 'speed', x0: -14 + Math.floor(e2 / SPEED_STEP), dir: 1 };
       return null;
     }
-    function drawBoat(f, b, wat, W = 64) {
+    // `night` (0-1, the window level) dims the sailboat: its sail to a faint
+    // grey, its hull to 35%; `lit` (the scene's lights are on) gives it a
+    // masthead light and a side light on the bow, red (port) heading left,
+    // green (starboard) heading right, as it would show them to the lake.
+    function drawBoat(f, b, wat, W = 64, night = 0, lit = false) {
       const S = SKY.SHORE;
       if (b.kind === 'sail') {
         const put = (dx, y, c) => { const x = b.dir < 0 ? b.x0 + dx : b.x0 + 5 - dx; if (x >= 0 && x < W) f.fill(x, y, 1, 1, c); };
-        SAIL.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === '#') put(dx, S - 4 + dy, SK.sail); }));
-        for (let dx = 0; dx < 6; dx++) put(dx, S, SK.hull[0]);
-        for (let dx = 1; dx < 5; dx++) put(dx, S + 1, SK.hull[1]);
+        const hull = SK.hulls[b.hull || 0].map((c) => mixHex(c, mixHex('#000000', c, 0.35), night)), sail = mixHex(SK.sail, SK.sailNight, night);
+        SAIL.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch === '#') put(dx, S - 4 + dy, sail); }));
+        for (let dx = 0; dx < 6; dx++) put(dx, S, hull[0]);
+        for (let dx = 1; dx < 5; dx++) put(dx, S + 1, hull[1]);
+        if (lit) { put(2, S - 4, SK.boatLight); put(0, S, b.dir < 0 ? SK.port : SK.starboard); }
         return;
       }
       const n = SEADOG[0].length;
@@ -3365,6 +3380,65 @@
           if (x >= 0 && x < W) f.set(x, y, mixRgb(f.get(x, y), hex(SK.spray), 0.95 * (1 - i / len)));
         }
       }
+    }
+
+    // The lighthouse's lamp at night: a beam turning once every BEAM_MS, as
+    // levels 0-1 for the lamp's three pixels (left, middle, right) and for
+    // the pixels 2-4 px either side of its middle (`side`, keyed -4..-2 and
+    // 2..4). The phase s runs -8..8; at 0 the beam faces the viewer and the
+    // whole lamp flares, with the strongest glow either side. Before that a
+    // fainter trail, attached to the lamp and lit out to 3 px, comes up over
+    // 0.9 s and goes dark from its far end inward on the left, the lamp
+    // starting to brighten about a second after the trail shows; after the
+    // flare, the same on the right (under the flare, so with no rise).
+    // The lamp rests at 0.2 for about half of each turn. No trig, so
+    // draw.cpp matches it.
+    const BEAM_MS = 6000, BEAM_FLARE = [0, 0, 0.6, 0.35, 0.15], BEAM_TRAIL = [0, 0, 0.32, 0.22, 0.12];
+    function beamAt(ms) {
+      const s = -8 + 16 * ((ms % BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - Math.abs(s) / 1.1);
+      const lamp = [-1, 0, 1].map((o) => Math.max(0.2 + 0.8 * Math.max(0, 1 - Math.abs(s - o) / 1.2), 0.2 + 0.8 * face));
+      const left = 3 - (s + 3.5) * 3 / 2.3, right = 3 - (s - 1.2) * 3 / 3.5;   // trail pixels still lit on each side
+      const side = {};
+      for (const o of [-4, -3, -2, 2, 3, 4]) {
+        const a = Math.abs(o);
+        let g = BEAM_FLARE[a] * face;
+        if (o < 0 && s < 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.9) / 2.4) * Math.max(0, Math.min(1, left - (a - 2))));
+        if (o > 0 && s > 0) g = Math.max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * Math.max(0, Math.min(1, right - (a - 2))));
+        side[o] = g;
+      }
+      return { lamp, side };
+    }
+    // The wide board's lighthouse and its breakwater, drawn over the boats
+    // (it stands further out than their track). The breakwater takes the
+    // pier deck's color, the tower and roofs dim with the night level, snow
+    // lies on the roofs, and fog fades it by row as it does the buildings.
+    // By day the lamp's row is white (`glass`) on a light grey tower. Once
+    // the pier's lights are on the lamp turns (beamAt): it rests at that
+    // white while the sky is light and darkens with the night level, so no
+    // dark band appears at dusk; its glow mixes over the pixels beside it,
+    // and a reflection 1 px tall follows it on the water row under the
+    // breakwater.
+    function drawLighthouse(f, K, s, ms, night, fogc) {
+      const L = K.light, w = L.rows[0].length, x0 = L.x - (w >> 1), y0 = L.base - L.rows.length, C = SK.light;
+      f.fill(x0 - 3, L.base, w + 6, 1, s.roof || mixHex(SK.pier.day[0], SK.pier.night[0], night));
+      const fogged = (c, y) => { const k = fogc ? Math.max(0, Math.min(1, (21 - y) / 18)) * 0.85 : 0; return k ? mixRgb(c, fogc, k) : c; };
+      L.rows.forEach((row, r) => {
+        for (let i = 0; i < w; i++) {
+          const ch = row[i], y = y0 + r;
+          if (ch === '.') continue;
+          if (ch === 'L') { if (!s.lit) f.set(x0 + i, y, fogged(hex(C.glass), y)); continue; }
+          f.set(x0 + i, y, fogged(hex(ch === 'R' && s.roof ? s.roof : mixHex(C[ch][0], C[ch][1], night)), y));
+        }
+      });
+      if (!s.lit) return;
+      const b = beamAt(ms), lampC = hex(C.lamp), ly = y0 + L.rows.findIndex((row) => row.includes('L'));
+      const rest = mixRgb(hex(C.glass), mixRgb(hex(C.dark), lampC, 0.2), night);
+      b.lamp.forEach((lv, i) => {
+        const x = L.x - 1 + i, up = Math.max(0, (lv - 0.2) / 0.8), k = 0.45 * up;
+        f.set(x, ly, mixRgb(rest, lampC, up));
+        if (k > 0) f.set(x, L.base + 1, mixRgb(f.get(x, L.base + 1), lampC, k));
+      });
+      for (const o of [-4, -3, -2, 2, 3, 4]) if (b.side[o] > 0) f.set(L.x + o, ly, mixRgb(f.get(L.x + o, ly), lampC, b.side[o]));
     }
 
     // A change of skyline crossfades over SKY_FADE_MS (eased) rather than
@@ -3384,9 +3458,9 @@
       const s = (o.sky !== undefined ? o.sky : p.skyline) || SKY_NONE;
       const now = o.now != null ? o.now : p.now;
       const ms = o.ms != null ? o.ms : Math.floor(now * 1000);
-      // The wide board's panorama (SKYW): the 64 scene O px in, so every
-      // position the payload gives (sun, glint) and the fixed ones (moon,
-      // pier, lightning) move by O; twice the stars, rain and snow.
+      // The wide board's scene (SKYW): the 64 scene O px in, so the fixed
+      // positions (pier, lightning) move by O; the sun, the moon and the
+      // glitter path sit SX px in; twice the stars, rain and snow.
       const K = colsOf(p) === WIDE ? SKYW : SKY, W = K.W, O = K.O, more = W / 64;
       const f = newFrame(W);
       const S = K.SHORE, night = (s.win || 0) / 100;
@@ -3396,7 +3470,7 @@
         const c = hex(skyAt(s.sky, y));
         for (let x = 0; x < W; x++) if (!K.role[y * W + x]) f.set(x, y, c);
       }
-      if (s.sun) skyDisc(f, s.sun.x + O, s.sun.y, s.sun.c, null, K);
+      if (s.sun) skyDisc(f, s.sun.x + K.SX, s.sun.y, s.sun.c, null, K);
       // Stars twinkle (some), then the moon at its phase: the lit part is
       // past the terminator, an ellipse whose half-width follows the lit
       // fraction (cos of the phase angle = 1 - 2 * lit).
@@ -3407,7 +3481,7 @@
       }
       if (s.moon) {
         const cosv = 1 - 2 * s.moon.fr / 100, waxing = s.moon.ph < 50;
-        skyDisc(f, 41 + O, 5, SK.moon, (dx, dy, c) => { const w = Math.sqrt(Math.max(0, c * c - dy * dy)); return waxing ? dx > w * cosv : dx < -w * cosv; }, K);
+        skyDisc(f, 41 + K.SX, 5, SK.moon, (dx, dy, c) => { const w = Math.sqrt(Math.max(0, c * c - dy * dy)); return waxing ? dx > w * cosv : dx < -w * cosv; }, K);
       }
       // Clouds: the server's strip (128 x 26, 4-bit indexes, packed high
       // nibble first), scrolled 1 px every 4 s and wrapping, behind the city;
@@ -3442,7 +3516,9 @@
         for (const [x, y, th, bright] of K.wins) if (th < 450) f.fill(x, y, 1, 1, wc[bright ? 1 : 0]);
       }
       // Snow on the roofs: the top pixel of every building column.
-      if (s.roof) for (let x = 0; x < W; x++) for (let y = 0; y <= S; y++) if (K.role[y * W + x]) { f.fill(x, y, 1, 1, s.roof); break; }
+      // (None inside the lighthouse's outline: a low roof behind it would light up beside its lamp.)
+      const behindLight = (x, y) => K.light && Math.abs(x - K.light.x) <= 4 && y >= K.light.base - K.light.rows.length && y < K.light.base;
+      if (s.roof) for (let x = 0; x < W; x++) for (let y = 0; y <= S; y++) if (K.role[y * W + x]) { if (!behindLight(x, y)) f.fill(x, y, 1, 1, s.roof); break; }
       // Fog: everything fades toward it with height (strongest at the top).
       if (s.fog) {
         const fc = hex(s.fog);
@@ -3525,7 +3601,7 @@
           if (cov <= 0) continue;
           const a = cov * wave(tt - e) * (0.6 + 0.4 * ((h >>> 20) % 100) / 100);
           if (a <= 0) continue;
-          const onPath = pathRgb && Math.abs(x + 0.5 - O - s.gl.x) < 1.5 + (y - S) * 0.8;
+          const onPath = pathRgb && Math.abs(x + 0.5 - K.SX - s.gl.x) < 1.5 + (y - S) * 0.8;
           f.set(x, y, mixRgb(f.get(x, y), onPath ? pathRgb : ripple, a));
         }
       }
@@ -3534,9 +3610,11 @@
       f.fill(24 + O, S, 16, 1, s.roof || mixHex(SK.pier.day[0], SK.pier.night[0], night));
       f.fill(24 + O, S + 1, 16, 1, mixHex(SK.pier.day[1], SK.pier.night[1], night));
       if (s.lit) for (let x = 24 + O; x <= 39 + O; x += 3) f.fill(x, S, 1, 1, SK.pier.bulb);
-      // The quarter-hour boat.
-      const b = s.boats ? boatAt(ms, W) : null;
-      if (b) drawBoat(f, b, s.wat, W);
+      // The quarter-hour boat: by day both (s.boats); in the evening the
+      // sailboat alone, under lights (s.nb).
+      const b = s.boats || s.nb ? boatAt(ms, W) : null;
+      if (b && (s.boats || b.kind === 'sail')) drawBoat(f, b, s.wat, W, night, !!s.lit);
+      if (K.light) drawLighthouse(f, K, s, ms, night, fogc);
       // Rain: 2 px streaks moving 1 px every s.fall ms (200 by default)
       // along their own line, straight down (pcp.sl 0) or 45° left or right
       // (-1, 1), with sub-pixel coverage so they glide rather than step: a
@@ -3709,7 +3787,7 @@
 
     return {
       Frame, LINE, C, BB, RADAR, RADAR_LAKE, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
-      renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
+      renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, beamAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
       autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
     };

@@ -3276,14 +3276,16 @@ static RGB hsv_rgb(double h, double s, double v) {
 
 namespace sky {
 // The scene's geometry (draw.js buildSky): the 64 scene, or the wide
-// board's panorama (W 128, the 64 scene O = 32 px in, towers either side).
+// board's (W 128: the 64 scene on the left panel, O = 0, generic towers on
+// the right, and the sun and moon SX = 64 px in).
 const int SHORE = 25, CY = 17, R = 6, SPREAD = 5;
 struct Win { int x, y; uint32_t th; bool bright; };
 struct Star { int x, y; bool bright, tw; uint32_t ph; double per; };
 struct Ant { int x, t, roof; bool beacon; };
 struct RimPx { int x, y; double deg; };
 struct Geometry {
-  int W = 64, O = 0, CX = 32;
+  int W = 64, O = 0, SX = 0, CX = 32;
+  bool light = false;  // the wide board's lighthouse (draw.js LIGHT)
   std::vector<uint8_t> role;  // W x 32
   std::vector<Ant> ants;
   std::vector<Win> wins;
@@ -3320,20 +3322,26 @@ static std::vector<std::pair<int, int>> cover(int CX, F test) {
   return out;
 }
 
-// The wide panorama's extra buildings [x, width, rows, role] (draw.js SKYW;
-// no antennas of its own).
+// The wide board's extra buildings [x, width, rows, role] (draw.js SKYW; no
+// antennas of its own): the right panel, with a tall tower across the 63|64
+// diffuser seam and one across 83|84.
 static const int WIDE_EXTRA[][4] = {
-    {0, 5, 6, 1}, {5, 4, 8, 1}, {10, 3, 5, 1}, {13, 5, 7, 1}, {18, 4, 9, 1}, {22, 3, 6, 1}, {25, 4, 8, 1}, {29, 3, 6, 1},
-    {2, 3, 11, 2}, {6, 5, 16, 2}, {14, 3, 13, 2}, {20, 4, 10, 2}, {26, 3, 12, 2},
-    {96, 4, 8, 1}, {100, 5, 10, 1}, {105, 4, 7, 1}, {109, 5, 9, 1}, {114, 4, 8, 1}, {118, 5, 10, 1}, {123, 5, 8, 1},
-    {97, 3, 13, 2}, {102, 4, 15, 2}, {107, 3, 11, 2}, {110, 5, 16, 2}, {116, 3, 12, 2}, {120, 4, 14, 2}, {125, 3, 12, 2}};
+    {66, 5, 9, 1}, {71, 4, 7, 1}, {75, 5, 10, 1}, {80, 3, 8, 1}, {86, 5, 7, 1}, {91, 4, 9, 1}, {95, 5, 6, 1}, {100, 4, 8, 1}, {104, 5, 10, 1}, {109, 4, 7, 1}, {113, 5, 9, 1}, {118, 4, 8, 1}, {122, 6, 10, 1},
+    {62, 5, 16, 2}, {69, 3, 12, 2}, {76, 3, 13, 2}, {82, 4, 16, 2}, {88, 3, 11, 2}, {102, 3, 12, 2}, {107, 4, 14, 2}, {115, 3, 13, 2}, {120, 3, 11, 2}, {125, 3, 12, 2}};
+
+// The wide board's lighthouse (draw.js LIGHT): its middle column, the
+// breakwater's row, and the sprite ('L' the lamp, 'W' the tower, 'R' red).
+const int LIGHT_X = 96, LIGHT_BASE = 28, LIGHT_W = 9, LIGHT_H = 9;
+static const char *const LIGHT_ROWS[LIGHT_H] = {"....R....", "...LLL...", "...WWW...", "...WWW...", "...WWW...", ".R.WWW.R.", "RRRWWWRRR", "WWWWWWWWW", "WWWWWWWWW"};
 
 static void build(Geometry &g, bool wide) {
   g.W = wide ? 128 : 64;
   g.role.assign((size_t)g.W * 32, 0);
-  g.O = wide ? 32 : 0;
+  g.O = 0;
+  g.SX = wide ? 64 : 0;
+  g.light = wide;
   g.CX = 32 + g.O;
-  const int W = g.W, O = g.O, CX = g.CX;
+  const int W = g.W, O = g.O, SX = g.SX, CX = g.CX;
   static const int mass[][3] = {{0, 4, 7}, {8, 3, 9}, {19, 3, 8}, {22, 3, 10}, {28, 3, 7}, {36, 3, 6},
                                 {39, 4, 9}, {43, 3, 11}, {46, 4, 8}, {50, 3, 10}, {57, 4, 9}, {61, 3, 7}};
   for (const auto &m : mass) rect(g, m[0] + O, m[1], top(m[2]), 1);
@@ -3357,6 +3365,7 @@ static void build(Geometry &g, bool wide) {
   for (int y = 1; y < SHORE; y++)  // none on the shore row
     for (int x = 0; x < W; x++) {
       int r = g.role[y * W + x];
+      if (g.light && std::abs(x - LIGHT_X) <= 7 && y >= 16) continue;  // none behind the lighthouse
       if (!r || (r == 1 && x < 38 + O) || (x >= 19 + O && x <= 44 + O && y >= SHORE - 6)) continue;
       double dx = x + 0.5 - CX, dy = y + 0.5 - CY;
       if (dx * dx + dy * dy < 49 || x % 2 != 0 || y % 2 != 1 || !g.isB(x, y - 1)) continue;
@@ -3370,7 +3379,7 @@ static void build(Geometry &g, bool wide) {
     double dx = x + 0.5 - CX, dy = y + 0.5 - CY;
     bool dup = false;
     for (const Star &st : g.stars) dup = dup || (std::abs(st.x - x) <= 1 && std::abs(st.y - y) <= 1);  // no touching stars
-    if (g.isB(x, y) || (x > 35 + O && x < 49 + O && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || dup) continue;  // not between the Hancock antennas
+    if (g.isB(x, y) || (x > 35 + SX && x < 49 + SX && y < 11) || (x >= 50 + O && x <= 55 + O && y < 10) || dx * dx + dy * dy < 90.25 || dup) continue;  // not between the Hancock antennas
     g.stars.push_back({x, y, ih(i, 3, 3) % 10 < 3, ih(i, 4, 3) % 2 == 1, ih(i, 5, 3) % 1000, pers[g.stars.size() % 3]});
   }
   g.legs = cover(CX, [CX](double x, double y) {
@@ -3405,8 +3414,12 @@ const RGB WHEEL_NIGHT = hexc(0x4a4a66), PIER_DAY0 = hexc(0x6a6460), PIER_DAY1 = 
           PIER_NIGHT1 = hexc(0x14121a), PIER_BULB = hexc(0xc09050), WIN_DIM = hexc(0x8a5c20), WIN_BRIGHT = hexc(0xffb050),
           BEACON0 = hexc(0x401010), BEACON1 = hexc(0xff2020), MOON = hexc(0xa89c70), RAIN_DAY0 = hexc(0x5a7aaa),
           RAIN_DAY1 = hexc(0x3a5070), RAIN_NIGHT0 = hexc(0x2c4468), RAIN_NIGHT1 = hexc(0x1e3050), SNOW0 = hexc(0x8a909c),
-          SNOW1 = hexc(0xe8ecf2), SAIL = hexc(0xe8ecf0), HULL0 = hexc(0xc02828), HULL1 = hexc(0x7a1818), SPRAY = hexc(0xf4f8fc),
+          LIGHT_W0 = hexc(0xa4a8b0), LIGHT_W1 = hexc(0x30323c), LIGHT_R0 = hexc(0xb03028), LIGHT_R1 = hexc(0x3a1410),
+          LIGHT_GLASS = hexc(0xf2f4f8), LIGHT_DARK = hexc(0x14161c), LIGHT_LAMP = hexc(0xeef3ff),
+          SNOW1 = hexc(0xe8ecf2), SAIL = hexc(0xe8ecf0), SAIL_NIGHT = hexc(0x2c2e3a), BOAT_LIGHT = hexc(0xf0f0e0), BOAT_PORT = hexc(0xff3030), BOAT_STBD = hexc(0x30d060), SPRAY = hexc(0xf4f8fc),
           GLOW = hexc(0x8a80b0), BOLT_SOFT = hexc(0xb8b0e8), STAR_BRIGHT = hexc(0xa8aebc), STAR_DIM = hexc(0x5a6070);
+// Sailboat hulls [deck, keel]: red, green, yellow, orange (draw.js SK.hulls).
+const RGB HULLS[4][2] = {{hexc(0xc02828), hexc(0x7a1818)}, {hexc(0x2aa05a), hexc(0x1a6038)}, {hexc(0xe8b020), hexc(0x8a6814)}, {hexc(0xe8701c), hexc(0x8a4010)}};
 const char *const SEADOG[3] = {"..pqpqpqpqpqp.", "YYYYYYYYYYYYYY", ".OOOOOOOOOOOO."};
 const char *const SAILS[4] = {"..#...", "..##..", "..###.", "..####"};
 const int BOLT[][2] = {{21, 0}, {21, 1}, {20, 2}, {21, 3}, {22, 3}, {23, 3}, {23, 4}, {24, 5}, {23, 6}, {24, 7}, {25, 7}, {25, 8}, {25, 9}};
@@ -3467,7 +3480,8 @@ std::optional<Boat> boat_at(double ms, int w) {
   if (qi == 0 || qi == 2) {
     long long step = fdiv(e, sky::SAIL_STEP);
     if (step > w + 6) return std::nullopt;
-    return qi == 0 ? Boat{true, (int)(w - step), -1} : Boat{true, (int)(-6 + step), 1};
+    int hull = (int)fmod_floor(fdiv(q, 2), 4);  // a hull color per crossing
+    return qi == 0 ? Boat{true, (int)(w - step), -1, hull} : Boat{true, (int)(-6 + step), 1, hull};
   }
   long long leg = (w + 23) * sky::SPEED_STEP;
   if (e < leg) return Boat{false, (int)(w - fdiv(e, sky::SPEED_STEP)), -1};
@@ -3476,15 +3490,22 @@ std::optional<Boat> boat_at(double ms, int w) {
   return std::nullopt;
 }
 
-static void draw_boat(Frame &f, const Boat &b, int W) {
+// `night` (the window level) dims the sailboat, its sail to a faint grey and
+// its hull to 35%; `lit` gives it a masthead light and a side light on the
+// bow, red heading left, green heading right (draw.js drawBoat).
+static void draw_boat(Frame &f, const Boat &b, int W, double night, bool lit) {
   const int S = sky::SHORE;
   if (b.sail) {
     auto put = [&](int dx, int y, RGB c) { int x = b.dir < 0 ? b.x0 + dx : b.x0 + 5 - dx; if (x >= 0 && x < W) f.fill(x, y, 1, 1, c); };
+    const RGB *hc = sky::HULLS[b.hull & 3];
+    const RGB deck = mix_rgb(hc[0], mix_rgb(hexc(0x000000), hc[0], 0.35), night), keel = mix_rgb(hc[1], mix_rgb(hexc(0x000000), hc[1], 0.35), night);
+    const RGB sail = mix_rgb(sky::SAIL, sky::SAIL_NIGHT, night);
     for (int dy = 0; dy < 4; dy++)
       for (int dx = 0; sky::SAILS[dy][dx]; dx++)
-        if (sky::SAILS[dy][dx] == '#') put(dx, S - 4 + dy, sky::SAIL);
-    for (int dx = 0; dx < 6; dx++) put(dx, S, sky::HULL0);
-    for (int dx = 1; dx < 5; dx++) put(dx, S + 1, sky::HULL1);
+        if (sky::SAILS[dy][dx] == '#') put(dx, S - 4 + dy, sail);
+    for (int dx = 0; dx < 6; dx++) put(dx, S, deck);
+    for (int dx = 1; dx < 5; dx++) put(dx, S + 1, keel);
+    if (lit) { put(2, S - 4, sky::BOAT_LIGHT); put(0, S, b.dir < 0 ? sky::BOAT_PORT : sky::BOAT_STBD); }
     return;
   }
   const int n = 14;
@@ -3498,6 +3519,65 @@ static void draw_boat(Frame &f, const Boat &b, int W) {
       int x = b.dir < 0 ? b.x0 + n + i : b.x0 - 1 - i;
       if (x >= 0 && x < W) f.set(x, pl[0], mix_rgb(f.get(x, pl[0]), sky::SPRAY, 0.95 * (1 - (double)i / pl[1])));
     }
+}
+
+// The lighthouse's lamp at night (draw.js beamAt): levels 0-1 for the lamp's
+// three pixels and for the pixels 2-4 px either side of its middle
+// (side[o + 4] for o -4..-2 and 2..4). One turn every BEAM_MS.
+static const double BEAM_MS = 6000, BEAM_FLARE[5] = {0, 0, 0.6, 0.35, 0.15}, BEAM_TRAIL[5] = {0, 0, 0.32, 0.22, 0.12};
+static void beam_at(double ms, double lamp[3], double side[9]) {
+  double s = -8 + 16 * (std::fmod(ms, BEAM_MS) / BEAM_MS), face = sstep01(0, 1, 1 - std::fabs(s) / 1.1);
+  for (int o = -1; o <= 1; o++) lamp[o + 1] = std::max(0.2 + 0.8 * std::max(0.0, 1 - std::fabs(s - o) / 1.2), 0.2 + 0.8 * face);
+  double left = 3 - (s + 3.5) * 3 / 2.3, right = 3 - (s - 1.2) * 3 / 3.5;
+  for (int o = -4; o <= 4; o++) {
+    side[o + 4] = 0;
+    int a = std::abs(o);
+    if (a < 2) continue;
+    double g = BEAM_FLARE[a] * face;
+    if (o < 0 && s < 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, (s + 5.9) / 2.4) * std::max(0.0, std::min(1.0, left - (a - 2))));
+    if (o > 0 && s > 0) g = std::max(g, BEAM_TRAIL[a] * sstep01(0, 1, s / 0.6) * std::max(0.0, std::min(1.0, right - (a - 2))));
+    side[o + 4] = g;
+  }
+}
+
+// The wide board's lighthouse and breakwater (draw.js drawLighthouse), over
+// the boats: the breakwater in the pier deck's color, the tower and roofs
+// dimmed by the night level, snow on the roofs, fog by row as on the
+// buildings. By day the lamp's row is white on a light grey tower. Once the
+// pier's lights are on the lamp turns (beam_at), resting at that white while
+// the sky is light and darkening with the night level: its glow mixes over
+// the pixels beside it, and a reflection follows it on the water row below.
+static void draw_lighthouse(Frame &f, const Value &s, double ms, double night, bool fogged, RGB fogc) {
+  const int w = sky::LIGHT_W, x0 = sky::LIGHT_X - (w >> 1), y0 = sky::LIGHT_BASE - sky::LIGHT_H;
+  const bool roof = s["roof"].truthy(), lit = s["lit"].truthy();
+  const RGB roofc = roof ? hexs(json::str(s["roof"])) : RGB{};
+  f.fill(x0 - 3, sky::LIGHT_BASE, w + 6, 1, roof ? roofc : mix_rgb(sky::PIER_DAY0, sky::PIER_NIGHT0, night));
+  auto fog = [&](RGB c, int y) {
+    double k = fogged ? std::max(0.0, std::min(1.0, (21 - y) / 18.0)) * 0.85 : 0;
+    return k != 0 ? mix_rgb(c, fogc, k) : c;
+  };
+  for (int r = 0; r < sky::LIGHT_H; r++)
+    for (int i = 0; i < w; i++) {
+      char ch = sky::LIGHT_ROWS[r][i];
+      int y = y0 + r;
+      if (ch == '.') continue;
+      if (ch == 'L') { if (!lit) f.set(x0 + i, y, fog(sky::LIGHT_GLASS, y)); continue; }
+      RGB c = ch == 'R' ? (roof ? roofc : mix_rgb(sky::LIGHT_R0, sky::LIGHT_R1, night)) : mix_rgb(sky::LIGHT_W0, sky::LIGHT_W1, night);
+      f.set(x0 + i, y, fog(c, y));
+    }
+  if (!lit) return;
+  double lamp[3], side[9];
+  beam_at(ms, lamp, side);
+  const int ly = y0 + 1;  // the lamp's row
+  const RGB rest = mix_rgb(sky::LIGHT_GLASS, mix_rgb(sky::LIGHT_DARK, sky::LIGHT_LAMP, 0.2), night);
+  for (int i = 0; i < 3; i++) {
+    int x = sky::LIGHT_X - 1 + i;
+    double up = std::max(0.0, (lamp[i] - 0.2) / 0.8), k = 0.45 * up;
+    f.set(x, ly, mix_rgb(rest, sky::LIGHT_LAMP, up));
+    if (k > 0) f.set(x, sky::LIGHT_BASE + 1, mix_rgb(f.get(x, sky::LIGHT_BASE + 1), sky::LIGHT_LAMP, k));
+  }
+  for (int o = -4; o <= 4; o++)
+    if (side[o + 4] > 0) f.set(sky::LIGHT_X + o, ly, mix_rgb(f.get(sky::LIGHT_X + o, ly), sky::LIGHT_LAMP, side[o + 4]));
 }
 
 static const Value &sky_none() {
@@ -3515,7 +3595,8 @@ static const Value &sky_none() {
 
 static void render_skyline(const Value &p, const Value &sky, Frame &f, std::optional<double> now_o, std::optional<double> ms_o,
                            const Frames *clouds) {
-  // The wide board's panorama: the 64 scene O px in (draw.js SKYW).
+  // The wide board's scene (draw.js SKYW): the 64 scene O px in, the sun,
+  // the moon and the glitter path SX px in.
   const bool wide = cols_of(p) == WIDE;
   const sky::Geometry &G = sky::geo(wide);
   const int W = G.W, O = G.O, more = W / 64;
@@ -3535,7 +3616,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
     for (int x = 0; x < W; x++)
       if (!G.role[y * W + x]) f.set(x, y, c);
   }
-  if (s["sun"].truthy()) sky::disc(f, G, (int)s["sun"]["x"].num() + O, (int)s["sun"]["y"].num(), hexs(json::str(s["sun"]["c"])), [](double, double, double) { return true; });
+  if (s["sun"].truthy()) sky::disc(f, G, (int)s["sun"]["x"].num() + G.SX, (int)s["sun"]["y"].num(), hexs(json::str(s["sun"]["c"])), [](double, double, double) { return true; });
   int nstars = std::min((int)s["stars"].num(0) * more, (int)G.stars.size());
   for (int i = 0; i < nstars; i++) {
     const sky::Star &st = G.stars[i];
@@ -3545,7 +3626,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   if (s["moon"].truthy()) {
     double cosv = 1 - 2 * s["moon"]["fr"].num() / 100;
     bool waxing = s["moon"]["ph"].num() < 50;
-    sky::disc(f, G, 41 + O, 5, sky::MOON, [&](double dx, double dy, double c) {
+    sky::disc(f, G, 41 + G.SX, 5, sky::MOON, [&](double dx, double dy, double c) {
       double w = std::sqrt(std::max(0.0, c * c - dy * dy));
       return waxing ? dx > w * cosv : dx < -w * cosv;
     });
@@ -3593,9 +3674,14 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   }
   if (s["roof"].truthy()) {
     RGB rc = hexs(json::str(s["roof"]));
+    // None inside the lighthouse's outline: a low roof behind it would light up beside its lamp.
     for (int x = 0; x < W; x++)
       for (int y = 0; y <= S; y++)
-        if (G.role[y * W + x]) { f.fill(x, y, 1, 1, rc); break; }
+        if (G.role[y * W + x]) {
+          bool behind = G.light && std::abs(x - sky::LIGHT_X) <= 4 && y >= sky::LIGHT_BASE - sky::LIGHT_H && y < sky::LIGHT_BASE;
+          if (!behind) f.fill(x, y, 1, 1, rc);
+          break;
+        }
   }
   if (s["fog"].truthy()) {
     RGB fc = hexs(json::str(s["fog"]));
@@ -3678,7 +3764,7 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
       if (cov <= 0) continue;
       double a = cov * wave(tt - ef) * (0.6 + 0.4 * (double)((h >> 20) % 100) / 100);
       if (a <= 0) continue;
-      bool on_path = path && std::abs(x + 0.5 - O - gl["x"].num()) < 1.5 + (y - S) * 0.8;
+      bool on_path = path && std::abs(x + 0.5 - G.SX - gl["x"].num()) < 1.5 + (y - S) * 0.8;
       f.set(x, y, mix_rgb(f.get(x, y), on_path ? path_rgb : ripple, a));
     }
   }
@@ -3686,10 +3772,12 @@ static void render_skyline(const Value &p, const Value &sky, Frame &f, std::opti
   f.fill(24 + O, S + 1, 16, 1, mix_rgb(sky::PIER_DAY1, sky::PIER_NIGHT1, night));
   if (lit)
     for (int x = 24 + O; x <= 39 + O; x += 3) f.fill(x, S, 1, 1, sky::PIER_BULB);
-  if (s["boats"].truthy()) {
+  // By day both boats (boats); in the evening the sailboat alone, under lights (nb).
+  if (s["boats"].truthy() || s["nb"].truthy()) {
     std::optional<Boat> b = boat_at(ms, W);
-    if (b) draw_boat(f, *b, W);
+    if (b && (s["boats"].truthy() || b->sail)) draw_boat(f, *b, W, night, lit);
   }
+  if (G.light) draw_lighthouse(f, s, ms, night, fogged, fogc);
   const Value &pcp = s["pcp"];
   if (pcp.truthy() && pcp["n"].num() > 0) {
     int n = (int)pcp["n"].num() * more;
