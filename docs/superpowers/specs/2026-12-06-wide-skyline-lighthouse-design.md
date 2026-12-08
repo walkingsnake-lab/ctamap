@@ -144,8 +144,8 @@ can match it.
   left the winter sun's disc across 63|64 for about half an hour an afternoon,
   and across 83|84 in February and October. The server now moves the wide
   board's sun to the nearest column whose disc clears both seams (68, 79 or
-  88). For the owner to confirm; the alternative is to keep the sun, the moon
-  and the sunset together between columns 65 and 82.
+  88). Confirmed by the owner (Dec 7), over the alternative of keeping the sun,
+  the moon and the sunset together between columns 65 and 82.
 
 ### Boats
 - No change to the track or the daytime schedule. The lighthouse and
