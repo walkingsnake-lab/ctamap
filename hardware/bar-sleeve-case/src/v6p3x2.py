@@ -75,8 +75,14 @@ great". The steps below, on the chassis, are the route as drawn; they have not b
    to harden inside the bore keeps the chassis from sliding in.
 5. Cured: screws out, sleeve off the chassis, tape off.
 Assembly after that is the single P3 V6's: panel pair (splice plates, twelve standoffs, diffusers) into the sleeve and a
-washer on each standoff; collar and encoder into half B; the joined chassis in from the back; twelve M3 x 8 from the
-back, four flat heads from below (B's inner one first), then the knob. Service: the sleeve comes off in one piece.
+washer on each standoff; ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top
+or bottom edge), and a short one across the seam from B's data-out to A's data-in; collar and encoder into half B; the
+joined chassis in from the back; twelve M3 x 8 from the back, four flat heads from below (B's inner one first), then the
+knob. Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). Chassis B's ribbon
+hooks (drawer.tray's, placed for a turned panel) are on neither ribbon's path: use them for slack or not at all.
+Before printing chassis B (Dec 10): hold the S3 9.3 mm over panel B's back with the plug in its data-in and check the
+plug clears the board and the ribbon gets out (the plug's height, v6p3.PLUG_H, is assumed). Service: the sleeve comes
+off in one piece.
 """
 import json, math, os, subprocess, sys
 STAGE = 'chassis' if '--chassis' in sys.argv else 'skin'
@@ -327,7 +333,8 @@ INS = panel.P['inserts']           # un-turned (the P3's own list), both panels 
 A_CORNERS = [max([q for q in INS if q[0] * sx > 0 and q[1] * sz > 0], key=lambda q: (abs(q[0]), abs(q[1]))) for sx in (-1, 1) for sz in (-1, 1)]
 A_CENTRE = [q for q in INS if q not in A_CORNERS]
 # the S3 stays where the single P3 V6 puts it (between the turned panel's right-hand posts): it must also clear the
-# un-turned panel's, by the band drawer.py keeps (post radius + 0.6), with S3_LOW's margin below
+# un-turned panel's, by the band drawer.py keeps (half of DR.SO_D, V5's 9 mm post, + 0.6: conservative, since at the S3's
+# depth V6 has only the 5.5 mm hex standoff), with 1 mm to spare below
 _R = sorted(z for x, z in A_CORNERS if x > 0)
 S3_BAND = (_R[0] + DR.SO_D / 2 + 0.6, _R[1] - DR.SO_D / 2 - 0.6)
 S3_SPAN = (DR.S3_Z0 - ZC, DR.S3_Z0 - ZC + 44.45)
@@ -622,6 +629,21 @@ def back_screws_side(side):
     return Manifold.batch_boolean(out, ADD)
 
 
+PANEL_TURNED = {'A': False, 'B': False}    # how each panel sits (Dec 10: both the normal way up)
+
+
+def place_panel(m, side):
+    """something drawn in the single P3 V6's (turned) panel frame, placed on panel A or B as it sits"""
+    m = m if PANEL_TURNED[side] else turn(m)
+    return m.translate([-PANEL_CX if side == 'A' else PANEL_CX, 0, 0])
+
+
+def panel_inserts(side):
+    """the panel's six inserts in the case frame, as the panel sits (independent of the chassis's post lists)"""
+    cx = -PANEL_CX if side == 'A' else PANEL_CX
+    return [(cx + (x if PANEL_TURNED[side] else -x), z if PANEL_TURNED[side] else -z) for x, z in DR.INSERTS]
+
+
 def build(fr):
     a = chassis_half('A').translate([-PANEL_CX, 0, 0]) ^ box(-500, -CH_GAP / 2, -50, 200, -50, 200)
     b = chassis_half('B').translate([PANEL_CX, 0, 0]) ^ box(CH_GAP / 2, 500, -50, 200, -50, 200)
@@ -638,7 +660,7 @@ def build(fr):
     A = lambda m: turn(m).translate([-PANEL_CX, 0, 0])
     sa, sb = load(f'{fr}/sleeve-A.stl'), load(f'{fr}/sleeve-B.stl')
     P = dict(chassis_a=a, chassis_b=b, sleeve_a=sa, sleeve_b=sb, joint_add=j_add, joint_in_b=(j_add ^ pre_b).volume(), ys=ys,
-             panel=A(S.panel_p3()) + turn(S.panel_p3()).translate([PANEL_CX, 0, 0]),
+             panel=place_panel(S.panel_p3(), 'A') + place_panel(S.panel_p3(), 'B'), plug_b=place_panel(S.data_plug(), 'B'),
              diffuser=load(f'{fr}/diffuser-A.stl') + load(f'{fr}/diffuser-B.stl'),
              diffuser3=load(f'{fr}/diffuser3-A.stl') + load(f'{fr}/diffuser3-B.stl'),
              splice=load(f'{fr}/splice-top.stl') + load(f'{fr}/splice-bot.stl'), keys=load(f'{fr}/keys.stl'),
@@ -660,6 +682,17 @@ def check(P, sk):
     s3, sen, sled = P['s3'], P['sensor'], P['sled']
     inside = pan + dif + so + spl
     rows = []
+    # Dec 10: the posts and standoffs are drawn from one list, so no other row could see them off the panel's inserts (the
+    # first build's chassis B was 180 deg off). This one compares them with the panel as it sits, worked out on its own.
+    off = 0.0
+    for side, cx in (('A', -PANEL_CX), ('B', PANEL_CX)):
+        posts = [(cx + x, z) for x, z in A_CORNERS + A_CENTRE]
+        ins = panel_inserts(side)
+        off = max([off] + [min(math.hypot(px - ix, pz - iz) for ix, iz in ins) for px, pz in posts] + [0.0 if len(posts) == len(ins) else 9.0])
+    rows.append((f'posts and standoffs on the panels\' inserts, both panels the normal way up (worst {off:.2f} off; 0.05 or less)', 0.0 if off <= 0.05 else round(off, 2)))
+    gap = s3.min_gap(P['plug_b'], 5.0)
+    rows.append((f'S3 seated / the ribbon plug on panel B\'s data-in under it: {gap:.2f} clear (1.0 or more; the plug {S.PLUG_H:g} tall is ASSUMED)', 0.0 if gap >= 1.0 else round(1.0 - gap, 2)))
+    rows.append(('S3 seated / panels', v(s3, pan)))
     for n, m, want in (('chassis A', ca, DR.Y1), ('chassis B', cb, DR.Y1), ('sleeve A', sa, D), ('sleeve B', sb, D)):
         bb = m.bounding_box()
         rows.append((f'{n} on the bed (its back at {bb[4]:.3f}) and on the X2D ({bb[3] - bb[0]:.1f} x {bb[5] - bb[2]:.1f})',
