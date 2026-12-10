@@ -23,7 +23,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   - **Bumpers**: at x +/-FEET_X (p3x2's: +/-180), so the one-piece desk plinth (plinth_v6.py, PLINTH=p3x2) reaches all four.
 - **Chassis**: two P3 V6 chassis, one per panel, cut at x = 0 (CH_GAP between them). B (right) is the single P3 V6
   chassis (S3, USB-C frame and stop, encoder slot, rails and ledges, sensor, status window, Boot). A (left) is the same
-  tray with none of that, its posts at panel A's un-turned inserts (the P3 pair's data chain: B turned 180 deg).
+  tray with none of that, its posts at the same inserts: both panels sit turned 180 deg, the same way up (Dec 10; the
+  firmware turns only the whole chain. Draft 8 had panel A un-turned, and the first build found A's posts 180 deg off).
   - **Tongues**: A's top and bottom walls run on TONGUE mm inside B's as solid lap tongues, two M3 x 10 flat heads each
     (staggered) through B's wall into inserts in the tongue, flush under the walnut.
   - **Knuckles**: the P4 V6's, two of them: blocks on A's back plate reach 9 mm past the seam into notches in B's (KN_END
@@ -38,6 +39,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   - Every screw is the builds' black M3 x 10 flat head (DIN 7991) into an M3 x D5 x L4 insert.
 - **Panels**: one splice plate (p3x2.py's, 1.6 thick here) on each pair of inner corner inserts holds the rows level across the seam, under
   the inner standoffs, so those two posts' feet sit SPLICE_T further back.
+  Both panels sit turned 180 deg (data arrows the same way), so the inner inserts line up and each plate's hole and slot
+  are level (SPLICE_DZ 0; p3x2's plate, for an un-turned A, steps 2 mm).
 - **Diffuser**: the P3 pair's two halves (p3x2.diffuser_halves), split joint only: each half ends in its own full-height
   grid wall at the seam (JOINT_WALL, a normal rib), so the seam cell is closed on both sides (owner, Nov 26). The rim and
   seat are the single P3 V6's (45 deg, v5 rim), not the 128 V5's 55 deg / 1.5: that was for a diffuser held by the rim,
@@ -133,6 +136,8 @@ if STAGE == 'skin':
     import drawer as DR
 
     PX.SPLICE_T = SPLICE_T
+    PX.PANEL_TURNED = {'A': True, 'B': True}   # both panels turned the same way (chassis stage, Dec 10): the inner inserts
+    PX.SPLICE_DZ = 0.0             # line up, so each splice plate's hole and slot are level
     S.CSK_SINK = THICK
     S.LABELS = False                # the single's centred label recesses would cross the seam: label_cuts() below
     PX.JP_L = 96.0                  # 48 into each half (100 put the ends' edges on the countersinks' x, 50: a bad weld)
@@ -316,12 +321,14 @@ if THICK:                          # V6P3X2_WALL: the collar on the thicker slee
     DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
 import panel
 
-INS = panel.P['inserts']           # panel A, un-turned (the P3's own list); B's (turned) are DR.INSERTS
-A_CORNERS = [max([q for q in INS if q[0] * sx > 0 and q[1] * sz > 0], key=lambda q: (abs(q[0]), abs(q[1]))) for sx in (-1, 1) for sz in (-1, 1)]
-A_CENTRE = [q for q in INS if q not in A_CORNERS]
-# the louver ties round the centre posts (v6p3.TIES, B's) mirrored for A's un-turned centre posts
-A_TIES = dict(top=[(min(x for x, z in A_CENTRE if z > 0) - 8.0, min(x for x, z in A_CENTRE if z > 0) + 8.0)],
-              bottom=[(min(x for x, z in A_CENTRE if z < 0) - 8.0, min(x for x, z in A_CENTRE if z < 0) + 8.0)])
+# Both panels turned 180 deg, the same way up (Dec 10): the S3 firmware turns only the whole chain (device.cpp, Upside
+# down), never one panel, so a pair with one panel turned would show that panel's picture upside down. Draft 8 had A
+# un-turned (the P3 pair's data chain, from the P2.5 bar, which planned a per-panel turn that was never written); the
+# owner's first build found chassis A's posts 180 deg off. A's posts, standoffs and ties are now B's, in its own frame.
+INS = list(DR.INSERTS)             # the turned panel's six inserts (tray frame)
+A_CORNERS = list(DR.CORNERS)
+A_CENTRE = list(S.CENTRE_POSTS)
+A_TIES = S.TIES
 
 # the joint (v6.tongue_legs' numbers)
 TONGUE, TONGUE_T, TONGUE_CL = 16.0, 7.5, 0.15   # into B; thick (inner face 4 mm above the splice plates and inner posts); clear
@@ -350,7 +357,7 @@ def end_relief(grow=0.0):
 
 
 def chassis_half(side):
-    """v6p3.chassis() in the panel's own frame, for B (everything) or A (no S3 or controls, un-turned posts), the two inner
+    """v6p3.chassis() in the panel's own frame, for B (everything) or A (no S3 or controls, the same posts), the two inner
     posts' feet SPLICE_T further back, the lip relieved round the outer end"""
     saved = DR.CORNERS, DR.FASTEN, DR.INSERT_D, DR.INSERT_L, S.KX, S.end_flats
     corners = list(DR.CORNERS) if side == 'B' else A_CORNERS
@@ -575,11 +582,6 @@ def cable(exit_x):
     return run + cyl_z(exit_x, y, -5.0, z, CABLE_D, 24)
 
 
-def turn(m):
-    """B's (turned) frame to A's un-turned panel: 180 deg about the case's depth axis through the panel's centre"""
-    return m.rotate([0, 180, 0]).translate([0, 0, 2 * ZC])
-
-
 def load(path):
     t = trimesh.load(path)
     return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
@@ -622,7 +624,7 @@ def build(fr):
     a = big((a + j_add + kl_add) - j_cut_a - kl_cut)
     b = big(((b - kr_cut) + kr_add) - j_cut_b - kr_cut)
     B = lambda m: m.translate([PANEL_CX, 0, 0])
-    A = lambda m: turn(m).translate([-PANEL_CX, 0, 0])
+    A = lambda m: m.translate([-PANEL_CX, 0, 0])
     sa, sb = load(f'{fr}/sleeve-A.stl'), load(f'{fr}/sleeve-B.stl')
     P = dict(chassis_a=a, chassis_b=b, sleeve_a=sa, sleeve_b=sb, joint_add=j_add, joint_in_b=(j_add ^ pre_b).volume(), ys=ys,
              panel=A(S.panel_p3()) + B(S.panel_p3()),

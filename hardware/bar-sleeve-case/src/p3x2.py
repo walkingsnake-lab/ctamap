@@ -469,9 +469,10 @@ INNER_DY = SPLICE_T + STANDOFF_L
 
 
 def splice_z(side, top):
-    """z (rel ZC) of a panel's inner corner insert: A un-turned, B turned 180 deg"""
-    z = _ZT if top else _ZB
-    return -z if PANEL_TURNED[side] else z
+    """z (rel ZC) of a panel's top or bottom inner corner insert, un-turned or turned 180 deg (PANEL_TURNED)"""
+    if PANEL_TURNED[side]:
+        return -(_ZB if top else _ZT)
+    return _ZT if top else _ZB
 
 
 def splice_plate(d, notches=0):
