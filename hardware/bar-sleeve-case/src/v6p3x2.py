@@ -59,6 +59,10 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
+- **Gray-only diffuser halves** (Dec 10, the owner's trial; not printed, not seen lit): p3x2-v6-diffuser-gray2-{A,B}-gray.stl
+  + -grid.stl, one object of two parts per half (p3x2.diffuser_halves(skin=GRAY2_FACE, grid=GRAY2_GRID)). Face 0.4
+  translucent gray (two 0.2 layers), no white; the grid 1.3, for a silver PETG. Stack 1.70 and the same outside as the
+  two-colour halves, so nothing else changes. One filament change, after layer 2.
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
 Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
@@ -258,6 +262,14 @@ if STAGE == 'skin':
         a, b = halves()
         dif, h = diffusers()
         dif3, h3 = diffusers(tint=True)
+        h2 = PX.diffuser_halves(split=True, wall=PX.JOINT_WALL, skin=PX.GRAY2_FACE, grid=PX.GRAY2_GRID)   # the gray-only halves
+        g2 = dict(face=PX.GRAY2_FACE, grid=PX.GRAY2_GRID, base_face=PX.DIFF_FACE, deeper=round(PX.GRAY2_FACE + PX.GRAY2_GRID - (PX.DIFF_FACE + PX._DF.GRID_H), 4))
+        for side in ('A', 'B'):                                    # against the two-colour half: nothing missing, and all that is
+            w2, w1 = h2[(side, 'white')] + h2[(side, 'black')], h[(side, 'white')] + h[(side, 'black')]   # added is face inside the cells
+            more, bb = w2 - w1, w2.bounding_box()
+            band = more ^ box(bb[0] - 1, bb[3] + 1, bb[1] - 1, bb[4] + 1, PX.DIFF_FACE, PX.GRAY2_FACE)   # the face's second layer
+            g2[side] = dict(missing=round(abs((w1 - w2).volume()), 3), added=round(band.volume(), 1),
+                            elsewhere=round(abs(more.volume() - band.volume()), 3))
         whole3 = lambda side: dif3[(side, 'gray')] + dif3[(side, 'white')] + dif3[(side, 'black')]
         for n, m in (('sleeve-A', a), ('sleeve-B', b), ('diffuser-A', dif[('A', 'white')] + dif[('A', 'black')]),
                      ('diffuser-B', dif[('B', 'white')] + dif[('B', 'black')]),
@@ -283,6 +295,13 @@ if STAGE == 'skin':
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser3-{side}-{col}.stl')
             print(f'p3x2-v6-diffuser3-{side}', np.round(ts['black'].extents, 1).tolist(),
                   f'gray {PX.TINT_GRAY} + white {PX.TINT_WHITE} + grid {PX.TINT_GRID} = {PX.TINT_SKIN + PX.TINT_GRID:.2f}')
+        for side in ('A', 'B'):                                    # the gray-only halves: one object, two parts, one frame
+            ts = {'gray': PX.tm(h2[(side, 'white')], process=True), 'grid': PX.tm(h2[(side, 'black')], process=True)}
+            lo = np.min([t.bounds[0] for t in ts.values()], axis=0)
+            for col, t in ts.items():
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-gray2-{side}-{col}.stl')
+            print(f'p3x2-v6-diffuser-gray2-{side}', np.round(ts['grid'].extents, 1).tolist(),
+                  f'gray {PX.GRAY2_FACE} + grid {PX.GRAY2_GRID} = {PX.GRAY2_FACE + PX.GRAY2_GRID:.2f}', g2[side])
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
@@ -305,6 +324,7 @@ if STAGE == 'skin':
         json.dump(dict(hw=C.HW, h=C.H, d=C.D, zc=C.ZC - THICK, yf=DR.YF, y1=DR.Y1, kx=S.KX, sensor_x=S.V.SENSOR_X,
                        under=[list(q) for q in S.UNDER_XY], seam_walls=seam_walls(h), joint_wall=PX.JOINT_WALL,
                        seam_walls3=seam_walls(h3, PX.TINT_SKIN, PX.TINT_GRID),
+                       seam_walls2=seam_walls(h2, PX.GRAY2_FACE, PX.GRAY2_GRID), gray2=g2,
                        tint=dict(gray=PX.TINT_GRAY, white=PX.TINT_WHITE, grid=PX.TINT_GRID, deeper=round(tint_deeper(), 4)),
                        split=True, underside=underside()), open(f'{fr}/skin.json', 'w'), indent=1)
         print('diffuser seam walls (solid fraction, A / B):', seam_walls(h))
@@ -801,6 +821,15 @@ def check(P, sk):
               round(max(v((pan + d3 + so + spl).translate([0, q, 0]), sl) for q in steps), 2))]
     w3 = sk['seam_walls3']
     rows.append((f'three-part diffuser seam: a full grid wall on each half (solid A {w3["A"]}, B {w3["B"]})', 0.0 if min(w3.values()) >= 0.98 else 1.0))
+    # the gray-only diffuser halves (p3x2-v6-diffuser-gray2-*): the two-colour halves with the cells' face 0.2 thicker and no
+    # other difference, so the fit rows above are theirs too
+    g2, w2 = sk['gray2'], sk['seam_walls2']
+    for n in ('A', 'B'):
+        q = g2[n]
+        ok = q['missing'] < 0.01 and q['elsewhere'] < 0.01 and q['added'] > 0 and abs(g2['deeper']) < 1e-6
+        rows.append((f'gray-only diffuser {n}: the two-colour half plus {q["added"]} mm3 of face in the cells (z {g2["base_face"]}-{g2["face"]}), '
+                     f'nothing added elsewhere ({q["elsewhere"]}) or removed ({q["missing"]}), stack {g2["deeper"]:+.2f}', 0.0 if ok else 1.0))
+    rows.append((f'gray-only diffuser seam: a full grid wall on each half (solid A {w2["A"]}, B {w2["B"]})', 0.0 if min(w2.values()) >= 0.98 else 1.0))
     return rows
 
 

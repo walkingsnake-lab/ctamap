@@ -355,9 +355,15 @@ TINT_GRAY = float(os.environ.get('P3X2_TINT_GRAY', '0.2'))
 TINT_WHITE = float(os.environ.get('P3X2_TINT_WHITE', '0.08'))
 TINT_GRID = float(os.environ.get('P3X2_TINT_GRID', '1.4'))
 TINT_SKIN = TINT_GRAY + TINT_WHITE
+# The gray-only diffuser (the owner, Dec 10; a trial beside the two above; not printed): two 0.2 layers of translucent gray as
+# the whole face, no white, then the grid, meant for a silver PETG (reflective walls in place of black). GRAY2_GRID is the
+# two-colour grid less the face's second layer, so the stack stays 1.70 (0.4 + 1.3) and the outside is the two-colour
+# half's exactly: nothing else in the build changes. The face's back is 0.2 nearer the LEDs.
+GRAY2_FACE = float(os.environ.get('P3X2_GRAY2_FACE', '0.4'))
+GRAY2_GRID = float(os.environ.get('P3X2_GRAY2_GRID', round(_DF.GRID_H - (GRAY2_FACE - DIFF_FACE), 4)))   # 1.3 at the profile's 1.5
 
 
-def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None, tint=False, scale=None):
+def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None, tint=False, scale=None, grid=None):
     """diffuser.diffuser() over both panels (the 'p3x2' profile: 128 columns, skirts and bumps on the outer ends, top and
     bottom), split at the panel joint. split (JOINT_SPLIT): the joint rib is replaced by two walls, wall (JOINT_WALL)
     wide each, one on A ending at x = 0 and one on B starting there. Otherwise A keeps the joint rib, widened to rib
@@ -365,7 +371,9 @@ def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None, tint=False,
     frame (z = 0 the face, +z toward the LEDs; x as seen from the front, so A is x < 0).
     tint: the three-part diffuser (TINT_GRAY, TINT_WHITE, TINT_GRID above): the keys gain ('A'|'B', 'gray'), the front
     layer; 'white' is then the thin layer behind it and 'black' the grid (TINT_GRID tall) and the rest. skin is ignored.
-    scale: the shrink compensation in x and y about the seam (default DIFF_SCALE; 1.0: the size it should come out)."""
+    scale: the shrink compensation in x and y about the seam (default DIFF_SCALE; 1.0: the size it should come out).
+    grid: the grid's height for this call (default the profile's; the gray-only halves: skin GRAY2_FACE, grid GRAY2_GRID,
+    whose 'white' part is then the gray face). Ignored with tint."""
     import diffuser as DF
     skin = TINT_SKIN if tint else (DIFF_FACE if skin is None else skin)
     split = JOINT_SPLIT if split is None else split
@@ -374,6 +382,8 @@ def diffuser_halves(rib=JOINT_RIB, skin=None, split=None, wall=None, tint=False,
     grid0 = DF.GRID_H
     if tint:
         DF.GRID_H = TINT_GRID
+    elif grid is not None:
+        DF.GRID_H = grid
     try:
         d = DF.diffuser(skin=skin)
         hy = DF.PH / 2

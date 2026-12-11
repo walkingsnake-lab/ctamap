@@ -686,3 +686,15 @@ Open: print the knob fit set and a collar in PLA Matte; decide whether a knob sh
   - Panel order: the firmware README says columns 0-63 go to the panel nearest the S3; by shift-register order they may land on the far panel (A, left). If the halves come out swapped, nothing in the firmware swaps them yet. The identify screen settles it.
   - Minor: the S3's STEMMA QT wires pass 0.5 mm from the lower right standoff (2.15 on main); chassis B's ribbon hooks are on neither ribbon's path. Both noted in the docstring's assembly.
 
+## Silver grid and gray-only halves (Dec 10)
+`src/p3x2.py`, `src/v6p3x2.py`, `stl/p3x2-v6/p3x2-v6-diffuser-gray2-*`.
+
+- **Where it started (the owner, Dec 8):** the smoke acrylic sheet is in hand and he likes the look, but the board is too dim behind it. The diffuser under it was 0.2 translucent gray over 0.12 white; the gray was there mostly because it prints on the bed more cleanly than a thin white. Pixels still show a bright centre.
+- **A desk study the same day (sources read, nothing measured on these parts):** the printed gray and the sheet are two tints in a row; the black cell walls take roughly half or more of each LED's light (geometry: an estimate); a 0.12 white is thin enough to show the LED through it. Matte-one-side acrylic (P95) as the diffuser was ruled out (a light surface texture, not stocked in smoke, 1/8 in at the thinnest). A diffusion film between grid and sheet was kept as a fallback: it has to lie on the ribs, and the sheet has 0.25 of play with nothing clamping it. Sellers list #2064 at 27% or at 57%: unmeasured here.
+- **The owner's choices:** a plain metallic silver PETG for the grid (reflective, and expected to be opaque at 0.7 mm: unmeasured, and a gray was passed over for fear of light passing into the next cell); the sheet does all the darkening; a thicker white (0.2) for evenness.
+- **Two diffusers to compare under the sheet, both with a silver grid:**
+  - The two-colour halves unchanged, 0.2 white: the black part printed in silver.
+  - Gray-only halves (new): two 0.2 layers of translucent gray as the face, no white, grid 1.3. The stack stays 1.70 and the outside is the two-colour half's, so no other part changes; a check row compares the two (only the cells' face differs, z 0.2 to 0.4).
+- **Not changed:** the grid depth. Shortening it (Nov 28) puts more light on the face but should make the bright centre worse; left at 1.5 until the two halves above have been seen lit.
+- **Earlier findings this runs against:** a translucent gray face with no white read "raw" (Nov 11), and more gray blurred the letters without darkening the face (Nov 27). What is new is the reflective walls and the sheet in front.
+- **Not known:** everything about how either looks lit; whether silver ribs show lighter than black through the face when the board is off; whether the skirts' snap fit, tuned in black PETG, holds in the silver.
