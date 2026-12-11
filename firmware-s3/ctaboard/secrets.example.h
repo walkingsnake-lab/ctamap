@@ -58,6 +58,12 @@
 // Other swaps: red/green "GRB", red/blue "BGR".
 #define MATRIX_COLOR_ORDER "RGB"
 
+// Latch blanking: how long the LEDs stay off while a row changes, in clock
+// cycles, 1 to 8; 0 = the driver's own (4). Raise it (6, then 8) if a faint
+// copy of one row shows on another (ghosting; on the top line, from the row
+// lit before it). Covers the whole chain: one setting for both panels.
+#define MATRIX_LAT_BLANKING 0
+
 // Draw each frame into a back buffer and flip it in (1), or draw straight
 // onto the panel (0). Try 0 if frames still glitch with the clock edge right.
 #define MATRIX_DOUBLE_BUFFER 1

@@ -66,6 +66,7 @@ std::string to_json(const Config &c) {
   flag("tls_verify", c.tls_verify);
   flag("clk_phase", c.clk_phase);
   flag("double_buffer", c.double_buffer);
+  num("latch_blanking", c.latch_blanking);
   key(o, "color_order");
   put_str(o, c.color_order);
   flag("knob_reverse", c.knob_reverse);
@@ -112,6 +113,8 @@ bool from_json(const std::string &text, Config &out, std::string *err) {
   flag("tls_verify", c.tls_verify);
   flag("clk_phase", c.clk_phase);
   flag("double_buffer", c.double_buffer);
+  num("latch_blanking", c.latch_blanking);
+  if (c.latch_blanking < 0 || c.latch_blanking > 8) c.latch_blanking = 0;  // out of range: the driver's own
   str("color_order", c.color_order);
   flag("knob_reverse", c.knob_reverse);
   num("cols", c.cols);

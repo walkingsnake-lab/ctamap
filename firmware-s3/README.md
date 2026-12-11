@@ -219,8 +219,18 @@ if it stops answering for 10 s) Auto is sunrise and sunset, as before.
 
 ### If the picture glitches
 
-- **Shifted a pixel, or stray flickering pixels:** the panel latches data on
-  the other clock edge. Flip `MATRIX_CLK_PHASE` (0 or 1) in `secrets.h`.
+- **Shifted a pixel, or stray flickering pixels along a row:** the panel
+  latches data on the other clock edge. Flip `MATRIX_CLK_PHASE` (0 or 1) in
+  `secrets.h`. It is one setting for the whole chain: two panels that need
+  opposite edges can't both be right.
+- **A faint copy of one row on another (ghosting), often on the top line:**
+  the LEDs are still on when the panel switches rows. Raise
+  `MATRIX_LAT_BLANKING` in `secrets.h` (0 is the driver's own, 4; try 6, then
+  8, the most). One setting for the whole chain; it may dim the picture
+  slightly. A P3 64x32 lights rows 0 and 16 together and rows 15 and 31
+  together, so the ghost on the top line is usually the middle line's
+  picture. If it is the bottom line's instead, reseat or swap the ribbon into
+  that panel: that is crosstalk on its input, not timing.
 - **Glitches that remain with the clock edge right:** try
   `MATRIX_DOUBLE_BUFFER 0` (draws straight onto the panel, as the driver test
   sketch did).

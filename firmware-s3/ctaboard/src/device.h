@@ -41,6 +41,7 @@ struct Settings {
   // pixels). double_buffer: draw into a back buffer and flip it in.
   bool clk_phase = false;
   bool double_buffer = true;
+  int latch_blanking = 0;  // config.h: 1-8 clock cycles, 0 the driver's own
   // Which color each HUB75 data line (R, G, B, in that order) lights on this panel: "RGB" normally; some panels
   // are wired "RBG" (green and blue swapped) or another order. Applied by reassigning the data pins, so it costs nothing.
   std::string color_order = "RGB";
@@ -107,6 +108,7 @@ class Panel : public app::Display {
   power::Limiter limiter_;
   void apply_oe();
   bool clk_phase_, double_buffer_;
+  int latch_blanking_;
   std::string color_order_;
   int panels_;
   int64_t flipped_at_ = 0;  // us; when the last back buffer was flipped in

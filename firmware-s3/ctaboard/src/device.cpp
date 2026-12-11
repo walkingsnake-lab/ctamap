@@ -59,6 +59,7 @@ Settings settings_from(const config::Config &c) {
   s.tls_verify = c.tls_verify;
   s.clk_phase = c.clk_phase;
   s.double_buffer = c.double_buffer;
+  s.latch_blanking = c.latch_blanking;
   s.color_order = c.color_order;
   s.cols = c.cols == 128 ? 128 : 64;
   s.max_ma = c.max_ma;
@@ -86,7 +87,7 @@ bool nvs_put(const char *key, const std::string &value) {
 
 Panel::Panel(const Settings &s)
     : rotation_(s.rotation), pipe_(s.curve), scene_pipe_(s.night_curve), day_curve_(s.curve), night_curve_(s.night_curve), hw_dim_(s.hw_dim),
-      clk_phase_(s.clk_phase), double_buffer_(s.double_buffer), color_order_(s.color_order.empty() ? "RGB" : s.color_order),
+      clk_phase_(s.clk_phase), double_buffer_(s.double_buffer), latch_blanking_(s.latch_blanking), color_order_(s.color_order.empty() ? "RGB" : s.color_order),
       panels_(s.cols == 128 ? 2 : 1) {
   limiter_ = power::Limiter(s.max_ma, s.panel_ma);
 }
@@ -178,6 +179,7 @@ bool Panel::start(bool double_buffer) {
   HUB75_I2S_CFG cfg(64, 32, panels_, pins);
   cfg.double_buff = double_buffer;  // draw into the back buffer, then flip: no half-drawn frames
   cfg.clkphase = clk_phase_;
+  if (latch_blanking_ >= 1 && latch_blanking_ <= 8) cfg.latch_blanking = (uint8_t)latch_blanking_;  // else the driver's own
   dma_ = new MatrixPanel_I2S_DMA(cfg);
   if (dma_->begin()) return true;
   delete dma_;
