@@ -53,6 +53,14 @@
     return { rotation: r, color_order: c };
   }
 
+  // Latch blanking (config.h): panel clock cycles the LEDs stay off either side of a row change, 1 to 8; 0 keeps the
+  // driver's own (4). For a panel that ghosts near full brightness.
+  function latchBlanking(v) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 8) throw new Error(`latch blanking ${v}: 0 (the driver's own) to 8`);
+    return n;
+  }
+
   const DEFAULT_URL = 'https://api.trkside.co';
   function boardConfig({ id, token, url = DEFAULT_URL, networks = [], setupName = '', setupPass = '', panel = {} }) {
     const c = { networks, url, board_id: id, token, ...PANEL_DEFAULTS, ...panel, setup_name: setupName, setup_pass: setupPass };
@@ -339,7 +347,7 @@ ${items.map((it) => labelBody(it, it.qr)).join('\n')}
   }
 
   return {
-    BOARD_ID_RE, PANEL_DEFAULTS, FIELDS, COLOR_ORDERS, panelOptions, boardConfig, checkWifi, randomText, setupNetwork,
+    BOARD_ID_RE, PANEL_DEFAULTS, FIELDS, COLOR_ORDERS, panelOptions, latchBlanking, boardConfig, checkWifi, randomText, setupNetwork,
     crc32, nvsImage, readNvsString, partitions, appImageEnd, buildMark, inspectMerged, flashPlan, updatePlan, checkUpdateTable,
     wifiQrText, labelBody, labelPage, LABEL_CSS, hex,
   };

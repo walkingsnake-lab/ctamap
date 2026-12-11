@@ -224,6 +224,7 @@ void Panel::identify(int ms) {
 }
 
 int Panel::refresh_rate() const { return dma_ ? dma_->calculated_refresh_rate : 0; }
+int Panel::latch_blanking() const { return dma_ ? dma_->getCfg().latch_blanking : 0; }
 
 void Panel::show(const std::function<void(draw::Frame &)> &fn) {
   // Without a driver (it didn't start; logged at boot) the frame is still

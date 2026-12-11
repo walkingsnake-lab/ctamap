@@ -77,6 +77,7 @@ class Panel : public app::Display {
   long limited = 0;
   const power::Limiter &limiter() const { return limiter_; }
   int refresh_rate() const;
+  int latch_blanking() const;  // what the driver uses (0 if it didn't start)
   double set_brightness(double k) override;
   // Brightness k (0-1) with the day curve at full brightness and the night
   // curve below it; hw: dim in hardware (color::hw_dim). Returns the share

@@ -43,7 +43,7 @@ const DEFAULT_SERVER = 'https://api.trkside.co';
 // The settings, the settings image, the build checks and the label are
 // shared with the control page's Set up a board (server/board/setup-image.js).
 const S = require('../server/board/setup-image');
-const { boardConfig, panelOptions, COLOR_ORDERS, randomText, setupNetwork, partitions, inspectMerged, flashPlan, FIELDS, hex, BOARD_ID_RE } = S;
+const { boardConfig, panelOptions, latchBlanking, COLOR_ORDERS, randomText, setupNetwork, partitions, inspectMerged, flashPlan, FIELDS, hex, BOARD_ID_RE } = S;
 
 // "ssid=password" (password may be empty for an open network); WiFi limits as on the setup page.
 function parseWifi(s) {
@@ -134,6 +134,8 @@ const USAGE = `node scripts/setup-board.js --id <board-id> [options]
   --cols 64|128         LEDs across: 64 for one panel (default), 128 for two chained
   --max-ma <mA>         current limiter: the most the panels' LEDs may draw (default 0: off)
   --panel-ma <mA>       one panel's LED current at full white, measured (default 4000)
+  --lat-blanking <0-8>  clock cycles the LEDs stay off at each row change, for a panel that ghosts
+                        near full brightness (default 0: the driver's own, 4)
   --firmware <file>     ctaboard.ino.merged.bin to flash (default: the CI build, via gh)
   --port <port>         serial port (default: esptool finds it)
   --server <url>        default ${DEFAULT_SERVER}
@@ -154,6 +156,7 @@ async function main(argv) {
       control: { type: 'string' }, token: { type: 'string' }, out: { type: 'string', default: path.join(os.homedir(), 'board-labels') },
       cols: { type: 'string', default: '64' },
       'max-ma': { type: 'string', default: '0' }, 'panel-ma': { type: 'string', default: '4000' },
+      'lat-blanking': { type: 'string', default: '0' },
       'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -163,6 +166,7 @@ async function main(argv) {
   const maxMa = Number(o['max-ma']), panelMa = Number(o['panel-ma']);
   if (!Number.isInteger(maxMa) || maxMa < 0) throw new Error('--max-ma must be a whole number of mA, 0 for off');
   if (!Number.isInteger(panelMa) || panelMa <= 0) throw new Error('--panel-ma must be a whole number of mA');
+  const latBlank = latchBlanking(o['lat-blanking']);
   const dry = !!o['dry-run'];
   const control = o.control || process.env.BOARD_CONTROL_PATH;
   if (!control) throw new Error('set BOARD_CONTROL_PATH (or --control): the script adds the board and its key on the server');
@@ -220,7 +224,7 @@ async function main(argv) {
 
     // 3. Settings.
     const net = setupNetwork();
-    const cfg = boardConfig({ id: o.id, token, url: o.server, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: Number(o.cols), max_ma: maxMa, panel_ma: panelMa } });
+    const cfg = boardConfig({ id: o.id, token, url: o.server, networks, setupName: net.name, setupPass: net.pass, panel: { ...panel, cols: Number(o.cols), max_ma: maxMa, panel_ma: panelMa, latch_blanking: latBlank } });
     console.log(`Panel: ${panel.rotation === 180 ? 'upside down (rotation 180)' : 'upright'}, colors ${panel.color_order}${o.cols === '128' ? ', two panels (128 x 32)' : ''}`);
     const nvsImage = buildNvs(cfg, nvs.size);
     const plan = flashPlan(img, nvsImage, nvs, end);
@@ -261,7 +265,7 @@ function ask(q) {
   return new Promise((resolve) => rl.question(q, () => { rl.close(); resolve(); }));
 }
 
-module.exports = { boardConfig, panelOptions, COLOR_ORDERS, parseWifi, randomText, setupNetwork, partitions, inspectMerged, flashPlan, labelHtml, FIELDS };
+module.exports = { boardConfig, panelOptions, latchBlanking, COLOR_ORDERS, parseWifi, randomText, setupNetwork, partitions, inspectMerged, flashPlan, labelHtml, FIELDS };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (e) => { console.error(`setup-board: ${e.message}`); process.exitCode = 1; });

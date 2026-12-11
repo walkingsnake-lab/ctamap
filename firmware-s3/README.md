@@ -221,16 +221,26 @@ if it stops answering for 10 s) Auto is sunrise and sunset, as before.
 
 - **Shifted a pixel, or stray flickering pixels along a row:** the panel
   latches data on the other clock edge. Flip `MATRIX_CLK_PHASE` (0 or 1) in
-  `secrets.h`. It is one setting for the whole chain: two panels that need
-  opposite edges can't both be right.
-- **A faint copy of one row on another (ghosting), often on the top line:**
-  the LEDs are still on when the panel switches rows. Raise
-  `MATRIX_LAT_BLANKING` in `secrets.h` (0 is the driver's own, 4; try 6, then
-  8, the most). One setting for the whole chain; it may dim the picture
-  slightly. A P3 64x32 lights rows 0 and 16 together and rows 15 and 31
-  together, so the ghost on the top line is usually the middle line's
-  picture. If it is the bottom line's instead, reseat or swap the ribbon into
-  that panel: that is crosstalk on its input, not timing.
+  `secrets.h`. It is one setting for the whole chain (the second panel takes
+  its clock from the first). Ghosting (below) does not depend on it: if an
+  artifact changes when you flip it, it isn't ghosting.
+- **A faint copy of a neighbouring row on a row (ghosting):** the LEDs are
+  not fully off while the panel changes rows. A P3 64x32 is 1/16 scan: it
+  lights rows 0 and 16 together, ..., 15 and 31 together, and wraps from 15
+  back to 0. So a ghost on the top line is row 15's picture (the middle line:
+  the previous row's data lingers) or row 1's (the previous row is still
+  lit, and then rows 15 and 31 show the wrap's ghost). Timing ghosting can't
+  put the bottom line's picture on the top line: the two halves have
+  separate data lines. To check it, first dim the board to about 80% on the
+  control page: the driver dims by shortening the time the LEDs are on, so
+  that alone gives far more off-time than the setting can. If the ghost stays
+  at 80%, the setting below won't fix it. If it goes, set
+  `MATRIX_LAT_BLANKING` in `secrets.h` (a setup build) or `--lat-blanking`
+  for `scripts/setup-board.js`: 0 is the driver's own, 4 clock cycles
+  (400 ns at the S3's 10 MHz); try 6, then 8, the most. One setting for the
+  whole chain; it costs light at every brightness, about 7% at 8 on two
+  panels and 14% on one. The serial log's panel line shows the value the
+  driver uses.
 - **Glitches that remain with the clock edge right:** try
   `MATRIX_DOUBLE_BUFFER 0` (draws straight onto the panel, as the driver test
   sketch did).

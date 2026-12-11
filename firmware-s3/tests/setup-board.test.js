@@ -77,6 +77,18 @@ test('settings: the panel options (rotation, color order) read back in the firmw
   }
 });
 
+test('settings: latch blanking is checked and reads back in the firmware', { skip: skipWithout(CXX, 'no C++ compiler') }, () => {
+  assert.equal(s.latchBlanking('0'), 0);
+  assert.equal(s.latchBlanking(8), 8);
+  for (const bad of [-1, 9, 2.5, 'x']) assert.throws(() => s.latchBlanking(bad), /0 \(the driver's own\) to 8/);
+  const bin = compile('config_roundtrip.cpp', ['json.cpp', 'config.cpp']);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-')), 'cfg.json');
+  fs.writeFileSync(file, s.boardConfig({ id: 'kitchen', token: 't', panel: { latch_blanking: s.latchBlanking('6') } }));
+  const r = spawnSync(bin, [file], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(JSON.parse(r.stdout).latch_blanking, 6);
+});
+
 test('settings: panel options are checked, and the control page offers the same color orders', () => {
   assert.deepEqual(s.panelOptions(), { rotation: 0, color_order: 'RGB' });
   assert.deepEqual(s.panelOptions({ rotation: '180', colorOrder: 'grb' }), { rotation: 180, color_order: 'GRB' });

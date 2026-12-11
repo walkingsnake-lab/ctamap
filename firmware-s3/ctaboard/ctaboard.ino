@@ -53,6 +53,7 @@ const char BUILD_MARK[] = "CTABOARD-BUILD:" FIRMWARE_VERSION ":" BUILD_KIND ";";
 #ifndef MATRIX_LAT_BLANKING
 #define MATRIX_LAT_BLANKING 0  // the driver's own
 #endif
+static_assert(MATRIX_LAT_BLANKING >= 0 && MATRIX_LAT_BLANKING <= 8, "MATRIX_LAT_BLANKING: 0 (the driver's own) to 8");
 #ifndef MATRIX_DOUBLE_BUFFER
 #define MATRIX_DOUBLE_BUFFER 1
 #endif
@@ -202,7 +203,7 @@ void setup() {
   panel = new device::Panel(settings);
   if (!panel->begin()) Serial.println("[board] panel init failed");
   Serial.printf("[board] panel refresh %d Hz (%d x 32, clock phase %d, latch blanking %d, double buffer %d, colors %s)\n",
-                panel->refresh_rate(), settings.cols, (int)settings.clk_phase, settings.latch_blanking,
+                panel->refresh_rate(), settings.cols, (int)settings.clk_phase, panel->latch_blanking(),
                 (int)settings.double_buffer, settings.color_order.c_str());
   if (panel->limiter().on())
     Serial.printf("[power] current limiter on: %d mA for the LEDs, %d mA a panel at full white\n", panel->limiter().max_ma(), panel->limiter().full_ma());
