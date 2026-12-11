@@ -35,6 +35,7 @@ static config::Config sample() {
   c.tls_verify = false;
   c.clk_phase = true;
   c.double_buffer = false;
+  c.latch_blanking = 8;
   c.color_order = "RBG";
   c.knob_reverse = true;
   c.cols = 128;
@@ -52,6 +53,7 @@ static void round_trip() {
   CHECK(b.rotation == 180 && b.curve == 1 && b.night_curve == 2 && !b.hw_dim && b.status_led == 1, "");
   CHECK(!b.tls_verify && b.clk_phase && !b.double_buffer && b.color_order == "RBG" && b.knob_reverse, "");
   CHECK(b.cols == 128, "cols %d", b.cols);
+  CHECK(b.latch_blanking == 8, "latch blanking %d", b.latch_blanking);
   CHECK(b.max_ma == 2500 && b.panel_ma == 3600, "limiter %d %d", b.max_ma, b.panel_ma);
   CHECK(config::to_json(b) == config::to_json(a), "");
 }
@@ -64,6 +66,11 @@ static void missing_fields_keep_defaults() {
   CHECK(c.url == d.url && c.curve == d.curve && c.hw_dim == d.hw_dim && c.color_order == "RGB", "");
   CHECK(c.cols == 64, "an older build's settings: one panel");
   CHECK(c.max_ma == 0 && c.panel_ma == 4000, "an older build's settings: no current limit");
+  CHECK(c.latch_blanking == 0, "an older build's settings: the driver's own latch blanking");
+  config::Config f;
+  CHECK(config::from_json("{\"board_id\":\"home\",\"latch_blanking\":9}", f) && f.latch_blanking == 0, "out of range: the driver's own (%d)", f.latch_blanking);
+  CHECK(config::from_json("{\"board_id\":\"home\",\"latch_blanking\":-1}", f) && f.latch_blanking == 0, "out of range: the driver's own (%d)", f.latch_blanking);
+  CHECK(config::from_json("{\"board_id\":\"home\",\"latch_blanking\":6}", f) && f.latch_blanking == 6, "latch blanking %d", f.latch_blanking);
   config::Config e;
   CHECK(config::from_json("{\"board_id\":\"home\",\"max_ma\":-5,\"panel_ma\":0}", e), "");
   CHECK(e.max_ma == 0 && e.panel_ma == 4000, "nonsense limiter settings read as off / the default");

@@ -50,6 +50,10 @@ const char BUILD_MARK[] = "CTABOARD-BUILD:" FIRMWARE_VERSION ":" BUILD_KIND ";";
 #ifndef MATRIX_CLK_PHASE
 #define MATRIX_CLK_PHASE 0
 #endif
+#ifndef MATRIX_LAT_BLANKING
+#define MATRIX_LAT_BLANKING 0  // the driver's own
+#endif
+static_assert(MATRIX_LAT_BLANKING >= 0 && MATRIX_LAT_BLANKING <= 8, "MATRIX_LAT_BLANKING: 0 (the driver's own) to 8");
 #ifndef MATRIX_DOUBLE_BUFFER
 #define MATRIX_DOUBLE_BUFFER 1
 #endif
@@ -133,6 +137,7 @@ static config::Config built_config() {
   c.tls_verify = TLS_VERIFY;
   c.clk_phase = MATRIX_CLK_PHASE;
   c.double_buffer = MATRIX_DOUBLE_BUFFER;
+  c.latch_blanking = MATRIX_LAT_BLANKING;
   c.color_order = MATRIX_COLOR_ORDER;
   c.knob_reverse = KNOB_REVERSE;
   c.cols = MATRIX_COLS;
@@ -197,9 +202,9 @@ void setup() {
 
   panel = new device::Panel(settings);
   if (!panel->begin()) Serial.println("[board] panel init failed");
-  Serial.printf("[board] panel refresh %d Hz (%d x 32, clock phase %d, double buffer %d, colors %s)\n",
-                panel->refresh_rate(), settings.cols, (int)settings.clk_phase, (int)settings.double_buffer,
-                settings.color_order.c_str());
+  Serial.printf("[board] panel refresh %d Hz (%d x 32, clock phase %d, latch blanking %d, double buffer %d, colors %s)\n",
+                panel->refresh_rate(), settings.cols, (int)settings.clk_phase, panel->latch_blanking(),
+                (int)settings.double_buffer, settings.color_order.c_str());
   if (panel->limiter().on())
     Serial.printf("[power] current limiter on: %d mA for the LEDs, %d mA a panel at full white\n", panel->limiter().max_ma(), panel->limiter().full_ma());
   Serial.printf("[board] memory after panel: free %ld, largest block %ld, largest internal %ld, PSRAM free %ld\n",

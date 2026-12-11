@@ -30,6 +30,11 @@ struct Config {
   bool tls_verify = true;
   bool clk_phase = false;
   bool double_buffer = true;
+  // Latch blanking: how long the LEDs stay off either side of the row change, in panel clock cycles, 1 to 8; 0 keeps
+  // the driver's own, 4 (400 ns at the S3's 10 MHz panel clock). Raise it when a faint copy of a neighbouring row shows
+  // on a row (ghosting). One value for the whole chain. It only matters near full brightness: dimming already widens
+  // the off-time (the driver narrows a centred output-enable window), and each step costs light at every brightness.
+  int latch_blanking = 0;
   std::string color_order = "RGB";
   bool knob_reverse = false;
   // LEDs across: 64 (one panel), or 128 for two panels chained on the

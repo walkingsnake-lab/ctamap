@@ -34,11 +34,11 @@
   // The firmware's defaults (ctaboard.ino), tuned for the P3 panel the boards use.
   const PANEL_DEFAULTS = {
     rotation: 0, curve: 2, night_curve: 3, hw_dim: true, status_led: 2, tls_verify: true,
-    clk_phase: false, double_buffer: true, color_order: 'RGB', knob_reverse: false, cols: 64,
+    clk_phase: false, double_buffer: true, latch_blanking: 0, color_order: 'RGB', knob_reverse: false, cols: 64,
     max_ma: 0, panel_ma: 4000,
   };
   const FIELDS = ['networks', 'url', 'board_id', 'token', 'rotation', 'curve', 'night_curve', 'hw_dim', 'status_led',
-    'tls_verify', 'clk_phase', 'double_buffer', 'color_order', 'knob_reverse', 'cols', 'max_ma', 'panel_ma',
+    'tls_verify', 'clk_phase', 'double_buffer', 'latch_blanking', 'color_order', 'knob_reverse', 'cols', 'max_ma', 'panel_ma',
     'setup_name', 'setup_pass'];
 
   // The panel options the setup tools offer (the rest keep PANEL_DEFAULTS): which way up it's mounted (the bar
@@ -51,6 +51,14 @@
     const c = String(colorOrder).toUpperCase();
     if (!COLOR_ORDERS.includes(c)) throw new Error(`color order ${colorOrder}: one of ${COLOR_ORDERS.join(', ')}`);
     return { rotation: r, color_order: c };
+  }
+
+  // Latch blanking (config.h): panel clock cycles the LEDs stay off either side of a row change, 1 to 8; 0 keeps the
+  // driver's own (4). For a panel that ghosts near full brightness.
+  function latchBlanking(v) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 8) throw new Error(`latch blanking ${v}: 0 (the driver's own) to 8`);
+    return n;
   }
 
   const DEFAULT_URL = 'https://api.trkside.co';
@@ -339,7 +347,7 @@ ${items.map((it) => labelBody(it, it.qr)).join('\n')}
   }
 
   return {
-    BOARD_ID_RE, PANEL_DEFAULTS, FIELDS, COLOR_ORDERS, panelOptions, boardConfig, checkWifi, randomText, setupNetwork,
+    BOARD_ID_RE, PANEL_DEFAULTS, FIELDS, COLOR_ORDERS, panelOptions, latchBlanking, boardConfig, checkWifi, randomText, setupNetwork,
     crc32, nvsImage, readNvsString, partitions, appImageEnd, buildMark, inspectMerged, flashPlan, updatePlan, checkUpdateTable,
     wifiQrText, labelBody, labelPage, LABEL_CSS, hex,
   };
