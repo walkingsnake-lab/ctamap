@@ -1,5 +1,10 @@
 # CTA LED Board: 128 x 32 Bar (build sheet, Nov 3, 2026)
 
+> **Dec 10, 2026: the firmware cannot drive this layout as written.** It puts panel B turned 180° and A the normal way
+> up, relying on a per-panel turn in the firmware that was never written: the S3 firmware turns only the whole chain
+> (Upside down), so one panel would show its picture upside down. The two-panel V6 bars sit both panels the normal way
+> up ([DESIGN-HISTORY.md](DESIGN-HISTORY.md), "128 P3 V6: both panels the normal way up").
+
 The v5 drawer bar sleeve for **two Waveshare P2.5 64x32 panels side by side** (128 x 32, 320 x 80 mm of LEDs), in parts
 that fit the X2D's 256 x 256 mm bed. Walnut PLA shell in two halves, one black PETG tray per panel, one two-colour
 diffuser per panel, two splice plates joining the panels. Everything else is the single P2.5 build (README, "Other

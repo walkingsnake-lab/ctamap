@@ -22,7 +22,8 @@ boards → **Set up a board…**. Nothing to install.
    your features, optional WiFi), its **station**, which board's other
    settings it starts from, and the firmware (Stable unless you pick
    another). Under **Panel**: **Upside down** for a panel mounted turned
-   180° (the bar sleeve cases) and its **color order** (below). This
+   180° (the single-panel bar sleeve cases; the two-panel bars sit the normal
+   way up) and its **color order** (below). This
    computer remembers both for the next board.
 2. **Flash it:** plug the board in by USB, hold BOOT, tap RESET, let go of
    BOOT, click **Flash** and pick its port. The page checks it's an

@@ -499,6 +499,15 @@ def diffuser_in_case():
     return m.transform([[1, 0, 0, 0], [0, 0, 1, Y_FACE + RIM_GAP], [0, -1, 0, ZC]])
 
 
+PLUG_H = 8.0                       # the ribbon's IDC plug, how far it stands behind the panel's back (ASSUMED: measure one)
+
+
+def data_plug():
+    """the ribbon's plug on the panel's data-in (turned panel frame: x left of the centre)"""
+    pi = min(DR.HEADERS, key=lambda h: h[0])
+    return box(pi[0] - 6.5, pi[0] + 6.5, PB - 1.0, PB + PLUG_H, ZC + pi[1] - 17.0, ZC + pi[1] + 17.0)
+
+
 def panel_p3():
     """the P3 in the case, turned 180 deg: LED board (2.5 incl. LEDs), housing to its back (a 6 mm frame and the insert
     bosses; the inside ribs not modelled), the two shrouds (top 1 mm under the back, ASSUMED), a ribbon plug on data in"""
@@ -511,8 +520,7 @@ def panel_p3():
     parts.append(hous)
     for x, z in DR.HEADERS:
         parts.append(box(x - 4.45, x + 4.45, yf + 2.5, yb - 1.0, ZC + z - 10.15, ZC + z + 10.15))
-    pi = min(DR.HEADERS, key=lambda h: h[0])
-    parts.append(box(pi[0] - 6.5, pi[0] + 6.5, yb - 1.0, yb + 8.0, ZC + pi[1] - 17.0, ZC + pi[1] + 17.0))
+    parts.append(data_plug())
     return Manifold.batch_boolean(parts, ADD)
 
 

@@ -128,7 +128,8 @@ const USAGE = `node scripts/setup-board.js --id <board-id> [options]
   --shared              no key of its own: the shared BOARD_TOKEN (your own boards)
   --rekey               give a board that already has a key a new one (the old token stops working)
   --wifi "ssid=pass"    save a network (repeatable); without it, WiFi is set on the board's setup network
-  --rotate <0|180>      180: the panel is mounted upside down (the bar sleeve cases); default 0
+  --rotate <0|180>      180: the panel is mounted upside down (the single-panel bar sleeve cases;
+                        the two-panel bars sit the normal way up); default 0
   --colors <order>      the panel's color order: what red, green and blue showed as with RGB
                         (${COLOR_ORDERS.join(', ')}; default RGB; green and blue swapped: RBG)
   --cols 64|128         LEDs across: 64 for one panel (default), 128 for two chained
