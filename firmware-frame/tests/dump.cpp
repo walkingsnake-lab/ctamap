@@ -9,6 +9,7 @@
 
 #include "../squareframe/src/engine.h"
 #include "../squareframe/src/viz.h"
+#include "../squareframe/src/clock.h"
 
 using namespace frame;
 
@@ -63,6 +64,19 @@ int main(int argc, char** argv) {
       viz_draw((Viz)atoi(argv[2]), t, (float)dt);
       for (int k = 6; k < argc; k++) if (atoi(argv[k]) == f) out(fb, N * 3);
     }
+    return 0;
+  }
+  if (scene == "analog" && argc == 5) {
+    draw_analog({atoi(argv[2]), atoi(argv[3]), (float)atof(argv[4])});
+    out(fb, N * 3);
+    return 0;
+  }
+  // overlay <h> <m>: the time over a nebula frame
+  if (scene == "overlay" && argc == 4) {
+    viz_init(); set_pal(kPalNebula); set_drift(0);
+    viz_draw(kVizNebula, 3, 0.033f);
+    draw_overlay({atoi(argv[2]), atoi(argv[3]), 0});
+    out(fb, N * 3);
     return 0;
   }
   fprintf(stderr, "dump: unknown scene %s\n", argv[1]);
