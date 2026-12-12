@@ -149,6 +149,10 @@ void viz_init() {
   clear_fb();
 }
 
+void viz_restart(Viz v) {
+  if (v == kVizRipples) { ring_count_ = 0; ring_next_ = 0; }
+}
+
 void viz_draw(Viz v, double t, float dt) {
   const float tf = (float)t;
   switch (v) {

@@ -15,4 +15,8 @@ void viz_init();
 // under a few hours: the maths is single precision (show.cpp restarts it).
 void viz_draw(Viz v, double t, float dt);
 
+// Call when animation time starts over for a view (show.cpp does, at each
+// switch): drops what a visualizer remembers by time (the ripples' rings).
+void viz_restart(Viz v);
+
 }  // namespace frame
