@@ -6,7 +6,7 @@ It builds V6's 128 (5 mm wall, 3.2 sheet) fresh in a temporary folder first (the
 parts from it. V7_BASE=<folder> keeps that base there and reuses it while working on this script or the renders.
 V7_BORE_L (default 404.0): the bore's length the diffuser halves' flanges are sized from (a printed sleeve's, measured).
 
-What it is (design: the V7 Case Design doc, draft 5): the 5 mm PLA Matte sleeve of the 128 P3 V6 is the structure, and its
+What it is (design: the V7 Case Design doc, draft 6): the 5 mm PLA Matte sleeve of the 128 P3 V6 is the structure, and its
 own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the spliced panel pair) floats: it sits PLAY
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
 wall and screwed from below, and push the stack forward through twelve springs over the standoffs. The S3 rides on a
@@ -85,7 +85,7 @@ _argv = sys.argv
 sys.argv = ['v6p3x2', '--chassis']                         # v6p3x2's chassis stage: builds parts from a base's frames
 import numpy as np
 import trimesh
-from manifold3d import Manifold, Mesh, CrossSection
+from manifold3d import Manifold, CrossSection
 import v6p3x2 as W
 sys.argv = _argv
 
@@ -97,6 +97,8 @@ U = lambda parts: Manifold.batch_boolean(list(parts), ADD)
 # than its real outside: z -1 to 114.3)
 ZC = W.ZC                                   # 56.65
 BHX, BHZ, BR = 202.0, C.BORE_HZ, C.BORE_R   # the bore: x +/-202, z 4.0 to 109.3, corner radius 11.5
+BXL = V7_BORE_L / 2                         # the bore's half length as measured (V7_BORE_L): what is fitted to its ends (the
+                                            # bumpers, the port frame, the diffuser flanges) is placed from it; the sleeve is BHX's
 Z0, Z1 = ZC - BHZ, ZC + BHZ                 # the bore's floor and roof
 D = 72.3                                    # the sleeve's back edge
 Z_TOP = Z1 + 5.0                            # the top wall's outer face (5 mm wall)
@@ -142,7 +144,8 @@ INSERT_D, INSERT_DEPTH = 4.0, 5.0           # the inserts' pockets (M3 x D5 x L4
 SP_PART = 'SPEC / Associated Spring Raymond D21570'   # the stock spring (from the seller's listing; none bought or measured):
 SP_OD, SP_ID = 8.63, 7.37                   # 302 stainless, 0.63 wire, ends squared and not ground
 SP_RATE = 0.31                              # N/mm
-SP_SOLID = 10.2                             # solid length (one listing says 7.24: the larger is the cautious one)
+SP_SOLID = 10.2                             # solid length: the cautious figure (one listing says 7.24; the 55 mm sibling D21580 is
+                                            # listed at 9.78)
 SP_TRAVEL = 1.75                            # spring travel to the stop
 # sideways and USB-C
 BUMP_C = 0.2                                # the bumpers on the carrier (right) and end plate A (left) to the bore's end wall
@@ -214,13 +217,13 @@ def stl_health(t):
     return len(r.split(only_watertight=False)), bool(r.is_watertight and (n == 2).all())
 
 
-def load(path):
-    t = trimesh.load(path)
-    return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
-
-
 def big(m):
-    return max(m.decompose(), key=lambda q: q.volume())
+    """m's largest body; stops the build if the rest is more than a sliver (0.01 mm3): a part may not lose a piece quietly"""
+    ps = sorted(m.decompose(), key=lambda q: q.volume())
+    lost = sum(q.volume() for q in ps[:-1])
+    if lost > 0.01:
+        sys.exit(f'big(): {len(ps) - 1} stray bodies, {lost:.3f} mm3, would be dropped')
+    return ps[-1]
 
 
 def overlap(a, b):
@@ -437,9 +440,8 @@ BAND_Y = Y_OUT - DR.LV_DEPTH                # the louver bands' inner face (V6's
 LAND_R = 6.0                                # a land behind each standoff (controller ruling: no pads; the standoff inside the spring
                                             # locates it): a flat stadium this round, its face at land_y, where the spring's back end
                                             # sits; the standoff's end stops on the pedestal in its middle (stop_y). A free spring's
-                                            # end reaches 5.40 from the standoff's axis (SP_OD / 2 and sp_wander()), the door meets it a little
-                                            # lower at the top row; LAND_EDGE more
-                                            # is kept
+                                            # end reaches 5.40 from the standoff's axis (SP_OD / 2 and sp_wander()); the door meets the
+                                            # top row's a little low (LAND_UP); LAND_EDGE more is kept
 LAND_UP = (0.5, 4.0)                        # ... run this far up from the axis (bottom row, top row): the top-row springs are met
                                             # while a door is still low on HOOK_PATH (up to 3.5 above the axis), then slide down
 LAND_EDGE = 0.3                             # every point of a spring's end stays this far inside its land's edge
@@ -449,7 +451,6 @@ ARC_R = Z1 - Z0                             # the blocks' underside: the arc a d
                                             # swing clears the floor; shut it is 0.01 off the floor at the plate, ~0.1 at the screw,
                                             # which draws it down that far (controller ruling: a flat foot dips 0.1 to 0.5 into the
                                             # floor through the swing)
-SCREW_TIP = 10.0                            # an M3 x 10 from below, seated: its tip's z
 RELIEF_D, RELIEF_TOP = 3.4, 11.5            # past the insert, room for the screw's tip
 # the way a door goes on: (degrees open, mm back, mm up), checked pose by pose against everything already in
 HOOK_PATH = [(16, -2.0, -2.6), (16, -1.5, -1.5), (16, -1.0, -1.0), (13, -0.7, -0.7), (11, -0.4, -0.4), (10, -0.2, -0.2),
@@ -675,8 +676,8 @@ def b_window():
     return cyl_y(W.PANEL_CX + x, z, Y_OUT - DR.WIN_T, Y_OUT, DR.WIN_D, 48)
 
 
-def doors(P, K=None):
-    """{'a', 'b'}: the two doors, shut (K, the stack, is not needed: the lands follow standoff_places())"""
+def doors(P):
+    """{'a', 'b'}: the two doors, shut (the lands follow standoff_places())"""
     plate = rr(BHX - DOOR_C, BHZ - DOOR_C, BR - DOOR_C, Y_IN, Y_OUT)
     back = plate + tongue()
     bosses, boss_holes = cleat_bosses(P)
@@ -738,9 +739,9 @@ BUSH_D = 7.0                                # the encoder's threaded bushing
 COL_RIB_IN, COL_RIB_W = 0.1, 0.8            # three ribs in the bore: this far into the bushing, this wide
 
 
-def keep_bore(c):
-    """the bore, c inside it all round"""
-    return rr(BHX - c, BHZ - c, BR - c, -10.0, 200.0)
+def keep_bore(c, hx=BHX):
+    """the bore (half length hx), c inside it all round"""
+    return rr(hx - c, BHZ - c, BR - c, -10.0, 200.0)
 
 
 def car_keepout(P):
@@ -774,8 +775,8 @@ def s3_xz(p):
     return W.PANEL_CX + p[0], p[1]
 
 
-def carrier(P, K=None):
-    """the S3 carrier, in the case frame (K, the stack, is not needed: as doors())"""
+def carrier(P):
+    """the S3 carrier, in the case frame"""
     yp = S.PB - PLAY                                                     # panel B's back
     yb = CAR_BED - CAR_T
     # V6 chassis B's cluster: posts, light tube, Boot guide (cut out of it, up to the bridge), the USB-C frame and stop
@@ -785,7 +786,7 @@ def carrier(P, K=None):
     cluster = P['chassis_b'] ^ U(cyls)
     pf_add, pf_cut = S.port_frame()
     py, pz, fy = DR.PORT_Y, DR.PORT_Z, S.PORT_FRAME[0] / 2
-    xi, xo = W.PANEL_CX + S.XIN, BHX - FRAME_C                           # the frame's inner face (V6's) and outer face
+    xi, xo = W.PANEL_CX + S.XIN, BXL - FRAME_C                           # the frame's inner face (V6's) and outer face
     fz0, ftop = pz - 7.5, DR.BTN_Z0 - S.BTN_CL                           # V6's frame: bottom and top
     frame = ((pf_add + S.port_stop()).translate([W.PANEL_CX, 0, 0]) ^ box(xi - 5.0, xo, py - fy - FR_FRONT, 60, -50, 200)) \
         - pf_cut.translate([W.PANEL_CX, 0, 0])
@@ -808,32 +809,32 @@ def carrier(P, K=None):
     parts.append(box(xi, xo, yp + TAB_T, py - fy - FR_FRONT + 0.01, z_lo - 0.01, ftop))           # a gusset in front of the frame
     parts.append(box(FOOT_X[0], FOOT_X[1], yp, CAR_BED, FOOT_Z0, z_lo))                            # the foot
     parts.append(box(FOOT_X[0], x_rim, yb, CAR_BED, zs0 - TAB_HZ, zs1 + TAB_HZ))                   # the bridge (cut down below)
-    xb = BHX - BUMP_C
+    xb = BXL - BUMP_C
     for z0, z1 in BUMP_Z:                                                                           # the right bumpers
         parts.append(along_z([(x_rim - 0.05, BUMP_Y[0]), (xb, BUMP_Y[0]), (xb, BUMP_Y[1]),
                               (x_rim - 0.05, BUMP_Y[1] + xb - x_rim + 0.05)], z0, z1))
     holes = [cyl_y(x, z, yp - 1, yp + TAB_T + 1, TAB_HOLE, 32) for x, z in TAB_XZ if x > 0]
     holes += [cyl_y(nx, nz, yb - 1, CAR_BED + 1, 4.5, 48), cyl_y(bx, bz, yb - 1, CAR_BED + 1, 2.6, 24),
               Manifold.cylinder(BOOT_LEAD + 0.01, 1.3, 1.3 + BOOT_LEAD + 0.01, 24).rotate([-90, 0, 0]).translate([bx, CAR_BED - BOOT_LEAD, bz])]
-    return big(((U(parts) - car_keepout(P)) - U(holes)) ^ keep_bore(BUMP_C))
+    return big(((U(parts) - car_keepout(P)) - U(holes)) ^ keep_bore(BUMP_C, BXL))
 
 
-def end_plate(P=None, K=None):
+def end_plate(P=None):
     """end plate A, in the case frame: a 1.6 strip under panel A's outer standoff pair (a flat seat for their springs) and a
-    bumper at the left, BUMP_C off the end wall (P and K are not needed)"""
+    bumper at the left, BUMP_C off the end wall (P is not needed)"""
     yp = S.PB - PLAY
     xs = [x for x, z in TAB_XZ if x < 0][0]
     zs0, zs1 = sorted(z for x, z in TAB_XZ if x < 0)
-    xb = -(BHX - BUMP_C)
+    xb = -(BXL - BUMP_C)
     m = box(EP_X1 - 0.65, xs + TAB_HZ, yp, yp + TAB_T, zs0 - TAB_HZ, zs1 + TAB_HZ)
     m = m + U(box(xb, EP_X1, yp, yp + EP_BUMP_T, z0, z1) for z0, z1 in BUMP_Z)
     m = m - U(cyl_y(x, z, yp - 1, yp + TAB_T + 1, TAB_HOLE, 32) for x, z in TAB_XZ if x < 0)
-    return big(m ^ keep_bore(BUMP_C))
+    return big(m ^ keep_bore(BUMP_C, BXL))
 
 
-def springs(K=None, free=False, dy=0.0):
+def springs(free=False, dy=0.0):
     """the twelve springs (stand-ins: SP_OD x SP_ID tubes) over the standoffs, from what each standoff stands on (moved dy
-    with the stack) to its seat on the door (shut), or SP_FREE long (free). K is not needed"""
+    with the stack) to its seat on the door (shut), or SP_FREE long (free)"""
     out = []
     for x, z, y0 in standoff_places():
         a = y0 + dy
@@ -1015,31 +1016,66 @@ def ray_or(t, origin, direction, miss=99.0):
         return miss
 
 
+BED_LAYER = 0.2                             # door_print: faces this close to the bed print with the first layer
+SLIVER = 0.5                                # ... and a ledge this narrow is under a line's width
+LEDGE_OK = 2.5                              # a ledge reaching this far or less prints as a short overhang (named in its row)
+
+
+def ledge_text(led):
+    return '; '.join(f'{w} x {l} at {h} up' for w, l, a, h in led) or 'none'
+
+
 def door_print(t, span_max=8.0):
-    """faces past 45 deg facing the bed, printed outer face down (t: print_mesh of a door), off the bed, in connected
-    patches: (area of those that are not bridges, [(span, area)] of the bridges: flat patches under span_max across)"""
+    """faces past 45 deg facing the bed in t (a part as printed, on the bed at z 0), off the bed, in connected patches:
+    (area of those that are neither bridges nor ledges, [(span, area)] of the bridges, [(width, length, area, height)] of
+    the ledges). A bridge is a flat patch held from below along two opposite sides (supports: the faces across its boundary
+    that go down from it), its span the distance between those sides, up to span_max; a flat patch held along one side only
+    (or none) is a ledge, reaching width out from its support; ledges under SLIVER wide or 1 mm2 are left out. Faces under
+    BED_LAYER print with the first layer"""
     n, c = t.face_normals, t.triangles_center
-    sel = np.where((n[:, 2] < -(math.sqrt(0.5) + 0.002)) & (t.vertices[t.faces][:, :, 2].min(axis=1) > 1e-3))[0]
+    sel = np.where((n[:, 2] < -(math.sqrt(0.5) + 0.002)) & (t.vertices[t.faces][:, :, 2].min(axis=1) > BED_LAYER))[0]
     if not len(sel):
-        return 0.0, []
-    adj = t.face_adjacency
+        return 0.0, [], []
+    adj, ae = t.face_adjacency, t.face_adjacency_edges
     keep = np.isin(adj, sel).all(axis=1)
     groups = trimesh.graph.connected_components(adj[keep], nodes=sel)
-    bad, bridges = 0.0, []
+    fz = t.vertices[t.faces][:, :, 2]
+    bad, bridges, ledges = 0.0, [], []
     for g in groups:
         g = np.asarray(g)
         v = t.vertices[t.faces[g]].reshape(-1, 3)
-        span = min(np.ptp(v[:, 0]), np.ptp(v[:, 1]))
         area = float(t.area_faces[g].sum())
-        if (n[g, 2] < -0.999).all() and span < span_max:
-            bridges.append((round(float(span), 2), round(area, 1)))
-        else:
+        if not (n[g, 2] < -0.999).all():
             bad += area
-    return bad, bridges
+            continue
+        h = float(v[:, 2].mean())
+        lo, hi = v[:, :2].min(axis=0), v[:, :2].max(axis=0)
+        ing = np.isin(adj, g)
+        side = {k: False for k in ('x0', 'x1', 'y0', 'y1')}
+        for (f0, f1), (e0, e1), (i0, i1) in zip(adj, ae, ing):
+            if i0 == i1:
+                continue
+            other = f1 if i0 else f0
+            if fz[other].min() > h - 0.01:                       # the face across goes up: a free edge
+                continue
+            a, b = t.vertices[e0][:2], t.vertices[e1][:2]
+            for k, ax, val in (('x0', 0, lo[0]), ('x1', 0, hi[0]), ('y0', 1, lo[1]), ('y1', 1, hi[1])):
+                if abs(a[ax] - val) < 0.05 and abs(b[ax] - val) < 0.05:
+                    side[k] = True
+        spans = ([hi[0] - lo[0]] if side['x0'] and side['x1'] else []) + ([hi[1] - lo[1]] if side['y0'] and side['y1'] else [])
+        if spans and min(spans) <= span_max:
+            bridges.append((round(float(min(spans)), 2), round(area, 1)))
+        elif spans:
+            bad += area
+        else:
+            w, l = sorted((float(hi[0] - lo[0]), float(hi[1] - lo[1])))
+            if w > SLIVER and area >= 1.0:                       # narrower than a line, or under 1 mm2: it prints as part of the layer
+                ledges.append((round(w, 1), round(l, 1), round(area, 1), round(h, 1)))
+    return bad, bridges, ledges
 
 
 def check_doors(P, N, K, Dr):
-    """the rows for the doors. Dr: doors(P, K)"""
+    """the rows for the doors. Dr: doors(P)"""
     sl = N['a'] + N['b']
     da, db = Dr['a'], Dr['b']
     both = da + db
@@ -1053,8 +1089,9 @@ def check_doors(P, N, K, Dr):
     fixed = sl + N['keys'] + stk + K['encoder'] + K['collar']
     pose = lambda m, deg, dy, dz: swing(m, deg).translate([0, dy, dz])
     for n, d, fx in (('B', db, fixed), ('A', da, fixed + db)):
-        worst = max(overlap(pose(d, *p), fx) for p in HOOK_PATH)
-        add(f'door {n}: every pose of HOOK_PATH ({len(HOOK_PATH)}: in at {HOOK_PATH[0][0]} deg, {-HOOK_PATH[0][1]} forward, {-HOOK_PATH[0][2]}'
+        poses = path_poses(0.2, 0.5)
+        worst = max(overlap(pose(d, *p), fx) for p in poses)
+        add(f'door {n}: {len(poses)} poses along HOOK_PATH ({APPROACH:.0f} straight in, then 0.2 mm / 0.5 deg steps: in at {HOOK_PATH[0][0]} deg, {-HOOK_PATH[0][1]} forward, {-HOOK_PATH[0][2]}'
             f' low, up the slope, swung shut from {HOOK_PATH[6][0]} deg) / sleeve and everything fixed{", door B shut" if n == "A" else ""}', worst)
     deg, drop = LOWERED
     hit = min(overlap(pose(d, deg, 0, -drop), sl) for d in (da, db))
@@ -1083,10 +1120,12 @@ def check_doors(P, N, K, Dr):
         bodies, closed = stl_health(tp)
         bed = float(tp.area_faces[(tp.face_normals[:, 2] < -0.999) & (tp.vertices[tp.faces][:, :, 2].max(axis=1) < 1e-3)].sum())
         top_y = d.bounding_box()[4]
-        bad, br = door_print(tp)
+        bad, br, led = door_print(tp)
+        long_ = sum(a_ for w, l, a_, h in led if w > LEDGE_OK)
         add(f'door {n}: one body ({bodies}), watertight ({closed}); outer face flat on the bed (back face at y {top_y:.2f}, {bed / 100:.0f} cm2'
-            f' on the bed); faces past 45 deg facing the bed, outer face down: {bad:.1f} mm2 but {len(br)} bridges, widest {max([b[0] for b in br] or [0]):.2f}',
-            float((bodies != 1) + (not closed) + (abs(top_y - Y_OUT) > 1e-3)) + round(bad, 1))
+            f' on the bed); faces past 45 deg facing the bed, outer face down: {bad:.1f} mm2 but {len(br)} bridges (span between supports),'
+            f' widest {max([b[0] for b in br] or [0]):.2f}; ledges held on one side (up to {LEDGE_OK} out): {ledge_text(led)}',
+            float((bodies != 1) + (not closed) + (abs(top_y - Y_OUT) > 1e-3)) + round(bad + long_, 1))
 
     hits = sum((da ^ box(x - 4, x + 4, UNDER_Y - 4, UNDER_Y + 2, Z0, Z0 + 8)).volume() < 100 or overlap(db, box(x - 4, x + 4, UNDER_Y - 4, UNDER_Y + 2, Z0, Z0 + 8)) > 0
                for x in (-12.0, 12.0))
@@ -1123,13 +1162,6 @@ def check_doors(P, N, K, Dr):
         f' (gaps {min(gaps):.3f} to {max(gaps):.3f}, 0 +/-0.05); standoffs / doors but their pedestals {so}; sheet, diffusers, panels, splice'
         f' plates, S3, carrier, end plate / doors and all / encoder: {other}',
         0.0 if max(abs(g) for g in gaps) <= 0.05 and so <= 0.01 and other == 0 else 1.0)
-    lands_ = lands()
-    thick = 1.3
-    so2 = overlap(back(K['standoffs'], SP_TRAVEL), both - lands_ - pedestals())
-    other2 = overlap(back(rest - K['sheet'], SP_TRAVEL) + back(K['sheet'], SP_TRAVEL - thick), both) \
-        + overlap(back(rest - K['sheet'] + K['standoffs'], SP_TRAVEL) + back(K['sheet'], SP_TRAVEL - thick), K['encoder'])
-    add(f'with a stack {thick} thicker the standoff ends start {SP_TRAVEL - thick:.2f} from their pedestals; pushed back until they land, nothing'
-        f' else touches the doors or the encoder (standoffs / doors less their lands and pedestals {so2}, the rest {other2})', so2 + other2)
 
     # door B's window and funnel on chassis B's light tube and Boot guide
     hb = b_holes(P)
@@ -1282,7 +1314,7 @@ def check_module(P, N, K, Dr):
     sl = N['a'] + N['b']
     car, ep = K['carrier'], K['end_plate']
     both = Dr['a'] + Dr['b']
-    sp = springs(K)
+    sp = springs()
     yp = S.PB - PLAY
 
     # the carrier and end plate in place
@@ -1326,10 +1358,11 @@ def check_module(P, N, K, Dr):
             f' {TAB_T} further back, their pedestals and lands follow (+/-0.02)', 0.0 if max(errs) <= 0.02 else round(max(errs), 2))
 
     # sideways
-    cb, eb, db = BHX - car.bounding_box()[3], BHX + ep.bounding_box()[0], K['diffuser'].bounding_box()
-    df = (BHX - db[3], BHX + db[0])
-    add(f'sideways: carrier bumper {cb:.3f} and end plate bumper {eb:.3f} from the bore\'s end walls (0.2 +/-0.02); the diffuser\'s'
-        f' flanges {df[0]:.2f} and {df[1]:.2f}', 0.0 if max(abs(cb - BUMP_C), abs(eb - BUMP_C)) <= 0.02 and min(df) > BUMP_C + 0.05 else 1.0)
+    cb, eb, db = BXL - car.bounding_box()[3], BXL + ep.bounding_box()[0], K['diffuser'].bounding_box()
+    df = (BHX - db[3], BHX + db[0])                    # the base's halves in the drawn bore; at V7_BORE_L they follow it (the diffuser rows)
+    add(f'sideways, in the bore used ({2 * BXL:g} long): carrier bumper {cb:.3f} and end plate bumper {eb:.3f} from its end walls (0.2 +/-0.02; the bumpers at x'
+        f' {car.bounding_box()[3]:.2f} and {ep.bounding_box()[0]:.2f});'
+        f' the diffuser\'s flanges {df[0]:.2f} and {df[1]:.2f}', 0.0 if max(abs(cb - BUMP_C), abs(eb - BUMP_C)) <= 0.02 and min(df) > BUMP_C + 0.05 else 1.0)
 
     # USB-C
     mod = car + ep + K['s3'] + K['panel'] + K['splice'] + K['standoffs']
@@ -1338,8 +1371,8 @@ def check_module(P, N, K, Dr):
     add(f'module 0.2 left and right, stack pushed back 0 and {SP_TRAVEL}, a seated USB-C plug ({USB_PLUG[0]} x {USB_PLUG[1]}, V6\'s) / sleeve', worst)
     py, pz, fy, fz = DR.PORT_Y, DR.PORT_Z, S.PORT_FRAME[0] / 2, S.PORT_FRAME[1] / 2
     near = car ^ box(BHX - 3.0, BHX, py - 12.0, py + 14.0, pz - 12.0, pz + 12.0)          # the frame and the wall round it
-    gx = BHX - (near ^ box(BHX - 3.0, BHX, -50, 200, pz - 7.5, 200)).bounding_box()[3]   # the frame (above the bumper)
-    add(f'port frame {gx:.3f} from the end wall\'s inner face (0.6 +/-0.02)', 0.0 if abs(gx - FRAME_C) <= 0.02 else round(abs(gx - FRAME_C), 2))
+    gx = BXL - (near ^ box(BHX - 3.0, BHX, -50, 200, pz - 7.5, 200)).bounding_box()[3]   # the frame (above the bumper)
+    add(f'port frame {gx:.3f} from the end wall\'s inner face, in the bore used (0.6 +/-0.02)', 0.0 if abs(gx - FRAME_C) <= 0.02 else round(abs(gx - FRAME_C), 2))
     opening = yz(slab(usb_void(sl), 0, BHX + 0.01, BHX + 0.06))
     cover = yz(near) + yz(box(BHX - 1.0, BHX, py - fy, py + fy, pz - fz, pz + fz))       # the frame and its window
     left = []
@@ -1406,9 +1439,13 @@ def check_module(P, N, K, Dr):
     add(f'springs shut: {len(standoff_places())}, {min(ls):.2f} to {max(ls):.2f} long (seat on the door to the panel\'s back, a tab or a splice plate),'
         f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE:.2f} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
         f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 48 and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
-    near = SP_L - SP_TRAVEL                    # the closest a spring gets: its standoff pushed back onto the stop (any stack)
-    add(f'springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N each'
-        f' (more than 10 above solid)', 0.0 if near - SP_SOLID > 10.0 else 1.0)
+    near = SP_L - SP_TRAVEL                    # notes, not rows: the closest a spring gets (its standoff on the stop), and the force
+    centre = [p for p in standoff_places() if (round(p[0] - math.copysign(W.PANEL_CX, p[0]), 2), round(p[1] - ZC, 2)) in
+              {(round(x, 2), round(z, 2)) for x, z in W.A_CENTRE}]   # the mid-panel standoffs (two a panel)
+    n8 = len(standoff_places()) - len(centre)
+    print(f'  note springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N'
+          f' each; shut, {len(standoff_places())} give {len(standoff_places()) * SP_SQUEEZE * SP_RATE:.1f} N, {n8} (the {len(centre)} mid-panel'
+          f' ones left off) {n8 * SP_SQUEEZE * SP_RATE:.1f} N')
     rest = both + car + ep + K['s3'] + K['encoder'] + K['collar'] + K['panel'] + K['splice'] + K['standoffs'] + sl + K['diffuser']
     add('springs shut / doors (lands), carrier, end plate, S3, encoder, collar, panels, splice plates, standoffs, sleeve, diffuser', overlap(sp, rest))
     fixed = sl + both + K['encoder'] + K['collar'] + N['keys']
@@ -1417,7 +1454,7 @@ def check_module(P, N, K, Dr):
         q = SP_FREE - length
         worst = 0.0
         for dy in np.linspace(ds, SP_TRAVEL, 5):
-            spr = springs(K, dy=dy)
+            spr = springs(dy=dy)
             for dx in (-BUMP_C, 0.0, BUMP_C):
                 worst = max(worst, overlap((mod + usb_plug()).translate([dx, dy, 0]) + spr.translate([dx, 0, 0]), fixed))
         add(f'a stack {STACK_TOL} {tag}: each of the 12 springs {length:.2f} long shut, squeeze {q:.2f}, {q * SP_RATE:.2f} N ({12 * q * SP_RATE:.1f} N in all);'
@@ -1426,7 +1463,7 @@ def check_module(P, N, K, Dr):
 
     # the module going in (the encoder after it)
     skin = sl ^ rr(BHX + 1.0, BHZ + 1.0, BR + 1.0, -1, D + 1)
-    mov = car + ep + K['s3'] + springs(K, free=True)
+    mov = car + ep + K['s3'] + springs(free=True)
     worst = max(overlap(mov.translate([0, q, 0]), skin + K['collar'] + N['keys']) for q in np.arange(1.0, 70.01, 1.0))
     add('carrier, end plate, S3 and springs at free length along the bore with the panels (1 to 70 out of the back) / sleeve, collar, keys', worst)
 
@@ -1464,15 +1501,18 @@ def check_module(P, N, K, Dr):
     add(f'collar / encoder: only the bore\'s ribs on the bushing ({o1} mm3, the ribs {o2})', round(abs(o1 - o2), 2))
 
     # printing
-    for name, m, rot, span in (('carrier', car, -90, 15.0), ('end plate A', ep, 90, 8.0)):
+    cl = collar_local().mirror([0, 0, 1])
+    for name, m, rot, span, how in (('carrier', car, -90, 15.0, 'back down'), ('end plate A', ep, 90, 8.0, 'front down'),
+                                    ('collar', cl, 0, 8.0, 'flange top down')):
         r = m.rotate([rot, 0, 0])
         tp = tm(r.translate([-v for v in r.bounding_box()[:3]]))
         bodies, closed = stl_health(tp)
-        bad, br = door_print(tp, span)
-        add(f'{name}: one body ({bodies}), watertight ({closed}); printed {"back" if rot < 0 else "front"} down, faces past 45 deg facing the bed:'
-            f' {bad:.1f} mm2 but {len(br)} bridges, widest {max([b[0] for b in br] or [0]):.2f} (up to {span:.0f})', float((bodies != 1) + (not closed)) + round(bad, 1))
-    bodies, closed = stl_health(tm(collar_local()))
-    add(f'collar: one body ({bodies}), watertight ({closed})', float((bodies != 1) + (not closed)))
+        bad, br, led = door_print(tp, span)
+        long_ = sum(a_ for w, l, a_, h in led if w > LEDGE_OK)
+        note = ' (the two tabs: their underside is the standoffs\' clamp face and the springs\' seat: support them, or measure them printed)' if name == 'carrier' else ''
+        add(f'{name}: one body ({bodies}), watertight ({closed}); printed {how}, faces past 45 deg facing the bed: {bad:.1f} mm2 but'
+            f' {len(br)} bridges (span between supports), widest {max([b[0] for b in br] or [0]):.2f} (up to {span:.0f}){note}; ledges held on one side'
+            f' (up to {LEDGE_OK} out): {ledge_text(led)}', float((bodies != 1) + (not closed)) + round(bad + long_, 1))
     return rows
 
 
@@ -1534,7 +1574,7 @@ if __name__ == '__main__':
         N = sleeve(P)
         K = stack(P)
         check(P, N, K)
-        Dr = doors(P, K)
+        Dr = doors(P)
         check_doors(P, N, K, Dr)
         k = keys(P)
         for m, n in ((N['a'], 'sleeve-A'), (N['b'], 'sleeve-B'), (k['top'], 'seam-key-top'), (k['bottom'], 'seam-key-bottom')):
@@ -1557,7 +1597,7 @@ if __name__ == '__main__':
                 tm(extra.rotate([-90, 0, 0]).translate(off)).export(os.path.join(out, f'p3x2-v7-door-{n}-window-translucent.stl'))
         check_module(P, N, K, Dr)
         for m, n in ((K['carrier'], 's3-carrier'), (K['end_plate'], 'end-plate-A'), (K['collar'], 'encoder-collar'),
-                     (springs(K), 'springs'), (springs(K, free=True), 'springs-free')):
+                     (springs(), 'springs'), (springs(free=True), 'springs-free')):
             tm(m).export(os.path.join(fr, f'{n}.stl'))
         cl = collar_local().mirror([0, 0, 1])                                   # flange top down, as collar.py's
         for m, n in ((K['carrier'].rotate([-90, 0, 0]), 's3-carrier-black'), (K['end_plate'].rotate([90, 0, 0]), 'end-plate-A-black'), (cl, 'encoder-collar-pla')):

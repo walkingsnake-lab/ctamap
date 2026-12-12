@@ -27,7 +27,7 @@ if not os.environ.get('V7_BASE'):                       # a fresh base: removed 
 P = V.base(vb)
 N = V.sleeve(P)
 K = V.stack(P)
-DR = V.doors(P, K)
+DR = V.doors(P)
 UNDER = V.under(P)
 WIN = V.b_window()
 PLACES = V.standoff_places()
