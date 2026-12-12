@@ -201,10 +201,11 @@ if 'section' in SHOTS:
     frame(ax, (60.5, 72.3), (Z1 - 4.5, Z_TOP + 0.8))
     title(ax, "Back top edge: the door's hook")
     note(ax, 'groove in the top wall,\n2 deep, 3 of wall over it', (66.3, Z1 + 1.72), (60.7, Z_TOP - 1.2))
-    note(ax, f'{V.HOOK_ROOM} of room behind,\nover and in front of\nthe tongue', (V.Y_OUT + V.GR_RELIEF / 2, Z1 + 1.6), (68.0, Z1 - 1.2))
-    note(ax, f"tongue, {V.TONGUE:.1f} up: only\nthe 45° faces bear", (66.9, Z1 + 0.6), (60.7, Z1 - 2.6))
+    note(ax, f'room round the tongue:\n{V.HOOK_ROOM} behind and in front,\n{V.ROOM_OVER:.1f} over it', (V.Y_OUT + V.GR_RELIEF / 2, Z1 + 1.6), (67.6, Z1 - 1.2))
+    note(ax, f'lip\'s tip: {V.LIP_FLAT} upright,\nthen 45° over {V.HOOK_RUN}', (V.Y_LIP + 0.15, Z1 + 0.25), (60.7, Z1 - 3.9))
+    note(ax, f"tongue, {V.TONGUE:.1f} up: only\nthe 45° faces bear", (66.6, Z1 + 0.8), (60.7, Z1 - 2.1))
     note(ax, 'lip', (70.5, Z1 + 0.5), (70.9, Z1 + 3.6))
-    note(ax, 'door A', (V.Y_IN + 1.2, Z1 - 3.0), (67.6, Z1 - 3.9))
+    note(ax, 'door A', (V.Y_IN + 1.8, Z1 - 3.0), (69.3, Z1 - 3.6))
 
     # back, bottom edge at a screw
     ax = fig.add_subplot(gs[2, 1])
