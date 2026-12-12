@@ -7,7 +7,7 @@ own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the splic
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
 wall and screwed from below, and push the stack forward through twelve springs over the standoffs. The S3 rides on a
 carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove (its lip
-blunt: LIP_FLAT upright at the tip, then 45 deg, then upright in the doors' outer face's plane), six countersinks in one
+blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face), six countersinks in one
 line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key.
 The doors (doors()): a 2.5 plate, outer face at Y_OUT, printed outer face down; the tongue's rear in that plane; a rim; a
 pad per standoff (pad_y); V6's louver bands and slots, cleat bosses, and on door B its status window and Boot funnel;
@@ -61,12 +61,15 @@ RIB_TOP = 12.0
 GR_DEPTH, GR_W = 2.0, 3.8                   # the groove: up into the top wall; its mouth front to back (y 63.5 to 67.3)
 GR_Y0 = Y_LIP - GR_W                        # the mouth's front edge; the front face leans back 45 deg to the roof (y 65.5)
 LIP_FLAT = 0.5                              # the rear face: straight up this far at Y_LIP (a blunt lip tip), then 45 deg up and
-                                            # back to Y_OUT (0.8), then straight up at Y_OUT to the roof (0.7)
+                                            # back to Y_OUT (0.8), then back GR_RELIEF and straight up to the roof (0.7)
+GR_RELIEF = 0.2                             # the groove's upper upright stands this far behind the doors' outer face, so the
+                                            # tongue's 0.4 upright is clear and the hook bears on the 45 deg faces only: they
+                                            # draw the top wall down onto the door (controller ruling)
 GR_X = 189.0                                # along x +/-GR_X
 TONGUE = 1.7                                # a door's tongue: this far up into the groove; its rear face follows the lip's
-LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 4.2, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
-# the tongue's clearances, a PETG tongue in a PLA groove: it bears on the lip's 45 deg face and the upright above it (as
-# drawn: the springs hold it there); everywhere else it stands clear
+LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 4.0, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
+# the tongue's clearances, a PETG tongue in a PLA groove: it bears on the lip's 45 deg face only (as drawn: the springs
+# hold it there); everywhere else it stands clear (GR_RELIEF behind its upright in the outer face's plane)
 TG_FLAT_C = 0.2                             # forward of the lip's upright tip (so the 45 deg faces bear, not the tip's corner)
 TG_FRONT_C = 0.5                            # behind the groove's front face (along y), at the tongue's top
 TG_END_C = 0.5                              # short of the groove's ends (x)
@@ -250,11 +253,11 @@ def stack(P):
 # ---------------------------------------------------------------------------------------------------------- the sleeve
 def groove():
     """the undercut groove inside the top wall, leaning back 45 deg (run 0.05 into the bore): its front face at 45 deg; its
-    rear face straight up LIP_FLAT from the bore's roof at Y_LIP, then 45 deg up and back to Y_OUT, then straight up to the
-    roof"""
+    rear face straight up LIP_FLAT from the bore's roof at Y_LIP, then 45 deg up and back to Y_OUT, then GR_RELIEF further
+    back and straight up to the roof"""
     e = 0.05
     return along_x([(GR_Y0 - e, Z1 - e), (Y_LIP, Z1 - e), (Y_LIP, Z1 + LIP_FLAT), (Y_OUT, Z1 + LIP_FLAT + Y_OUT - Y_LIP),
-                    (Y_OUT, Z1 + GR_DEPTH), (GR_Y0 + GR_DEPTH, Z1 + GR_DEPTH)], -GR_X, GR_X)
+                    (Y_OUT + GR_RELIEF, Z1 + LIP_FLAT + Y_OUT - Y_LIP), (Y_OUT + GR_RELIEF, Z1 + GR_DEPTH), (GR_Y0 + GR_DEPTH, Z1 + GR_DEPTH)], -GR_X, GR_X)
 
 
 def lead_in():
@@ -639,10 +642,11 @@ def check(P, N, K):
     flat = (z2 - Z1) - (rear(z2) - rt)                                        # LIP_FLAT above it
     upright = abs(rear(Z1 + LIP_FLAT - 0.01) - rt) + abs(rear(zs + 0.05) - rr_ + 0.01)   # ... and the faces below and above are upright
     wall, tip, root = top - roof, back - rt, back - rr_
-    err = max(abs(wall - GR_WALL), abs(root - LIP_ROOT), abs(tip - LIP_TIP), abs(flat - LIP_FLAT), upright)
+    err = max(abs(wall - GR_WALL), abs(root - LIP_ROOT), abs(tip - LIP_TIP), abs(flat - LIP_FLAT), upright,
+              abs(rear(zs + 0.05) - Y_OUT - GR_RELIEF))
     add(f'wall left over the groove {wall:.2f}, lip root {root:.2f}, lip tip {tip:.2f}, upright flat at the tip {flat:.2f},'
-        f' upright above the 45 deg from y {rear(zs + 0.05):.2f} (3.0, 4.2, 5.0, 0.5, {Y_OUT} +/-0.05; root 4.2 with the doors\' outer face'
-        f' at {Y_OUT}, a controller ruling)', 0.0 if err <= 0.05 else round(err, 2))
+        f' upright above the 45 deg from y {rear(zs + 0.05):.2f}, {rear(zs + 0.05) - Y_OUT:.2f} behind the doors\' outer face'
+        f' (3.0, 4.0, 5.0, 0.5, relief {GR_RELIEF} +/-0.05; controller rulings)', 0.0 if err <= 0.05 else round(err, 2))
 
     old = old_screws(P)
     screws = under(P)
@@ -744,13 +748,18 @@ def check_doors(P, N, K, Dr):
     tg = both ^ box(-300, 300, 0, 100, Z1 - DOOR_C + 0.01, 130)
     t = tm(both)
     up = 130.0 - ray_or(t, [-100.0, (GR_Y0 + TG_FRONT_C + TONGUE + Y_OUT) / 2, 130.0], [0, 0, -1]) - Z1
-    con = tg.translate([0, 0.05, 0]) ^ sl
-    length = sum(m.bounding_box()[3] - m.bounding_box()[0] for m in con.decompose())
+    con = tg.translate([0, 0.05, 0]) ^ sl                                      # the tongue moved 0.05 back: what it bears on
+    pieces = con.decompose()
+    length = sum(m.bounding_box()[3] - m.bounding_box()[0] for m in pieces)
     high = con.volume() / 0.05 / max(length, 1e-6)
-    add(f'tongue in the groove: {up:.2f} up; bearing on the lip\'s 45 deg face and the upright above it ({high:.2f} of face, projected; 1.2'
-        f' as drawn) over {length:.1f} mm (at least 370); clear: {TG_FLAT_C} of its upright tip, {GR_DEPTH - TONGUE:.1f} under the roof,'
-        f' {TG_FRONT_C} behind the front face, {TG_END_C} short of the ends',
-        0.0 if abs(up - TONGUE) <= 0.02 and length >= 370.0 and abs(high - 1.2) <= 0.05 else 1.0)
+    z_lo, z_hi = Z1 + LIP_FLAT, Z1 + LIP_FLAT + Y_OUT - Y_LIP                  # the lip's 45 deg face
+    zr = (min(m.bounding_box()[2] for m in pieces), max(m.bounding_box()[5] for m in pieces)) if pieces else (0.0, 0.0)
+    on_slope = z_lo - 0.06 <= zr[0] and zr[1] <= z_hi + 0.06                   # the 0.05 shift reaches 0.05 past each end
+    add(f'tongue in the groove: {up:.2f} up; bearing on the lip\'s 45 deg face only (contact z {zr[0] - Z1:.2f} to {zr[1] - Z1:.2f} above the'
+        f' roof, the face {LIP_FLAT} to {z_hi - Z1:.1f}; {high:.2f} of face projected, {z_hi - z_lo:.1f} as drawn) over {length:.1f} mm'
+        f' (at least 370); clear: {TG_FLAT_C} of the lip\'s upright tip, {GR_RELIEF} of the groove\'s upper upright,'
+        f' {GR_DEPTH - TONGUE:.1f} under the roof, {TG_FRONT_C} behind the front face, {TG_END_C} short of the ends',
+        0.0 if abs(up - TONGUE) <= 0.02 and length >= 370.0 and on_slope and abs(high - (z_hi - z_lo)) <= 0.05 else 1.0)
 
     # printing
     for n, d in (('A', da), ('B', db)):
