@@ -17,7 +17,7 @@ ZC, Z0, Z1, Z_TOP, D = V.ZC, V.Z0, V.Z1, V.Z_TOP, V.D
 BOT = -1.0                                              # the sleeve's underside (its frames sit 1 mm low: z -1 to 114.3)
 XA = -183.25                                            # the section: through panel A's outer pair of standoffs
 XU = -170.0                                             # ... and through the screw from below beside it
-XM = -108.7                                             # a centre standoff (top row), for the spring close-up
+XM = -8.75                                              # an inner corner standoff on a splice plate (top row), for the spring close-up
 PANEL_Y = 18.1                                          # inside the panel's front board (y 16.9 to 19.4 in the section)
 
 vb = V.base_dir()
@@ -30,7 +30,8 @@ K = V.stack(P)
 DR = V.doors(P)
 UNDER = V.under(P)
 WIN = V.b_window()
-PLACES = V.standoff_places()
+PLACES = V.sprung_places()                              # the standoffs with a spring (V7_SPRINGS)
+ALL_PLACES = V.standoff_places()
 
 
 def rim_tip_z(x, top):
@@ -41,7 +42,7 @@ def rim_tip_z(x, top):
 def spring_end(x, z, deg=0.0, dy=0.0, dz=0.0):
     """y of the back end of the spring on the standoff at (x, z): at free length, or where it meets its land on a door
     turned deg about the hinge and moved (dy, dz) (the land's face taken as a plane)"""
-    y0 = [p[2] for p in PLACES if abs(p[0] - x) < 0.01 and abs(p[1] - z) < 0.01][0]
+    y0 = [p[2] for p in ALL_PLACES if abs(p[0] - x) < 0.01 and abs(p[1] - z) < 0.01][0]
     free = y0 + V.SP_FREE
     a = math.radians(deg)
     ly, lz = V.land_y(x, z) - V.Y_LIP, z - V.Z1                    # the land's centre about the hinge, turned and moved
@@ -141,7 +142,7 @@ if 'section' in SHOTS:
     note(ax, 'end plate A (PETG)\nunder the standoffs', (32.2, ZC - 29.0 + 4.0), (L, ZC - 30.0))
     note(ax, 'standoff,\nM3 x 30', (45.0, ZC - 29.0), (L, ZC - 48.0))
     note(ax, 'door A (PETG):\nhooked in at the top', (V.Y_OUT - 1.2, Z1 - 20.0), (Rx, Z1 - 12.0))
-    note(ax, 'spring over the\nstandoff (one of 12)', (52.0, ZC + 31.0 + 4.0), (Rx, ZC + 15.0))
+    note(ax, f'spring over the\nstandoff (one of {V.N_SPRINGS})', (52.0, ZC + 31.0 + 4.0), (Rx, ZC + 15.0))
     note(ax, 'land and stop\non the door', (V.Y_IN - 0.4, ZC - 29.0), (Rx, ZC - 12.0))
     note(ax, 'bottom edge: screwed\nfrom below (close-up\nat the bottom right)', (V.Y_IN - 1.0, Z0 + 4.0), (Rx, Z0 + 10.0))
     ax.add_patch(FancyArrowPatch((60.0, ZC + 4.0), (36.0, ZC + 4.0), arrowstyle='-|>', mutation_scale=30, lw=3.2, color='#b03a2e', zorder=8))
@@ -167,19 +168,19 @@ if 'section' in SHOTS:
             title(ax, 'Front, top edge: the rim over the acrylic')
             tip, edge = rim_tip_z(XF, True), shb[5]
             overlap_mark(ax, tip, edge, 6.6, f'overlap\n{edge - tip:.1f}', -6.0, Z1 - 1.4)
-            note(ax, 'rim, part of the sleeve:\n2.4 into the bore', (8.7, Z1 - 1.0), (-6.0, Z_TOP + 2.0))
+            note(ax, 'rim, part of the sleeve:\n2.4 into the bore, 55° seat', (8.7, Z1 - 1.0), (-6.0, Z_TOP + 2.0))
             note(ax, 'acrylic (sheet centred)', (13.6, Z1 - 6.0), (-6.0, Z1 - 6.8))
         else:
             frame(ax, (-6.5, 22.0), (BOT - 4.0, Z0 + 8.5))
             title(ax, 'Front, bottom edge: the rim under the acrylic')
             tip, edge = rim_tip_z(XF, False), shb[2]
             overlap_mark(ax, edge, tip, 6.6, f'overlap\n{tip - edge:.1f}', -6.0, Z0 + 1.4)
-            note(ax, 'rim: 1.9 into the bore, its\nfront steeper, behind the lip', (10.0, Z0 + 1.0), (-6.0, BOT - 2.5))
+            note(ax, 'rim: 1.9 into the bore,\n55° seat, behind the lip', (10.0, Z0 + 1.0), (-6.0, BOT - 2.5))
             note(ax, 'acrylic (sheet centred)', (13.6, Z0 + 6.0), (-6.0, Z0 + 6.8))
 
     # a spring, its land and the stop pedestal
     ax = fig.add_subplot(gs[0, 2])
-    zt = [z for x, z, _ in PLACES if abs(x - XM) < 0.01][0]
+    zt = max(z for x, z, _ in PLACES if abs(x - XM) < 0.01)
     FIX_M = fixed(XM)
     for k in ('panel', 'standoffs', 'sleeve'):
         patch(ax, cut_x(FIX_M[k], XM), COL[k])
@@ -197,12 +198,13 @@ if 'section' in SHOTS:
     # back, top edge: the hook
     ax = fig.add_subplot(gs[1, 2])
     draw(ax, XA)
-    frame(ax, (52.0, 79.0), (Z1 - 13.0, Z_TOP + 4.5))
+    frame(ax, (60.5, 72.3), (Z1 - 4.5, Z_TOP + 0.8))
     title(ax, "Back top edge: the door's hook")
-    note(ax, 'groove in the top wall,\n2 deep, leaning back 45°', (V.GR_Y0 + 1.3, Z1 + 1.6), (52.5, Z_TOP + 2.6))
-    note(ax, 'lip: blunt tip,\n5 thick', (V.Y_LIP + 2.6, Z1 + 0.5), (70.0, Z1 - 4.0))
-    note(ax, "door's tongue, 1.7 up:\nthe 45° faces bear", (V.Y_LIP - 0.1, Z1 + 0.9), (52.5, Z1 - 4.5))
-    note(ax, 'door A', (V.Y_IN + 1.2, Z1 - 10.0), (70.0, Z1 - 10.5))
+    note(ax, 'groove in the top wall,\n2 deep, 3 of wall over it', (66.3, Z1 + 1.72), (60.7, Z_TOP - 1.2))
+    note(ax, f'{V.HOOK_ROOM} of room behind,\nover and in front of\nthe tongue', (V.Y_OUT + V.GR_RELIEF / 2, Z1 + 1.6), (68.0, Z1 - 1.2))
+    note(ax, f"tongue, {V.TONGUE:.1f} up: only\nthe 45° faces bear", (66.9, Z1 + 0.6), (60.7, Z1 - 2.6))
+    note(ax, 'lip', (70.5, Z1 + 0.5), (70.9, Z1 + 3.6))
+    note(ax, 'door A', (V.Y_IN + 1.2, Z1 - 3.0), (67.6, Z1 - 3.9))
 
     # back, bottom edge at a screw
     ax = fig.add_subplot(gs[2, 1])
@@ -363,10 +365,10 @@ if 'module' in SHOTS:
     im = R.Scene(ps).render(cam, ground=False)
     top_l = [(x, z, y0) for x, z, y0 in PLACES if x < -180 and z > ZC][0]
     cb, eb = K['carrier'].bounding_box(), K['end_plate'].bounding_box()
-    sp = [(x, z, y0) for x, z, y0 in PLACES if abs(x + 108.7) < 0.1][0]
+    sp = [(x, z, y0) for x, z, y0 in ALL_PLACES if abs(x + 108.7) < 0.1][0]
     notes = [
         ('two P3 panels, joined by splice plates', (0.0, 40.0, ZC + 38.0), (-60, -330), 'mm'),
-        ('12 standoffs: a spring goes over each\nonce the module is in the case', (sp[0], sp[2] + 29.0, sp[1]), (80, -200), 'lm'),
+        (f'12 standoffs: springs go over {V.N_SPRINGS} of them\nonce the module is in the case (none on\nthe mid-panel ones, like this one)', (sp[0], sp[2] + 29.0, sp[1]), (80, -200), 'lm'),
         ('diffuser halves (the pale edge) on the front', (150.0, 18.0, 108.8), (-130, -330), 'mm'),
         ('S3 on its carrier (PETG)', (165.0, 55.6, 60.0), (-60, -330), 'rm'),
         ('end plate A (PETG) and its bumper', (eb[0] + 6.0, eb[4], 88.0), (0, 380), 'mm'),
@@ -379,6 +381,7 @@ if 'module' in SHOTS:
          'p3x2-v7-5-module.png')
 
 if 'apart' in SHOTS:
+    SPRING_LABEL = ('6  eight springs (none on the\n    mid-panel standoffs)' if V.N_SPRINGS == 8 else '6  a spring over each standoff')
     off = dict(sleeve=(0, -330, 0), knob=(0, -330, 45), sheet=(0, -240, 0), diffuser=(0, -170, 0), module=(0, -80, 0),
                encoder=(0, -80, 175), springs=(0, -35, 0), door_a=(-14, 115, 0), door_b=(14, 115, 0), under=(0, 115, -40))
     groups = [('sleeve', N['a'], 'sleeve', 'sleeve'), ('sleeve_b', N['b'], 'sleeve', 'sleeve'), ('keys', K['keys'], 'key', 'sleeve'),
@@ -409,7 +412,7 @@ if 'apart' in SHOTS:
     right = [
         ('5  encoder up into its collar, nut on', at('encoder', 157.0, 45.0, 118.0)),
         ('2  the module, on the bench:\n    S3 carrier, standoffs, end plate A,\n    splice plates, diffuser halves,\n    cables, encoder\n3  bench test: lit, knob, WiFi', at('module', -60.0, 39.4, ZC + 30.0)),
-        ('6  a spring over each standoff', at('springs', -183.25, 70.0, ZC + 35.0)),
+        (SPRING_LABEL, at('springs', -183.25, 70.0, ZC + 35.0)),
         ('7  door B on first, then door A\n    over its edge', at('door_a', -120.0, V.Y_OUT, Z1 - 8.0)),
         ('    six M3 x 10 flat heads from below', at('under', -85.0, V.UNDER_Y, -6.0)),
     ]
