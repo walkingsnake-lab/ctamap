@@ -18,6 +18,7 @@ BOT = -1.0                                              # the sleeve's underside
 XA = -183.25                                            # the section: through panel A's outer pair of standoffs
 XU = -170.0                                             # ... and through the screw from below beside it
 XM = -108.7                                             # a centre standoff (top row), for the spring close-up
+PANEL_Y = 18.1                                          # inside the panel's front board (y 16.9 to 19.4 in the section)
 
 vb = V.base_dir()
 if not os.environ.get('V7_BASE'):                       # a fresh base: removed when this script ends
@@ -52,7 +53,7 @@ if SHOTS & {'section', 'closing'}:
     from matplotlib.path import Path
     from matplotlib.patches import PathPatch, FancyArrowPatch
     plt.rcParams['font.family'] = 'DejaVu Sans'
-    COL = dict(sleeve='#5f6b48', keys='#d9a441', sheet='#8592a6', diffuser='#f2f2ec', panel='#2f6b4a', splice='#9a9aa2',
+    COL = dict(sleeve='#5f6b48', keys='#d9a441', sheet='#8592a6', diffuser='#cfc6b4', panel='#2f6b4a', splice='#9a9aa2',
                end_plate='#9a9aa2', carrier='#9a9aa2', standoffs='#c9a14a', door='#3a3a40', under='#aab0b8', encoder='#2f6b4a',
                collar='#5f6b48', s3='#2f6b4a')
     SPRING = '#e8701a'
@@ -118,8 +119,8 @@ if SHOTS & {'section', 'closing'}:
         ax.set_title(text, loc='left', fontsize=TS, pad=10, fontweight='bold')
 
 if 'section' in SHOTS:
-    fig = plt.figure(figsize=(26.0, 17.0), dpi=100)
-    gs = fig.add_gridspec(2, 3, width_ratios=[2.0, 1.0, 1.0], left=0.01, right=0.99, top=0.92, bottom=0.01, wspace=0.06, hspace=0.12)
+    fig = plt.figure(figsize=(26.0, 14.6), dpi=100)
+    gs = fig.add_gridspec(2, 3, width_ratios=[2.0, 1.0, 1.0], left=0.01, right=0.99, top=0.95, bottom=0.01, wspace=0.06, hspace=0.14)
     # the whole section
     ax = fig.add_subplot(gs[:, 0])
     draw(ax, XA)
@@ -130,8 +131,8 @@ if 'section' in SHOTS:
     note(ax, 'sleeve, PLA Matte,\n5 mm wall: the only\nstructure', (36.0, Z_TOP - 2.5), (L, Z_TOP + 2.0))
     note(ax, "the sleeve's own rim:\nthe front stop", (10.6, Z1 - 0.8), (L, ZC + 34.0))
     note(ax, 'acrylic, 3.2 mm', (13.6, ZC + 18.0), (L, ZC + 18.0))
-    note(ax, 'diffuser half', (17.5, ZC + 6.0), (L, ZC + 4.0))
-    note(ax, 'LED panel A', (30.0, ZC - 10.0), (L, ZC - 10.0))
+    note(ax, 'diffuser half', (16.05, ZC + 4.0), (L, ZC + 4.0))
+    note(ax, 'LED panel A', (PANEL_Y, ZC - 10.0), (L, ZC - 10.0))
     note(ax, 'end plate A (PETG)\nunder the standoffs', (32.2, ZC - 29.0 + 4.0), (L, ZC - 30.0))
     note(ax, 'standoff,\nM3 x 30', (45.0, ZC - 29.0), (L, ZC - 48.0))
     note(ax, 'door A (PETG):\nhooked in at the top', (V.Y_OUT - 1.2, Z1 - 20.0), (Rx, Z1 - 12.0))
@@ -148,7 +149,7 @@ if 'section' in SHOTS:
     title(ax, 'Front top edge: the stack held on the rim')
     note(ax, 'rim, sloped 45°,\npart of the sleeve', (11.0, Z1 - 0.6), (-9.0, Z_TOP + 5.0))
     note(ax, 'acrylic', (13.6, Z1 - 10.0), (-9.0, Z1 - 10.0))
-    note(ax, 'diffuser,\npressed flat', (17.4, Z1 - 16.0), (-9.0, Z1 - 16.5))
+    note(ax, 'diffuser,\npressed flat', (16.05, Z1 - 16.0), (-9.0, Z1 - 16.5))
     note(ax, 'panel', (27.0, Z1 - 9.0), (22.0, Z_TOP + 5.0))
 
     # a spring, its land and the stop pedestal
@@ -163,7 +164,7 @@ if 'section' in SHOTS:
     title(ax, 'One spring, close up')
     yl, ys_ = V.land_y(XM, zt), V.stop_y(XM, zt)
     note(ax, "standoff's end", (61.2, zt - 1.8), (47.5, zt - 7.6))
-    note(ax, 'spring: 8.6 across,\nabout 37 long free,\n32.6 shut', (57.0, zt + 3.9), (47.5, zt + 7.3))
+    note(ax, 'spring D21570: 8.6\nacross, 37.0 long\nfree, 32.6 shut', (57.0, zt + 3.9), (47.5, zt + 7.3))
     note(ax, 'pedestal:\nthe stop,\n1.75 behind\nthe standoff', (ys_ + 0.1, zt - 0.8), (69.2, zt - 6.0))
     note(ax, "land: the\nspring's seat", (yl - 0.05, zt + 5.0), (64.7, zt + 7.3))
     note(ax, 'door', (V.Y_OUT - 0.8, zt + 1.0), (69.2, zt + 1.5))
@@ -219,7 +220,7 @@ if 'closing' in SHOTS:
     note(axs[0], 'the tongue goes in\nunder the lip', (V.Y_LIP - 1.5, Z1 - 2.5), (78.0, Z_TOP + 1.0))
     note(axs[1], 'hooked: the top cannot\ndrop out (lowering it\nhere collides)', (V.Y_LIP, Z1 + 0.5), (73.0, Z_TOP + 0.5))
     note(axs[1], 'the door meets the\nsprings as it swings', (70.0, ZC + 31.0), (73.0, ZC + 8.0))
-    note(axs[2], 'springs squeezed\nabout 4.75 mm', (55.0, ZC - 29.0 + 4.3), (73.0, ZC - 8.0))
+    note(axs[2], f'springs squeezed\n{V.SP_SQUEEZE:.2f} mm, {V.SP_SQUEEZE * V.SP_RATE:.2f} N each', (55.0, ZC - 29.0 + 4.3), (36.0, ZC - 8.0))
     note(axs[2], 'M3 x 10 from below\n(beside this cut)', (V.UNDER_Y, 2.0), (70.0, BOT - 9.5))
     fig.suptitle('128 P3 V7: putting a door on (door A shown; door B goes on first, the same way)',
                  x=0.01, y=0.975, ha='left', fontsize=25, fontweight='bold')
@@ -244,6 +245,8 @@ if SHOTS & {'apart', 'back', 'module'}:
         brass=('plain', (0.72, 0.58, 0.28), 0.30, 60, 0.08),
         screw=('plain', (0.035, 0.035, 0.04), 0.30, 70, 0.05),
         window=('plain', (0.95, 0.95, 0.85), 0.05, 30, 0.0),
+        door=('plain', (0.50, 0.50, 0.54), 0.06, 40, 0.008),
+        head=('plain', (0.80, 0.81, 0.84), 0.35, 60, 0.10),
     )
     t = trimesh.load(os.path.join(V.HERE, '..', 'stl', 'bar-knob.stl'))
     KNOB = Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
@@ -327,7 +330,7 @@ if SHOTS & {'apart', 'back', 'module'}:
 if 'module' in SHOTS:
     ps = [P_('diffuser', K['diffuser'], 'white'), P_('panel', K['panel'], 'panel'), P_('splice', K['splice'], 'pale'),
           P_('standoffs', K['standoffs'], 'brass'), P_('carrier', K['carrier'], 'pale'), P_('s3', K['s3'], 'pcb'),
-          P_('end_plate', K['end_plate'], 'pale'), P_('springs', coils(), 'spring')]
+          P_('end_plate', K['end_plate'], 'pale')]
     size = (2600, 1350)
     e = np.array((0.30, 1.0, 0.55)); e /= np.linalg.norm(e)
     tgt = np.array([0.0, 40.0, ZC - 2.0])
@@ -338,16 +341,16 @@ if 'module' in SHOTS:
     sp = [(x, z, y0) for x, z, y0 in PLACES if abs(x + 108.7) < 0.1][0]
     notes = [
         ('two P3 panels, joined by splice plates', (0.0, 40.0, ZC + 38.0), (-60, -330), 'mm'),
-        ('a spring over each of the 12 standoffs', (sp[0], sp[2] + V.SP_FREE - 1.0, sp[1] + 4.2), (80, -200), 'lm'),
+        ('12 standoffs: a spring goes over each\nonce the module is in the case', (sp[0], sp[2] + 29.0, sp[1]), (80, -200), 'lm'),
         ('diffuser halves (the pale edge) on the front', (150.0, 18.0, 108.8), (-130, -330), 'mm'),
         ('S3 on its carrier (PETG)', (165.0, 55.6, 60.0), (-60, -330), 'rm'),
-        ('USB-C frame, at the end wall', (cb[3] - 1.0, 40.0, 42.0), (250, 200), 'lm'),
-        ('bumper: 0.2 off the end wall', (cb[3], 39.0, 28.0), (60, 330), 'lm'),
         ('end plate A (PETG) and its bumper', (eb[0] + 6.0, eb[4], 88.0), (0, 380), 'mm'),
     ]
     im = callouts(im, cam, notes)
+    im = column(im, cam, [('USB-C frame, at the end wall', (cb[3] - 1.0, 40.0, 42.0)), ('bumper: 0.2 off the end wall', (cb[3], 39.0, 28.0))],
+                'l', 600, 1100, size[1] - 60, gap=90)
     save(R.titled(im, '128 P3 V7: the module, wired and tested on the bench before it goes into the case',
-                  'Seen from behind (the right-hand end, with the S3, is on the left here). Springs at free length, drawn in heavier wire; cables not drawn.'),
+                  'Seen from behind (the S3 end is on the left here). Part of the module but not drawn: the cables and the encoder on its cable.'),
          'p3x2-v7-5-module.png')
 
 if 'apart' in SHOTS:
@@ -366,7 +369,7 @@ if 'apart' in SHOTS:
         p.grp = [g for n, m, mat, g in groups if n == p.name][0]
     size = (2800, 1650)
     e = np.array((-0.62, 1.0, 0.78)); e /= np.linalg.norm(e)
-    tgt = np.array([10.0, -90.0, ZC + 5.0])
+    tgt = np.array([-30.0, -90.0, ZC + 5.0])
     cam = R.Cam(R.look_at(tgt + 1650 * e, tgt), size, yfov=0.40)
     im = R.Scene(ps).render(cam, ground=False)
 
@@ -375,31 +378,36 @@ if 'apart' in SHOTS:
         return (x + o[0], y + o[1], z + o[2])
     left = [
         ('1  sleeve: two halves glued over two keys;\n    the collar into the knob hole', at('sleeve', 150.0, 60.0, Z_TOP)),
-        ('4  acrylic into the sleeve, laid face down', at('sheet', 150.0, 15.2, Z1 - 3.0)),
-        ('2  diffuser halves onto the panels', at('diffuser', 120.0, 19.0, Z1 - 1.0)),
+        ('4  sleeve face down: the acrylic in,\n    then the module', at('sheet', 150.0, 15.2, Z1 - 3.0)),
+        ('    the module\'s diffuser halves,\n    on the panels\' front', at('diffuser', 120.0, 19.0, Z1 - 1.0)),
         ('5  encoder up into its collar, nut on', at('encoder', 157.0, 45.0, 118.0)),
     ]
     right = [
-        ('2  the module: panels, standoffs,\n    S3 carrier, end plate A\n3  lit and tested on the bench', at('module', -60.0, 39.4, ZC + 30.0)),
+        ('2  the module, on the bench:\n    S3 carrier, standoffs, end plate A,\n    splice plates, diffuser halves,\n    cables, encoder\n3  bench test: lit, knob, WiFi', at('module', -60.0, 39.4, ZC + 30.0)),
         ('6  a spring over each standoff', at('springs', -183.25, 70.0, ZC + 35.0)),
         ('7  door B on first, then door A\n    over its edge', at('door_a', -120.0, V.Y_OUT, Z1 - 8.0)),
         ('    six M3 x 10 flat heads from below', at('under', -85.0, V.UNDER_Y, -6.0)),
     ]
-    im = column(im, cam, left, 'r', 780, 150, size[1] - 60, gap=90)
+    im = column(im, cam, left, 'r', 650, 150, size[1] - 60, gap=90)
     im = column(im, cam, right, 'l', 2090, 150, size[1] - 60, gap=90)
     save(R.titled(im, '128 P3 V7, apart: the parts in the order they go together',
-                  'Seen from behind and above. Springs drawn in heavier wire; cables not drawn. Step 3, the bench test: USB-C in, the identify screen, the knob, WiFi.'),
+                  'Seen from behind and above; the steps are the README\'s build order. Springs drawn in heavier wire; cables not drawn.'),
          'p3x2-v7-3-apart.png')
 
 if 'back' in SHOTS:
     ps = [P_('sleeve_a', N['a'], 'sleeve'), P_('sleeve_b', N['b'], 'sleeve'), P_('collar', K['collar'], 'sleeve'), P_('knob', KNOB, 'knob'),
-          P_('door_a', DR['a'], 'petg'), P_('door_b', DR['b'], 'petg'), P_('window', WIN, 'window'), P_('under', UNDER, 'screw')]
+          P_('door_a', DR['a'], 'door'), P_('door_b', DR['b'], 'door'), P_('window', WIN, 'window'), P_('under', UNDER, 'head')]
     sc = R.Scene(ps, ground=None)
     tgt = np.array([0.0, 50.0, ZC])
     size = (2700, 1100)
     e1 = np.array((0.42, 1.0, 0.40)); e1 /= np.linalg.norm(e1)
     c1 = R.Cam(R.look_at(tgt + 1000 * e1, tgt), size, yfov=0.33)
-    a = sc.render(c1)
+    a = sc.render(c1, exposure=1.15)
+    g = V.LAP_C / 2                                         # the split on the doors' outer face: the scarf's outer edge, then
+    xo, zs = V.XS + V.LAP / 2 - g + V.LAP_C / 2, V.Z1 - V.SPLIT_TOP   # the plain cut over the top SPLIT_TOP
+    split = [(xo, V.Y_OUT + 0.05, V.Z0 + 5.0), (xo, V.Y_OUT + 0.05, zs), (V.XS, V.Y_OUT + 0.05, zs), (V.XS, V.Y_OUT + 0.05, V.Z1 - 5.0)]   # (5 in from the bore: the sleeve's edge hides the rest)
+    d = ImageDraw.Draw(a)
+    d.line([tuple(c1.project(p)) for p in split], fill=(240, 200, 60), width=5)
     wx, wz = V.DR._xz(V.DR.S3_NEO)
     cl = sorted((m.bounding_box() for m in V.cleat_bosses(P)[0].decompose()), key=lambda b: b[0])[0]
     kb = KNOB.bounding_box()
@@ -410,12 +418,12 @@ if 'back' in SHOTS:
         ('status window\nand Boot funnel', (V.W.PANEL_CX + wx, V.Y_OUT, wz)),
     ], 'r', 560, 170, size[1] - 70, gap=120)
     a = column(a, c1, [
-        ('45° scarf:\ndoor A over door B', (V.XS, V.Y_OUT, ZC - 25.0)),
+        ('45° scarf (drawn yellow):\ndoor A over door B', (xo, V.Y_OUT, ZC - 25.0)),
         ('door A, 226.8 wide:\nacross the seam', (-90.0, V.Y_OUT, ZC + 5.0)),
         ('cleat insert (four),\nbetween the louvers', ((cl[0] + cl[3]) / 2, V.Y_OUT, (cl[2] + cl[5]) / 2)),
     ], 'l', 2170, 170, size[1] - 70, gap=120)
     c2 = R.Cam(R.look_at(tgt + np.array([0.0, 0.0, -900.0]), tgt, (0, -1, 0)), (2700, 760), xmag=225.0)
-    b = sc.render(c2)
+    b = sc.render(c2, exposure=1.5)
     b = column(b, c2, [
         ('six M3 x 10 flat heads, in one line along the back', (85.0, V.UNDER_Y, -1.0)),
     ], 'l', 1500, 690, 720, gap=90)
@@ -428,4 +436,4 @@ if 'back' in SHOTS:
         return out
     a, b = headed(a, 'From behind and above'), headed(b, 'From below (front edge at the top, back edge at the bottom)')
     save(R.titled(R.stack([a, b]), '128 P3 V7, shut, from behind: two doors close the back, screwed from below',
-                  "The doors' outer face is 4.2 mm inside the sleeve's back edge. Label stickers and the cleat are not drawn."), 'p3x2-v7-4-back.png')
+                  "The doors (black PETG) drawn lighter so their edges show; the screw heads (black) drawn light. Doors 4.2 mm inside the back edge; cleat and labels not drawn."), 'p3x2-v7-4-back.png')
