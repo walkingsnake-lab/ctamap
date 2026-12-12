@@ -307,6 +307,24 @@ def standoff_places():
     return out
 
 
+N_SPRINGS = int(os.environ.get('V7_SPRINGS', '8'))   # springs fitted: 8 (the design value: every standoff but the two mid-panel
+                                            # ones on each panel, W.A_CENTRE's) or 12 (one on each). The doors keep a land and pedestal at
+                                            # all twelve, so springs can be added. Eight: the push (about 11 N with D21570) stays near
+                                            # the estimated need (about 10 N); the hooked doors tie the walls only while each hook bears
+                                            # on its 45 deg faces, and the wall's bulge scales with the push (tie review, Dec 12)
+assert N_SPRINGS in (8, 12), 'V7_SPRINGS: 8 or 12'
+
+
+def is_centre(x, z):
+    """a mid-panel standoff (W.A_CENTRE, either panel)"""
+    return (round(x - math.copysign(W.PANEL_CX, x), 2), round(z - ZC, 2)) in {(round(a, 2), round(b, 2)) for a, b in W.A_CENTRE}
+
+
+def sprung_places():
+    """the standoffs with a spring on them (N_SPRINGS)"""
+    return [p for p in standoff_places() if N_SPRINGS == 12 or not is_centre(p[0], p[1])]
+
+
 PED_D, PED_H, PED_CH = 4.0, 0.8, 0.4       # a stop pedestal on each land, on the standoff's axis (controller ruling): inside the
                                             # hex's 5.5 across flats, taller than the spring's wire (0.63), so a standoff can never
                                             # come down on a wire lying on the land; its top chamfered 45 deg all round
@@ -877,7 +895,7 @@ def springs(free=False, dy=0.0):
     """the twelve springs (stand-ins: SP_OD x SP_ID tubes) over the standoffs, from what each standoff stands on (moved dy
     with the stack) to its seat on the door (shut), or SP_FREE long (free)"""
     out = []
-    for x, z, y0 in standoff_places():
+    for x, z, y0 in sprung_places():
         a = y0 + dy
         b = a + SP_FREE if free else land_y(x, z)
         out.append(cyl_y(x, z, a, b, SP_OD, 64) - cyl_y(x, z, a - 1, b + 1, SP_ID, 64))
@@ -1385,7 +1403,7 @@ def land_test(Dr, dy_stack=0.0, fields=None, top=None):
     margin, off, never, where, ped = 99.0, 0, 0, '', 99.0
     for n in 'ab':
         t = tm(Dr[n])
-        for x, z, y0 in standoff_places():
+        for x, z, y0 in sprung_places():
             if (x < XS) != (n == 'a') or (top is not None and (z > ZC) != top):
                 continue
             H = fields.get((x, z)) if fields is not None else None
@@ -1556,21 +1574,21 @@ def check_module(P, N, K, Dr):
         f' wire ({PED_H} - {wire:.2f}, 0.15 or more), touching nothing else ({reach})', 0.0 if clear >= 0.15 - 1e-3 and reach <= 0.01 else 1.0)
     tf, tb = tm(K['panel'] + K['splice'] + car + ep), tm(both)
     ls = []
-    for x, z, _ in standoff_places():
+    for x, z, _ in sprung_places():
         for a in (45.0, 135.0, 225.0, 315.0):
             ox, oz = x + 4.0 * math.cos(math.radians(a)), z + 4.0 * math.sin(math.radians(a))
             ls.append((50.0 + ray_or(tb, [ox, 50.0, oz], [0, 1, 0])) - (50.0 - ray_or(tf, [ox, 50.0, oz], [0, -1, 0])))
     sq = [SP_FREE - q for q in ls]
-    add(f'springs shut: {len(standoff_places())}, {min(ls):.2f} to {max(ls):.2f} long (seat on the door to the panel\'s back, a tab or a splice plate),'
+    ns = len(sprung_places())
+    add(f'springs shut: {ns} fitted ({N_SPRINGS}), {min(ls):.2f} to {max(ls):.2f} long (seat on the door to the panel\'s back, a tab or a splice plate),'
         f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE:.2f} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
-        f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 48 and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
-    near = SP_L - SP_TRAVEL                    # notes, not rows: the closest a spring gets (its standoff on the stop), and the force
-    centre = [p for p in standoff_places() if (round(p[0] - math.copysign(W.PANEL_CX, p[0]), 2), round(p[1] - ZC, 2)) in
-              {(round(x, 2), round(z, 2)) for x, z in W.A_CENTRE}]   # the mid-panel standoffs (two a panel)
-    n8 = len(standoff_places()) - len(centre)
-    print(f'  note springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N'
-          f' each; shut, {len(standoff_places())} give {len(standoff_places()) * SP_SQUEEZE * SP_RATE:.1f} N, {n8} (the {len(centre)} mid-panel'
-          f' ones left off) {n8 * SP_SQUEEZE * SP_RATE:.1f} N')
+        f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 4 * N_SPRINGS and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
+    near = SP_L - SP_TRAVEL                    # notes, not rows: the closest a spring gets (its standoff on the stop), and the push
+    print(f'  note springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N each')
+    for n_ in (8, 12):
+        f_ = lambda ds: n_ * (SP_FREE - (SP_L - ds)) * SP_RATE
+        print(f'  note push with {n_} springs{" (fitted)" if n_ == N_SPRINGS else ""}: {f_(0.0):.1f} N nominal, {f_(-STACK_TOL):.1f} N on a stack'
+              f' {STACK_TOL} thinner, {f_(STACK_TOL):.1f} N on one {STACK_TOL} thicker')
     rest = both + car + ep + K['s3'] + K['encoder'] + K['collar'] + K['panel'] + K['splice'] + K['standoffs'] + sl + K['diffuser']
     add('springs shut / doors (lands), carrier, end plate, S3, encoder, collar, panels, splice plates, standoffs, sleeve, diffuser', overlap(sp, rest))
     fixed = sl + both + K['encoder'] + K['collar'] + N['keys']
@@ -1582,7 +1600,7 @@ def check_module(P, N, K, Dr):
             spr = springs(dy=dy)
             for dx in (-BUMP_C, 0.0, BUMP_C):
                 worst = max(worst, overlap((mod + usb_plug()).translate([dx, dy, 0]) + spr.translate([dx, 0, 0]), fixed))
-        add(f'a stack {STACK_TOL} {tag}: each of the 12 springs {length:.2f} long shut, squeeze {q:.2f}, {q * SP_RATE:.2f} N ({12 * q * SP_RATE:.1f} N in all);'
+        add(f'a stack {STACK_TOL} {tag}: each of the {N_SPRINGS} springs {length:.2f} long shut, squeeze {q:.2f}, {q * SP_RATE:.2f} N ({N_SPRINGS * q * SP_RATE:.1f} N in all);'
             f' the module from there to pushed back to the stop ({ds:+.2f} to +{SP_TRAVEL}), 0.2 either way, plug seated, springs on / sleeve, doors,'
             f' encoder, collar, keys', worst)
 
