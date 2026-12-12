@@ -60,7 +60,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
   (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom 22 mm of half A, flange edge to seam face, built
   201.7 x DIFF_SCALE long, it should measure 201.7 along its cut edge (the other edge is short by the flange's corner
-  radius), else V6P3X2_DIFF_SHRINK = 1 - measured / built; and
+  radius), else V6P3X2_DIFF_SHRINK = 1 - measured / built (or press it on a panel: the LEDs must stay centred in
+  their cells from the seam end to the outer end; toward the seam at the outer end means the strip is long); and
   coupon-p3x2-v6-diffuser-size-{0..3}-*.stl: a 28 mm slice of half A at a bump, the opening 0, 0.1, 0.2 and 0.3 mm
   smaller, 0 to 3 notches: press each onto a panel across its height, take the one that goes on tight and stays, and set
   V6P3X2_SKIRT_TIGHT to its figure), in the filament the grids will be printed in.
