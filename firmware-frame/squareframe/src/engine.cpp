@@ -1,0 +1,95 @@
+#include "engine.h"
+
+#include <cstring>
+
+namespace frame {
+
+float fb[N * 3];
+
+// Math.imul and >>> in the simulator are 32-bit wraparound and logical
+// shifts: unsigned arithmetic here.
+float hash3(int32_t i, int32_t j, int32_t k) {
+  uint32_t n = (uint32_t)i * 374761393u + (uint32_t)j * 668265263u + (uint32_t)k * 1274126177u;
+  n = (n ^ (n >> 13)) * 1274126177u;
+  return (float)(n ^ (n >> 16)) * (1.0f / 4294967295.0f);
+}
+
+float noise(float x, float y, float z) {
+  const float xf = floorf(x), yf = floorf(y), zf = floorf(z);
+  const int32_t xi = (int32_t)xf, yi = (int32_t)yf, zi = (int32_t)zf;
+  float fx = x - xf, fy = y - yf, fz = z - zf;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+  const float a = hash3(xi, yi, zi), b = hash3(xi + 1, yi, zi), c = hash3(xi, yi + 1, zi), d = hash3(xi + 1, yi + 1, zi);
+  const float e = hash3(xi, yi, zi + 1), f = hash3(xi + 1, yi, zi + 1), g = hash3(xi, yi + 1, zi + 1), h = hash3(xi + 1, yi + 1, zi + 1);
+  const float k0 = a + (b - a) * fx, k1 = c + (d - c) * fx, k2 = e + (f - e) * fx, k3 = g + (h - g) * fx;
+  const float m0 = k0 + (k1 - k0) * fy, m1 = k2 + (k3 - k2) * fy;
+  return m0 + (m1 - m0) * fz;
+}
+
+float fbm(float x, float y, float z, int oct) {
+  float s = 0, a = 0.5f, n = 0;
+  for (int o = 0; o < oct; o++) { s += a * noise(x, y, z); n += a; x = x * 2.03f + 11.7f; y = y * 2.03f + 5.3f; a *= 0.5f; }
+  return s / n;
+}
+
+static uint32_t rnd_s = 1234567u;
+void rnd_reset() { rnd_s = 1234567u; }
+float rnd() {
+  rnd_s = (rnd_s ^ (rnd_s >> 15)) * 2246822519u + 0x9e3779b9u;
+  // The top 24 bits, so the float is exact and never rounds up to 1.
+  return (float)((rnd_s ^ (rnd_s >> 13)) >> 8) * (1.0f / 16777216.0f);
+}
+
+void clear_fb() { memset(fb, 0, sizeof fb); }
+void fade(float k) { for (int i = 0; i < N * 3; i++) fb[i] *= k; }
+
+void splat(float x, float y, float r, float g, float b) {
+  const float xf = floorf(x), yf = floorf(y), fx = x - xf, fy = y - yf;
+  const int xi = (int)xf, yi = (int)yf;
+  float w = (1 - fx) * (1 - fy); put(xi, yi, r * w, g * w, b * w);
+  w = fx * (1 - fy);             put(xi + 1, yi, r * w, g * w, b * w);
+  w = (1 - fx) * fy;             put(xi, yi + 1, r * w, g * w, b * w);
+  w = fx * fy;                   put(xi + 1, yi + 1, r * w, g * w, b * w);
+}
+
+// ---- palettes: the simulator's PALS (sRGB stops, used in linear light), without "cover"
+static const uint32_t kStops[kPalCount][6] = {
+    {0x1d1a6b, 0x7a2aa8, 0xe23d8f, 0xff9a5c, 0xffe2a8, 0},
+    {0x5a0c00, 0xc22a00, 0xff6a00, 0xffb800, 0xfff1c0, 0},
+    {0x00c27a, 0x38e8c6, 0x3d8bff, 0x8a4dff, 0xe04ccf, 0},
+    {0x0a2f9c, 0x0f72d6, 0x1fb6d8, 0x7fe8d8, 0xeafff4, 0},
+    {0x3a0f6b, 0xb0306a, 0xff6a3d, 0xffc15e, 0xfff3c4, 0},
+    {0xff2a2a, 0xffb000, 0x3dff5a, 0x22c8ff, 0x7a4dff, 0xff3ad0},
+};
+static const int kStopCount[kPalCount] = {5, 5, 5, 5, 5, 6};
+
+Rgb hex(uint32_t rgb) {
+  return {powf(((rgb >> 16) & 255) / 255.0f, 2.2f), powf(((rgb >> 8) & 255) / 255.0f, 2.2f), powf((rgb & 255) / 255.0f, 2.2f)};
+}
+
+static Rgb lin_[kPalCount][6];
+static bool lin_ready_ = false;
+static Pal pal_ = kPalNebula;
+static float drift_ = 0;
+
+void set_pal(Pal p) { pal_ = p >= 0 && p < kPalCount ? p : kPalNebula; }
+void set_drift(float d) { drift_ = d; }
+
+Rgb col(float t) {
+  if (!lin_ready_) {
+    for (int p = 0; p < kPalCount; p++) for (int i = 0; i < kStopCount[p]; i++) lin_[p][i] = hex(kStops[p][i]);
+    lin_ready_ = true;
+  }
+  t += drift_;
+  float u = t - 2 * floorf(t / 2);
+  if (u > 1) u = 2 - u;
+  const int n = kStopCount[pal_];
+  const float f = u * (n - 1);
+  int i = (int)floorf(f);
+  if (i > n - 2) i = n - 2;
+  const float k = f - i;
+  const Rgb &a = lin_[pal_][i], &b = lin_[pal_][i + 1];
+  return {a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k};
+}
+
+}  // namespace frame

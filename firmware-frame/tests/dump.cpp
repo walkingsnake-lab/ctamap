@@ -1,0 +1,57 @@
+// Test tool: runs one piece of the frame firmware and writes the result to
+// stdout as raw little-endian float32 (or bytes, where a scene says so).
+// The .test.js files compare it with the simulator.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "../squareframe/src/engine.h"
+
+using namespace frame;
+
+static std::vector<float> read_floats() {
+  std::vector<float> v;
+  float buf[256];
+  size_t n;
+  while ((n = fread(buf, sizeof(float), 256, stdin)) > 0) v.insert(v.end(), buf, buf + n);
+  return v;
+}
+static void out(const float* p, size_t n) { fwrite(p, sizeof(float), n, stdout); }
+static void out(float v) { out(&v, 1); }
+
+int main(int argc, char** argv) {
+  if (argc < 2) return 2;
+  const std::string scene = argv[1];
+  if (scene == "noise") {
+    const std::vector<float> p = read_floats();
+    for (size_t i = 0; i + 2 < p.size(); i += 3) {
+      out(hash3((int32_t)floorf(p[i]), (int32_t)floorf(p[i + 1]), (int32_t)floorf(p[i + 2])));
+      out(noise(p[i], p[i + 1], p[i + 2]));
+      out(fbm(p[i], p[i + 1], p[i + 2], 4));
+    }
+    return 0;
+  }
+  if (scene == "rnd" && argc == 4) {
+    rnd_reset();
+    for (int i = atoi(argv[2]); i > 0; i--) rnd();
+    for (int i = atoi(argv[3]); i > 0; i--) out(rnd());
+    return 0;
+  }
+  if (scene == "col" && argc == 4) {
+    set_pal((Pal)atoi(argv[2]));
+    set_drift((float)atof(argv[3]));
+    for (float t : read_floats()) { const Rgb c = col(t); out(c.r); out(c.g); out(c.b); }
+    return 0;
+  }
+  if (scene == "put") {
+    clear_fb();
+    put(-1, 0, 1, 1, 1); put(64, 3, 1, 1, 1); put(5, -1, 1, 1, 1); put(5, 64, 1, 1, 1);
+    splat(10.25f, 20.75f, 1, 0.5f, 0.25f);
+    out(fb, N * 3);
+    return 0;
+  }
+  fprintf(stderr, "dump: unknown scene %s\n", argv[1]);
+  return 2;
+}
