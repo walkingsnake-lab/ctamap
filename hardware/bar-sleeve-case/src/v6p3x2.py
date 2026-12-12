@@ -50,17 +50,19 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
 - **The halves' fit on the panels** (Dec 11, after two independent reviews; nothing printed): the halves were built 0.45%
-  large (p3x2.DIFF_SHRINK, the P2.5 pair's generic black PETG), with a bump on each outer end 0.05 from the panel. On the
-  P4 that allowance made loose halves, the shrink measured 0.21% along the length and about nothing across the height,
-  and an end bump pushed each half away from the joint (DESIGN-HISTORY, Nov 11-17); its bleed went when the halves
-  were sized to snap on tight. The 128's halves never got that. Now: built DIFF_SHRINK 0.21% large (V6P3X2_DIFF_SHRINK;
+  large (p3x2.DIFF_SHRINK, the P2.5 pair's generic black PETG), with two bumps on each outer end 0.05 from the panel. On
+  the P4 that allowance made loose halves, the shrink measured 0.21% both ways (Nov 12, on halves with this 1.5 grid and
+  3 mm skirt), and the end bumps pushed each half away from the joint (DESIGN-HISTORY, Nov 11-17). Its bleed went on
+  Nov 17 with halves sized to snap on tight, but those also had a 2.4 grid and 5 mm skirts, which the P3's do not: that
+  sizing alone cures the 128 is not established. The 128's halves never got the sizing. Now: built DIFF_SHRINK 0.21% large (V6P3X2_DIFF_SHRINK;
   the only figure measured on the owner's PETG, and that was black: the silver is not measured), no end bumps, the
   outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0) to close the
   opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
-  (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom edge of half A, flange edge to seam face, built
-  201.7 x DIFF_SCALE long, it should measure 201.7, else V6P3X2_DIFF_SHRINK = 1 - measured / built; and
+  (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom 22 mm of half A, flange edge to seam face, built
+  201.7 x DIFF_SCALE long, it should measure 201.7 along its cut edge (the other edge is short by the flange's corner
+  radius), else V6P3X2_DIFF_SHRINK = 1 - measured / built; and
   coupon-p3x2-v6-diffuser-size-{0..3}-*.stl: a 28 mm slice of half A at a bump, the opening 0, 0.1, 0.2 and 0.3 mm
-  smaller, 0 to 3 notches: press each onto a panel's edge, take the one that goes on tight and stays, and set
+  smaller, 0 to 3 notches: press each onto a panel across its height, take the one that goes on tight and stays, and set
   V6P3X2_SKIRT_TIGHT to its figure), in the filament the grids will be printed in.
 - **Three-part diffuser halves** (Nov 29, an option beside the two-colour ones; white 0.08 since Dec 3; not printed):
   p3x2-v6-diffuser3-{A,B}-{gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)).
@@ -157,14 +159,14 @@ if STAGE == 'skin':
     PX._DF.BEV = 0.6
     # the halves' fit on the panels (the docstring, "The halves' fit"): the shrink the owner's PETG measured on the P4,
     # no end bumps, wide end skirts, and the top-to-bottom opening tightened by what the size strips say
-    DIFF_SHRINK = float(os.environ.get('V6P3X2_DIFF_SHRINK', '0.0021'))
+    DIFF_SHRINK = float(os.environ.get('V6P3X2_DIFF_SHRINK', os.environ.get('DIFF_SHRINK', '0.0021')))   # p3x2's own DIFF_SHRINK still works here
     PX.DIFF_SHRINK, PX.DIFF_SCALE = DIFF_SHRINK, 1.0 / (1.0 - DIFF_SHRINK)
     PX._DF.END_BUMPS = False
     PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
     SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
     if SKIRT_TIGHT:
         PX._DF.HOUSE_H = PX._DF.PH - SKIRT_TIGHT
-    STRIP_W, STRIP_H = 28.0, 14.0   # the size strips' width (the P4's) and the shrink strip's height
+    STRIP_W, STRIP_H = 28.0, 22.0   # the size strips' width (the P4's); the shrink strip's height: twice the flange's corner radius, so half of it is full length
     import v6p3 as S               # the P3 V6 sleeve, drawn on that bore
     from case import box, ADD
     import case as C
@@ -270,7 +272,8 @@ if STAGE == 'skin':
         lo = a.bounding_box()
         out = {'shrink': (a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)).scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
         want = lo[3] - lo[0]
-        xc, h0 = min(DF.BUMP_XS), DF.HOUSE_H
+        xb, h0 = min(DF.BUMP_XS), DF.HOUSE_H
+        xc = xb - DF.PITCH / 2                                  # the slice is cut through cells, not along a rib
         try:
             for n in range(4):
                 DF.HOUSE_H = (h0 or DF.PH) - 0.1 * n
