@@ -124,20 +124,29 @@ RIB_TOP = 12.0
 # the hook
 GR_DEPTH, GR_W = 2.0, 3.8                   # the groove: up into the top wall; its mouth front to back (y 63.5 to 67.3)
 GR_Y0 = Y_LIP - GR_W                        # the mouth's front edge; the front face leans back 45 deg to the roof (y 65.5)
-LIP_FLAT = 0.5                              # the rear face: straight up this far at Y_LIP (a blunt lip tip), then 45 deg up and
-                                            # back to Y_OUT (0.8), then back GR_RELIEF and straight up to the roof (0.7)
-GR_RELIEF = 0.2                             # the groove's upper upright stands this far behind the doors' outer face, so the
-                                            # tongue's 0.4 upright is clear and the hook bears on the 45 deg faces only: they
-                                            # draw the top wall down onto the door (controller ruling)
+# The room round the tongue (tie review, Dec 12): a door that is taller than its bore by up to HOOK_ROOM is pushed back that
+# much by the springs and still bears on the 45 deg faces only (they draw the top wall down onto the door: the tie). With
+# 0.2 or 0.3 of room, as first drawn, a door 0.2 tall bore on the uprights instead and the tie was mostly lost. The room is
+# the same behind the tongue's upright (GR_RELIEF), in front of the lip's upright tip (TG_FLAT_C), over the tongue
+# (GR_DEPTH - TONGUE) and over the door's shoulder (SHOULDER_C). 0.6, not 0.8: the lip's root would go under 3.6 (it is
+# 4.2 - GR_RELIEF), and the roof stays 3.0 under the top face, so the room over the tongue came from the tongue's height
+# (1.7 to 1.4), which in turn took the lip's upright tip from 0.5 to 0.2 so the 45 deg faces keep their 0.8 run and the
+# tongue's first layer its 0.4
+HOOK_ROOM = 0.6
+LIP_FLAT = 0.2                              # the rear face: straight up this far at Y_LIP (the lip's tip, blunt), then 45 deg up and
+                                            # back to Y_OUT (0.8), then back GR_RELIEF and straight up to the roof
+GR_RELIEF = HOOK_ROOM                       # the groove's upper upright stands this far behind the doors' outer face
 GR_X = 189.0                                # along x +/-GR_X
-TONGUE = 1.7                                # a door's tongue: this far up into the groove; its rear face follows the lip's
-LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 4.0, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
+TONGUE = GR_DEPTH - HOOK_ROOM               # 1.4: a door's tongue: this far up into the groove; its rear face follows the lip's
+LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 3.6, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
 # the tongue's clearances, a PETG tongue in a PLA groove: it bears on the lip's 45 deg face only (as drawn: the springs
 # hold it there); everywhere else it stands clear (GR_RELIEF behind its upright in the outer face's plane)
-TG_FLAT_C = 0.2                             # forward of the lip's upright tip (so the 45 deg faces bear, not the tip's corner)
+TG_FLAT_C = HOOK_ROOM                       # forward of the lip's upright tip (so the 45 deg faces bear, not the tip's corner):
+                                            # the tongue's 45 deg face runs on down in front of it, below the roof
+SHOULDER_C = HOOK_ROOM                      # the doors' top edge (the plate, beside and behind the tongue) under the bore's roof
 TG_FRONT_C = 0.5                            # behind the groove's front face (along y), at the tongue's top
 TG_END_C = 0.5                              # short of the groove's ends (x)
-                                            # and GR_DEPTH - TONGUE = 0.3 under the groove's roof
+                                            # and GR_DEPTH - TONGUE = HOOK_ROOM under the groove's roof
 # the screws from below: M3 x 10 flat heads into inserts in the doors' blocks
 UNDER_X = (-170.0, -85.0, -12.0, 12.0, 85.0, 170.0)    # door A takes -170, -85, -12, 12; door B 85, 170
 UNDER_Y = 62.5
@@ -565,11 +574,14 @@ def tongue():
     """the hook along the top edge (y, z): up from inside the plate; its rear face TG_FLAT_C forward of the lip's upright tip,
     then on the lip's 45 deg line up and back to Y_OUT, then straight up in the outer face's plane to TONGUE; its front
     straight up the plate's inner face, then 45 deg, TG_FRONT_C behind the groove's front face at its top"""
-    zb = Z1 - DOOR_C - 0.3
+    zb = Z1 - SHOULDER_C - 0.3
     yc = Y_LIP - TG_FLAT_C
     yft = GR_Y0 + TG_FRONT_C + TONGUE
-    pts = [(Y_IN, zb), (yc, zb), (yc, Z1 + LIP_FLAT - TG_FLAT_C), (Y_OUT, Z1 + LIP_FLAT + Y_OUT - Y_LIP), (Y_OUT, Z1 + TONGUE),
-           (yft, Z1 + TONGUE), (Y_IN, Z1 + Y_IN - GR_Y0 - TG_FRONT_C)]
+    pts = [(Y_IN, zb), (yc, zb), (yc, Z1 + LIP_FLAT - TG_FLAT_C), (Y_OUT, Z1 + LIP_FLAT + Y_OUT - Y_LIP), (Y_OUT, Z1 + TONGUE)]
+    if yft > Y_IN:                                   # the front: 45 deg down to the plate's inner face
+        pts += [(yft, Z1 + TONGUE), (Y_IN, Z1 + Y_IN - GR_Y0 - TG_FRONT_C)]
+    else:                                            # (the tongue's top meets the plate's inner face clear of the front face)
+        pts += [(Y_IN, Z1 + TONGUE)]
     xe = GR_X - TG_END_C
     return along_x(pts, -xe, xe)
 
@@ -737,7 +749,7 @@ def b_window():
 
 def doors(P):
     """{'a', 'b'}: the two doors, shut (the lands follow standoff_places())"""
-    plate = rr(BHX - DOOR_C, BHZ - DOOR_C, BR - DOOR_C, Y_IN, Y_OUT)
+    plate = rr(BHX - DOOR_C, BHZ - DOOR_C, BR - DOOR_C, Y_IN, Y_OUT) ^ box(-300, 300, -50, 200, -50, Z1 - SHOULDER_C)
     back = plate + tongue()
     bosses, boss_holes = cleat_bosses(P)
     blocks = {'a': [], 'b': []}
@@ -1020,7 +1032,7 @@ def check(P, N, K):
               abs(rear(zs + 0.05) - Y_OUT - GR_RELIEF))
     add(f'wall left over the groove {wall:.2f}, lip root {root:.2f}, lip tip {tip:.2f}, upright flat at the tip {flat:.2f},'
         f' upright above the 45 deg from y {rear(zs + 0.05):.2f}, {rear(zs + 0.05) - Y_OUT:.2f} behind the doors\' outer face'
-        f' (3.0, 4.0, 5.0, 0.5, relief {GR_RELIEF} +/-0.05; controller rulings)', 0.0 if err <= 0.05 else round(err, 2))
+        f' ({GR_WALL}, {LIP_ROOT}, {LIP_TIP}, {LIP_FLAT}, relief {GR_RELIEF} +/-0.05; the room round the tongue, HOOK_ROOM)', 0.0 if err <= 0.05 else round(err, 2))
 
     old = old_screws(P)
     screws = under(P)
@@ -1256,6 +1268,48 @@ def check_doors(P, N, K, Dr):
         f' (at least 370); clear: {TG_FLAT_C} of the lip\'s upright tip, {GR_RELIEF} of the groove\'s upper upright,'
         f' {GR_DEPTH - TONGUE:.1f} under the roof, {TG_FRONT_C} behind the front face, {TG_END_C} short of the ends',
         0.0 if abs(up - TONGUE) <= 0.02 and length >= 370.0 and on_slope and abs(high - (z_hi - z_lo)) <= 0.05 else 1.0)
+
+    # the hook's height window: a door taller (dz > 0) or shorter than drawn for its bore, pushed back by the springs until it
+    # touches the sleeve: what it touches, and how much of the 45 deg faces (their run along y) is in contact
+    crop = box(-104.0, -96.0, 55.0, 75.0, Z1 - 3.0, Z1 + 3.0)
+    dc, sc = da ^ crop, sl ^ crop
+    k45 = Y_LIP - LIP_FLAT                                     # the lip's 45 deg line: z - Z1 = y - k45
+
+    def kinds(m):
+        out = set()
+        for q in m.decompose():
+            if q.volume() < 1e-6:
+                continue
+            b = q.bounding_box()
+            y, z = (b[1] + b[4]) / 2, (b[2] + b[5]) / 2 - Z1
+            if z >= GR_DEPTH - 0.08:
+                out.add('roof')
+            elif y >= Y_OUT + GR_RELIEF - 0.08 and z > LIP_FLAT + Y_OUT - Y_LIP - 0.05:
+                out.add('upright behind the tongue')
+            elif z <= 0.03 and y > Y_LIP:
+                out.add('shoulder')
+            elif abs(z - (y - k45)) <= 0.08 and LIP_FLAT - 0.08 <= z <= LIP_FLAT + Y_OUT - Y_LIP + 0.08:
+                out.add('45')
+            elif y <= Y_LIP + 0.08 and z <= LIP_FLAT + 0.05:
+                out.add('lip tip')
+            else:
+                out.add('other')
+        return out
+    window = []
+    for dz in (-0.2, 0.2, 0.4, 0.5, 0.6):
+        lo, hi = dz - 0.35, dz + 0.35
+        for _ in range(14):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if overlap(dc.translate([0, mid, dz]), sc) == 0 else (lo, mid)
+        con = dc.translate([0, hi + 0.01, dz]) ^ sc
+        kd = kinds(con)
+        f45 = [q.bounding_box() for q in con.decompose() if q.volume() > 1e-6]
+        run = max([b[4] for b in f45] or [0]) - min([b[1] for b in f45] or [0]) if kd == {'45'} else 0.0
+        window.append((dz, round(lo, 2), kd, run))
+    ok_ = all(k == {'45'} for d_, _, k, _ in window if d_ <= 0.5)
+    add('hook height window (door A at x -100, pushed back until it touches): ' + '; '.join(
+        f'{d_:+.1f} tall: back {b_:+.2f}, touches {" and ".join(sorted(k)) or "nothing"}' + (f' ({r_:.2f} of the 45 deg run)' if k == {'45'} else '')
+        for d_, b_, k, r_ in window) + f' (only the 45 deg faces up to 0.5 tall; at the room, {HOOK_ROOM}, several faces at once)', 0.0 if ok_ else 1.0)
 
     # printing
     for n, d in (('A', da), ('B', db)):
