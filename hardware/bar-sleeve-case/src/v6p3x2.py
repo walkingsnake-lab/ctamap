@@ -49,6 +49,19 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
   is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
   the 45 deg rim.
+- **The halves' fit on the panels** (Dec 11, after two independent reviews; nothing printed): the halves were built 0.45%
+  large (p3x2.DIFF_SHRINK, the P2.5 pair's generic black PETG), with a bump on each outer end 0.05 from the panel. On the
+  P4 that allowance made loose halves, the shrink measured 0.21% along the length and about nothing across the height,
+  and an end bump pushed each half away from the joint (DESIGN-HISTORY, Nov 11-17); its bleed went when the halves
+  were sized to snap on tight. The 128's halves never got that. Now: built DIFF_SHRINK 0.21% large (V6P3X2_DIFF_SHRINK;
+  the only figure measured on the owner's PETG, and that was black: the silver is not measured), no end bumps, the
+  outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0) to close the
+  opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
+  (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom edge of half A, flange edge to seam face, built
+  201.7 x DIFF_SCALE long, it should measure 201.7, else V6P3X2_DIFF_SHRINK = 1 - measured / built; and
+  coupon-p3x2-v6-diffuser-size-{0..3}-*.stl: a 28 mm slice of half A at a bump, the opening 0, 0.1, 0.2 and 0.3 mm
+  smaller, 0 to 3 notches: press each onto a panel's edge, take the one that goes on tight and stays, and set
+  V6P3X2_SKIRT_TIGHT to its figure), in the filament the grids will be printed in.
 - **Three-part diffuser halves** (Nov 29, an option beside the two-colour ones; white 0.08 since Dec 3; not printed):
   p3x2-v6-diffuser3-{A,B}-{gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)).
   Front 0.2 translucent gray (one layer: the tint), white 0.08 (one layer, the 0.4 nozzle's smallest, behind it: the
@@ -142,6 +155,16 @@ if STAGE == 'skin':
     import p3x2 as PX              # the 128 profile and its diffuser halves, the screws from below at +/-50, +/-142
     PX.V.set_seat()                # ... but the single P3 V6's rim and seat (45 deg), not the 128 V5's 55 deg (see the docstring)
     PX._DF.BEV = 0.6
+    # the halves' fit on the panels (the docstring, "The halves' fit"): the shrink the owner's PETG measured on the P4,
+    # no end bumps, wide end skirts, and the top-to-bottom opening tightened by what the size strips say
+    DIFF_SHRINK = float(os.environ.get('V6P3X2_DIFF_SHRINK', '0.0021'))
+    PX.DIFF_SHRINK, PX.DIFF_SCALE = DIFF_SHRINK, 1.0 / (1.0 - DIFF_SHRINK)
+    PX._DF.END_BUMPS = False
+    PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
+    SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
+    if SKIRT_TIGHT:
+        PX._DF.HOUSE_H = PX._DF.PH - SKIRT_TIGHT
+    STRIP_W, STRIP_H = 28.0, 14.0   # the size strips' width (the P4's) and the shrink strip's height
     import v6p3 as S               # the P3 V6 sleeve, drawn on that bore
     from case import box, ADD
     import case as C
@@ -235,6 +258,31 @@ if STAGE == 'skin':
         to_case = [[1, 0, 0, 0], [0, 0, 1, C.Y_FACE + S.RIM_GAP - (tint_deeper() if tint else 0.0)], [0, -1, 0, C.ZC]]
         return {k: v.scale([un, un, 1.0]).transform(to_case) for k, v in h.items()}, h
 
+    def fit_strips():
+        """the strips to print before the halves (one material, the grid's; face down as exported; the docstring, "The halves'
+        fit"). 'shrink': the bottom STRIP_H of half A over its whole length, flange edge to seam face, built DIFF_SCALE
+        larger as the halves are. 'size-N-minus-0.Nmm' (N 0 to 3): a STRIP_W slice of half A, full height, at its outer
+        bump, the opening between the top and bottom skirts 0.1 x N smaller than the halves' (SKIRT_TIGHT included), N
+        notches in its top edge. Returns ({name: manifold} in the diffuser's frame, the shrink strip's (built, wanted) length)"""
+        import diffuser as DF
+        whole = lambda: Manifold.batch_boolean([m for (side, col), m in PX.diffuser_halves(split=True, wall=PX.JOINT_WALL, scale=1.0).items() if side == 'A'], ADD)
+        a = whole()
+        lo = a.bounding_box()
+        out = {'shrink': (a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)).scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
+        want = lo[3] - lo[0]
+        xc, h0 = min(DF.BUMP_XS), DF.HOUSE_H
+        try:
+            for n in range(4):
+                DF.HOUSE_H = (h0 or DF.PH) - 0.1 * n
+                s_ = whole() ^ box(xc - STRIP_W / 2, xc + STRIP_W / 2, -200, 200, -5, 30)
+                y1 = s_.bounding_box()[4]
+                if n:
+                    s_ = s_ - Manifold.batch_boolean([box(xc - STRIP_W / 2 + 3 + 3.0 * i, xc - STRIP_W / 2 + 4.5 + 3.0 * i, y1 - 1.5, y1 + 1, -1, 30) for i in range(n)], ADD)
+                out[f'size-{n}-minus-{0.1 * n:.1f}mm'] = s_.scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])
+        finally:
+            DF.HOUSE_H = h0
+        return out, (round(want * PX.DIFF_SCALE, 2), round(want, 2))
+
     def tint_deeper():
         """how much deeper the three-part diffuser's stack (face to the grid's tips) is than the two-colour one's"""
         return PX.TINT_SKIN + PX.TINT_GRID - (PX.DIFF_FACE + PX._DF.GRID_H)
@@ -315,6 +363,12 @@ if STAGE == 'skin':
             for col, t in ts.items():
                 t.apply_translation(-lo); t.export(f'{out}/coupons/coupon-p3x2-v6-diffuser-{name}-{col}.stl')
             print(f'coupon-p3x2-v6-diffuser-{name}', np.round(np.max([t.bounds[1] for t in ts.values()], axis=0), 2).tolist(), sorted(ts))
+        strips, (built, want) = fit_strips()                         # print these before the halves
+        for name, m in strips.items():
+            t = PX.tm(m, process=True); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-diffuser-{name}-black.stl')
+            print(f'coupon-p3x2-v6-diffuser-{name}', np.round(t.extents, 2).tolist(), 'watertight', t.is_watertight, 'bodies', len(m.decompose()))
+        print(f'diffuser halves: built {PX.DIFF_SHRINK * 100:.2f} % large; the shrink strip is built {built} long and should measure {want};'
+              f' end skirts {PX._DF.END_CLR} clear, no end bumps; top-to-bottom opening {SKIRT_TIGHT} tighter than drawn')
         sp = [PX.tm(PX.splice_plate(PX.SPLICE_HOLE)) for _ in range(2)]
         PX.layout([sp], gap=6.0)
         trimesh.util.concatenate(sp).export(f'{out}/p3x2-v6-splice-plates-black.stl')
