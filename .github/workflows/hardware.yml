@@ -134,6 +134,9 @@ jobs:
       - name: 128 P3 V7 build and v7p3x2 checks (the V6 base is built fresh inside it)
         run: timeout -k 5 900 python3 v7p3x2.py "$RUNNER_TEMP/p3x2v7"
 
+      - name: 128 P3 V7 checks with twelve springs fitted (V7_SPRINGS=12; the set is built with eight)
+        run: V7_SPRINGS=12 timeout -k 5 900 python3 v7p3x2.py "$RUNNER_TEMP/p3x2v7-12"
+
       - name: Mesh check (128 P3 V7 printed parts and coupons)
         run: timeout -k 5 600 python3 meshcheck.py "$RUNNER_TEMP"/p3x2v7/p3x2-v7-sleeve-*.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-door-*.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-s3-carrier-black.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-end-plate-A-black.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-encoder-collar-pla.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-seam-key-*.stl "$RUNNER_TEMP"/p3x2v7/p3x2-v7-diffuser-*.stl "$RUNNER_TEMP"/p3x2v7/coupons/*.stl
 
