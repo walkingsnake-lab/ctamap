@@ -4,19 +4,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { spawnSync } = require('child_process');
-const { compile, CXX, skipWithout } = require('./cxx');
+const { CXX, skipWithout } = require('./cxx');
 const { loadSim } = require('./sim');
+const { dump } = require('./helpers');
 
 const skip = skipWithout(CXX, 'no C++ compiler');
-const SRCS = ['engine.cpp'];
-
-// Runs `dump <args>` with float32 input, returns its float32 output.
-function dump(args, input = new Float32Array(0)) {
-  const r = spawnSync(compile('dump.cpp', SRCS), args.map(String), { input: Buffer.from(input.buffer), maxBuffer: 1 << 26 });
-  assert.equal(r.status, 0, String(r.stderr));
-  return new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length));
-}
 const near = (a, b, eps, what) => assert.ok(Math.abs(a - b) <= eps, `${what}: ${a} vs ${b}`);
 
 // rnd() draws the simulator makes while loading: 46 stars x 4, galaxy 760 x 6, flow 250 x 5, warp 230 x 4.

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../squareframe/src/engine.h"
+#include "../squareframe/src/viz.h"
 
 using namespace frame;
 
@@ -50,6 +51,18 @@ int main(int argc, char** argv) {
     put(-1, 0, 1, 1, 1); put(64, 3, 1, 1, 1); put(5, -1, 1, 1, 1); put(5, 64, 1, 1, 1);
     splat(10.25f, 20.75f, 1, 0.5f, 0.25f);
     out(fb, N * 3);
+    return 0;
+  }
+  // viz <index> <t0> <dt> <frames> <frame to write>...: from a fresh start, palette nebula, no drift
+  if (scene == "viz" && argc >= 7) {
+    viz_init(); set_pal(kPalNebula); set_drift(0);
+    double t = atof(argv[3]);
+    const double dt = atof(argv[4]);
+    for (int f = 1, n = atoi(argv[5]); f <= n; f++) {
+      t += dt;
+      viz_draw((Viz)atoi(argv[2]), t, (float)dt);
+      for (int k = 6; k < argc; k++) if (atoi(argv[k]) == f) out(fb, N * 3);
+    }
     return 0;
   }
   fprintf(stderr, "dump: unknown scene %s\n", argv[1]);
