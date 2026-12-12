@@ -103,7 +103,7 @@ if SHOTS & {'section', 'closing'}:
         """a spring drawn as a zigzag across its standoff, y0 to y1, at height z"""
         n = max(3, int(round((y1 - y0) / pitch)))
         ys = np.linspace(y0, y1, 2 * n + 1)
-        r = V.SP_OD / 2 - 0.315                          # to the wire's centre (0.63 wire)
+        r = V.SP_OD / 2 - V.SP_WIRE / 2                  # to the wire's centre
         zs = np.array([z + r * (1 if i % 2 else -1) for i in range(2 * n + 1)])
         zs[0], zs[-1] = z - r, z + r
         ax.plot(ys, zs, '-', color=SPRING, lw=lw, solid_joinstyle='round', solid_capstyle='round', zorder=6)
@@ -190,7 +190,7 @@ if 'section' in SHOTS:
     title(ax, 'One spring, close up')
     yl, ys_ = V.land_y(XM, zt), V.stop_y(XM, zt)
     note(ax, "standoff's end", (61.2, zt - 1.8), (47.5, zt - 7.6))
-    note(ax, 'spring D21570: 8.6\nacross, 37.0 long\nfree, 32.6 shut', (57.0, zt + 3.9), (47.5, zt + 7.3))
+    note(ax, 'spring bought: 8.0\nacross, cut to 37.0,\n32.6 shut', (57.0, zt + 3.9), (47.5, zt + 7.3))
     note(ax, 'pedestal:\nthe stop,\n1.75 behind\nthe standoff', (ys_ + 0.1, zt - 0.8), (69.2, zt - 6.0))
     note(ax, "land: the\nspring's seat", (yl - 0.05, zt + 5.0), (64.7, zt + 7.3))
     note(ax, 'door', (V.Y_OUT - 0.8, zt + 1.0), (69.2, zt + 1.5))
@@ -247,7 +247,7 @@ if 'closing' in SHOTS:
     note(axs[0], 'the tongue goes in\nunder the lip', (V.Y_LIP - 1.5, Z1 - 2.5), (78.0, Z_TOP + 1.0))
     note(axs[1], 'hooked: the top cannot\ndrop out (lowering it\nhere collides)', (V.Y_LIP, Z1 + 0.5), (73.0, Z_TOP + 0.5))
     note(axs[1], 'the door meets the\nsprings as it swings', (70.0, ZC + 31.0), (73.0, ZC + 8.0))
-    note(axs[2], f'springs squeezed\n{V.SP_SQUEEZE:.2f} mm, {V.SP_SQUEEZE * V.SP_RATE:.2f} N each', (55.0, ZC - 29.0 + 4.3), (36.0, ZC - 8.0))
+    note(axs[2], f'springs squeezed\n{V.SP_SQUEEZE:.2f} mm, about\n{V.SP_SQUEEZE * V.SP_RATE:.1f} N each (estimate)', (55.0, ZC - 29.0 + 4.3), (36.0, ZC - 8.0))
     note(axs[2], 'M3 x 10 from below\n(beside this cut)', (V.UNDER_Y, 2.0), (70.0, BOT - 9.5))
     fig.suptitle('128 P3 V7: putting a door on (door A shown; door B goes on first, the same way)',
                  x=0.01, y=0.975, ha='left', fontsize=25, fontweight='bold')
@@ -281,7 +281,7 @@ if SHOTS & {'apart', 'back', 'module'}:
     KNOB = KNOB.translate([(cb[0] + cb[3]) / 2 - (b[0] + b[3]) / 2, (cb[1] + cb[4]) / 2 - (b[1] + b[4]) / 2, Z_TOP + KN.SKIRT_Z - b[2]])
 
     def helix(x, z, y0, y1, od=V.SP_OD, wire=1.1, pitch=3.2, seg=20, ring=8):
-        """a coil spring along y (x, z its axis) as a closed tube mesh: wire drawn heavier than the real 0.63 so it reads"""
+        """a coil spring along y (x, z its axis) as a closed tube mesh: wire drawn heavier than the real 0.6 so it reads"""
         r = od / 2 - wire / 2
         turns = max(2.0, (y1 - y0 - wire) / pitch)
         n = int(turns * seg) + 1
