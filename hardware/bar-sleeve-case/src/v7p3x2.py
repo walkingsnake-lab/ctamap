@@ -22,7 +22,8 @@ Boot guide, USB-C frame and stop on a bridge CAR_BED deep, 2.5 off door B), clam
 1.6 tabs; end plate A (PETG) is clamped under panel A's. Those four standoffs stand TAB_T further back (TABBED). Bumpers on
 both sit BUMP_C off the end walls. Twelve springs over the standoffs, each located by the standoff inside it, its back end on
 a flat land on the door (lands(): a stadium, run up where the top row's springs are met low), the standoff's stop too: all
-SP_L long shut. The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
+SP_L long shut. The springs are SP_PART (37.0 free, 0.31 N/mm: 4.45 squeeze, about 1.38 N each, 16.6 N over twelve; from
+the seller's listing, none bought or measured). The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
 The collar (collar_v7()): collar.py's, its plug down to the 5 mm wall's inner face, the pocket square to the encoder's body,
 three ribs in its bore gripping the bushing; the pocket is sized to an unmeasured body (ENC_BODY).
 Cables (plugged into the S3 before it is screwed to the carrier, as V6's assembly step 2): the ribbon and the power leads
@@ -138,9 +139,11 @@ UNDER_X = (-170.0, -85.0, -12.0, 12.0, 85.0, 170.0)    # door A takes -170, -85,
 UNDER_Y = 62.5
 INSERT_D, INSERT_DEPTH = 4.0, 5.0           # the inserts' pockets (M3 x D5 x L4, as v6.py)
 # springs: one over each of the twelve M3 x 30 standoffs (5.5 across flats, V6's, no washers)
-SP_OD, SP_ID = 8.63, 7.37                   # stand-in geometry
+SP_PART = 'SPEC / Associated Spring Raymond D21570'   # the stock spring (from the seller's listing; none bought or measured):
+SP_OD, SP_ID = 8.63, 7.37                   # 302 stainless, 0.63 wire, ends squared and not ground
+SP_RATE = 0.31                              # N/mm
+SP_SOLID = 10.2                             # solid length (one listing says 7.24: the larger is the cautious one)
 SP_TRAVEL = 1.75                            # spring travel to the stop
-SP_SQUEEZE, SP_RATE = 4.75, 0.25            # nominal squeeze, N/mm
 # sideways and USB-C
 BUMP_C = 0.2                                # the bumpers on the carrier (right) and end plate A (left) to the bore's end wall
 FRAME_C = 0.6                               # the carrier's frame round the port to the end wall's inner face
@@ -304,8 +307,8 @@ PED_D, PED_H, PED_CH = 4.0, 0.8, 0.4       # a stop pedestal on each land, on th
                                             # come down on a wire lying on the land; its top chamfered 45 deg all round
 SP_L = S.STANDOFF_L + SP_TRAVEL + PED_H     # every spring's length shut (32.55): from what its standoff stands on (the panel, a
                                             # splice plate or a tab) to its land, PED_H behind the stop (land_y, stop_y)
-SP_FREE = float(os.environ.get('V7_SP_FREE', SP_L + SP_SQUEEZE))   # free length: the stock part is not chosen; by default the
-                                            # length that gives SP_SQUEEZE shut (37.3)
+SP_FREE = float(os.environ.get('V7_SP_FREE', '37.0'))  # free length: SP_PART's 37.0
+SP_SQUEEZE = SP_FREE - SP_L                 # nominal squeeze shut (4.45: about 1.38 N each, 16.6 N over twelve)
 
 
 def standoffs():
@@ -434,7 +437,7 @@ BAND_Y = Y_OUT - DR.LV_DEPTH                # the louver bands' inner face (V6's
 LAND_R = 6.0                                # a land behind each standoff (controller ruling: no pads; the standoff inside the spring
                                             # locates it): a flat stadium this round, its face at land_y, where the spring's back end
                                             # sits; the standoff's end stops on the pedestal in its middle (stop_y). A free spring's
-                                            # end reaches 5.43 from the standoff's axis (SP_OD / 2 and sp_wander()), the door meets it a little
+                                            # end reaches 5.40 from the standoff's axis (SP_OD / 2 and sp_wander()), the door meets it a little
                                             # lower at the top row; LAND_EDGE more
                                             # is kept
 LAND_UP = (0.5, 4.0)                        # ... run this far up from the axis (bottom row, top row): the top-row springs are met
@@ -723,7 +726,7 @@ EP_BUMP_T, EP_X1 = 6.0, -195.0              # end plate A's bumpers: y thickness
 USB_PLUG = (12.85, 7.0)                     # V6's USB-C plug housing (v6.py: 12.35 x 6.5, 0.25 a side larger), z x y
 STACK_TOL = 1.3                             # a stack this much thinner or thicker than nominal (the spec's worst case)
 TIP_T = 2.4                                 # a USB-C plug's tip
-SP_SQUARE = 2.0                             # deg: a stock spring's end off square to its axis (ASSUMED: unground ends)
+SP_SQUARE = 2.0                             # deg: a stock spring's end off square to its axis (ASSUMED; SP_PART's ends are squared, not ground)
 APPROACH = 20.0                             # a door comes straight in along y to HOOK_PATH's first pose from this far behind it
 # the collar
 ENC_BODY = (12.4, 13.4)                     # the encoder's body, its two sides (at 45 deg on its board), ASSUMED: not measured.
@@ -1401,8 +1404,11 @@ def check_module(P, N, K, Dr):
             ls.append((50.0 + ray_or(tb, [ox, 50.0, oz], [0, 1, 0])) - (50.0 - ray_or(tf, [ox, 50.0, oz], [0, -1, 0])))
     sq = [SP_FREE - q for q in ls]
     add(f'springs shut: {len(standoff_places())}, {min(ls):.2f} to {max(ls):.2f} long (seat on the door to the panel\'s back, a tab or a splice plate),'
-        f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
+        f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE:.2f} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
         f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 48 and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
+    near = SP_L - SP_TRAVEL                    # the closest a spring gets: its standoff pushed back onto the stop (any stack)
+    add(f'springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N each'
+        f' (more than 10 above solid)', 0.0 if near - SP_SOLID > 10.0 else 1.0)
     rest = both + car + ep + K['s3'] + K['encoder'] + K['collar'] + K['panel'] + K['splice'] + K['standoffs'] + sl + K['diffuser']
     add('springs shut / doors (lands), carrier, end plate, S3, encoder, collar, panels, splice plates, standoffs, sleeve, diffuser', overlap(sp, rest))
     fixed = sl + both + K['encoder'] + K['collar'] + N['keys']
