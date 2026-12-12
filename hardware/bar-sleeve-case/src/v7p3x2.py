@@ -10,16 +10,21 @@ carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge 
 blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face), six countersinks in one
 line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key.
 The doors (doors()): a 2.5 plate, outer face at Y_OUT, printed outer face down; the tongue's rear in that plane; a rim; a
-pad per standoff (pad_y); V6's louver bands and slots, cleat bosses, and on door B its status window and Boot funnel;
+land per standoff (land_y); V6's louver bands and slots, cleat bosses, and on door B its status window and Boot funnel;
 blocks with inserts for the six screws from below (under()), their underside on the hinge arc. A 45 deg scarf joins
 them (B on first, A over it). HOOK_PATH is the checked way on.
 The module (carrier(), end_plate(), springs()): the S3 keeps V6's place on a PETG carrier (V6 chassis B's posts, light tube,
 Boot guide, USB-C frame and stop on a bridge CAR_BED deep, 2.5 off door B), clamped under panel B's outer standoff pair by
 1.6 tabs; end plate A (PETG) is clamped under panel A's. Those four standoffs stand TAB_T further back (TABBED). Bumpers on
-both sit BUMP_C off the end walls. Twelve springs over the standoffs, all SP_L long shut: the door gives the four that stand
-on the panel itself a seat TAB_T proud (seats()). The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
+both sit BUMP_C off the end walls. Twelve springs over the standoffs, each located by the standoff inside it, its back end on
+a flat land on the door (lands(): a stadium, run up where the top row's springs are met low), the standoff's stop too: all
+SP_L long shut. The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
 The collar (collar_v7()): collar.py's, its plug down to the 5 mm wall's inner face, the pocket square to the encoder's body,
-three ribs in its bore gripping the bushing.
+three ribs in its bore gripping the bushing; the pocket is sized to an unmeasured body (ENC_BODY).
+Cables (plugged into the S3 before it is screwed to the carrier, as V6's assembly step 2): the ribbon and the power leads
+leave past the S3's left end (x under 137 the carrier is open from panel B's back to the bridge); the QT cable leaves over
+the S3's top edge (x 143 to 170, between the board and the bridge, 18 deep). Within 12 behind the board the carrier has
+only what V6 chassis B had there.
 Print orientations: sleeve halves back down; doors outer face down; the carrier back down (its bridge's back on the bed);
 end plate A front down (the face on the panel); the collar flange top down (as collar.py's).
 Checks: one row per fit (ok / FAIL), then PASS or FAIL; the exit code is 1 on FAIL. Not printed, not measured.
@@ -223,7 +228,7 @@ TAB_T = 1.6                                 # a printed tab clamped under a stan
 TAB_XZ = [(round(sx * (W.PANEL_CX + max(x for x, z in W.A_CORNERS)), 2), round(ZC + z, 2)) for sx in (-1, 1) for z in (-29.0, 31.0)]
 TABBED = set(TAB_XZ)                        # (x, z), case frame, rounded to 0.01: the standoffs with a TAB_T tab under them, so
                                             # TAB_T further back: the outer pair of each panel (x +/-183.25, z ZC-29 and ZC+31), the
-                                            # carrier's on B, end plate A's on A; the stack and the pads follow
+                                            # carrier's on B, end plate A's on A; the stack and the lands follow
 
 
 def standoff_places():
@@ -238,19 +243,10 @@ def standoff_places():
     return out
 
 
-SP_L = round(min(Y_IN - y0 for _, _, y0 in standoff_places()), 3)   # every spring's length shut (32.6): door B's inner face to a
-                                            # tab or splice plate; a seat on the door makes the others the same (seat_y)
+SP_L = S.STANDOFF_L + SP_TRAVEL             # every spring's length shut (31.75): from what its standoff stands on (the panel, a
+                                            # splice plate or a tab) to its land, which is the standoff's stop too (land_y)
 SP_FREE = float(os.environ.get('V7_SP_FREE', SP_L + SP_SQUEEZE))   # free length: the stock part is not chosen; by default the
-                                            # length that gives SP_SQUEEZE shut (37.35)
-
-
-def seat_y(x, z):
-    """the y of the door's face a spring sits on, behind the standoff at (x, z): SP_L behind what the standoff stands on (the
-    panel, a splice plate or a tab), so every spring is squeezed alike"""
-    for x_, z_, y0 in standoff_places():
-        if abs(x_ - x) < 0.01 and abs(z_ - z) < 0.01:
-            return y0 + SP_L
-    raise KeyError((x, z))
+                                            # length that gives SP_SQUEEZE shut (36.5)
 
 
 def standoffs():
@@ -376,8 +372,13 @@ def sleeve(P):
 # ---------------------------------------------------------------------------------------------------------- the doors
 DR = W.DR
 BAND_Y = Y_OUT - DR.LV_DEPTH                # the louver bands' inner face (V6's 5 mm bands, on the door's back face)
-PAD_D, PAD_CH = 6.0, 0.6                    # a spring's pad: inside its SP_ID bore, a 45 deg chamfer leading the spring on
-WELL_D, WELL_CH = SP_OD + 1.0, 1.0          # where a band or block stands round a spring: a well to the plate, its mouth chamfered
+LAND_R = 5.8                                # a land behind each standoff (controller ruling: no pads; the standoff inside the spring
+                                            # locates it): a flat stadium this round, its face at land_y, where the spring's back end
+                                            # sits and the standoff's end stops. A free spring's end reaches 5.36 from the standoff's
+                                            # axis (SP_OD / 2 and sp_wander()); LAND_EDGE more is kept
+LAND_UP = (0.5, 4.0)                        # ... run this far up from the axis (bottom row, top row): the top-row springs are met
+                                            # while a door is still low on HOOK_PATH (up to 3.5 above the axis), then slide down
+LAND_EDGE = 0.3                             # every point of a spring's end stays this far inside its land's edge
 BLK_HX, BLK_REACH, BLK_TOP = 5.5, 5.0, 14.0  # the blocks for the screws from below: half width, reach in front of the screw's
                                             # axis, top
 ARC_R = Z1 - Z0                             # the blocks' underside: the arc a door's foot sweeps about the hinge line, so the
@@ -392,8 +393,8 @@ HOOK_PATH = [(16, -2.0, -2.6), (16, -1.5, -1.5), (16, -1.0, -1.0), (13, -0.7, -0
 LOWERED = (4, 0.4)                          # a hooked door at this angle, lowered this far: it must collide
 
 
-def pad_y(x, z):
-    """the y of the pad's face behind the standoff at (x, z): the standoff's end + SP_TRAVEL"""
+def land_y(x, z):
+    """the y of the land's face behind the standoff at (x, z): the standoff's end + SP_TRAVEL"""
     for x_, z_, y0 in standoff_places():
         if abs(x_ - x) < 0.01 and abs(z_ - z) < 0.01:
             return y0 + S.STANDOFF_L + SP_TRAVEL
@@ -414,7 +415,7 @@ def along_z(pts, z0, z1):
 def region(n, part='plate'):
     """where door n ('a', 'b') may be. part 'plate' (the plate and its tongue): split at XS by a 45 deg scarf (A behind B: B
     goes on first, A over its edge), LAP_C apart along x, but within SPLIT_TOP of the top by a plain cut at XS, LAP_C wide;
-    part 'front' (in front of the plate: bands, rims, bosses, pads): A up to the scarf's inner edge, B from XS + LAP_C / 2.
+    part 'front' (in front of the plate: bands, rims, bosses, lands): A up to the scarf's inner edge, B from XS + LAP_C / 2.
     A comes in up to 2 mm forward of where it ends near its top edge (HOOK_PATH): nothing of B may stand in its way there"""
     g = LAP_C / 2
     zs = Z1 - SPLIT_TOP
@@ -539,36 +540,23 @@ def block(x):
     return blk, cut
 
 
-def wells():
-    """round each standoff, in front of the plate: room for its spring (WELL_D), the mouth chamfered at the bands' face"""
-    out = []
-    r = WELL_D / 2
-    for x, z, _ in standoff_places():
-        out.append(cyl_y(x, z, 30.0, Y_IN + 0.02, WELL_D, 64))
-        out.append(Manifold.cylinder(WELL_CH + 0.02, r + WELL_CH + 0.02, r, 64).rotate([-90, 0, 0]).translate([x, BAND_Y - 0.02, z]))
-    return U(out)
+def land_up(z):
+    return LAND_UP[1] if z > ZC else LAND_UP[0]
 
 
-def pads():
-    """a pad behind each standoff: PAD_D across, its face at pad_y, a PAD_CH x 45 deg chamfer round it"""
-    out = []
-    r = PAD_D / 2
-    for x, z, _ in standoff_places():
-        y = pad_y(x, z)
-        out.append(cyl_y(x, z, y + PAD_CH, Y_IN + 0.01, PAD_D, 64))
-        out.append(Manifold.cylinder(PAD_CH + 0.01, r - PAD_CH, r, 64).rotate([-90, 0, 0]).translate([x, y, z]))
-    return U(out)
+def stadium(x, z, r, up, y0, y1):
+    """a stadium along y from y0 to y1: radius r round the segment from (x, z) to (x, z + up)"""
+    return Manifold.batch_hull([cyl_y(x, z, y0, y1, 2 * r, 64), cyl_y(x, z + up, y0, y1, 2 * r, 64)])
 
 
-def seats():
-    """where a standoff stands on the panel itself (not on a splice plate or tab), a seat filling its well up to seat_y
-    (TAB_T proud of the plate), so its spring is as long shut as the others"""
-    out = []
-    for x, z, _ in standoff_places():
-        y = seat_y(x, z)
-        if y < Y_IN - 1e-6:
-            out.append(cyl_y(x, z, y, Y_IN + 0.01, WELL_D, 64))
-    return U(out)
+def land_wells():
+    """in front of each land, nothing of the door: the bands (and anything else) cut back to its face"""
+    return U(stadium(x, z, LAND_R, land_up(z), 30.0, land_y(x, z) + 0.01) for x, z, _ in standoff_places())
+
+
+def lands():
+    """a land behind each standoff: a flat stadium (LAND_R, LAND_UP) from the plate to land_y"""
+    return U(stadium(x, z, LAND_R, land_up(z), land_y(x, z), Y_IN + 0.01) for x, z, _ in standoff_places())
 
 
 def cleat_bosses(P):
@@ -608,7 +596,7 @@ def b_window():
 
 
 def doors(P, K=None):
-    """{'a', 'b'}: the two doors, shut (K, the stack, is not needed: the pads follow standoff_places())"""
+    """{'a', 'b'}: the two doors, shut (K, the stack, is not needed: the lands follow standoff_places())"""
     plate = rr(BHX - DOOR_C, BHZ - DOOR_C, BR - DOOR_C, Y_IN, Y_OUT)
     back = plate + tongue()
     bosses, boss_holes = cleat_bosses(P)
@@ -623,8 +611,8 @@ def doors(P, K=None):
     front_all = bands() + bosses
     out = {}
     for n in 'ab':
-        front = ((front_all ^ region(n, 'front')) + rim[n] + U(blocks[n])) - wells()
-        d = ((back ^ region(n)) + front + ((pads() + seats()) ^ region(n, 'front'))) - U(cuts)
+        front = ((front_all ^ region(n, 'front')) + rim[n] + U(blocks[n])) - land_wells()
+        d = ((back ^ region(n)) + front + (lands() ^ region(n, 'front'))) - U(cuts)
         if n == 'b':
             d = d - hb['window'] - hb['boot']
         out[n] = big(d)
@@ -661,7 +649,10 @@ TIP_T = 2.4                                 # a USB-C plug's tip
 SP_SQUARE = 2.0                             # deg: a stock spring's end off square to its axis (ASSUMED: unground ends)
 APPROACH = 20.0                             # a door comes straight in along y to HOOK_PATH's first pose from this far behind it
 # the collar
-COL_POCKET_C = 0.15                         # the square pocket's clearance round the encoder's body (sensor.envelopes' enc_body)
+ENC_BODY = (12.4, 13.4)                     # the encoder's body, its two sides (at 45 deg on its board), ASSUMED: not measured.
+                                            # collar.py's note gives about 12.4 x 13.4 with its frame (corners r 9.13); sensor.py's
+                                            # envelope is an 11.8 square. Measure one, and print a PLA Matte fit set
+COL_POCKET_C = 0.15                         # the pocket's clearance round ENC_BODY, each side
 COL_RELIEF_D = 1.0                          # round reliefs at the pocket's corners (a printed inside corner is round)
 BUSH_D = 7.0                                # the encoder's threaded bushing
 COL_RIB_IN, COL_RIB_W = 0.1, 0.8            # three ribs in the bore: this far into the bushing, this wide
@@ -686,6 +677,10 @@ def car_keepout(P):
     c = xr + yr - CAR_DOOR_C * math.sqrt(2)
     x0 = xr - CAR_DOOR_C                                            # beside it, and a 45 deg face round its corner on out to the wall
     out.append(along_z([(x0, c - x0), (300, c - 300), (300, 200), (x0, 200)], -50, 200))
+    for x, z, _ in standoff_places():                      # door B's lands: CAR_DOOR_C off their faces, flaring at 45 deg
+        if x > XS:
+            y, r, up = land_y(x, z) - CAR_DOOR_C, LAND_R + CAR_DOOR_C, land_up(z)
+            out.append(Manifold.batch_hull([stadium(x, z, r, up, y, y + 0.01), stadium(x, z, r + 5.0, up, y + 5.0, y + 5.01)]))
     bosses, _ = cleat_bosses(P)
     for m in bosses.decompose():
         b = m.bounding_box()
@@ -728,8 +723,7 @@ def carrier(P, K=None):
         parts += [box(x0, x1, yp + TAB_T - 0.01, CAR_BED, za, zb) for x0, x1 in legs_x]         # its legs
     parts.append(box(legs_x[1][0], xo, yp + TAB_T - 0.01, CAR_BED, zs0 - TAB_HZ, z_lo))           # under the frame, to the wall
     parts.append(box(xi, xo, py - fy - FR_FRONT, CAR_BED, z_lo - 0.01, fz0 + 0.01))                 # the frame on it
-    parts.append(box(xi, xo, py + fy + 0.5, CAR_BED, z_lo, ftop))                                  # behind the frame ...
-    parts.append(box(xi - 6.25, xi + 0.01, 49.7, CAR_BED, z_lo, ftop))                             # ... to the bridge (past the S3's parts)
+    parts.append(box(xi, xo, py + fy + 0.5, CAR_BED, z_lo, ftop))                                  # behind the frame (to the 45 deg)
     parts.append(box(FOOT_X[0], FOOT_X[1], yp, CAR_BED, FOOT_Z0, z_lo))                            # the foot
     parts.append(box(FOOT_X[0], x_rim, yb, CAR_BED, zs0 - TAB_HZ, zs1 + TAB_HZ))                   # the bridge (cut down below)
     xb = BHX - BUMP_C
@@ -761,7 +755,7 @@ def springs(K=None, free=False, dy=0.0):
     out = []
     for x, z, y0 in standoff_places():
         a = y0 + dy
-        b = a + SP_FREE if free else seat_y(x, z)
+        b = a + SP_FREE if free else land_y(x, z)
         out.append(cyl_y(x, z, a, b, SP_OD, 64) - cyl_y(x, z, a - 1, b + 1, SP_ID, 64))
     return U(out)
 
@@ -774,14 +768,26 @@ def usb_plug(dx=0.0, dy=0.0):
 
 
 def enc_body():
-    """the encoder's body (sensor.envelopes' enc_body: an 11.8 square at 45 deg) in place"""
+    """the encoder's body as sensor.py draws it (an 11.8 square at 45 deg), in place"""
     return S.at_knob(W.SN.envelopes()['enc_body']).translate([W.PANEL_CX, 0, 0])
+
+
+def body_rect(grow, z0, z1):
+    """ENC_BODY grown by grow each side, at 45 deg, z0 to z1, in collar.py's frame (the knob's axis at 0)"""
+    a, b = ENC_BODY[0] + 2 * grow, ENC_BODY[1] + 2 * grow
+    return Manifold.cube([a, b, z1 - z0]).translate([-a / 2, -b / 2, z0]).rotate([0, 0, 45])
+
+
+def enc_body_assumed():
+    """the encoder's body at ENC_BODY (ASSUMED), in place: where sensor.py's sits"""
+    b = W.SN.envelopes()['enc_body'].bounding_box()
+    return S.at_knob(body_rect(0.0, b[2], b[5]).translate([0, S.KY, 0])).translate([W.PANEL_CX, 0, 0])
 
 
 def collar_local(ribs=True):
     """V7's collar in collar.py's frame (origin on the top face at the hole's centre): collar.py's flange, plug and crush ribs
     (ribs=False leaves the crush ribs off, for the checks), the plug run down to 0.1 short of the 5 mm wall's inner face;
-    the round pocket made square to the encoder's body (COL_POCKET_C round it, round reliefs at its corners), so the
+    the round pocket made square to the encoder's body (ENC_BODY, COL_POCKET_C round it, round reliefs at its corners), so the
     body is held square and cannot turn; three ribs in the bore, COL_RIB_IN into the bushing, so a pushed-up encoder stays"""
     CO = W.CO
     saved = CO.PLUG_BOT, CO.POCKET_R, CO.RIB_R
@@ -793,12 +799,12 @@ def collar_local(ribs=True):
         c = CO.collar()
     finally:
         CO.PLUG_BOT, CO.POCKET_R, CO.RIB_R = saved
-    b = W.SN.envelopes()['enc_body'].bounding_box()
-    s = (b[3] - b[0]) / math.sqrt(2) + 2 * COL_POCKET_C
     z0, z1 = -(Z_TOP - Z1 - 0.1) - 1.0, CO.DECK_BOT
-    k = s / math.sqrt(2)
-    pocket = Manifold.cube([s, s, z1 - z0]).translate([-s / 2, -s / 2, z0]).rotate([0, 0, 45])
-    pocket = pocket + U(cyl_z(k * ux, k * uy, z0, z1, COL_RELIEF_D, 16) for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    pocket = body_rect(COL_POCKET_C, z0, z1)
+    ha, hb = ENC_BODY[0] / 2 + COL_POCKET_C, ENC_BODY[1] / 2 + COL_POCKET_C
+    c45 = math.sqrt(0.5)
+    corners = [((sa * ha - sb * hb) * c45, (sa * ha + sb * hb) * c45) for sa in (-1, 1) for sb in (-1, 1)]
+    pocket = pocket + U(cyl_z(px, py_, z0, z1, COL_RELIEF_D, 16) for px, py_ in corners)
     c = c - pocket
     rb, rc = CO.BUSH_R, BUSH_D / 2 - COL_RIB_IN          # the bore and the ribs' crest
     za, zb = CO.RELIEF_TOP + CO.BORE_CH, CO.FL_T         # above the bore's lead-in, to the flange's top
@@ -1011,9 +1017,16 @@ def check_doors(P, N, K, Dr):
 
     # the stack pushed back
     pl = standoff_places()
-    hp = [seat_y(x, z) - pad_y(x, z) for x, z, _ in pl]
-    add(f'pads: {len(pl)}, {PAD_D} across with a {PAD_CH} x 45 chamfer, {min(hp):.2f} to {max(hp):.2f} tall over the seat round them'
-        f' (0.5 or more: no rings needed)', 0.0 if min(hp) >= 0.5 else 1.0)
+    front_hit, cover = 0.0, 1.0
+    for x, z, _ in pl:                                     # the land's flat, LAND_EDGE in from its edge: nothing in front, no hole
+        d, L, up = (da if x < XS else db), land_y(x, z), land_up(z)
+        front_hit += overlap(stadium(x, z, LAND_R - LAND_EDGE, up, L - 0.3, L - 0.005), d)
+        sol = stadium(x, z, LAND_R - LAND_EDGE, up, L + 0.005, L + 0.3)
+        cover = min(cover, (sol ^ d).volume() / sol.volume())
+    hl = [Y_IN - land_y(x, z) for x, z, _ in pl]
+    add(f'lands: {len(pl)} flat stadiums, {LAND_R} round, run {LAND_UP[0]} (bottom row) and {LAND_UP[1]} (top row) up, each face at its'
+        f' standoff\'s end + {SP_TRAVEL}, {min(hl):.2f} to {max(hl):.2f} proud of the plate; {LAND_EDGE} in from their edges nothing stands in'
+        f' front ({front_hit} mm3) and they are whole ({100 * cover:.2f} % solid behind the face)', front_hit + (0.0 if cover >= 0.999 else 1.0))
     back = lambda m, dy: m.translate([0, dy, 0])
     gaps = []
     for x, z, y0 in pl:
@@ -1022,16 +1035,16 @@ def check_doors(P, N, K, Dr):
     rest = K['sheet'] + K['diffuser'] + K['panel'] + K['splice'] + K['s3'] + K['carrier'] + K['end_plate']
     other = overlap(back(rest, SP_TRAVEL), both) + overlap(back(rest + K['standoffs'], SP_TRAVEL), K['encoder'])
     so = overlap(back(K['standoffs'], SP_TRAVEL), both)
-    add(f'stack pushed back by SP_TRAVEL {SP_TRAVEL}: every standoff end on its pad (gaps {min(gaps):.3f} to {max(gaps):.3f}, 0 +/-0.05;'
+    add(f'stack pushed back by SP_TRAVEL {SP_TRAVEL}: every standoff end on its land (gaps {min(gaps):.3f} to {max(gaps):.3f}, 0 +/-0.05;'
         f' standoffs / doors {so}); sheet, diffusers, panels, splice plates, S3, carrier, end plate / doors and all / encoder: {other}',
         0.0 if max(abs(g) for g in gaps) <= 0.05 and so <= 0.05 and other == 0 else 1.0)
-    pads_ = pads()
+    lands_ = lands()
     thick = 1.3
-    so2 = overlap(back(K['standoffs'], SP_TRAVEL), both - pads_)
+    so2 = overlap(back(K['standoffs'], SP_TRAVEL), both - lands_)
     other2 = overlap(back(rest - K['sheet'], SP_TRAVEL) + back(K['sheet'], SP_TRAVEL - thick), both) \
         + overlap(back(rest - K['sheet'] + K['standoffs'], SP_TRAVEL) + back(K['sheet'], SP_TRAVEL - thick), K['encoder'])
-    add(f'with a stack {thick} thicker the standoff ends start {SP_TRAVEL - thick:.2f} from their pads; pushed back until they land, nothing'
-        f' else touches the doors or the encoder (standoffs / doors less their pads {so2}, the rest {other2})', so2 + other2)
+    add(f'with a stack {thick} thicker the standoff ends start {SP_TRAVEL - thick:.2f} from their lands; pushed back until they land, nothing'
+        f' else touches the doors or the encoder (standoffs / doors less their lands {so2}, the rest {other2})', so2 + other2)
 
     # door B's window and funnel on chassis B's light tube and Boot guide
     hb = b_holes(P)
@@ -1096,7 +1109,7 @@ def path_poses(step=0.05, dstep=0.25):
 
 
 def pad_field(t, x, z, rmax=7.0, dr=0.05, dphi=2.5):
-    """the door shut (t, its mesh) round the pad at (x, z): the y of its first face along +y, on a polar grid [r, phi]"""
+    """the door shut (t, its mesh) round the standoff at (x, z): the y of its first face along +y, on a polar grid [r, phi]"""
     tri = t.triangles                                    # the faces whose bounds reach the grid
     lo, hi = tri.min(axis=1), tri.max(axis=1)
     near = (lo[:, 0] < x + rmax + 1) & (hi[:, 0] > x - rmax - 1) & (lo[:, 2] < z + rmax + 1) & (hi[:, 2] > z - rmax - 1)
@@ -1109,31 +1122,33 @@ def pad_field(t, x, z, rmax=7.0, dr=0.05, dphi=2.5):
     return ys.reshape(rr_.shape)
 
 
-def lead_test(Dr, dy_stack=0.0, fields=None, top=None):
+def land_test(Dr, dy_stack=0.0, fields=None, top=None):
     """each spring at free length on its standoff (its front end moved dy_stack with the stack), its end SP_ID to SP_OD across,
-    either on the standoff's axis or sp_wander()'s e off it and leaning toward each of 8 directions; each door (the springs
-    behind it) brought on along path_poses(). Each point of a spring's end is taken where the door first reaches it (on the
-    door's real faces round the pad, path_poses' steps): there it must be on the pad's chamfer or the seat or the well's
-    mouth round it (PAD_D / 2 - PAD_CH to WELL_D / 2 + WELL_CH from the pad's axis), not on the pad's face (the spring would
-    stand on the pad) nor past the well (on the band beside it). The spring is taken not to move until each point lands.
-    top: True, False or None, the springs above the bore's middle, below it or all.
-    Returns (inner margin, outer margin, points that never land, where the worst is)"""
+    either on the standoff's axis or sp_wander()'s e off it (its most at free length) leaning toward each of 8 directions; each
+    door (with the springs behind it) brought on along path_poses(). Each point of a spring's end is taken where the door first
+    reaches it (on the door's real faces, path_poses' steps): there the door's face must be the land's. From then to shut the
+    point stays where the standoff holds it across the case (the door slides under it) and is pushed back with the door: its
+    place on the land's plane, pose by pose, must stay LAND_EDGE or more inside the land's edge. top: True, False or None, the
+    springs above the bore's middle, below it or all. Returns (margin, points first met off the land, points never met, where)"""
     e, lean, _ = sp_wander()
     ri, ro = SP_ID / 2, SP_OD / 2
-    r_in, r_out = PAD_D / 2 - PAD_CH, WELL_D / 2 + WELL_CH
     poses = np.array(path_poses())
     a = np.radians(-poses[:, 0])[:, None]
     ca, sa = np.cos(a), np.sin(a)
     rho, psi = [g.ravel() for g in np.meshgrid([ri, (ri + ro) / 2, ro], np.radians(np.arange(0, 360, 5)), indexing='ij')]
-    worst_in, worst_out, never, where = 99.0, 99.0, 0, ''
+    later = np.arange(len(poses))[:, None]
+    margin, off, never, where = 99.0, 0, 0, ''
     for n in 'ab':
         t = tm(Dr[n])
         for x, z, y0 in standoff_places():
             if (x < XS) != (n == 'a') or (top is not None and (z > ZC) != top):
                 continue
-            H = fields[(x, z)] if fields is not None and (x, z) in fields else pad_field(t, x, z)
-            if fields is not None:
-                fields[(x, z)] = H
+            H = fields.get((x, z)) if fields is not None else None
+            if H is None:
+                H = pad_field(t, x, z, rmax=LAND_R + max(LAND_UP) + 2.0)
+                if fields is not None:
+                    fields[(x, z)] = H
+            L, up = land_y(x, z), land_up(z)
             for k in range(9):
                 ee, al, ph = (0.0, 0.0, 0.0) if k == 8 else (e, math.radians(lean), k * math.pi / 4)
                 c = np.array([x + ee * math.cos(ph), y0 + dy_stack + SP_FREE, z + ee * math.sin(ph)])
@@ -1145,21 +1160,25 @@ def lead_test(Dr, dy_stack=0.0, fields=None, top=None):
                 ly = qy * ca - qz * sa + Y_LIP
                 lz = qy * sa + qz * ca + Z1
                 rx, rz = np.broadcast_to(pts[None, :, 0] - x, ly.shape), lz - z
-                r = np.hypot(rx, rz)
-                ir = np.rint(r / 0.05).astype(int)
+                ir = np.rint(np.hypot(rx, rz) / 0.05).astype(int)
                 ip = np.rint(np.degrees(np.arctan2(rz, rx)) / 2.5).astype(int) % H.shape[1]
                 ys = np.where(ir < H.shape[0], H[np.minimum(ir, H.shape[0] - 1), ip], np.inf)
                 hit = ly >= ys
-                landed = hit.any(0)
-                never += int((~landed).sum())
-                rl = r[hit.argmax(0), np.arange(len(rho))][landed]
-                if len(rl):
-                    mi, mo = float(rl.min() - r_in), float(r_out - rl.max())
-                    if min(mi, mo) < min(worst_in, worst_out):
-                        first = int(hit.argmax(0)[landed].min())
-                        where = f'x {x:.1f} z {z:.1f}, {"on axis" if k == 8 else f"off toward {k * 45} deg"}, at {tuple(round(float(q), 2) for q in poses[first])}'
-                    worst_in, worst_out = min(worst_in, mi), min(worst_out, mo)
-    return worst_in, worst_out, never, where
+                met = hit.any(0)
+                never += int((~met).sum())
+                first = hit.argmax(0)
+                cols = np.arange(len(rho))
+                off += int((met & (np.abs(ys[first, cols] - L) > 0.02)).sum())
+                pz = ((L - Y_LIP + qz * sa) / ca) * sa + qz * ca + Z1 - z     # on the land's plane, along y
+                dz = np.where(pz > up, pz - up, np.where(pz < 0, pz, 0.0))
+                m = LAND_R - LAND_EDGE - np.hypot(rx, dz)
+                m = np.where((later >= first[None, :]) & met[None, :], m, 99.0)
+                if m.min() < margin:
+                    i = np.unravel_index(m.argmin(), m.shape)
+                    where = (f'x {x:.1f} z {z:.1f}, {"on axis" if k == 8 else f"off toward {k * 45} deg"},'
+                             f' at {tuple(round(float(q), 2) for q in poses[i[0]])}')
+                    margin = float(m.min())
+    return margin, off, never, where
 
 
 def yz(m):
@@ -1186,8 +1205,14 @@ def check_module(P, N, K, Dr):
     hits = [(overlap(ep, m), n) for n, m in others]
     add(f'end plate A / {", ".join(n for n, _ in others)} (touching: {worst(hits)})', max(0.0, max(hits)[0]))
     g = car.min_gap(Dr['b'], 5.0)
-    add(f'carrier {g:.2f} from door B (2.5 or more: its bands, rim, cleat bosses, pads)', 0.0 if g >= CAR_DOOR_C - 1e-3 else round(CAR_DOOR_C - g, 2))
-    env = U(cyl_y(x, z, y0 + 0.01, seat_y(x, z), SP_OD + 2 * CAR_SP_C, 64) for x, z, y0 in standoff_places())
+    add(f'carrier {g:.2f} from door B (2.5 or more: its bands, rim, cleat bosses, lands)', 0.0 if g >= CAR_DOOR_C - 1e-3 else round(CAR_DOOR_C - g, 2))
+    x1, z0 = W.PANEL_CX + DR.S3_EDGE, DR.S3_Z0                          # V6's free space behind the S3's board, 12 deep
+    yb = DR.PCB_Y0 + 1.6
+    zone = box(x1 - 63.5, x1, yb, yb + 12.0, z0, z0 + 44.45)
+    extra = round(((car ^ zone) - P['chassis_b']).volume(), 2)
+    add(f'carrier within 12 behind the S3\'s board (over its outline): nothing but what V6 chassis B has there (posts, light tube, Boot'
+        f' guide, port frame and stop): {extra} mm3 more', extra)
+    env = U(cyl_y(x, z, y0 + 0.01, land_y(x, z), SP_OD + 2 * CAR_SP_C, 64) for x, z, y0 in standoff_places())
     g = (car - box(-300, 300, -50, yp + TAB_T + 0.01, -50, 200)).min_gap(sp, 6.0)
     add(f'carrier {g:.2f} from the side of any spring, behind its seat (3.0 or more)', overlap(car, env) + (0.0 if g >= CAR_SP_C - 1e-3 else 1.0))
 
@@ -1204,10 +1229,10 @@ def check_module(P, N, K, Dr):
             y0 = [q[2] for q in standoff_places() if abs(q[0] - x) < 0.01 and abs(q[1] - z) < 0.01][0]
             pf = 50.0 + ray_or(dr, [x + 1.0, 50.0, z], [0, 1, 0])
             st = 50.0 + ray_or(dr, [x + 4.0, 50.0, z], [0, 1, 0])
-            errs += [abs(f - yp), abs(b - f - TAB_T), abs(y0 - (yp + TAB_T)), abs(pf - (y0 + S.STANDOFF_L + SP_TRAVEL)), abs(st - seat_y(x, z))]
-            txt.append(f'z {z:.2f}: {b - f:.2f} thick on the panel ({f:.2f}), standoff {y0:.2f} to {y0 + S.STANDOFF_L:.2f}, pad {pf:.2f}, seat {st:.2f}')
+            errs += [abs(f - yp), abs(b - f - TAB_T), abs(y0 - (yp + TAB_T)), abs(pf - (y0 + S.STANDOFF_L + SP_TRAVEL)), abs(st - land_y(x, z))]
+            txt.append(f'z {z:.2f}: {b - f:.2f} thick on the panel ({f:.2f}), standoff {y0:.2f} to {y0 + S.STANDOFF_L:.2f}, land {pf:.2f} (at 4.0 out {st:.2f})')
         add(f'{name} {TAB_T} thick under panel {side}\'s standoffs at x {"" if side == "B" else "-"}{abs(TAB_XZ[-1][0])} ({"; ".join(txt)}): those standoffs end'
-            f' {TAB_T} further back, their pads and seats follow (+/-0.02)', 0.0 if max(errs) <= 0.02 else round(max(errs), 2))
+            f' {TAB_T} further back, their lands follow (+/-0.02)', 0.0 if max(errs) <= 0.02 else round(max(errs), 2))
 
     # sideways
     cb, eb, db = BHX - car.bounding_box()[3], BHX + ep.bounding_box()[0], K['diffuser'].bounding_box()
@@ -1234,20 +1259,24 @@ def check_module(P, N, K, Dr):
         f' what of the wall\'s opening the frame leaves open, stack {STACK_TOL} forward, nominal and pushed back {SP_TRAVEL}, takes no {TIP_T} tip'
         f' ({max(left):.2f} mm2 left eroded by {TIP_T / 2})', 0.0 if gx + BUMP_C < TIP_T and max(left) < 1e-6 else 1.0)
 
-    # the springs: led onto their pads as the doors go on (bottom row, then top row), at each stack thickness
+    # the springs: on their lands as the doors go on (bottom row, then top row), at each stack thickness
     fields = {}
     e, lean, play = sp_wander()
     for top, name in ((False, 'bottom'), (True, 'top')):
-        res = [(ds,) + lead_test(Dr, ds, fields, top) for ds in (-STACK_TOL, 0.0, STACK_TOL)]
-        lin, lout = min(r_[1] for r_ in res), min(r_[2] for r_ in res)
-        never = sum(r_[3] for r_ in res)
-        w = min(res, key=lambda r_: min(r_[1], r_[2]))
+        res = [(ds,) + land_test(Dr, ds, fields, top) for ds in (-STACK_TOL, 0.0, STACK_TOL)]
+        mg = min(r_[1] for r_ in res)
+        off, never = sum(r_[2] for r_ in res), sum(r_[3] for r_ in res)
+        w = min(res, key=lambda r_: r_[1])
         add(f'springs on the {name} row at free length ({SP_FREE:.2f}) on their standoffs (on axis, and {e:.2f} off it leaning {lean:.1f} deg each of 8'
             f' ways: {play:.2f} play round the hex, {SP_SQUARE} deg off square), stack nominal and {STACK_TOL} thinner and thicker, each door brought'
-            f' on along HOOK_PATH from {APPROACH:.0f} behind its first pose: every point of each spring\'s end, where the door first reaches it, on'
-            f' its pad\'s chamfer, the seat or the well\'s mouth round it, not on the pad\'s face nor the band past the well; worst {lin:.2f} clear of'
-            f' the pad\'s face, {lout:.2f} inside the well\'s mouth (stack {w[0]:+.1f}, {w[4]}); {never} points never reached',
-            0.0 if min(lin, lout) >= 0 and never == 0 else round(max(-min(lin, lout), 0.01), 2))
+            f' on along HOOK_PATH from {APPROACH:.0f} behind its first pose: every point of each spring\'s end first met by its land\'s face ({off} not),'
+            f' and from there to shut (held across by its standoff, the door sliding under it) {LAND_EDGE} or more inside the land\'s edge: worst'
+            f' {mg + LAND_EDGE:.2f} (stack {w[0]:+.1f}, {w[4]}); {never} points never met', 0.0 if mg >= 0 and off == 0 and never == 0 else round(max(-mg, 0.01), 2))
+    rc = S.STANDOFF_AF / math.sqrt(3)
+    e_shut = play + SP_TRAVEL * (2 * play / S.STANDOFF_L + math.tan(math.radians(SP_SQUARE)))
+    add(f'shut, a spring 0.5 off its standoff\'s axis any way: its ring\'s inner edge {SP_ID / 2 - 0.5:.3f} from the axis, outside the hex\'s'
+        f' corners ({rc:.3f}) by {SP_ID / 2 - 0.5 - rc:.3f}, so the wire cannot get between the standoff\'s end and its land (with the lean too,'
+        f' {e_shut:.2f} off, the edge would be {rc - (SP_ID / 2 - e_shut):.2f} inside the corners)', 0.0 if SP_ID / 2 - 0.5 > rc else 1.0)
     tf, tb = tm(K['panel'] + K['splice'] + car + ep), tm(both)
     ls = []
     for x, z, _ in standoff_places():
@@ -1259,7 +1288,7 @@ def check_module(P, N, K, Dr):
         f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
         f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 48 and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
     rest = both + car + ep + K['s3'] + K['encoder'] + K['collar'] + K['panel'] + K['splice'] + K['standoffs'] + sl + K['diffuser']
-    add('springs shut / doors (pads, seats, wells), carrier, end plate, S3, encoder, collar, panels, splice plates, standoffs, sleeve, diffuser', overlap(sp, rest))
+    add('springs shut / doors (lands), carrier, end plate, S3, encoder, collar, panels, splice plates, standoffs, sleeve, diffuser', overlap(sp, rest))
     fixed = sl + both + K['encoder'] + K['collar'] + N['keys']
     for tag, ds in (('thinner', -STACK_TOL), ('thicker', STACK_TOL)):
         length = SP_L - ds
@@ -1294,12 +1323,13 @@ def check_module(P, N, K, Dr):
         crest.append(ray_or(tr, [ax, ay, Z_TOP + W.CO.FL_T - 0.3], u))
     add(f'collar: {len(pieces)} ribs in the bore, each {", ".join(f"{BUSH_D / 2 - c_:.2f}" for c_ in crest)} into the {BUSH_D} bushing (3, 0.1 +/-0.01)',
         0.0 if len(pieces) == 3 and max(abs(BUSH_D / 2 - c_ - COL_RIB_IN) for c_ in crest) <= 0.01 else 1.0)
-    body = enc_body()
+    body = enc_body_assumed()
     g = cp.min_gap(body ^ box(-300, 300, -50, 200, Z1, Z_TOP + W.CO.DECK_BOT - 0.5), 1.0)   # its sides (its top meets the deck)
     turned = body.translate([-ax, -ay, 0]).rotate([0, 0, 3.0]).translate([ax, ay, 0])
     hit = overlap(turned, cp)
-    add(f'collar: square pocket {g:.3f} clear of the encoder\'s body (0.15 +/-0.02); the body turned 3 deg meets it ({hit} mm3: it cannot turn)',
-        0.0 if abs(g - COL_POCKET_C) <= 0.02 and hit > 0.05 else 1.0)
+    add(f'collar: pocket {g:.3f} clear of the encoder\'s body taken as {ENC_BODY[0]} x {ENC_BODY[1]} (UNMEASURED: collar.py\'s note; 0.15 +/-0.02);'
+        f' that body turned 3 deg meets it ({hit} mm3: it cannot turn); sensor.py\'s 11.8 body in it: {overlap(enc_body(), cp)}',
+        0.0 if abs(g - COL_POCKET_C) <= 0.02 and hit > 0.05 and overlap(enc_body(), cp) == 0 else 1.0)
     core = cyl_z(ax, ay, -10, 200, 2 * (W.CO.BUSH_R + 0.1), 96)
     top = box(-300, 300, -50, 200, Z_TOP, 200)
     f6, f7 = ((P['collar'] - core) ^ top).volume(), ((cv - core) ^ top).volume()
