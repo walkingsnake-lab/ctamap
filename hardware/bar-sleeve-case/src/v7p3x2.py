@@ -25,9 +25,9 @@ Boot guide, USB-C frame and stop on a bridge CAR_BED deep, 2.5 off door B), clam
 1.6 tabs; end plate A (PETG) is clamped under panel A's. Those four standoffs stand TAB_T further back (TABBED). Bumpers on
 both sit BUMP_C off the end walls. Springs over the standoffs (sprung_places()), each located by the standoff inside it, its back end on
 a flat land on the door (lands(): a stadium, run up where the top row's springs are met low), the standoff's stop too: all
-SP_L long shut. The springs are drawn as SP_PART (37.0 free, 0.31 N/mm: 4.45 squeeze, about 1.38 N each, 11.0 N over eight,
-16.6 N over twelve; from the seller's listing). The springs bought are generic (8.0 OD, 0.6 wire, 40 free, to be trimmed to
-about 37); none has been measured. The doors tie the walls only while each hook bears on its 45 deg faces (tie review, Dec 12):
+SP_L long shut. The springs are the ones bought (generic: 8.0 OD, 6.8 ID, 0.6 wire, 40 free, trimmed to 37; SP_RATE 0.30 an
+estimate: 4.45 squeeze, about 1.34 N each, 10.7 N over eight, 16.0 over twelve); none has been measured. D21570 is the
+catalogue equivalent. The doors tie the walls only while each hook bears on its 45 deg faces (tie review, Dec 12):
 hence eight springs, the room round the tongue and the 55 deg seat. The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
 The collar (collar_v7()): collar.py's, its plug down to the 5 mm wall's inner face, the pocket square to the encoder's body,
 three ribs in its bore gripping the bushing; the pocket is sized to an unmeasured body (ENC_BODY).
@@ -156,11 +156,16 @@ UNDER_X = (-170.0, -85.0, -12.0, 12.0, 85.0, 170.0)    # door A takes -170, -85,
 UNDER_Y = 62.5
 INSERT_D, INSERT_DEPTH = 4.0, 5.0           # the inserts' pockets (M3 x D5 x L4, as v6.py)
 # springs: one over each of the twelve M3 x 30 standoffs (5.5 across flats, V6's, no washers)
-SP_PART = 'SPEC / Associated Spring Raymond D21570'   # the stock spring (from the seller's listing; none bought or measured):
-SP_OD, SP_ID = 8.63, 7.37                   # 302 stainless, 0.63 wire, ends squared and not ground
-SP_RATE = 0.31                              # N/mm
-SP_SOLID = 10.2                             # solid length: the cautious figure (one listing says 7.24; the 55 mm sibling D21580 is
-                                            # listed at 9.78)
+SP_PART = 'the bought spring (304 stainless, 0.6 wire, 8.0 OD, 40 free, cut to 37)'   # the springs the owner bought (Dec 12, a
+                                            # 50-pack, generic): none measured yet. The catalogue equivalent is SPEC / Associated
+                                            # Spring Raymond D21570 (8.63 OD, 7.37 ID, 0.63 wire, 37.0 free, 0.31 N/mm)
+SP_WIRE = 0.6
+SP_OD, SP_ID = 8.0, 8.0 - 2 * SP_WIRE       # 8.0 OD, 6.8 ID
+SP_RATE = 0.30                              # N/mm, an ESTIMATE: the wire formula G d^4 / (8 D^3 n) gives about 2.76 / n N/mm (304,
+                                            # 0.6 wire, 7.4 mean), and the listing's picture shows about 9 active coils at 40 free;
+                                            # cutting 3 mm off takes about 0.7 of a coil and raises the rate about 8%. Measure one
+SP_SOLID = 6.0                              # solid length after trimming: about 10 coils of 0.6 wire (an estimate from the coil count)
+CAR_SP_OD = 8.63                            # the carrier keeps clear of a spring this wide (D21570's), so either spring fits
 SP_TRAVEL = 1.75                            # spring travel to the stop
 # sideways and USB-C
 BUMP_C = 0.2                                # the bumpers on the carrier (right) and end plate A (left) to the bore's end wall
@@ -339,11 +344,12 @@ def sprung_places():
 
 
 PED_D, PED_H, PED_CH = 4.0, 0.8, 0.4       # a stop pedestal on each land, on the standoff's axis (controller ruling): inside the
-                                            # hex's 5.5 across flats, taller than the spring's wire (0.63), so a standoff can never
+                                            # hex's 5.5 across flats, taller than the spring's wire (0.6; D21570's 0.63), so a standoff can never
                                             # come down on a wire lying on the land; its top chamfered 45 deg all round
 SP_L = S.STANDOFF_L + SP_TRAVEL + PED_H     # every spring's length shut (32.55): from what its standoff stands on (the panel, a
                                             # splice plate or a tab) to its land, PED_H behind the stop (land_y, stop_y)
-SP_FREE = float(os.environ.get('V7_SP_FREE', '37.0'))  # free length: SP_PART's 37.0
+SP_FREE = float(os.environ.get('V7_SP_FREE', '37.0'))  # free length: the bought spring trimmed from 40 to 37 (V7_SP_FREE=40:
+                                            # untrimmed, which fails the land rows and pushes about 18 N with eight)
 SP_SQUEEZE = SP_FREE - SP_L                 # nominal squeeze shut (4.45: about 1.38 N each, 16.6 N over twelve)
 
 
@@ -833,7 +839,7 @@ EP_BUMP_T, EP_X1 = 6.0, -195.0              # end plate A's bumpers: y thickness
 USB_PLUG = (12.85, 7.0)                     # V6's USB-C plug housing (v6.py: 12.35 x 6.5, 0.25 a side larger), z x y
 STACK_TOL = 1.3                             # a stack this much thinner or thicker than nominal (the spec's worst case)
 TIP_T = 2.4                                 # a USB-C plug's tip
-SP_SQUARE = 2.0                             # deg: a stock spring's end off square to its axis (ASSUMED; SP_PART's ends are squared, not ground)
+SP_SQUARE = 2.0                             # deg: a stock spring's end off square to its axis (ASSUMED; the trimmed end is a cut coil, not ground)
 APPROACH = 20.0                             # a door comes straight in along y to HOOK_PATH's first pose from this far behind it
 # the collar
 ENC_BODY = (12.4, 13.4)                     # the encoder's body, its two sides (at 45 deg on its board), ASSUMED: not measured.
@@ -854,7 +860,7 @@ def car_keepout(P):
     """what the carrier keeps out of: behind CAR_BED; every spring's side (CAR_SP_C round it, behind its seat); door B's
     bands, end rim and cleat bosses (CAR_DOOR_C off, stepped round at 45 deg)"""
     out = [box(-300, 300, CAR_BED, 200, -50, 200)]
-    out += [cyl_y(x, z, y0 + 0.01, 100.0, SP_OD + 2 * CAR_SP_C + 0.05, 64) for x, z, y0 in standoff_places()]   # (+0.05: the 64-gons' flats)
+    out += [cyl_y(x, z, y0 + 0.01, 100.0, CAR_SP_OD + 2 * CAR_SP_C + 0.05, 64) for x, z, y0 in standoff_places()]   # (+0.05: the 64-gons' flats)
     bb = sorted((m.bounding_box() for m in bands().decompose()), key=lambda b: b[2])
     zb = bb[0][5] + CAR_DOOR_C * math.sqrt(2)              # below zb, a 45 deg face CAR_DOOR_C off the bottom band's edge
     zt = bb[1][2] - CAR_DOOR_C * math.sqrt(2)              # above zt, the top band's
@@ -899,7 +905,7 @@ def carrier(P):
     # the tabs, legs, foot and bridge
     xs = [x for x, z in TAB_XZ if x > 0][0]
     zs0, zs1 = sorted(z for x, z in TAB_XZ if x > 0)
-    r_sp = SP_OD / 2 + CAR_SP_C + 0.05
+    r_sp = CAR_SP_OD / 2 + CAR_SP_C + 0.05
     x_rim = BHX - DOOR_C - RIB_IN - RIB_T - CAR_DOOR_C - 0.05          # beside door B's end rim
     legs_x = ((xs - r_sp - LEG_W, xs - r_sp), (xs + r_sp, x_rim))
     z_lo = DR.S3_Z0 - S3_CL                                              # under the S3
@@ -1063,11 +1069,11 @@ def check(P, N, K):
     flat = (z2 - Z1) - (rear(z2) - rt)                                        # LIP_FLAT above it
     upright = abs(rear(Z1 + LIP_FLAT - 0.01) - rt) + abs(rear(zs + 0.05) - rr_ + 0.01)   # ... and the faces below and above are upright
     wall, tip, root = top - roof, back - rt, back - rr_
-    err = max(abs(wall - GR_WALL), abs(root - LIP_ROOT), abs(tip - LIP_TIP), abs(flat - LIP_FLAT), upright,
-              abs(rear(zs + 0.05) - Y_OUT - GR_RELIEF))
-    add(f'wall left over the groove {wall:.2f}, lip root {root:.2f}, lip tip {tip:.2f}, upright flat at the tip {flat:.2f},'
-        f' upright above the 45 deg from y {rear(zs + 0.05):.2f}, {rear(zs + 0.05) - Y_OUT:.2f} behind the doors\' outer face'
-        f' ({GR_WALL}, {LIP_ROOT}, {LIP_TIP}, {LIP_FLAT}, relief {GR_RELIEF} +/-0.05; the room round the tongue, HOOK_ROOM)', 0.0 if err <= 0.05 else round(err, 2))
+    relief = rear(zs + 0.05) - Y_OUT
+    err = max(abs(wall - 3.0), max(0.0, 3.6 - root), abs(tip - 5.0), abs(flat - 0.2), upright, max(0.0, 0.6 - relief))
+    add(f'wall left over the groove {wall:.2f} (3.0), lip root {root:.2f} (3.6 or more), lip tip {tip:.2f} (5.0), upright flat at the tip {flat:.2f}'
+        f' (0.2), upright above the 45 deg from y {rear(zs + 0.05):.2f}, {relief:.2f} behind the doors\' outer face (0.6 or more); all measured,'
+        f' +/-0.05 (written out, not the constants)', 0.0 if err <= 0.05 else round(err, 2))
 
     old = old_screws(P)
     screws = under(P)
@@ -1144,9 +1150,10 @@ def check_rim(P, N, K, t):
     sl = N['a'] + N['b']
     sh = K['sheet']
     upper, lower = box(-300, 300, -50, 200, ZC, 200), box(-300, 300, -50, 200, -50, ZC)
-    fwd = sh.translate([0, -0.05, 0])
+    fwd = sh.translate([0, -0.05, 0]) ^ box(-RIM_FULL, RIM_FULL, -50, 200, -50, 200)    # the long edges' full-depth span only
     vt, vb = overlap(fwd ^ upper, sl), overlap(fwd ^ lower, sl)
-    add(f'sheet 0.05 further forward / the V7 sleeve: it meets the seat top ({vt} mm3) and bottom ({vb}) (> 0 both)', 0.0 if min(vt, vb) > 0.05 else 1.0)
+    add(f'sheet 0.05 further forward / the V7 sleeve, over |x| up to {RIM_FULL:g} (the long edges\' seat, not the corners): it meets the seat'
+        f' top ({vt} mm3) and bottom ({vb}) (> 0 both)', 0.0 if min(vt, vb) > 0.05 else 1.0)
     sb = sh.bounding_box()
     tips = {(x, top): rim_tip(sl, x, top) for x in SIDE_X for top in (True, False)}
     tt, tb = max(tips[(x, True)] for x in SIDE_X), min(tips[(x, False)] for x in SIDE_X)   # the shallowest tips
@@ -1154,16 +1161,33 @@ def check_rim(P, N, K, t):
     for dz, tag in ((-C.TINT_C, 'low'), (C.TINT_C, 'high')):
         cov[('top', tag)] = sb[5] + dz - tt
         cov[('bottom', tag)] = tb - (sb[2] + dz)
-    add(f'rim cover on the sheet, {C.TINT_C} off-centre (full-depth span, from the meshes): sheet low: top {cov[("top", "low")]:.2f}, bottom'
-        f' {cov[("bottom", "low")]:.2f}; sheet high: top {cov[("top", "high")]:.2f}, bottom {cov[("bottom", "high")]:.2f} (top 1.5 or more low,'
-        f' bottom 1.0 or more high)', 0.0 if cov[('top', 'low')] >= 1.5 - 1e-3 and cov[('bottom', 'high')] >= 1.0 - 1e-3 else 1.0)
+    ct, cb = sb[5] - tt, tb - sb[2]
+    add(f'rim cover on the sheet (full-depth span, from the meshes): centred: top {ct:.2f}, bottom {cb:.2f} (2.0 and 1.5 +/-0.03); {C.TINT_C}'
+        f' off-centre, sheet low: top {cov[("top", "low")]:.2f}, bottom {cov[("bottom", "low")]:.2f}; sheet high: top {cov[("top", "high")]:.2f},'
+        f' bottom {cov[("bottom", "high")]:.2f} (top 1.5 or more low, bottom 1.0 or more high)',
+        0.0 if abs(ct - 2.0) <= 0.03 and abs(cb - 1.5) <= 0.03 and cov[('top', 'low')] >= 1.5 - 1e-3 and cov[('bottom', 'high')] >= 1.0 - 1e-3 else 1.0)
     fronts = []
+    on_plane = lambda f, d: 2 * f(d) - f(2 * d)                        # a face's y at the floor's plane, from two rays d and 2d off it
     for x in SIDE_X + (172.0, -172.0, 185.0, -185.0):
-        lip = -5.0 + ray(t, [x, -5.0, Z0 - 0.02], [0, 1, 0])
-        front = 5.0 + ray(t, [x, 5.0, Z0 + 0.02], [0, 1, 0])
+        lip = on_plane(lambda d: -5.0 + ray(t, [x, -5.0, Z0 - d], [0, 1, 0]), 0.02)
+        front = on_plane(lambda d: 5.0 + ray(t, [x, 5.0, Z0 + d], [0, 1, 0]), 0.02)
         fronts.append(front - lip)
-    add(f'the rim\'s front {min(fronts):.2f} or more behind the bottom lip\'s front edge (0.3 or more; the full depth and the tapers, |x| up to 185)',
-        0.0 if min(fronts) >= 0.3 else round(0.3 - min(fronts) + 0.05, 2))
+    add(f'the rim\'s front {min(fronts):.2f} or more behind the bottom lip\'s front edge, both on the floor\'s plane (0.3 or more; the full depth'
+        f' and the tapers, |x| up to 185)', 0.0 if min(fronts) >= 0.3 else round(0.3 - min(fronts) + 0.05, 2))
+    # the seat's angle, from the mesh: from the bore's axis (y), between 0.4 and 1.4 in from the bore
+    def seat_deg(pt):
+        (x, z0), (ux, uz) = pt
+        ys = [14.0 - ray(t, [x + ux * r, 14.0, z0 + uz * r], [0, -1, 0]) for r in (0.4, 1.4)]
+        return math.degrees(math.atan2(1.0, ys[0] - ys[1]))
+    c45 = math.sqrt(0.5)
+    cx, cz = BHX - BR, Z1 - BR                                          # the top right corner's centre; its bore at 45 deg
+    long_ = [((x, Z1), (0, -1)) for x in (-100.0, 100.0)] + [((x, Z0), (0, 1)) for x in (-100.0, 100.0)]
+    corner = [((cx + BR * c45, cz + BR * c45), (-c45, -c45)), ((-cx - BR * c45, ZC - BHZ + BR - BR * c45), (c45, c45)),
+              ((BHX, ZC), (-1, 0)), ((-BHX, ZC), (1, 0))]
+    al, ac = [seat_deg(p_) for p_ in long_], [seat_deg(p_) for p_ in corner]
+    add(f'seat angle from the bore\'s axis, from the mesh: long edges at x +/-100, top and bottom {", ".join(f"{a_:.1f}" for a_ in al)} (55 +/-0.5);'
+        f' two corners and both ends {", ".join(f"{a_:.1f}" for a_ in ac)} (45 +/-0.5)',
+        0.0 if max(abs(a_ - 55.0) for a_ in al) <= 0.5 and max(abs(a_ - 45.0) for a_ in ac) <= 0.5 else 1.0)
     d = K['diffuser']
     cell = lambda z0, dz: z0 + dz * ray(tm(d ^ box(95, 106, 15.0, 18.0, ZC - 52, ZC + 52)), [100.5, 16.2, z0], [0, 0, dz])
     lit_t, lit_b = cell(ZC + 46.5, 1), cell(ZC - 46.5, -1)            # the outer cells' openings (a column's centre)
@@ -1185,7 +1209,7 @@ def check_rim(P, N, K, t):
             0.0 if r7 <= r6 + 1.0 and l7 <= l6 + 1.0 else round(max(r7 - r6, l7 - l6), 1))
     reach = lambda x, top: (Z1 - rim_tip(sl, x, True)) if top else (rim_tip(sl, x, False) - Z0)
     tap = [(x, reach(x, True), reach(x, False)) for x in (100.0, RIM_FULL, (RIM_FULL + RIM_STOCK_X) / 2, RIM_STOCK_X + 0.2)]
-    want = [(RIM_TOP[1], RIM_BOT[1]), (RIM_TOP[1], RIM_BOT[1]), ((RIM_TOP[1] + RIM_STOCK[1]) / 2, (RIM_BOT[1] + RIM_STOCK[1]) / 2),
+    want = [(2.4, 1.9), (2.4, 1.9), (1.95, 1.7),                         # the design values, written out (not RIM_TOP / RIM_BOT)
             (RIM_STOCK[1], RIM_STOCK[1])]
     err = max(max(abs(a - w[0]), abs(b - w[1])) for (x, a, b), w in zip(tap, want))
     gaps = []
@@ -1350,6 +1374,35 @@ def check_doors(P, N, K, Dr):
     add('hook height window (door A at x -100, pushed back until it touches): ' + '; '.join(
         f'{d_:+.1f} tall: back {b_:+.2f}, touches {" and ".join(sorted(k)) or "nothing"}' + (f' ({r_:.2f} of the 45 deg run)' if k == {'45'} else '')
         for d_, b_, k, r_ in window) + f' (only the 45 deg faces up to 0.5 tall; at the room, {HOOK_ROOM}, several faces at once)', 0.0 if ok_ else 1.0)
+
+    # a door tall for its bore, swung shut: the bore's top wall dropped by the excess (the same thing, and the floor stays
+    # put), door A near x -85 (a block and the tongue); at each angle of the swing, is there any place for the door, within
+    # 0.3 forward to 1.0 back and 0.3 down to 0.3 up of its own pose, that touches nothing?
+    crop2 = box(-92.0, -78.0, 40.0, 80.0, -20.0, 130.0)
+    dA = da ^ crop2
+    lowpart, highpart = sl ^ box(-300, 300, -50, 200, -50, ZC), sl ^ box(-300, 300, -50, 200, ZC, 200)
+    offs = sorted(((dy_, dz_) for dy_ in np.arange(-0.3, 1.001, 0.05) for dz_ in np.arange(-0.3, 0.301, 0.05)), key=lambda q: abs(q[0]) + abs(q[1]))
+    tall = {}
+    for ex in (0.4, 0.5):
+        bore = (lowpart + highpart.translate([0, 0, -ex])) ^ crop2.translate([0, 0, 0])
+        stuck = []
+        for ang in (10, 8, 6, 5, 4, 3, 2, 1, 0):
+            p0 = dA.translate([0, -Y_LIP, -(Z1 - ex)]).rotate([ang, 0, 0]).translate([0, Y_LIP, Z1 - ex])
+            if not any(overlap(p0.translate([0, dy_, dz_]), bore) == 0 for dy_, dz_ in offs):
+                stuck.append(ang)
+        tall[ex] = stuck
+    add(f'a door 0.4 tall for its bore swings shut: a place that touches nothing at every angle from 10 deg to shut'
+        f' ({"none at " + ", ".join(str(a_) for a_ in tall[0.4]) + " deg" if tall[0.4] else "yes"}); 0.5 tall: '
+        f'{"no place at " + ", ".join(str(a_) for a_ in tall[0.5]) + " deg" if tall[0.5] else "a place at every angle"} (reported)',
+        0.0 if not tall[0.4] else 1.0)
+
+    # the tongue's first layer: the strip of it on the bed (the outer face's plane), measured on each door
+    lines = []
+    for n, d, x in (('A', da, -100.0), ('B', db, 100.0)):
+        b = (d ^ box(x - 0.5, x + 0.5, Y_OUT - 0.01, Y_OUT + 0.1, Z1 - 0.3, Z1 + 3.0)).bounding_box()
+        lines.append(round(b[5] - b[2], 3))
+    add(f'the tongue\'s first layer, on the bed: a line {lines[0]:.2f} (door A) and {lines[1]:.2f} (door B) wide (0.4 +/-0.02), its nearest neighbour'
+        f' on the bed the plate\'s top edge', 0.0 if max(abs(w - 0.4) for w in lines) <= 0.02 else 1.0)
 
     # printing
     for n, d in (('A', da), ('B', db)):
@@ -1572,7 +1625,7 @@ def check_module(P, N, K, Dr):
     extra = round(((car ^ zone) - P['chassis_b']).volume(), 2)
     add(f'carrier within 12 behind the S3\'s board (over its outline): nothing but what V6 chassis B has there (posts, light tube, Boot'
         f' guide, port frame and stop): {extra} mm3 more', extra)
-    env = U(cyl_y(x, z, y0 + 0.01, land_y(x, z), SP_OD + 2 * CAR_SP_C, 64) for x, z, y0 in standoff_places())
+    env = U(cyl_y(x, z, y0 + 0.01, land_y(x, z), CAR_SP_OD + 2 * CAR_SP_C, 64) for x, z, y0 in standoff_places())
     g = (car - box(-300, 300, -50, yp + TAB_T + 0.01, -50, 200)).min_gap(sp, 6.0)
     add(f'carrier {g:.2f} from the side of any spring, behind its seat (3.0 or more)', overlap(car, env) + (0.0 if g >= CAR_SP_C - 1e-3 else 1.0))
 
@@ -1677,6 +1730,18 @@ def check_module(P, N, K, Dr):
     add(f'springs shut: {ns} fitted ({N_SPRINGS}), {min(ls):.2f} to {max(ls):.2f} long (seat on the door to the panel\'s back, a tab or a splice plate),'
         f' squeeze {min(sq):.2f} to {max(sq):.2f} at {SP_FREE:.2f} free ({SP_SQUEEZE:.2f} +/-0.1): {min(sq) * SP_RATE:.2f} to {max(sq) * SP_RATE:.2f} N each at'
         f' {SP_RATE} N/mm, {sum(sq) / 4 * SP_RATE:.1f} N in all', 0.0 if len(ls) == 4 * N_SPRINGS and max(abs(q - SP_SQUEEZE) for q in sq) <= 0.1 else 1.0)
+    axes = [((b[0] + b[3]) / 2, (b[2] + b[5]) / 2) for b in (m.bounding_box() for m in springs().decompose())]
+    bare = [(x, z) for x, z in (((b[0] + b[3]) / 2, (b[2] + b[5]) / 2) for b in (m.bounding_box() for m in K['standoffs'].decompose()))
+            if min(math.hypot(x - a_, z - b_) for a_, b_ in axes) > 0.5]
+    pcs = [((b[0] + b[3]) / 2, (b[2] + b[5]) / 2, (b[3] - b[0]) / 2) for b in
+           ((K['panel'] ^ box(x0, x1, -50, 200, -50, 200)).bounding_box() for x0, x1 in ((-300, 0), (0, 300)))]   # each panel
+    mid = lambda x: any(abs(x - cx_) < hx_ / 3 for cx_, cz_, hx_ in pcs)     # in a panel's middle third
+    per = [sum(1 for x, z in bare if abs(x - cx_) < hx_) for cx_, cz_, hx_ in pcs]
+    want_bare = 12 - N_SPRINGS
+    add(f'springs on the meshes: {len(axes)} springs, {len(bare)} bare standoffs ({", ".join(f"x {x:.1f} z {z:.1f}" for x, z in bare) or "none"}),'
+        f' {"all" if all(mid(x) for x, z in bare) else "not all"} in a panel\'s middle third, {per} a panel ({want_bare}: the two mid-panel ones on each)',
+        0.0 if len(axes) == N_SPRINGS and len(bare) == want_bare and all(mid(x) for x, z in bare)
+        and (want_bare == 0 or per == [2, 2]) else 1.0)
     near = SP_L - SP_TRAVEL                    # notes, not rows: the closest a spring gets (its standoff on the stop), and the push
     print(f'  note springs ({SP_PART}): at the stop {near:.2f} long, {near - SP_SOLID:.2f} above solid ({SP_SOLID}), {(SP_FREE - near) * SP_RATE:.2f} N each')
     for n_ in (8, 12):
