@@ -9,9 +9,10 @@ V7_BORE_L (default 404.0): the bore's length the diffuser halves' flanges are si
 What it is (design: the V7 Case Design doc, draft 6): the 5 mm PLA Matte sleeve of the 128 P3 V6 is the structure, and its
 own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the spliced panel pair) floats: it sits PLAY
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
-wall and screwed from below, and push the stack forward through twelve springs over the standoffs. The S3 rides on a
+wall and screwed from below, and push the stack forward through springs over the standoffs (N_SPRINGS: eight, the design value; twelve fit). The S3 rides on a
 carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove (its lip
-blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face), six countersinks in one
+blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face; HOOK_ROOM round the
+tongue, so a door up to 0.5 tall for its bore still bears on the 45 deg faces), six countersinks in one
 line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key, and the rim deeper on the two long edges
 (rim_fill(): overlap on a centred sheet 2.0 top, 1.5 bottom, V6's 1.1 elsewhere; RIM_TOP, RIM_BOT say why they differ), on a
 55 deg seat (SEAT_DEG: 0.70 of the 45 deg seat's outward push on the walls; a back-down overhang of about 980 mm2 a half).
@@ -22,10 +23,12 @@ them (B on first, A over it). HOOK_PATH is the checked way on.
 The module (carrier(), end_plate(), springs()): the S3 keeps V6's place on a PETG carrier (V6 chassis B's posts, light tube,
 Boot guide, USB-C frame and stop on a bridge CAR_BED deep, 2.5 off door B), clamped under panel B's outer standoff pair by
 1.6 tabs; end plate A (PETG) is clamped under panel A's. Those four standoffs stand TAB_T further back (TABBED). Bumpers on
-both sit BUMP_C off the end walls. Twelve springs over the standoffs, each located by the standoff inside it, its back end on
+both sit BUMP_C off the end walls. Springs over the standoffs (sprung_places()), each located by the standoff inside it, its back end on
 a flat land on the door (lands(): a stadium, run up where the top row's springs are met low), the standoff's stop too: all
-SP_L long shut. The springs are SP_PART (37.0 free, 0.31 N/mm: 4.45 squeeze, about 1.38 N each, 16.6 N over twelve; from
-the seller's listing, none bought or measured). The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
+SP_L long shut. The springs are drawn as SP_PART (37.0 free, 0.31 N/mm: 4.45 squeeze, about 1.38 N each, 11.0 N over eight,
+16.6 N over twelve; from the seller's listing). The springs bought are generic (8.0 OD, 0.6 wire, 40 free, to be trimmed to
+about 37); none has been measured. The doors tie the walls only while each hook bears on its 45 deg faces (tie review, Dec 12):
+hence eight springs, the room round the tongue and the 55 deg seat. The USB-C slot also reaches USB_FRONT forward, for a thinner stack.
 The collar (collar_v7()): collar.py's, its plug down to the 5 mm wall's inner face, the pocket square to the encoder's body,
 three ribs in its bore gripping the bushing; the pocket is sized to an unmeasured body (ENC_BODY).
 Cables (plugged into the S3 before it is screwed to the carrier, as V6's assembly step 2): the ribbon and the power leads
