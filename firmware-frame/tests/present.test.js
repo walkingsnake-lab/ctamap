@@ -1,0 +1,46 @@
+'use strict';
+// present(): the brightness cap and gamma, against the simulator's, and the
+// cap's guarantees on frames the simulator never shows.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { CXX, skipWithout } = require('./cxx');
+const { loadSim } = require('./sim');
+const { dump } = require('./helpers');
+
+const skip = skipWithout(CXX, 'no C++ compiler');
+const N3 = 64 * 64 * 3;
+const present = (args) => dump(['present', ...args], undefined, { bytes: true });
+// The current the simulator's model gives a frame of bytes: 4 A x mean duty.
+const amps = (bytes) => { let s = 0; for (const b of bytes) s += Math.pow(b / 255, 2.2); return 4 * s / bytes.length; };
+
+for (const cap of [0.2, 1.6, 99]) for (const black of [0, 0.2]) {
+  test(`a nebula frame matches the simulator at cap ${cap} A, blackout ${black}`, { skip }, () => {
+    const sim = loadSim();
+    sim.setPal('nebula'); sim.setDrift(0); sim.VIZ.find((v) => v.id === 'nebula').draw(3, 0.033);
+    const want = sim.toBytes(cap, black), got = present(['nebula', cap, black]);
+    assert.equal(got.length, N3);
+    for (let i = 0; i < N3; i++) assert.ok(Math.abs(got[i] - want[i]) <= 1, `byte ${i}: ${got[i]} vs ${want[i]}`);
+    if (cap === 0.2 && black === 0) assert.ok(amps(got) < 0.21 && amps(got) > 0.17, `capped frame draws ${amps(got)} A`);
+  });
+}
+
+test('full white is capped on the first frame', { skip }, () => {
+  const a = amps(present(['fill', 1, 1.6, 0]));
+  assert.ok(a <= 1.6 * 1.02, `${a} A`);
+  assert.ok(a >= 1.6 * 0.95, `${a} A: capped, not dimmed further`);
+});
+
+test('duty above 1 counts as 1', { skip }, () => {
+  assert.deepEqual(present(['fill', 5, 1.6, 0]), present(['fill', 1, 1.6, 0]));
+});
+
+test('uncapped white is full white, and black stays black', { skip }, () => {
+  assert.ok(present(['fill', 1, 99, 0]).every((b) => b === 255));
+  assert.ok(present(['fill', 0, 1.6, 0]).every((b) => b === 0));
+});
+
+test('a bright frame after dark ones is capped at once', { skip }, () => {
+  const a = amps(present(['flash', 1.6]));        // 60 black frames, then full white
+  assert.ok(a <= 1.6 * 1.02, `${a} A`);
+});

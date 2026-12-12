@@ -38,4 +38,16 @@ void set_drift(float d);
 Rgb col(float t);                              // palette lookup; t wraps as a mirror, so there is no seam
 Rgb hex(uint32_t rgb);                         // 0xRRGGBB (sRGB) to linear light
 
+// Turns fb into the panel's bytes: the brightness cap, then gamma. The cap
+// models the panel as 4 A at full white (the simulator's model) and scales a
+// frame down when it would draw more than cap_amps. Unlike the simulator's,
+// which eases in over its running average, a sudden bright frame is capped
+// at once: the scale uses the larger of this frame and the average.
+struct Presenter {
+  float lit_avg = 0;
+  // out: N*3 bytes, R G B. blackout: seconds left of a view switch's dip
+  // (0.35 = black, 0 = none). Returns the cap's scale (1 = not capped).
+  float present(float dt_real, float blackout, float cap_amps, uint8_t* out);
+};
+
 }  // namespace frame

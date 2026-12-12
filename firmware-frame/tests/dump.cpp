@@ -79,6 +79,29 @@ int main(int argc, char** argv) {
     out(fb, N * 3);
     return 0;
   }
+  // present nebula <cap> <blackout> | present fill <value> <cap> <blackout> | present flash <cap>: bytes
+  if (scene == "present" && argc >= 4) {
+    const std::string what = argv[2];
+    static uint8_t px[N * 3];
+    Presenter p;
+    if (what == "nebula" && argc == 5) {
+      viz_init(); set_pal(kPalNebula); set_drift(0);
+      viz_draw(kVizNebula, 3, 0.033f);
+      p.present(0.033f, (float)atof(argv[4]), (float)atof(argv[3]), px);
+    } else if (what == "fill" && argc == 6) {
+      for (int i = 0; i < N * 3; i++) fb[i] = (float)atof(argv[3]);
+      p.present(0.033f, (float)atof(argv[5]), (float)atof(argv[4]), px);
+    } else if (what == "flash") {
+      clear_fb();
+      for (int i = 0; i < 60; i++) p.present(0.033f, 0, (float)atof(argv[3]), px);
+      for (int i = 0; i < N * 3; i++) fb[i] = 1;
+      p.present(0.033f, 0, (float)atof(argv[3]), px);
+    } else {
+      return 2;
+    }
+    fwrite(px, 1, sizeof px, stdout);
+    return 0;
+  }
   fprintf(stderr, "dump: unknown scene %s\n", argv[1]);
   return 2;
 }

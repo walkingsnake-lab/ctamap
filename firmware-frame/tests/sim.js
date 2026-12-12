@@ -41,9 +41,10 @@ function loadSim() {
   const ctx = {
     window, document: stub(), console,
     localStorage: { getItem: () => null, setItem() {} },
-    matchMedia: () => ({ matches: true }),            // reduced motion: no animation loop
+    matchMedia: () => ({ matches: false }),           // not reduced motion: that path draws 90 frames while loading
     performance: { now: () => 0 },
-    requestAnimationFrame() {}, addEventListener() {}, removeEventListener() {}, setTimeout() {}, setInterval() {},
+    requestAnimationFrame() {},                       // the animation loop never starts: tests call draw themselves
+    addEventListener() {}, removeEventListener() {}, setTimeout() {}, setInterval() {},
     navigator: stub(), location: stub(), fetch: stub(), getComputedStyle: stub(), ImageData: stub(), Image: stub(), URL: stub(),
     Float32Array, Uint8Array, Uint8ClampedArray, Math, Date, Map, Array, Object, String, JSON,
   };
