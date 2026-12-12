@@ -28,6 +28,10 @@ the wall by itself. It is a personal build, not a Trackside product.
 - Updates over WiFi, signing, the setup portal, the control page, any server
   code. Updates are a USB flash.
 - A shared platform layer with Trackside.
+- The control page. Decided Dec 12: the board will serve its own page on the
+  home WiFi (no Fly server), with settings saved in its flash. That is its
+  own plan, after first light. This round only makes room for it: the values
+  it will change live in one settings struct, not in constants.
 
 ## Anti-goals
 
@@ -81,7 +85,7 @@ firmware-frame/
   squareframe/
     squareframe.ino          setup/loop only
     secrets.example.h        WiFi name, password, time zone (secrets.h is gitignored)
-    settings.h               brightness cap, rotation times, panel tuning
+    settings.h               defaults: brightness cap, rotation times, panel tuning
     src/
       engine.{h,cpp}         64x64 linear-light float buffer, noise, palettes, present()
       viz.{h,cpp}            the five visualizers
@@ -126,8 +130,9 @@ constant is set so it reads 1.6 A or less.
 visualizers rotate every 10 minutes with the simulator's short blackout
 between them; palettes rotate every 120 s as in the simulator; the time
 overlay is off by default; the clock face is one stop in the rotation.
-UP steps to the next view, DOWN toggles the overlay. All of it is constants
-in `settings.h`.
+UP steps to the next view, DOWN toggles the overlay. All of it is fields of
+one `Settings` struct whose defaults are in `settings.h`; `show` reads the
+struct each frame, so the later control page can change them while running.
 
 **Time:** NTP after WiFi joins, POSIX time zone string from `secrets.h`
 (default Chicago). Until the time is set, the clock face is skipped and the

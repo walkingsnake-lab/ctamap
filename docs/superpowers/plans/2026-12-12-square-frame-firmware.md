@@ -19,7 +19,7 @@
 - FQBN `esp32:esp32:adafruit_matrixportal_esp32s3:CDCOnBoot=cdc,PartitionScheme=tinyuf2`.
 - Panel pins (from `firmware-s3/ctaboard/src/device.cpp`): R1 42, G1 41, B1 40, R2 38, G2 39, B2 37, A 45, B 36, C 48, D 35, E 21, LAT 47, OE 14, CLK 2. Buttons: UP 6, DOWN 7.
 - Brightness cap: 1.6 A. Current model as the simulator's: amps = 4 x mean duty.
-- No Spotify, no Cover visualizer, no cover palette, no OTA, no signing.
+- No Spotify, no Cover visualizer, no cover palette, no OTA, no signing, no control page (later plan: the board serves its own page; this plan only keeps its settings in one struct).
 - Tests run under `timeout -k 5 300`. No secrets committed; `secrets.h` is gitignored and dockerignored.
 - Cloud sessions cannot build ESP32 code: the CI run on the PR is the compile check for `device.cpp` and the `.ino`.
 
@@ -201,16 +201,20 @@ test('black stays black', ...)
 
 ```cpp
 // settings.h
-constexpr float kCapAmps = 1.6f;
-constexpr float kViewSeconds = 600, kPalSeconds = 120, kBlackout = 0.35f, kDriftRate = 0.012f, kMaxDt = 0.05f;
-constexpr bool  kOverlayDefault = false;
+struct Settings {                       // what the later control page will change; show reads it every frame
+  float cap_amps = 1.6f;
+  float view_seconds = 600, pal_seconds = 120;
+  bool  overlay = false;
+  bool  rotate = true;                  // false: stay on the current view
+};
+constexpr float kBlackout = 0.35f, kDriftRate = 0.012f, kMaxDt = 0.05f;
 constexpr bool  kClkPhase = false;  constexpr int kColorOrder = 0;   // panel tuning, set at bring-up
 
 // show.h
 struct Input { bool up = false, down = false; bool time_ok = false; Hms now{}; };
 enum Mode { kModeRun, kModeBringUp };
 struct Show {
-  explicit Show(Mode m);
+  Show(Mode m, Settings* s);                                // s outlives Show; changes apply on the next frame
   void step(float dt_real, const Input& in, uint8_t* out);  // one frame into out[N*3]
   int  view() const;                                        // 0..4 visualizers, 5 = clock
   bool overlay() const;
@@ -229,7 +233,8 @@ time set later: the clock view appears in the next rotation
 UP edge: one press = one view, holding does not repeat
 DOWN edge: toggles overlay; overlay is not drawn on the clock view
 stall: step(5.0f, ...) moves animation time by 0.05 s, but counts 5 s toward rotation
-bring-up: UP steps patterns 0..5 and wraps; white pattern output obeys kCapAmps on the first frame
+bring-up: UP steps patterns 0..5 and wraps; white pattern output obeys cap_amps on the first frame
+settings: changing view_seconds, cap_amps or rotate between steps takes effect on the next step; DOWN flips settings->overlay
 ```
 
 - [ ] **Step 2:** Run `timeout -k 5 300 node --test firmware-frame/tests/show.test.js`. Expected: FAIL.
@@ -241,7 +246,7 @@ bring-up: UP steps patterns 0..5 and wraps; white pattern output obeys kCapAmps 
 
 **Files:** Create `src/device.h`, `device.cpp`, `squareframe/squareframe.ino`, `secrets.example.h`, `firmware-frame/README.md`, `.github/workflows/firmware-frame.yml`. Modify `.gitignore`, `.dockerignore`, `CLAUDE.md` (one paragraph under Firmware), `hardware/square-frame/README.md` (link).
 
-**Interfaces — Consumes:** `Show`, `Input`, `Hms`, `settings.h`.
+**Interfaces — Consumes:** `Show`, `Input`, `Hms`, `Settings` (one static instance in the sketch).
 
 ```cpp
 // device.h (no Arduino types in the header)
@@ -258,7 +263,7 @@ float frame_seconds();                       // seconds since the last call
 - `secrets.example.h`: `WIFI_SSID`, `WIFI_PASS`, `TZ_POSIX` (default `"CST6CDT,M3.2.0,M11.1.0"`). The sketch includes `secrets.h` with `__has_include`; without it, no WiFi.
 - `squareframe.ino`: `setup()` picks `kModeBringUp` when UP is held at power-on; `loop()` is `step` then `show`. Every 10 s serial prints `[frame] <view> <ms per frame> ms cap <scale>`. First line: `SQUAREFRAME-BUILD:<git describe or "dev">`.
 - `firmware-frame.yml`: on `firmware-frame/**` and itself, push to main and pull requests; installs core 3.3.12 and the HUB75 library 3.1.0 as `firmware-s3.yml` does; `test ! -e firmware-frame/squareframe/secrets.h`; `arduino-cli compile --fqbn "$FQBN" --warnings default --output-dir build firmware-frame/squareframe`; checks the app is under 2097152 bytes; uploads `squareframe.ino.merged.bin` and `squareframe.ino.bin`, 90 days. No publish job, no secrets.
-- `README.md`: Arduino IDE settings, copying `secrets.example.h`, flashing, the bring-up checklist (each pattern and what a wrong colour order, clock phase or E line looks like, measuring full-white current and setting `kCapAmps`, the 2 h heat test from the project notes), and what to send back (serial log, a photo per pattern, the measured current, ms per frame for each view).
+- `README.md`: Arduino IDE settings, copying `secrets.example.h`, flashing, the bring-up checklist (each pattern and what a wrong colour order, clock phase or E line looks like, measuring full-white current and setting `cap_amps`, the 2 h heat test from the project notes), and what to send back (serial log, a photo per pattern, the measured current, ms per frame for each view).
 
 - [ ] **Step 1:** Write the files above.
 - [ ] **Step 2:** Run `timeout -k 5 300 npm test`. Expected: PASS, including `server/no-secrets.test.js`.
