@@ -149,7 +149,7 @@ if 'section' in SHOTS:
     title(ax, 'Front top edge: the stack held on the rim')
     note(ax, 'rim, sloped 45°,\npart of the sleeve', (11.0, Z1 - 0.6), (-9.0, Z_TOP + 5.0))
     note(ax, 'acrylic', (13.6, Z1 - 10.0), (-9.0, Z1 - 10.0))
-    note(ax, 'diffuser,\npressed flat', (16.05, Z1 - 16.0), (-9.0, Z1 - 16.5))
+    note(ax, 'diffuser, held\nbetween panel\nand sheet', (16.05, Z1 - 16.0), (-9.0, Z1 - 16.5))
     note(ax, 'panel', (27.0, Z1 - 9.0), (22.0, Z_TOP + 5.0))
 
     # a spring, its land and the stop pedestal
@@ -224,7 +224,7 @@ if 'closing' in SHOTS:
     note(axs[2], 'M3 x 10 from below\n(beside this cut)', (V.UNDER_Y, 2.0), (70.0, BOT - 9.5))
     fig.suptitle('128 P3 V7: putting a door on (door A shown; door B goes on first, the same way)',
                  x=0.01, y=0.975, ha='left', fontsize=25, fontweight='bold')
-    fig.text(0.01, 0.905, 'Cut near the left end, front of the screen at the left. Springs drawn as zigzags. The model checks this path pose by pose: nothing touches on the way.',
+    fig.text(0.01, 0.905, 'Cut near the left end, front of the screen at the left. Springs drawn as zigzags. Checked pose by pose: nothing collides on the way; the springs meet the door by design.',
              fontsize=18, color='#444444')
     fig.savefig(f'{OUT}/p3x2-v7-2-closing.png'); plt.close(fig); print('wrote closing', flush=True)
 
@@ -355,7 +355,7 @@ if 'module' in SHOTS:
 
 if 'apart' in SHOTS:
     off = dict(sleeve=(0, -330, 0), knob=(0, -330, 45), sheet=(0, -240, 0), diffuser=(0, -170, 0), module=(0, -80, 0),
-               encoder=(0, -80, 120), springs=(0, -35, 0), door_a=(-14, 115, 0), door_b=(14, 115, 0), under=(0, 115, -40))
+               encoder=(0, -80, 175), springs=(0, -35, 0), door_a=(-14, 115, 0), door_b=(14, 115, 0), under=(0, 115, -40))
     groups = [('sleeve', N['a'], 'sleeve', 'sleeve'), ('sleeve_b', N['b'], 'sleeve', 'sleeve'), ('keys', K['keys'], 'key', 'sleeve'),
               ('collar', K['collar'], 'sleeve', 'sleeve'), ('knob', KNOB, 'knob', 'knob'),
               ('sheet', K['sheet'], 'acrylic', 'sheet'), ('diffuser', K['diffuser'], 'white', 'diffuser'),
@@ -380,9 +380,9 @@ if 'apart' in SHOTS:
         ('1  sleeve: two halves glued over two keys;\n    the collar into the knob hole', at('sleeve', 150.0, 60.0, Z_TOP)),
         ('4  sleeve face down: the acrylic in,\n    then the module', at('sheet', 150.0, 15.2, Z1 - 3.0)),
         ('    the module\'s diffuser halves,\n    on the panels\' front', at('diffuser', 120.0, 19.0, Z1 - 1.0)),
-        ('5  encoder up into its collar, nut on', at('encoder', 157.0, 45.0, 118.0)),
     ]
     right = [
+        ('5  encoder up into its collar, nut on', at('encoder', 157.0, 45.0, 118.0)),
         ('2  the module, on the bench:\n    S3 carrier, standoffs, end plate A,\n    splice plates, diffuser halves,\n    cables, encoder\n3  bench test: lit, knob, WiFi', at('module', -60.0, 39.4, ZC + 30.0)),
         ('6  a spring over each standoff', at('springs', -183.25, 70.0, ZC + 35.0)),
         ('7  door B on first, then door A\n    over its edge', at('door_a', -120.0, V.Y_OUT, Z1 - 8.0)),
