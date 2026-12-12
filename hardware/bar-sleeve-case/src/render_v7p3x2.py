@@ -33,6 +33,11 @@ WIN = V.b_window()
 PLACES = V.standoff_places()
 
 
+def rim_tip_z(x, top):
+    """the rim's tip at x, from the sleeve's mesh (as v7p3x2.rim_tip)"""
+    return V.rim_tip(N['a'] + N['b'], x, top)
+
+
 def spring_end(x, z, deg=0.0, dy=0.0, dz=0.0):
     """y of the back end of the spring on the standoff at (x, z): at free length, or where it meets its land on a door
     turned deg about the hinge and moved (dy, dz) (the land's face taken as a plane)"""
@@ -119,8 +124,8 @@ if SHOTS & {'section', 'closing'}:
         ax.set_title(text, loc='left', fontsize=TS, pad=10, fontweight='bold')
 
 if 'section' in SHOTS:
-    fig = plt.figure(figsize=(26.0, 14.6), dpi=100)
-    gs = fig.add_gridspec(2, 3, width_ratios=[2.0, 1.0, 1.0], left=0.01, right=0.99, top=0.95, bottom=0.01, wspace=0.06, hspace=0.14)
+    fig = plt.figure(figsize=(26.0, 20.0), dpi=100)
+    gs = fig.add_gridspec(3, 3, width_ratios=[1.6, 1.0, 1.0], left=0.01, right=0.99, top=0.955, bottom=0.01, wspace=0.06, hspace=0.16)
     # the whole section
     ax = fig.add_subplot(gs[:, 0])
     draw(ax, XA)
@@ -142,15 +147,35 @@ if 'section' in SHOTS:
     ax.add_patch(FancyArrowPatch((60.0, ZC + 4.0), (36.0, ZC + 4.0), arrowstyle='-|>', mutation_scale=30, lw=3.2, color='#b03a2e', zorder=8))
     ax.text(48.0, ZC - 4.0, 'springs push\nthe stack onto\nthe rim', color='#b03a2e', fontsize=FS, va='center', ha='center', fontweight='bold', zorder=8)
 
-    # front, top edge
-    ax = fig.add_subplot(gs[0, 1])
-    draw(ax, XA, doors=False)
-    frame(ax, (-10.0, 34.0), (Z1 - 19.0, Z_TOP + 9.0))
-    title(ax, 'Front top edge: the stack held on the rim')
-    note(ax, 'rim, sloped 45°,\npart of the sleeve', (11.0, Z1 - 0.6), (-9.0, Z_TOP + 5.0))
-    note(ax, 'acrylic', (13.6, Z1 - 10.0), (-9.0, Z1 - 10.0))
-    note(ax, 'diffuser, held\nbetween panel\nand sheet', (16.05, Z1 - 16.0), (-9.0, Z1 - 16.5))
-    note(ax, 'panel', (27.0, Z1 - 9.0), (22.0, Z_TOP + 5.0))
+    # front, top and bottom edges, in the full-depth span
+    XF = -100.0
+    FIX_F = fixed(XF)
+    shb = K['sheet'].bounding_box()
+
+    def overlap_mark(ax, z_tip, z_edge, y, text, ty, tz):
+        for z_ in (z_tip, z_edge):
+            ax.plot([y - 1.2, 12.6], [z_, z_], ':', color='#b03a2e', lw=1.4, zorder=7)
+        ax.add_patch(FancyArrowPatch((y, z_tip), (y, z_edge), arrowstyle='<|-|>', mutation_scale=16, lw=1.8, color='#b03a2e', zorder=8))
+        ax.text(ty, tz, text, color='#b03a2e', fontsize=FS, va='center', ha='left', fontweight='bold', zorder=9)
+
+    for row, top in ((0, True), (1, False)):
+        ax = fig.add_subplot(gs[row, 1])
+        for k in ('sleeve', 'sheet', 'diffuser', 'panel'):
+            patch(ax, cut_x(FIX_F[k], XF), COL[k])
+        if top:
+            frame(ax, (-6.5, 22.0), (Z1 - 8.5, Z_TOP + 4.0))
+            title(ax, 'Front, top edge: the rim over the acrylic')
+            tip, edge = rim_tip_z(XF, True), shb[5]
+            overlap_mark(ax, tip, edge, 6.6, f'overlap\n{edge - tip:.1f}', -6.0, Z1 - 1.4)
+            note(ax, 'rim, part of the sleeve:\n2.4 into the bore', (8.7, Z1 - 1.0), (-6.0, Z_TOP + 2.0))
+            note(ax, 'acrylic (sheet centred)', (13.6, Z1 - 6.0), (-6.0, Z1 - 6.8))
+        else:
+            frame(ax, (-6.5, 22.0), (BOT - 4.0, Z0 + 8.5))
+            title(ax, 'Front, bottom edge: the rim under the acrylic')
+            tip, edge = rim_tip_z(XF, False), shb[2]
+            overlap_mark(ax, edge, tip, 6.6, f'overlap\n{tip - edge:.1f}', -6.0, Z0 + 1.4)
+            note(ax, 'rim: 1.9 into the bore, its\nfront steeper, behind the lip', (10.0, Z0 + 1.0), (-6.0, BOT - 2.5))
+            note(ax, 'acrylic (sheet centred)', (13.6, Z0 + 6.0), (-6.0, Z0 + 6.8))
 
     # a spring, its land and the stop pedestal
     ax = fig.add_subplot(gs[0, 2])
@@ -170,7 +195,7 @@ if 'section' in SHOTS:
     note(ax, 'door', (V.Y_OUT - 0.8, zt + 1.0), (69.2, zt + 1.5))
 
     # back, top edge: the hook
-    ax = fig.add_subplot(gs[1, 1])
+    ax = fig.add_subplot(gs[1, 2])
     draw(ax, XA)
     frame(ax, (52.0, 79.0), (Z1 - 13.0, Z_TOP + 4.5))
     title(ax, "Back top edge: the door's hook")
@@ -180,7 +205,7 @@ if 'section' in SHOTS:
     note(ax, 'door A', (V.Y_IN + 1.2, Z1 - 10.0), (70.0, Z1 - 10.5))
 
     # back, bottom edge at a screw
-    ax = fig.add_subplot(gs[1, 2])
+    ax = fig.add_subplot(gs[2, 1])
     FIX_U = fixed(XU)
     for k in ('sleeve', 'under'):
         patch(ax, cut_x(FIX_U[k], XU), COL[k])
