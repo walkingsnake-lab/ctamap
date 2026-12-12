@@ -1,4 +1,4 @@
-"""Draw the schematic for the Trackside V7 board from the same parts table the board is built from (gen_board.PARTS).
+"""Draw the schematic for the Trackside V6C board (called V7 until Dec 12) from the same parts table the board is built from (gen_board.PARTS).
     python3 gen_sch.py        writes ../board/trackside-v7.kicad_sch, then check_sch.py compares its netlist with the board's
 One A3 sheet, in blocks. Nets are joined by name (labels and power symbols), not by long wires."""
 import math, os, re, sys, uuid

@@ -1,15 +1,17 @@
-# Trackside V7: one custom board (a design, not built)
+# Trackside V6C: one custom board (a design, not built)
 
-**V7 is a design on paper.** Nothing in this folder has been ordered, printed, assembled or tested, and no engineer has
+Called V7 until Dec 12, 2026; V7 is now the 128 P3 case with no chassis (`../bar-sleeve-case/`, "128 P3 V7"). File names here still say v7 (`case/v7.py`, `board/trackside-v7.*`, the renders): the scripts and the KiCad project use them.
+
+**V6C is a design on paper.** Nothing in this folder has been ordered, printed, assembled or tested, and no engineer has
 reviewed the circuit board. The Trackside being built today is **V6** ([../bar-sleeve-case](../bar-sleeve-case/README.md)),
-with bought boards inside; V6 is the pilot. V7 is what replaces V6's electronics if the pilot sells: the plan is to switch at
+with bought boards inside; V6 is the pilot. V6C is what replaces V6's electronics if the pilot sells: the plan is to switch at
 roughly 100 units.
 
-## What V7 is
+## What V6C is
 
 One circuit board in place of the three bought boards inside the case, and the changes to the case that follow from it.
 
-| | V6 (the pilot) | V7 (this folder) |
+| | V6 (the pilot) | V6C (this folder) |
 |---|---|---|
 | Controller | Adafruit Matrix Portal S3 | an ESP32-S3 module on our own board |
 | Knob | Adafruit 5880 encoder board, read over I2C | the encoder soldered to the board, read directly |
@@ -18,8 +20,8 @@ One circuit board in place of the three bought boards inside the case, and the c
 | Boards to wire together | three, with cables | one |
 | Status | being built | drawn and quoted; not reviewed, not built |
 
-What V7 does not change: the panel, the walnut sleeve and its slanted hood, the knob on top, what the firmware does.
-The firmware's panel pins stay the same; it needs a new encoder driver (see [Firmware](#firmware-work-v7-needs)).
+What V6C does not change: the panel, the walnut sleeve and its slanted hood, the knob on top, what the firmware does.
+The firmware's panel pins stay the same; it needs a new encoder driver (see [Firmware](#firmware-work-v6c-needs)).
 
 ## How far it has got (Nov 27, 2026)
 
@@ -110,7 +112,7 @@ Shipping and import duty are not in it. Four layers will raise the first line. T
 `board/trackside-v7-gerbers.zip`, set the thickness to 1.2 mm, turn on assembly (Standard, both sides), then upload
 `board/bom-jlc.csv` and `board/cpl-jlc.csv`.
 
-## Firmware work V7 needs
+## Firmware work V6C needs
 
 - Read the encoder on GPIO 9 (A), 10 (B), 11 (switch). The Bourns part gives 24 pulses and 24 detents per turn.
 - Drive the knob's light directly on GPIO 12.
