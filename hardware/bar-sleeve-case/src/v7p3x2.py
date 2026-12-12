@@ -1,8 +1,12 @@
 """V7 for the 128 x 32 P3 bar (two P3 panels, 384 x 96): the case with no chassis. Units mm. Nothing here is printed.
 
-    python3 v7p3x2.py <out>      # builds V6's 128 (5 mm wall, 3.2 sheet) into <out>/v6base, then V7's parts and checks
+    python3 v7p3x2.py ../stl/p3x2-v7     # the print set (p3x2-v7-*.stl, reused parts and coupons included) and the checks
 
-What it is (design: the V7 Case Design doc, draft 4): the 5 mm PLA Matte sleeve of the 128 P3 V6 is the structure, and its
+It builds V6's 128 (5 mm wall, 3.2 sheet) fresh in a temporary folder first (the V6 base; never part of the set), then V7's
+parts from it. V7_BASE=<folder> keeps that base there and reuses it while working on this script or the renders.
+V7_BORE_L (default 404.0): the bore's length the diffuser halves' flanges are sized from (a printed sleeve's, measured).
+
+What it is (design: the V7 Case Design doc, draft 5): the 5 mm PLA Matte sleeve of the 128 P3 V6 is the structure, and its
 own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the spliced panel pair) floats: it sits PLAY
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
 wall and screwed from below, and push the stack forward through twelve springs over the standoffs. The S3 rides on a
@@ -27,12 +31,53 @@ the S3's top edge (x 143 to 170, between the board and the bridge, 18 deep). Wit
 only what V6 chassis B had there.
 Print orientations: sleeve halves back down; doors outer face down; the carrier back down (its bridge's back on the bed);
 end plate A front down (the face on the panel); the collar flange top down (as collar.py's).
+The print set: those parts, named p3x2-v7-<part>[-side]-<colour> as V6's; the diffuser halves (PR #619's, v6p3x2.py's
+settings, flanges for V7_BORE_L); the splice plates, knob, Boot key and cleats from the V6 base by name (REUSED); in
+coupons/ the top-wall coupon (both halves' top wall either side of the seam: groove, key rebate, rim; and a top key cut to
+its length) and the door slice (door A's left end: tongue, rim, two lands and pedestals, a block with its insert).
 Checks: one row per fit (ok / FAIL), then PASS or FAIL; the exit code is 1 on FAIL. Not printed, not measured.
 """
-import json, math, os, subprocess, sys
+import json, math, os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE_ENV = {'V6P3X2_WALL': '5.0', 'TINT_T': '3.2'}          # the V6 base V7 is drawn from: the 5 mm wall, a 3.2 mm sheet
+V7_BORE_L = float(os.environ.get('V7_BORE_L', '404.0'))    # the bore's length the diffuser halves' flanges are sized from: the
+                                                            # drawn 404 until a printed sleeve's bore is measured (the flanges,
+                                                            # not the sheet, bind first). Each flange's half length (seam to
+                                                            # end) is (V7_BORE_L - 0.6) / 2, 0.3 clear at each end
+
+
+def diffuser_stage(out, bore_l):
+    """the diffuser halves (PR #619's: v6p3x2.py's skin stage settings, its V6P3X2_DIFF_* overrides included) with flanges
+    for a bore bore_l long, as p3x2-v6-diffuser-{A,B}-{white,black}.stl in out (v6p3x2.py's names and frame). Runs in its
+    own process (python3 v7p3x2.py --diffuser <out> <bore_l>): p3x2 needs PANEL=p3x2, the rest of this script p3"""
+    os.environ.update(PANEL='p3x2', P3X2_NO_PLATES='1', KNOB_X='161')
+    import numpy as np
+    import p3x2 as PX
+    PX.V.set_seat()
+    PX._DF.BEV = 0.6
+    sh = float(os.environ.get('V6P3X2_DIFF_SHRINK', os.environ.get('DIFF_SHRINK', '0.0021')))
+    PX.DIFF_SHRINK, PX.DIFF_SCALE = sh, 1.0 / (1.0 - sh)
+    PX._DF.END_BUMPS = False
+    PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
+    tight = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
+    if tight:
+        PX._DF.HOUSE_H = PX._DF.PH - tight
+    PX._DF.FL_HX = (bore_l - 0.6) / 2
+    h = PX.diffuser_halves(split=True, wall=PX.JOINT_WALL)
+    os.makedirs(out, exist_ok=True)
+    for side in ('A', 'B'):
+        w, k = PX.tm(h[(side, 'white')], process=True), PX.tm(h[(side, 'black')], process=True)
+        lo = np.minimum(w.bounds[0], k.bounds[0])
+        for col, t in (('white', w), ('black', k)):
+            t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-{side}-{col}.stl')
+    json.dump(dict(fl_hx=PX._DF.FL_HX, scale=PX.DIFF_SCALE), open(f'{out}/diffuser.json', 'w'))
+
+
+if __name__ == '__main__' and '--diffuser' in sys.argv:
+    _a = [a for a in sys.argv[1:] if not a.startswith('--')]
+    diffuser_stage(_a[0], float(_a[1]))
+    sys.exit(0)
 _ENV0 = dict(os.environ)                                    # before v6p3x2 sets its own (PANEL, CASE_WALL, ...)
 os.environ.update(BASE_ENV)
 _argv = sys.argv
@@ -199,22 +244,33 @@ def finish(rows):
 
 
 # ---------------------------------------------------------------------------------------------------------- the V6 base
-def base(out):
-    """V6's 128 P3 parts (v6p3x2.build) from <out>/v6base, built there first with BASE_ENV unless already built with it;
+def base_env():
+    env = dict(_ENV0)
+    for k in ('PANEL', 'CASE_WALL', 'KNOB_X', 'V6P3_KNOB_X'):
+        env.pop(k, None)
+    env.update(BASE_ENV)
+    return env
+
+
+def base_dir():
+    """where the V6 base is built: a fresh temporary folder (removed by the caller), or $V7_BASE, a folder kept between runs
+    and reused while its stamp matches BASE_ENV (for working on this script and the renders; never for the print set, which
+    is always built from a fresh base)"""
+    return os.environ.get('V7_BASE') or tempfile.mkdtemp(prefix='v7-v6base-')
+
+
+def base(vb):
+    """V6's 128 P3 parts (v6p3x2.build) from the folder vb, built there first with BASE_ENV unless already built with it;
     plus 'sleeve' and 'chassis' (A + B) and 'sheet' (the acrylic, in V6's place: against the rim's seat)"""
-    vb = os.path.join(out, 'v6base')
     fr = os.path.join(vb, 'frames')
     stamp = os.path.join(vb, 'v7-base.json')
     have = os.path.exists(stamp) and json.load(open(stamp)) == BASE_ENV and os.path.exists(os.path.join(fr, 'skin.json'))
     if not have:
-        env = dict(_ENV0)
-        for k in ('PANEL', 'CASE_WALL', 'KNOB_X', 'V6P3_KNOB_X'):
-            env.pop(k, None)
-        env.update(BASE_ENV)
-        r = subprocess.run([sys.executable, os.path.join(HERE, 'v6p3x2.py'), vb], env=env, cwd=HERE, capture_output=True, text=True)
-        open(os.path.join(out, 'v6base.log'), 'w').write(r.stdout + r.stderr)
+        os.makedirs(vb, exist_ok=True)
+        r = subprocess.run([sys.executable, os.path.join(HERE, 'v6p3x2.py'), vb], env=base_env(), cwd=HERE, capture_output=True, text=True)
+        open(os.path.join(vb, 'v6base.log'), 'w').write(r.stdout + r.stderr)
         if r.returncode:
-            sys.exit(f'v6p3x2.py failed (exit {r.returncode}): see {out}/v6base.log')
+            sys.exit(f'v6p3x2.py failed (exit {r.returncode}):\n' + (r.stdout + r.stderr)[-3000:])
         json.dump(BASE_ENV, open(stamp, 'w'))
     P = W.build(fr)
     P['sleeve'] = P['sleeve_a'] + P['sleeve_b']
@@ -1414,41 +1470,107 @@ def check_module(P, N, K, Dr):
     return rows
 
 
+# the print set's parts reused from the V6 base by name (v6p3x2.py's files, unchanged): (its name, V7's)
+REUSED = [('p3x2-v6-splice-plates-black', 'splice-plates-black'), ('p3x2-v6-knob-pla', 'knob-pla'),
+          ('p3x2-v6-boot-key', 'boot-key'), ('p3x2-v6-cleat-case-black-x2', 'cleat-case-black-x2'),
+          ('p3x2-v6-cleat-wall-black', 'cleat-wall-black')]
+COUPON_X = 40.0                             # the top-wall coupon: x -COUPON_X to COUPON_X (the seam and its key in the middle)
+COUPON_Z = Z1 - 8.0                         # ... down to here (the rim and the groove's lip included)
+SLICE_X = (-BHX - 1.0, -158.0)              # the door slice: door A's left end, two springs (x -183.25) and a screw (x -170)
+
+
+def diffusers(out, vb):
+    """the diffuser halves at V7_BORE_L into out (p3x2-v7-diffuser-*), and their rows: the same build at the drawn 404 matches
+    the V6 base's halves byte for byte (so the settings are PR #619's), and the flange's length is (V7_BORE_L - 0.6) / 2"""
+    tmp = tempfile.mkdtemp(prefix='v7-diffuser-')
+    try:
+        env = base_env()
+        env['CASE_WALL'] = '5'
+        for d, L in (('bore', V7_BORE_L), ('drawn', 2 * BHX)):
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), '--diffuser', os.path.join(tmp, d), str(L)], env=env, cwd=HERE,
+                               capture_output=True, text=True)
+            if r.returncode:
+                sys.exit('the diffuser stage failed:\n' + (r.stdout + r.stderr)[-3000:])
+        names = [f'p3x2-v6-diffuser-{s_}-{c}.stl' for s_ in 'AB' for c in ('white', 'black')]
+        same = sum(open(os.path.join(tmp, 'drawn', n), 'rb').read() == open(os.path.join(vb, n), 'rb').read() for n in names)
+        add(f'diffuser halves built here at the drawn bore ({2 * BHX:.0f}) / v6p3x2.py\'s (PR #619\'s): {same} of 4 files byte for byte', float(4 - same))
+        info = json.load(open(os.path.join(tmp, 'bore', 'diffuser.json')))
+        for s_ in 'AB':
+            ts = [trimesh.load(os.path.join(tmp, 'bore', f'p3x2-v6-diffuser-{s_}-{c}.stl')) for c in ('white', 'black')]
+            lx = max(t.bounds[1][0] for t in ts) - min(t.bounds[0][0] for t in ts)
+            want = (V7_BORE_L - 0.6) / 2 * info['scale']
+            add(f'diffuser half {s_}: {lx:.3f} long as built, seam face to flange end ((V7_BORE_L {V7_BORE_L:g} - 0.6) / 2 = {info["fl_hx"]:.2f},'
+                f' x {info["scale"]:.5f} for shrink: {want:.3f})', round(abs(lx - want), 3))
+            for c in ('white', 'black'):
+                shutil.copyfile(os.path.join(tmp, 'bore', f'p3x2-v6-diffuser-{s_}-{c}.stl'), os.path.join(out, f'p3x2-v7-diffuser-{s_}-{c}.stl'))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def coupons(P, N, Dr):
+    """{name: (manifold in the case frame, how it prints)}: the top-wall coupon (both halves' top wall, COUPON_X either side of
+    the seam: the groove, the key's rebate, the rim; printed back down as the sleeve, with a top key cut to its length) and the
+    door slice (door A's left end: the tongue, the rim, two lands and pedestals, a block and its insert; outer face down)"""
+    k = keys(P)['top']
+    reg = lambda x0, x1: box(x0, x1, -50, 200, COUPON_Z, 200)
+    return {'top-wall-A-walnut': (big(N['a'] ^ reg(-COUPON_X, 0.0)), 'back'), 'top-wall-B-walnut': (big(N['b'] ^ reg(0.0, COUPON_X)), 'back'),
+            'top-key-pla': (k ^ box(-COUPON_X + 12.0, COUPON_X - 12.0, -50, 200, -50, 200), 'flat'),
+            'door-slice-black': (Dr['a'] ^ box(SLICE_X[0], SLICE_X[1], -50, 200, -50, 200), 'outer')}
+
+
 if __name__ == '__main__':
     out = [a for a in sys.argv[1:] if not a.startswith('--')][0]
     fr = os.path.join(out, 'frames')
     os.makedirs(fr, exist_ok=True)
-    P = base(out)
-    N = sleeve(P)
-    K = stack(P)
-    check(P, N, K)
-    Dr = doors(P, K)
-    check_doors(P, N, K, Dr)
-    k = keys(P)
-    for m, n in ((N['a'], 'sleeve-A'), (N['b'], 'sleeve-B'), (k['top'], 'seam-key-top'), (k['bottom'], 'seam-key-bottom')):
-        tm(m).export(os.path.join(fr, f'{n}.stl'))                          # in the case frame
-    for m, n in ((N['a'], 'A'), (N['b'], 'B')):                             # back down, at the origin
-        t = print_mesh(m); t.export(os.path.join(out, f'p3x2-v7-sleeve-{n}.stl'))
-        print(f'p3x2-v7-sleeve-{n}', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.1f} cm3')
-    for n in ('top', 'bottom'):                                             # flat, as V6's
-        t = tm(k[n]); t.apply_translation(-t.bounds[0]); t.export(os.path.join(out, f'p3x2-v7-seam-key-{n}.stl'))
-        print(f'p3x2-v7-seam-key-{n}', np.round(t.extents, 2).tolist())
-    win = b_window()
-    for m, n in ((Dr['a'], 'door-A'), (Dr['b'], 'door-B'), (win, 'door-B-window'), (under(P), 'screws-under')):
-        tm(m).export(os.path.join(fr, f'{n}.stl'))
-    for m, n, extra in ((Dr['a'], 'A', None), (Dr['b'], 'B', win)):        # outer face down, at the origin (B's window with it)
-        r = m.rotate([-90, 0, 0])
-        off = [-v for v in r.bounding_box()[:3]]
-        t = tm(r.translate(off)); t.export(os.path.join(out, f'p3x2-v7-door-{n}.stl'))
-        print(f'p3x2-v7-door-{n}', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.1f} cm3')
-        if extra is not None:
-            tm(extra.rotate([-90, 0, 0]).translate(off)).export(os.path.join(out, f'p3x2-v7-door-{n}-window.stl'))
-    check_module(P, N, K, Dr)
-    for m, n in ((K['carrier'], 's3-carrier'), (K['end_plate'], 'end-plate-A'), (K['collar'], 'encoder-collar'),
-                 (springs(K), 'springs'), (springs(K, free=True), 'springs-free')):
-        tm(m).export(os.path.join(fr, f'{n}.stl'))
-    cl = collar_local().mirror([0, 0, 1])                                   # flange top down, as collar.py's
-    for m, n in ((K['carrier'].rotate([-90, 0, 0]), 's3-carrier'), (K['end_plate'].rotate([90, 0, 0]), 'end-plate-A'), (cl, 'encoder-collar')):
-        t = tm(m.translate([-v for v in m.bounding_box()[:3]])); t.export(os.path.join(out, f'p3x2-v7-{n}.stl'))
-        print(f'p3x2-v7-{n}', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.2f} cm3')
+    vb = base_dir()
+    try:
+        P = base(vb)
+        N = sleeve(P)
+        K = stack(P)
+        check(P, N, K)
+        Dr = doors(P, K)
+        check_doors(P, N, K, Dr)
+        k = keys(P)
+        for m, n in ((N['a'], 'sleeve-A'), (N['b'], 'sleeve-B'), (k['top'], 'seam-key-top'), (k['bottom'], 'seam-key-bottom')):
+            tm(m).export(os.path.join(fr, f'{n}.stl'))                          # in the case frame
+        for m, n in ((N['a'], 'A'), (N['b'], 'B')):                             # back down, at the origin
+            t = print_mesh(m); t.export(os.path.join(out, f'p3x2-v7-sleeve-{n}-walnut.stl'))
+            print(f'p3x2-v7-sleeve-{n}-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.1f} cm3')
+        for n in ('top', 'bottom'):                                             # flat, as V6's
+            t = tm(k[n]); t.apply_translation(-t.bounds[0]); t.export(os.path.join(out, f'p3x2-v7-seam-key-{n}-pla.stl'))
+            print(f'p3x2-v7-seam-key-{n}', np.round(t.extents, 2).tolist())
+        win = b_window()
+        for m, n in ((Dr['a'], 'door-A'), (Dr['b'], 'door-B'), (win, 'door-B-window'), (under(P), 'screws-under')):
+            tm(m).export(os.path.join(fr, f'{n}.stl'))
+        for m, n, extra in ((Dr['a'], 'A', None), (Dr['b'], 'B', win)):        # outer face down, at the origin (B's window with it)
+            r = m.rotate([-90, 0, 0])
+            off = [-v for v in r.bounding_box()[:3]]
+            t = tm(r.translate(off)); t.export(os.path.join(out, f'p3x2-v7-door-{n}-black.stl'))
+            print(f'p3x2-v7-door-{n}-black', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.1f} cm3')
+            if extra is not None:
+                tm(extra.rotate([-90, 0, 0]).translate(off)).export(os.path.join(out, f'p3x2-v7-door-{n}-window-translucent.stl'))
+        check_module(P, N, K, Dr)
+        for m, n in ((K['carrier'], 's3-carrier'), (K['end_plate'], 'end-plate-A'), (K['collar'], 'encoder-collar'),
+                     (springs(K), 'springs'), (springs(K, free=True), 'springs-free')):
+            tm(m).export(os.path.join(fr, f'{n}.stl'))
+        cl = collar_local().mirror([0, 0, 1])                                   # flange top down, as collar.py's
+        for m, n in ((K['carrier'].rotate([-90, 0, 0]), 's3-carrier-black'), (K['end_plate'].rotate([90, 0, 0]), 'end-plate-A-black'), (cl, 'encoder-collar-pla')):
+            t = tm(m.translate([-v for v in m.bounding_box()[:3]])); t.export(os.path.join(out, f'p3x2-v7-{n}.stl'))
+            print(f'p3x2-v7-{n}', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.2f} cm3')
+        # the diffuser halves (PR #619's, flanges for V7_BORE_L) and the parts reused from V6 by name
+        diffusers(out, vb)
+        for a, b in REUSED:
+            shutil.copyfile(os.path.join(vb, a + '.stl'), os.path.join(out, f'p3x2-v7-{b}.stl'))
+        print('reused from the V6 base:', ', '.join(f'p3x2-v7-{b}' for _, b in REUSED))
+        # the coupons: print these first
+        os.makedirs(os.path.join(out, 'coupons'), exist_ok=True)
+        for n, (m, how) in coupons(P, N, Dr).items():
+            r = {'back': m.rotate([-90, 0, 0]), 'outer': m.rotate([-90, 0, 0]), 'flat': m}[how]
+            t = tm(r.translate([-v for v in r.bounding_box()[:3]]))
+            t.export(os.path.join(out, 'coupons', f'coupon-p3x2-v7-{n}.stl'))
+            bodies, closed = stl_health(t)
+            add(f'coupon {n}: one body ({bodies}), watertight ({closed}), {np.round(t.extents, 1).tolist()}', float((bodies != 1) + (not closed)))
+    finally:
+        if not os.environ.get('V7_BASE'):
+            shutil.rmtree(vb, ignore_errors=True)
     sys.exit(finish(rows))
