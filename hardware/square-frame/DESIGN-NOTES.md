@@ -1,0 +1,34 @@
+# Square frame: design notes
+
+## Decisions (owner)
+- Wall hang only. Shadowbox style: a separately printed mat (wood or a vibrant filament) and a black back frame.
+- Minimal: no knob, light sensor, hood or mic. A new design, not a reuse of the bar case.
+- Off-centre cable is fine. USB-C goes in before the back closes.
+- Diffuser files come as two objects, one per filament, merged in the slicer.
+- Display: visualizers Nebula, Galaxy, Flow, Warp, Ripples, and Cover (Spotify only). No beat pulsing, no tempo sync, no Bars. One clock: analog, Bauhaus style, thin hands. Time overlay in Jersey 20 with a 1 px shadow.
+- It must work with no Spotify link. Spotify only, if added (no Deezer).
+
+## Rejected
+- Draft 1 (52 mm deep): had the S3 facing the wrong way; the ribbon header is on the USB-C face.
+- Draft 2 (20 mm edge, electronics in a recessed open box, cradle desk stand): bulky plastic back, ugly from behind.
+- Closed tapered back with a plug-in leg: dropped with the desk stand, to keep it simple.
+
+## Why it is 46.5 mm deep
+Front to wall: lip 1.2, diffuser 1.7, panel 14 (EST), cavity 17 (the S3's shrouded header is 10.64 tall; 16 allowed with the ribbon plug seated, the plug part EST), board 1.6, stand-offs 3, back frame bed 8. The seated ribbon plug height is the one measurement that moves the depth.
+
+## Review findings applied in draft 4
+- Mat screws moved inboard (counterbores broke through the fence); insert holes 8 mm deep; counterbore 6.5 for cap heads.
+- Posts stop 1 mm short of the panel with foam washers, so the mat's back edge is the only hard stop.
+- Diffuser parts export with one shared origin.
+- Keyholes: entry 10, slots 4.8 and 5.6 (the wide one gives +/-1 mm on the 116 mm spacing). Wall template added.
+- Vents split into 18 mm windows; a 0.3 mm skin under each post's screw seat.
+- Cable saddle, tie slots and a strap channel; S3 raised so USB-C plug bodies up to 35 mm fit.
+- Locating tabs from the back frame into the mat's bore.
+- Check plate holes 3.6 mm and a second notch for orientation. Full-perimeter ring coupons, a post-corner coupon and a stand-off coupon added.
+
+## Open
+- Everything about the real panel: thickness, the 8 insert positions, header positions, the snap on its edge.
+- Heat (review estimate, +/-40%): about 70% leaves through the front; 10 W is about +24 K at the panel, and PLA softens near 55 C. Cap global brightness so full white reads 1.6 A or less; test for 2 h.
+- Power: USB-C is 3 A at most and the S3's path has no documented fuse; a 3 A inline fuse in the panel lead is recommended.
+- A 12 mm lift unhooks it; S3 buttons need the back off; the E address jumper must reach HUB75 pin 8.
+- Firmware and server side: not designed. A review of sharing the Trackside firmware recommended splitting its platform layer first and keeping this frame's firmware in its own folder outside the `firmware-s3/**` CI filter, with its own signing key.

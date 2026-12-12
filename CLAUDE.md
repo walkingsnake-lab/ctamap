@@ -93,7 +93,7 @@ PRs use `claude/<feature>-<id>` branch names. Recent work has focused on directi
 
 ## Hardware (`hardware/`)
 
-3D-printed enclosures for the LED board: parametric Python CAD (manifold3d + trimesh) and the STLs generated from it. Not part of the app; excluded from the Docker image. The current case is [`hardware/bar-sleeve-case/`](hardware/bar-sleeve-case/README.md) (build sheet, print settings, assembly). Regenerate STLs from `src/` rather than editing them; check banding changes with `src/layerscan.py`.
+3D-printed enclosures for the LED board: parametric Python CAD (manifold3d + trimesh) and the STLs generated from it. Not part of the app; excluded from the Docker image. The current case is [`hardware/bar-sleeve-case/`](hardware/bar-sleeve-case/README.md) (build sheet, print settings, assembly). Regenerate STLs from `src/` rather than editing them; check banding changes with `src/layerscan.py`. [`hardware/square-frame/`](hardware/square-frame/README.md) is a separate, personal 64x64 wall frame (CAD, STLs and a browser simulator; no firmware yet): it is not a Trackside product and shares only the renderer `bar-sleeve-case/src/rend.py`.
 
 ## LED Board (`server/board/`)
 
