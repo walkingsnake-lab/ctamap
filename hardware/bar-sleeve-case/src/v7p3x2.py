@@ -13,7 +13,8 @@ wall and screwed from below, and push the stack forward through twelve springs o
 carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove (its lip
 blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face), six countersinks in one
 line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key, and the rim deeper on the two long edges
-(rim_fill(): overlap on a centred sheet 2.0 top, 1.5 bottom, V6's 1.1 elsewhere; RIM_TOP, RIM_BOT say why they differ).
+(rim_fill(): overlap on a centred sheet 2.0 top, 1.5 bottom, V6's 1.1 elsewhere; RIM_TOP, RIM_BOT say why they differ), on a
+55 deg seat (SEAT_DEG: 0.70 of the 45 deg seat's outward push on the walls; a back-down overhang of about 980 mm2 a half).
 The doors (doors()): a 2.5 plate, outer face at Y_OUT, printed outer face down; the tongue's rear in that plane; a rim; a
 land per standoff (land_y); V6's louver bands and slots, cleat bosses, and on door B its status window and Boot funnel;
 blocks with inserts for the six screws from below (under()), their underside on the hinge arc. A 45 deg scarf joins
@@ -437,45 +438,74 @@ def slot(v, dy):
 # the rim (Dec 12, owner-approved after an independent review): V6's rim reaches 1.5 into the bore on every edge, its tip at
 # y 10.9, a 45 deg front face from y 9.4 and a 45 deg seat back to the bore at y 12.4; on a centred sheet (0.4 a side to the
 # bore) it overlaps the sheet by 1.1, and a sheet sitting 0.4 low keeps only 0.7 at the top. V7 makes the rim the stop, so
-# its long edges reach further (the seat's 45 deg line run on, so the sheet still meets it at y 12.0):
+# its long edges reach further, and (tie review, Dec 12) their seat is steeper, so the same push wedges the walls apart less.
+# The sheet's front edge still meets the seat at y 12.0 (C.Y_SEAT), so nothing behind it moves.
 RIM_SEAT_Y = 12.4                           # V6's seat meets the bore here (measured on the V6 sleeve)
-RIM_STOCK = (9.4, 1.5)                      # V6's rim: its front face's root (y) and its reach
-RIM_TOP = (7.6, 2.4)                        # the top edge: front root, reach (tip y 10.0; overlap 2.0 on a centred sheet). The hood
-                                            # already shades the top row from about 20 deg, so a deeper top rim costs no view
-RIM_BOT = (9.4, 1.9)                        # the bottom edge: reach 1.9 (tip y 10.5; overlap 1.5), the front face steepened to
-                                            # about 60 deg so its root stays at V6's y 9.4, 0.3 or more behind the bottom lip's front
-                                            # edge (y 9.06): the lip, not the rim, sets the bottom row's view (47 deg, about 43 now)
+SEAT_DEG = 55.0                             # the long edges' seat, from the bore's axis (y), as case2.SEAT_DEG ("from vertical,
+                                            # back-down") and the Nov 7 "Diffuser seat" entry: 45 is V6's; at 55 the outward push on
+                                            # the wall is tan(35 deg) = 0.70 of the forward push (45: 1.0). Its cost: a 55 deg
+                                            # overhang in the back-down print (DOWN_MAX)
+SEAT_K = 1.0 / math.tan(math.radians(SEAT_DEG))   # the seat's run in y per mm of reach (0.70)
+SEAT_Y0 = C.Y_SEAT + SEAT_K * C.TINT_C       # where that seat meets the bore (12.28): through the sheet's front edge
+RIM_STOCK = (9.4, 1.5)                      # V6's rim: its front face's root (y) and its reach (seat 45 deg to RIM_SEAT_Y)
+RIM_TOP = (SEAT_Y0 - SEAT_K * 2.4 - 2.4, 2.4)   # the top edge: front root (8.2, a 45 deg front face), reach (tip y 10.6;
+                                            # overlap 2.0 on a centred sheet). The hood already shades the top row from about
+                                            # 20 deg, so a deeper top rim costs no view
+RIM_BOT = (9.4, 1.9)                        # the bottom edge: reach 1.9 (tip y 10.95; overlap 1.5), its front face from V6's root
+                                            # at y 9.4, 0.3 or more behind the bottom lip's front edge (y 9.06): the lip, not the
+                                            # rim, sets the bottom row's view
 RIM_FULL, RIM_STOCK_X = 165.0, BHX - BR     # full depth for |x| up to 165, a straight taper to V6's rim at 190.5 (where the
-                                            # corners begin); corners and ends as V6's
+                                            # corners begin); corners and ends as V6's (45 deg seat): the end walls are short
+                                            # spans and the corners would need the profile swept round an arc
 RIM_SEAM = 0.5                              # each half's rim stops this far from the seam, as V6's (its 0.5 V at the seam runs
                                             # through the rim as a 0.5 setback a side: measured on the V6 sleeve)
 
 
 def rim_fill():
-    """the deeper rim on the two long edges (RIM_TOP, RIM_BOT), full depth to RIM_FULL, tapering to V6's at RIM_STOCK_X,
-    each profile run 0.05 into the wall; RIM_SEAM clear of the seam"""
+    """(new, old): the long edges' rim over |x| <= RIM_STOCK_X (RIM_TOP, RIM_BOT on the SEAT_DEG seat, full depth to
+    RIM_FULL, tapering to V6's profile at RIM_STOCK_X, each profile run 0.05 into the wall; RIM_SEAM clear of the seam), and
+    the zone of V6's rim it replaces there"""
     e = 0.05
 
-    def prof(front, reach, top):
-        tip = RIM_SEAT_Y - reach                                     # on the seat's 45 deg line
+    def prof(front, reach, top, k_seat, y0):
+        """two convex pieces, split at the sheet's front edge (C.Y_SEAT, C.TINT_C in): so a taper between two profiles keeps
+        that point on its seat"""
+        tip = y0 - k_seat * reach
         k = (tip - front) / reach                                    # the front face's run in y per mm of reach
-        if top:
-            return [(front - e * k, Z1 + e), (tip, Z1 - reach), (RIM_SEAT_Y + e, Z1 + e)]
-        return [(front - e * k, Z0 - e), (RIM_SEAT_Y + e, Z0 - e), (tip, Z0 + reach)]
+        zs, sg = (Z1, -1) if top else (Z0, 1)
+        P, W_ = (C.Y_SEAT, zs + sg * C.TINT_C), (C.Y_SEAT, zs - sg * e)
+        return [[(front - e * k, zs - sg * e), (tip, zs + sg * reach), P, W_], [W_, P, (y0 + e * k_seat, zs - sg * e)]]
 
-    def run(full, stock, top):
-        mid = along_x(prof(*full, top), -RIM_FULL, RIM_FULL)
-        ends = [Manifold.batch_hull([along_x(prof(*full, top), sx * RIM_FULL - 0.005, sx * RIM_FULL + 0.005),
-                                     along_x(prof(*stock, top), sx * RIM_STOCK_X - 0.005, sx * RIM_STOCK_X + 0.005)]) for sx in (-1, 1)]
+    def piece(pts, x0, x1):
+        a = sum((q[0] - p_[0]) * (q[1] + p_[1]) for p_, q in zip(pts, pts[1:] + pts[:1]))
+        return along_x(pts if a < 0 else pts[::-1], x0, x1)                       # counter-clockwise in (y, z)
+
+    def run(full, top):
+        f = prof(*full, top, SEAT_K, SEAT_Y0)
+        st = prof(*RIM_STOCK, top, 1.0, RIM_SEAT_Y)
+        mid = U(piece(q, -RIM_FULL, RIM_FULL) for q in f)
+        # the taper in 0.5 mm steps, each the hull of two profiles interpolated vertex by vertex (piece by piece)
+        n = int(round((RIM_STOCK_X - RIM_FULL) / 0.5))
+        at = lambda t, k_: [((1 - t) * a[0] + t * b[0], (1 - t) * a[1] + t * b[1]) for a, b in zip(f[k_], st[k_])]
+        ends = []
+        for sx in (-1, 1):
+            xs = [RIM_FULL + (RIM_STOCK_X - RIM_FULL) * i / n for i in range(n + 1)]
+            sl_ = [Manifold.batch_hull([piece(at(i / n, k_), sx * xs[i] - 0.002, sx * xs[i] + 0.002),
+                                        piece(at((i + 1) / n, k_), sx * xs[i + 1] - 0.002, sx * xs[i + 1] + 0.002)])
+                   for i in range(n) for k_ in (0, 1)]
+            ends.append(U(sl_) + U(piece(q, *sorted((sx * (RIM_STOCK_X - 0.005), sx * (RIM_STOCK_X + 0.05)))) for q in st))
         return mid + ends[0] + ends[1]
-    return (run(RIM_TOP, RIM_STOCK, True) + run(RIM_BOT, RIM_STOCK, False)) - box(-RIM_SEAM, RIM_SEAM, -50, 200, -50, 200)
+    new = (run(RIM_TOP, True) + run(RIM_BOT, False)) - box(-RIM_SEAM, RIM_SEAM, -50, 200, -50, 200)
+    old = box(-RIM_STOCK_X, RIM_STOCK_X, 6.0, RIM_SEAT_Y + 0.05, Z1 - 3.0, Z1) + box(-RIM_STOCK_X, RIM_STOCK_X, 6.0, RIM_SEAT_Y + 0.05, Z0, Z0 + 3.0)
+    return new, old
 
 
 def sleeve(P, rim=True):
     """V6's sleeve halves made V7's: the rear rebate and the top key's spare rebate filled, the four countersinks filled and
     six cut (V6's -142 one, a slot along x, moved), the sensor pinhole filled; then the groove, the lead-in and the USB-C
     slot cut. Fills are put on each half up to its seam face as V6 shapes it (SEAM_HOLLOW, SEAM_LAND); the deeper rim
-    (rim_fill(); rim=False: V6's rim, for the comparison coupon) up to RIM_SEAM from it; returns {'a', 'b', 'keys'}"""
+    (rim_fill(), in place of V6's over the long edges; rim=False: V6's rim, for the comparison coupon) up to RIM_SEAM from
+    it; returns {'a', 'b', 'keys'}"""
     sa, sb = P['sleeve_a'], P['sleeve_b']
     sl = sa + sb
     band = rr(BHX + 2.6, BHZ + 2.6, BR + 2.6, 66.5, D) - rr(BHX, BHZ, BR, 60, D + 1)        # the rebate (1.5 deep) and more
@@ -488,6 +518,7 @@ def sleeve(P, rim=True):
     holes = U(hole.translate([x + 142.0, 0, 0]) for x in UNDER_X)
     usb = through(slot(slot(usb_void(sl), USB_BACK), -USB_FRONT), BHX + 0.01, BHX + 5.0, 0)
     cuts = groove() + lead_in() + holes + usb
+    rim_new, rim_old = rim_fill()
     out = {}
     for n, h, sx in (('a', sa, -1), ('b', sb, 1)):                    # each half's fills, kept off its seam face as V6's:
         x0, x1 = sorted((sx * (SEAM_HOLLOW + 0.02), sx * 300))           # hollow (0.02 more, off V6's 0.1 steps), but for the
@@ -495,8 +526,9 @@ def sleeve(P, rim=True):
         land = box(lx0, lx1, D - SEAM_LAND + 0.03, D - SEAM_V - 0.05, -50, 200)   # V-groove there (0.03 off V6 land's edge)
         f = (fills ^ box(x0, x1, -50, 200, -50, 200)) + (fills ^ land)
         if rim:
-            f = f + (rim_fill() ^ box(*sorted((0.0, sx * 300)), -50, 200, -50, 200))
-        out[n] = big((h + f) - cuts)
+            out[n] = big(((h - rim_old) + f + (rim_new ^ box(*sorted((0.0, sx * 300)), -50, 200, -50, 200))) - cuts)
+        else:
+            out[n] = big((h + f) - cuts)
     k = keys(P)
     out['keys'] = k['top'] + k['bottom']
     return out
@@ -1058,12 +1090,14 @@ def check(P, N, K):
     for n, h6 in (('a', P['sleeve_a']), ('b', P['sleeve_b'])):
         tt, t6h = tm(N[n]), tm(h6)
         bodies, closed = stl_health(print_mesh(N[n]))
-        a7 = down_area(tt, [csk_window(x_) for x_ in UNDER_X])
-        a6 = down_area(t6h, [csk_window(screw_x(m)) for m in old])
+        seat_win = [(-RIM_STOCK_X - 0.1, RIM_STOCK_X + 0.1, 6.0, RIM_SEAT_Y + 0.1, Z1 - 3.0, Z1 + 0.01),
+                    (-RIM_STOCK_X - 0.1, RIM_STOCK_X + 0.1, 6.0, RIM_SEAT_Y + 0.1, Z0 - 0.01, Z0 + 3.0)]   # the 55 deg seat: check_rim's row
+        a7 = down_area(tt, [csk_window(x_) for x_ in UNDER_X] + seat_win)
+        a6 = down_area(t6h, [csk_window(screw_x(m)) for m in old] + seat_win)
         per7 = [down_area(tt) - down_area(tt, [csk_window(x_)]) for x_ in UNDER_X if (x_ < 0) == (n == 'a')]
         bad = (bodies != 1) + (not closed) + (a7 > a6 + 1.0) + sum(abs(p - per6) > 1.0 for p in per7)
         add(f'sleeve half {n.upper()}, back down as written: one body ({bodies}), watertight ({closed}); faces past 45 deg facing the bed, back down:'
-            f' {a7:.1f} mm2 against V6\'s {a6:.1f} outside the countersinks, each countersink {", ".join(f"{p:.1f}" for p in per7)}'
+            f' {a7:.1f} mm2 against V6\'s {a6:.1f} outside the countersinks and the long edges\' seat, each countersink {", ".join(f"{p:.1f}" for p in per7)}'
             f' against V6\'s {per6:.1f} (+/-1)', float(bad))
 
     errs = []
@@ -1097,9 +1131,9 @@ def layer_steps(m, y0=6.0, y1=14.0, h=0.2):
     return [abs(q - p_) / p_ * 100.0 for p_, q in zip(a, a[1:])]
 
 
-DOWN_MAX = {'a': 5.3, 'b': 71.4}           # the sleeve halves' faces past 45 deg facing the bed, back down, outside the countersinks
-                                            # (mm2), as built with this rim (Dec 12): a row fails on 1 mm2 more, so a steeper seat or
-                                            # any new overhang shows (a 55 deg seat adds about 1,450 a half)
+DOWN_MAX = {'a': 988.4, 'b': 1054.6}       # the sleeve halves' faces past 45 deg facing the bed, back down, outside the countersinks
+                                            # (mm2), as built (Dec 12, with the 55 deg seat; 5.3 and 71.4 with V6's 45 deg seat): set
+                                            # here by hand, deliberately; a row fails on 1 mm2 more, so any new overhang shows
 
 
 def check_rim(P, N, K, t):
@@ -1135,7 +1169,8 @@ def check_rim(P, N, K, t):
     for n in 'ab':
         a7 = down_area(tm(N[n]), [csk_window(x_) for x_ in UNDER_X])
         lim = DOWN_MAX[n]
-        add(f'sleeve half {n.upper()}: faces past 45 deg facing the bed, back down, outside the countersinks: {a7:.1f} mm2 (no more than {lim} + 1)',
+        add(f'sleeve half {n.upper()}: faces past 45 deg facing the bed, back down, outside the countersinks: {a7:.1f} mm2, the {SEAT_DEG:g} deg seat'
+            f' included (no more than {lim} + 1: DOWN_MAX, set by hand for that seat; 45 deg seat: {"5.3" if n == "a" else "71.4"})',
             0.0 if a7 <= lim + 1.0 else round(a7 - lim, 1))
     for n, h6 in (('a', P['sleeve_a']), ('b', P['sleeve_b'])):
         s7, s6 = layer_steps(N[n]), layer_steps(h6)
@@ -1153,7 +1188,9 @@ def check_rim(P, N, K, t):
     gaps = []
     for half, sx in ((N['a'], -1), (N['b'], 1)):
         for z in (Z1 - 2.0, Z0 + 1.7):
-            y = (RIM_SEAT_Y - 2.2) if z > ZC else (RIM_SEAT_Y - 1.75)
+            (fr, rch), r_ = (RIM_TOP, 2.0) if z > ZC else (RIM_BOT, 1.7)
+            tip_y = SEAT_Y0 - SEAT_K * rch
+            y = ((fr + (tip_y - fr) * r_ / rch) + (SEAT_Y0 - SEAT_K * r_)) / 2      # mid-rim at that depth
             gaps.append(min(abs(xx) for xx in np.arange(0.0, 1.0, 0.01)
                             if (half ^ box(sx * xx - 0.004, sx * xx + 0.004, y - 0.01, y + 0.01, z - 0.01, z + 0.01)).volume() > 0))
     stock_gap = min(xx for xx in np.arange(0.0, 1.0, 0.01)
