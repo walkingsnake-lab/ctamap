@@ -6,8 +6,9 @@ What it is (design: the V7 Case Design doc, draft 4): the 5 mm PLA Matte sleeve 
 own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the spliced panel pair) floats: it sits PLAY
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
 wall and screwed from below, and push the stack forward through twelve springs over the standoffs. The S3 rides on a
-carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove, six
-countersinks in one line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key.
+carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove (its lip
+blunt: LIP_FLAT upright at the tip), six countersinks in one line, the USB-C opening a slot, no sensor pinhole, a shorter
+top seam key.
 Checks: one row per fit (ok / FAIL), then PASS or FAIL; the exit code is 1 on FAIL. Not printed, not measured.
 """
 import json, math, os, subprocess, sys
@@ -48,10 +49,13 @@ LAP = 6.0                                   # A over B: B goes on first
 RIB_H, RIB_T, RIB_IN = 8.0, 2.5, 1.0        # each door's rim: along the bottom, ends and seam edge, none within 12 of the top
 # the hook
 GR_DEPTH, GR_W = 2.0, 3.8                   # the groove: up into the top wall, front to back; leaning back 45 deg
-GR_Y0 = Y_OUT - GR_W                        # its mouth at the bore's roof: y 63.5 to 67.3; its roof y 65.5 to 69.3
+GR_Y0 = Y_OUT - GR_W                        # its mouth at the bore's roof: y 63.5 to 67.3; its roof y 65.5 to 68.8
+LIP_FLAT = 0.5                              # the rear face rises straight up from the roof this far, then leans back 45 deg:
+                                            # a blunt lip tip, not a knife edge in the back-down print (controller ruling)
 GR_X = 189.0                                # along x +/-GR_X
 TONGUE = 1.7                                # a door's tongue: this far up and back into the groove
-LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 3.0, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
+LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 3.5, 3.0  # the lip behind the groove at its tip and root (3.0 in the plan, 3.5 with
+                                            # LIP_FLAT); the wall left over the groove
 # the screws from below: M3 x 10 flat heads into inserts in the doors' blocks
 UNDER_X = (-170.0, -85.0, -12.0, 12.0, 85.0, 170.0)    # door A takes -170, -85, -12, 12; door B 85, 170
 UNDER_Y = 62.5
@@ -218,9 +222,11 @@ def stack(P):
 
 # ---------------------------------------------------------------------------------------------------------- the sleeve
 def groove():
-    """the undercut groove inside the top wall, leaning back 45 deg (run 0.05 into the bore)"""
+    """the undercut groove inside the top wall, leaning back 45 deg (run 0.05 into the bore): its front face at 45 deg, its
+    rear face straight up LIP_FLAT from the bore's roof, then at 45 deg to the groove's roof"""
     e = 0.05
-    return along_x([(GR_Y0 - e, Z1 - e), (Y_OUT - e, Z1 - e), (Y_OUT + GR_DEPTH, Z1 + GR_DEPTH), (GR_Y0 + GR_DEPTH, Z1 + GR_DEPTH)], -GR_X, GR_X)
+    return along_x([(GR_Y0 - e, Z1 - e), (Y_OUT, Z1 - e), (Y_OUT, Z1 + LIP_FLAT), (Y_OUT + GR_DEPTH - LIP_FLAT, Z1 + GR_DEPTH),
+                    (GR_Y0 + GR_DEPTH, Z1 + GR_DEPTH)], -GR_X, GR_X)
 
 
 def lead_in():
@@ -352,10 +358,14 @@ def check(P, N, K):
     top = 130.0 - ray(t, [x, gy, 130.0], [0, 0, -1])
     back = 80.0 - ray(t, [x, 80.0, Z1 + 1.0], [0, -1, 0])                    # the back face, above the lead-in
     rear = lambda z: (GR_Y0 + (z - Z1)) + ray(t, [x, GR_Y0 + (z - Z1) + 0.5, z], [0, 1, 0]) + 0.5
-    rt, rr_ = rear(Z1 + 0.01) - 0.01, rear(Z1 + GR_DEPTH - 0.01) + 0.01     # the rear face at the mouth and at the roof
+    rt, rr_ = rear(Z1 + 0.01), rear(Z1 + GR_DEPTH - 0.01) + 0.01            # the rear face at the mouth and at the roof
+    z2 = Z1 + (LIP_FLAT + GR_DEPTH) / 2                                       # on the leaning part: it meets the roof's line
+    flat = (z2 - Z1) - (rear(z2) - rt)                                        # LIP_FLAT above it
+    upright = abs(rear(Z1 + LIP_FLAT - 0.01) - rt)                            # ... and the face below is upright
     wall, tip, root = top - roof, back - rt, back - rr_
-    err = max(abs(wall - GR_WALL), abs(root - LIP_ROOT), abs(tip - LIP_TIP))
-    add(f'wall left over the groove {wall:.2f}, lip root {root:.2f}, lip tip {tip:.2f} (3.0, 3.0, 5.0 +/-0.05)', 0.0 if err <= 0.05 else round(err, 2))
+    err = max(abs(wall - GR_WALL), abs(root - LIP_ROOT), abs(tip - LIP_TIP), abs(flat - LIP_FLAT), upright)
+    add(f'wall left over the groove {wall:.2f}, lip root {root:.2f}, lip tip {tip:.2f}, upright flat at the tip {flat:.2f}'
+        f' (3.0, 3.5, 5.0, 0.5 +/-0.05; the plan\'s 3.0 root is 3.5 by a controller ruling, for the blunt tip)', 0.0 if err <= 0.05 else round(err, 2))
 
     old = old_screws(P)
     one = old[0]                                                             # V6's screw at x -142
