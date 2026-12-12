@@ -11,8 +11,8 @@ own 45 deg rim is the front stop. The stack (acrylic, diffuser halves, the splic
 forward of its V6 place, against the rim. Two PETG doors close the back, hooked into an undercut groove inside the top
 wall and screwed from below, and push the stack forward through springs over the standoffs (N_SPRINGS: eight, the design value; twelve fit). The S3 rides on a
 carrier on panel B. The sleeve differs from V6's: a plain bore to the back edge with a 0.6 lead-in, the groove (its lip
-blunt: LIP_FLAT upright at the tip, then 45 deg, then upright GR_RELIEF behind the doors' outer face; HOOK_ROOM round the
-tongue, so a door up to 0.5 tall for its bore still bears on the 45 deg faces), six countersinks in one
+blunt: LIP_FLAT 0.5 upright at the tip, then 45 deg over HOOK_RUN 0.6, then upright GR_RELIEF behind the doors' outer face;
+room round the tongue, so a door up to 0.4 tall for its bore swings shut and bears on the 45 deg faces), six countersinks in one
 line, the USB-C opening a slot, no sensor pinhole, a shorter top seam key, and the rim deeper on the two long edges
 (rim_fill(): overlap on a centred sheet 2.0 top, 1.5 bottom, V6's 1.1 elsewhere; RIM_TOP, RIM_BOT say why they differ), on a
 55 deg seat (SEAT_DEG: 0.70 of the 45 deg seat's outward push on the walls; a back-down overhang of about 980 mm2 a half).
@@ -112,9 +112,10 @@ Z_TOP = Z1 + 5.0                            # the top wall's outer face (5 mm wa
 PLAY = 0.25                                 # V6's room behind the acrylic: in V7 the stack (diffusers, panels, splice plates,
                                             # standoffs) sits this far forward, pressed against the sheet
 # the doors (Task 2)
-Y_LIP = 67.3                                # the lip's tip: the groove mouth's rear edge, and the doors' hinge line (with Z1)
 Y_OUT = 68.1                                # the doors' outer face, in the plane of the tongue's rearmost face, so a door prints
                                             # outer face down (controller ruling, Task 2: was 67.3 with the tongue 1.2 behind it)
+HOOK_RUN = float(os.environ.get('V7_HOOK_RUN', '0.6'))   # the hook's 45 deg faces' run along y (and up): see HOOK_ROOM
+Y_LIP = Y_OUT - HOOK_RUN                    # the lip's tip: the groove mouth's rear edge, and the doors' hinge line (with Z1)
 DOOR_T = 2.5
 Y_IN = Y_OUT - DOOR_T                       # 65.6
 DOOR_C = 0.3                                # door to bore, all round (its top edge passes under the lip's tip)
@@ -131,18 +132,21 @@ GR_Y0 = Y_LIP - GR_W                        # the mouth's front edge; the front 
 # The room round the tongue (tie review, Dec 12): a door that is taller than its bore by up to HOOK_ROOM is pushed back that
 # much by the springs and still bears on the 45 deg faces only (they draw the top wall down onto the door: the tie). With
 # 0.2 or 0.3 of room, as first drawn, a door 0.2 tall bore on the uprights instead and the tie was mostly lost. The room is
-# the same behind the tongue's upright (GR_RELIEF), in front of the lip's upright tip (TG_FLAT_C), over the tongue
-# (GR_DEPTH - TONGUE) and over the door's shoulder (SHOULDER_C). 0.6, not 0.8: the lip's root would go under 3.6 (it is
-# 4.2 - GR_RELIEF), and the roof stays 3.0 under the top face, so the room over the tongue came from the tongue's height
-# (1.7 to 1.4), which in turn took the lip's upright tip from 0.5 to 0.2 so the 45 deg faces keep their 0.8 run and the
-# tongue's first layer its 0.4
+# HOOK_ROOM behind the tongue's upright (GR_RELIEF), in front of the lip's upright tip (TG_FLAT_C) and over the door's
+# shoulder (SHOULDER_C), and ROOM_OVER over the tongue. Not more than 0.6 behind: the lip's root (4.2 - GR_RELIEF) would go
+# under 3.6. The roof stays 3.0 under the top face, so the tongue's height is shared between the lip's upright tip
+# (LIP_FLAT), the 45 deg run (HOOK_RUN), the tongue's upright on the bed (TONGUE_UP, its first line) and ROOM_OVER. The lip's
+# tip is back at 0.5 (owner, Dec 12: no thin lip layer: back down its last 0.2 layers are 0.6 wide or more), so the run went
+# from 0.8 to HOOK_RUN 0.6 and the room over the tongue is 0.5
 HOOK_ROOM = 0.6
-LIP_FLAT = 0.2                              # the rear face: straight up this far at Y_LIP (the lip's tip, blunt), then 45 deg up and
-                                            # back to Y_OUT (0.8), then back GR_RELIEF and straight up to the roof
+LIP_FLAT = 0.5                              # the rear face: straight up this far at Y_LIP (the lip's tip, blunt), then 45 deg up and
+                                            # back to Y_OUT (HOOK_RUN), then back GR_RELIEF and straight up to the roof
+TONGUE_UP = 0.4                             # the tongue's upright in the outer face's plane: its first line on the bed
 GR_RELIEF = HOOK_ROOM                       # the groove's upper upright stands this far behind the doors' outer face
 GR_X = 189.0                                # along x +/-GR_X
-TONGUE = GR_DEPTH - HOOK_ROOM               # 1.4: a door's tongue: this far up into the groove; its rear face follows the lip's
-LIP_TIP, LIP_ROOT, GR_WALL = 5.0, 3.6, 3.0  # the lip behind the groove at its tip and root; the wall left over the groove
+TONGUE = LIP_FLAT + HOOK_RUN + TONGUE_UP    # 1.5: a door's tongue: this far up into the groove; its rear face follows the lip's
+ROOM_OVER = GR_DEPTH - TONGUE               # 0.5 over the tongue, under the groove's roof
+LIP_TIP, LIP_ROOT, GR_WALL = D - Y_LIP, 3.6, 3.0   # the lip behind the groove at its tip (4.8) and root; the wall over the groove
 # the tongue's clearances, a PETG tongue in a PLA groove: it bears on the lip's 45 deg face only (as drawn: the springs
 # hold it there); everywhere else it stands clear (GR_RELIEF behind its upright in the outer face's plane)
 TG_FLAT_C = HOOK_ROOM                       # forward of the lip's upright tip (so the 45 deg faces bear, not the tip's corner):
@@ -150,7 +154,7 @@ TG_FLAT_C = HOOK_ROOM                       # forward of the lip's upright tip (
 SHOULDER_C = HOOK_ROOM                      # the doors' top edge (the plate, beside and behind the tongue) under the bore's roof
 TG_FRONT_C = 0.5                            # behind the groove's front face (along y), at the tongue's top
 TG_END_C = 0.5                              # short of the groove's ends (x)
-                                            # and GR_DEPTH - TONGUE = HOOK_ROOM under the groove's roof
+                                            # and ROOM_OVER under the groove's roof
 # the screws from below: M3 x 10 flat heads into inserts in the doors' blocks
 UNDER_X = (-170.0, -85.0, -12.0, 12.0, 85.0, 170.0)    # door A takes -170, -85, -12, 12; door B 85, 170
 UNDER_Y = 62.5
@@ -1070,10 +1074,19 @@ def check(P, N, K):
     upright = abs(rear(Z1 + LIP_FLAT - 0.01) - rt) + abs(rear(zs + 0.05) - rr_ + 0.01)   # ... and the faces below and above are upright
     wall, tip, root = top - roof, back - rt, back - rr_
     relief = rear(zs + 0.05) - Y_OUT
-    err = max(abs(wall - 3.0), max(0.0, 3.6 - root), abs(tip - 5.0), abs(flat - 0.2), upright, max(0.0, 0.6 - relief))
-    add(f'wall left over the groove {wall:.2f} (3.0), lip root {root:.2f} (3.6 or more), lip tip {tip:.2f} (5.0), upright flat at the tip {flat:.2f}'
-        f' (0.2), upright above the 45 deg from y {rear(zs + 0.05):.2f}, {relief:.2f} behind the doors\' outer face (0.6 or more); all measured,'
+    err = max(abs(wall - 3.0), max(0.0, 3.6 - root), abs(tip - 4.8), abs(flat - 0.5), upright, max(0.0, 0.6 - relief))
+    add(f'wall left over the groove {wall:.2f} (3.0), lip root {root:.2f} (3.6 or more), lip tip {tip:.2f} (4.8), upright flat at the tip {flat:.2f}'
+        f' (0.5), upright above the 45 deg from y {rear(zs + 0.05):.2f}, {relief:.2f} behind the doors\' outer face (0.6 or more); all measured,'
         f' +/-0.05 (written out, not the constants)', 0.0 if err <= 0.05 else round(err, 2))
+    # the lip's last layers, back down (the sleeve's back face on the bed: y is the print's height): its thickness up from the
+    # bore's roof to the groove's rear face, at the middle of each 0.2 layer of the 0.8 next to its tip
+    lw = []
+    for x_ in (-100.0, 100.0):
+        for k in range(4):
+            y_ = rt + 0.2 * k + 0.1
+            lw.append(0.01 + ray(t, [x_, y_, Z1 + 0.01], [0, 0, 1]))
+    add(f'the lip\'s last four 0.2 layers, back down, from the tip: {", ".join(f"{w:.2f}" for w in lw[:4])} wide (0.6 or more: no layer'
+        f' thinner than one 0.4-nozzle line can hold without Arachne)', 0.0 if min(lw) >= 0.6 - 0.02 else round(0.6 - min(lw), 2))
 
     old = old_screws(P)
     screws = under(P)
@@ -1360,7 +1373,7 @@ def check_doors(P, N, K, Dr):
                 out.add('other')
         return out
     window = []
-    for dz in (-0.2, 0.2, 0.4, 0.5, 0.6):
+    for dz in (-0.4, -0.3, -0.2, 0.2, 0.4, 0.5, 0.6):
         lo, hi = dz - 0.35, dz + 0.35
         for _ in range(14):
             mid = (lo + hi) / 2
@@ -1370,10 +1383,10 @@ def check_doors(P, N, K, Dr):
         f45 = [q.bounding_box() for q in con.decompose() if q.volume() > 1e-6]
         run = max([b[4] for b in f45] or [0]) - min([b[1] for b in f45] or [0]) if kd == {'45'} else 0.0
         window.append((dz, round(lo, 2), kd, run))
-    ok_ = all(k == {'45'} for d_, _, k, _ in window if d_ <= 0.5)
+    ok_ = all(k == {'45'} for d_, _, k, _ in window if -0.3 <= d_ <= 0.4)
     add('hook height window (door A at x -100, pushed back until it touches): ' + '; '.join(
         f'{d_:+.1f} tall: back {b_:+.2f}, touches {" and ".join(sorted(k)) or "nothing"}' + (f' ({r_:.2f} of the 45 deg run)' if k == {'45'} else '')
-        for d_, b_, k, r_ in window) + f' (only the 45 deg faces up to 0.5 tall; at the room, {HOOK_ROOM}, several faces at once)', 0.0 if ok_ else 1.0)
+        for d_, b_, k, r_ in window) + f' (only the 45 deg faces from 0.3 short to 0.4 tall; the rest reported)', 0.0 if ok_ else 1.0)
 
     # a door tall for its bore, swung shut: the bore's top wall dropped by the excess (the same thing, and the floor stays
     # put), door A near x -85 (a block and the tongue); at each angle of the swing, is there any place for the door, within
