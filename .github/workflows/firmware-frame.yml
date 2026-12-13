@@ -2,7 +2,7 @@
 # wall frame, not a Trackside board) the way the Arduino IDE does, without
 # secrets.h. It is the only compile check for device.cpp and the sketch:
 # cloud sessions can't build ESP32 code. Each run keeps an artifact
-# (squareframe-<commit>) with squareframe.ino.merged.bin, to flash over USB.
+# (squareframe-<commit>) with the build, as a record of what compiled.
 # Nothing is signed or published: the frame updates over USB only.
 name: Frame firmware
 

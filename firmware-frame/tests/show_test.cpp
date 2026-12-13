@@ -166,7 +166,7 @@ static void bring_up() {
   CHECK(only_blue);
   in.up = true; s.step(0.033f, in, px); in.up = false;       // the first white frame
   CHECK(s.pattern() == 3);
-  CHECK(amps() <= 1.6 * 1.02 && amps() >= 1.6 * 0.95);
+  CHECK(amps() <= 1.0 * 1.02 && amps() >= 1.0 * 0.95);
   CHECK(px[0] == px[1] && px[1] == px[2] && px[0] > 0);
   s.step(0.033f, in, px);
   press_up(s, in); CHECK(s.pattern() == 4);                  // border: the edge lit, the middle dark
@@ -224,6 +224,54 @@ static void clock_restart() {                                // a view left on f
   CHECK(top <= 10800.06);
   CHECK(s.view() == 3 && lit() > 0);
   CHECK(dip >= 0 && dip * 3 < amps());                     // it restarts behind the same dip as a view switch
+}
+
+static void bring_up_held_from_power_on() {                  // the mode is entered by holding UP: that hold is not a press
+  Settings set;
+  Show s(kModeBringUp, &set);
+  Input in; in.up = true;
+  for (int i = 0; i < 30; i++) s.step(0.033f, in, px);
+  CHECK(s.pattern() == 0);                                   // still red
+  in.up = false; s.step(0.033f, in, px);
+  CHECK(s.pattern() == 0);
+  press_up(s, in);
+  CHECK(s.pattern() == 1);
+  CHECK(amps() < 1.0 * 1.02);
+}
+
+static void bring_up_white_is_one_amp() {                    // the calibration reading: white at 1 A on the model, whatever the cap
+  Settings set;
+  Show s(kModeBringUp, &set);
+  Input in;
+  s.step(0.033f, in, px);
+  for (int i = 0; i < 3; i++) press_up(s, in);
+  CHECK(s.pattern() == 3);
+  CHECK(amps() <= 1.0 * 1.02 && amps() >= 1.0 * 0.95);
+}
+
+static void bounce() {                                       // a contact bounce is one press
+  Settings set; set.rotate = false;
+  Show s(kModeRun, &set);
+  Input in = with_time();
+  in.up = true;  s.step(0.004f, in, px);
+  in.up = false; s.step(0.004f, in, px);
+  in.up = true;  s.step(0.004f, in, px);                     // 8 ms after the first edge: a bounce
+  CHECK(s.view() == 1);
+  in.up = false; s.step(0.04f, in, px);
+  in.up = true;  s.step(0.004f, in, px);                     // a real second press
+  CHECK(s.view() == 2);
+}
+
+static void long_view_still_rotates() {                      // a view time past the animation clock's three hours
+  Settings set; set.view_seconds = 10900;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 3; i++) press_up(s, in);
+  CHECK(s.view() == 3);
+  for (int i = 0; i < 217900; i++) s.step(0.05f, in, px);    // 10895 s
+  CHECK(s.view() == 3);
+  for (int i = 0; i < 400; i++) s.step(0.05f, in, px);       // past 10900 s
+  CHECK(s.view() == 4);
 }
 
 static void clock_never_dips() {                             // the clock face has no animation clock to restart
@@ -305,6 +353,10 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"the animation clock restarts under three hours", clock_restart},
     {"a view chosen in settings shows on the next frame; rotation does not rewrite it", view_setting},
     {"a pinned palette holds; auto resumes the rotation", palette_setting},
+    {"bring-up: UP held from power-on is not a press", bring_up_held_from_power_on},
+    {"bring-up: white reads 1 A on the model", bring_up_white_is_one_amp},
+    {"a button bounce is one press", bounce},
+    {"a view time over three hours still rotates", long_view_still_rotates},
     {"the clock face never dips, however long it stays up", clock_never_dips},
     {"ripples keep coming after the animation clock restarts", ripples_after_restart},
 };

@@ -20,7 +20,19 @@ for (const [n, id] of IDS.entries()) {
     for (let f = 1, t = 0; f <= 90; f++) { t += DT; viz.draw(t, DT); if (f === 1 || f === 30 || f === 90) want[f] = sim.toBytes(99, 0); }
     const got = dump(['viz', n, 0, DT, 90, 1, 30, 90]);
     assert.equal(got.length, 3 * N3);
-    for (const [k, f] of [1, 30, 90].entries()) assertClose(bytesOf(got.subarray(k * N3, (k + 1) * N3)), want[f], { within: 3, stray: 0.005, strayWithin: 12 }, `${id} frame ${f}`);
+    for (const [k, f] of [1, 30, 90].entries()) assertClose(bytesOf(got.subarray(k * N3, (k + 1) * N3)), want[f], { within: 3, stray: 0.002, strayWithin: 12 }, `${id} frame ${f}`);
+  });
+}
+
+// Later in the animation clock, where slow terms (the stars' twinkle, the
+// galaxy's turn) have moved far enough for a wrong rate to show.
+for (const [n, id] of IDS.entries()) {
+  test(`${id} matches the simulator around 50 s`, { skip }, () => {
+    const sim = loadSim(), viz = sim.VIZ.find((v) => v.id === id);
+    sim.setPal('nebula'); sim.setDrift(0); sim.fb.fill(0);
+    let want;
+    for (let f = 1, t = 47; f <= 90; f++) { t += DT; viz.draw(t, DT); if (f === 90) want = sim.toBytes(99, 0); }
+    assertClose(bytesOf(dump(['viz', n, 47, DT, 90, 90])), want, { within: 3, stray: 0.002, strayWithin: 12 }, `${id} at 50 s`);
   });
 }
 

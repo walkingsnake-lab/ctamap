@@ -58,6 +58,7 @@ static bool start(bool double_buffer) {
 
 void begin() {
   Serial.begin(115200);
+  delay(500);                        // let USB serial come up, so the first lines aren't lost (as firmware-s3)
   pinMode(kButtonUp, INPUT_PULLUP);
   pinMode(kButtonDown, INPUT_PULLUP);
   if (!start(true)) {
@@ -108,6 +109,9 @@ void show(const uint8_t* rgb) {
 
 static bool wifi_ = false, ntp_started_ = false, time_logged_ = false;
 static const char* tz_ = "UTC0";
+static const char *ssid_ = "", *password_ = "";
+static uint32_t join_started_ = 0;
+static const uint32_t kRejoinMs = 30000;   // not joined this long after an attempt: start over
 
 void net_begin(const char* ssid, const char* password, const char* tz_posix) {
   if (tz_posix && *tz_posix) tz_ = tz_posix;
@@ -119,6 +123,7 @@ void net_begin(const char* ssid, const char* password, const char* tz_posix) {
   WiFi.setSleep(false);                // the control page answers promptly
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid, password);          // joins in the background
+  ssid_ = ssid; password_ = password; join_started_ = millis();
   wifi_ = true;
   Serial.printf("[frame] joining WiFi \"%s\"\n", ssid);
 }
@@ -127,6 +132,13 @@ Input read_input() {
   Input in;
   in.up = digitalRead(kButtonUp) == LOW;
   in.down = digitalRead(kButtonDown) == LOW;
+  // The router may come up after the frame does (a power cut): the driver's
+  // own reconnect only follows a join that once worked, so try again.
+  if (wifi_ && WiFi.status() != WL_CONNECTED && millis() - join_started_ > kRejoinMs) {
+    WiFi.disconnect();
+    WiFi.begin(ssid_, password_);
+    join_started_ = millis();
+  }
   if (wifi_ && !ntp_started_ && WiFi.status() == WL_CONNECTED) {
     configTzTime(tz_, "pool.ntp.org", "time.nist.gov");
     ntp_started_ = true;

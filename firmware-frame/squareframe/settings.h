@@ -5,9 +5,8 @@
 
 namespace frame {
 
-// The highest brightness cap, and the default: what the panel may draw at
-// most (model: 4 A at full white). Set at bring-up from the measured
-// current (README); the control page can only go lower.
+// The highest brightness cap, and the default: the most the panel may draw,
+// in amps (see kPanelFullAmps). The control page can only go lower.
 constexpr float kCapMaxAmps = 1.6f;
 constexpr float kCapMinAmps = 0.2f;
 
@@ -27,6 +26,14 @@ constexpr float kDriftRate = 0.012f;        // palette drift per second
 constexpr float kMaxDt = 0.05f;             // the longest step the animation takes for one frame
 constexpr double kMaxAnimSeconds = 10800;   // the animation clock starts over here (float maths judders past a few hours)
 constexpr float kSweepSeconds = 0.05f;      // bring-up sweep: one pixel per this
+constexpr float kDebounceSeconds = 0.03f;   // a second button edge sooner than this is contact bounce
+
+// What the panel draws at full white, in amps: the brightness cap's model.
+// 4 A is the panel's rating; set it from the bring-up reading (README).
+constexpr float kPanelFullAmps = 4.0f;
+// Bring-up patterns are capped here whatever the settings say, so the first
+// white frame is a known, modest load: it should read about this.
+constexpr float kBringUpAmps = 1.0f;
 
 // Panel tuning, settled at bring-up (README).
 constexpr bool kClkPhase = false;

@@ -43,7 +43,6 @@ static bool bring_up = false;
 
 void setup() {
   device::begin();
-  delay(300);                                    // let the serial monitor attach
   Serial.printf("[frame] %s\n", BUILD_MARK);
   bring_up = device::up_held();                  // hold UP while powering on: test patterns
   if (!bring_up) device::load_settings(&settings);   // what the control page saved
@@ -62,6 +61,11 @@ void loop() {
   show_->step(dt, in, px);
   const float ms = (esp_timer_get_time() - t0) / 1000.0f;
   device::show(px);
+  delay(1);                                      // let the idle task run (its watchdog), and the WiFi stack
+  if (bring_up) {
+    static int shown = -1;
+    if (show_->pattern() != shown) { shown = show_->pattern(); Serial.printf("[frame] pattern %d: %s\n", shown + 1, kPatterns[shown]); }
+  }
   if (!bring_up) {                               // the control page (once WiFi has joined)
     static float fps = 0;
     if (dt > 0) fps += (1 / dt - fps) * 0.05f;

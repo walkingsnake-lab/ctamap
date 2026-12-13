@@ -100,24 +100,27 @@ artifact (`squareframe-<commit>`), without WiFi, as a record of what compiled.
 Do this on the bench, before the frame is closed, with the panel fed from
 its own lead and a meter in that lead if you have one.
 
-**Hold UP while powering on** (or while pressing RESET). The board shows
-test patterns; UP steps through them. Nothing rotates in this mode.
+**Hold UP while powering on** (or while pressing RESET), then let go. The
+board shows red; each press of UP steps to the next pattern, and the serial
+log names it. Nothing rotates in this mode.
 
 | Pattern | Should look like | If not |
 |---|---|---|
 | 1 Red | The whole panel red | Green or blue instead: change `kColorOrder` in `settings.h` (0 RGB, 1 RBG, 2 GRB, 3 GBR, 4 BRG, 5 BGR) |
 | 2 Green | All green | as above |
 | 3 Blue | All blue | as above |
-| 4 White | All white, clearly dimmed (the cap) | A colour cast: one colour line is not connected |
+| 4 White | All white, clearly dimmed (bring-up caps every pattern at 1 A) | A colour cast: one colour line is not connected |
 | 5 Border | A one-pixel white frame on all four edges | **Top half repeated in the bottom half, or only two sides:** the E line isn't reaching the panel. Check the S3's E jumper against HUB75 pin 8 (the project's continuity check) |
 | 6 Sweep | One row and one column gliding across, 20 pixels a second | Doubled or ghosted lines, a shifted column, sparkle: set `kClkPhase` to `true` |
 
 Then:
 
-1. **Current.** On pattern 4 (white), read the panel lead's current. The cap
-   assumes the panel draws 4 A at full white, so it should read about 1.6 A.
-   If it reads `I`, set `kCapMaxAmps` in `settings.h` to `1.6 * 1.6 / I` and
-   flash again; it must read 1.6 A or less.
+1. **Current.** On pattern 4 (white), read the panel lead's current. The
+   cap assumes the panel draws 4 A at full white, and bring-up holds white
+   to 1 A on that model, so it should read about 1.0 A. If it reads `I`,
+   set `kPanelFullAmps` in `settings.h` to `4 * I` and flash again; the cap
+   (`cap_amps`, 1.6 A) is then in real amps. Red, green and blue read about
+   the same.
 2. **Voltage.** At least 4.75 V at the S3 with white showing.
 3. **Frame time.** Power on normally and let each view play (UP steps).
    Note the `draw … ms` for each from the serial log. Above 33 ms the view
