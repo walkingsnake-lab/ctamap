@@ -3,18 +3,24 @@
 namespace frame {
 
 Show::Show(Mode m, Settings* s) : mode_(m), set_(s) {
+  was_up_ = m == kModeBringUp;                    // the mode is entered by holding UP: that hold is not a press
   viz_init();
   set_pal(kPalNebula);
   set_drift(0);
 }
 
-// Animation time starts over with each view, behind the dip to black.
+// Animation time starts over, behind the dip to black.
+void Show::restart_anim() {
+  blackout_ = kBlackout;
+  anim_t_ = 0;
+  if (view_ < kVizCount) viz_restart((Viz)view_);
+}
+
+// A new view: its time on screen and its animation time both start over.
 void Show::start_view(int v) {
   view_ = v;
-  blackout_ = kBlackout;
   since_view_ = 0;
-  anim_t_ = 0;
-  if (v < kVizCount) viz_restart((Viz)v);
+  restart_anim();
 }
 
 void Show::next_view() {
@@ -41,7 +47,12 @@ void Show::draw_pattern() {
 void Show::step(float dt_real, const Input& in, uint8_t* out) {
   if (dt_real < 0) dt_real = 0;
   const float dt = dt_real > kMaxDt ? kMaxDt : dt_real;     // a stalled frame must not make the animation jump
-  const bool up = in.up && !was_up_, down = in.down && !was_down_;
+  // A press is a rising edge, and not one that follows the last press within the debounce time.
+  if (since_up_ < 1) since_up_ += dt_real;
+  if (since_down_ < 1) since_down_ += dt_real;
+  const bool up = in.up && !was_up_ && since_up_ >= kDebounceSeconds, down = in.down && !was_down_ && since_down_ >= kDebounceSeconds;
+  if (up) since_up_ = 0;
+  if (down) since_down_ = 0;
   was_up_ = in.up; was_down_ = in.down;
   time_ok_ = in.time_ok;
 
@@ -50,7 +61,8 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
     else sweep_t_ += dt_real;
     if (sweep_t_ > 3600) sweep_t_ = 0;
     draw_pattern();
-    cap_scale_ = presenter_.present(dt_real, 0, set_->cap_amps, out);
+    const float cap = set_->cap_amps < kBringUpAmps ? set_->cap_amps : kBringUpAmps;
+    cap_scale_ = presenter_.present(dt_real, 0, model_cap(cap), out);
     return;
   }
 
@@ -58,7 +70,7 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
   since_view_ += dt_real;
   since_pal_ += dt_real;
   if (up || (set_->rotate && since_view_ > set_->view_seconds) || (view_ == kViewClock && !time_ok_)) next_view();
-  else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) start_view(view_);   // the clock face keeps no animation time
+  else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) restart_anim();   // the clock face keeps no animation time
   if (since_pal_ > set_->pal_seconds) { pal_ = (pal_ + 1) % kPalCount; since_pal_ = 0; }
 
   if (view_ != kViewClock) anim_t_ += dt;
@@ -74,7 +86,7 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
     viz_draw((Viz)view_, anim_t_, dt);
     if (overlay()) draw_overlay(in.now);
   }
-  cap_scale_ = presenter_.present(dt_real, blackout_, set_->cap_amps, out);
+  cap_scale_ = presenter_.present(dt_real, blackout_, model_cap(set_->cap_amps), out);
 }
 
 }  // namespace frame

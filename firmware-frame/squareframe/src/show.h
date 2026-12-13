@@ -33,6 +33,8 @@ class Show {
 
  private:
   void start_view(int v);
+  void restart_anim();
+  float model_cap(float amps) const { return amps * 4 / kPanelFullAmps; }   // present() models the panel as 4 A at full white
   void next_view();
   void draw_pattern();
 
@@ -42,7 +44,9 @@ class Show {
   int view_ = 0, pal_ = kPalNebula, pattern_ = 0;
   bool was_up_ = false, was_down_ = false, time_ok_ = false;
   double anim_t_ = 0;
-  float drift_ = 0, blackout_ = 0, since_view_ = 0, since_pal_ = 0, sweep_t_ = 0, cap_scale_ = 1;
+  double since_view_ = 0, since_pal_ = 0;                    // doubles: a float sum of small steps runs slow past an hour
+  float drift_ = 0, blackout_ = 0, sweep_t_ = 0, cap_scale_ = 1;
+  float since_up_ = 1, since_down_ = 1;                      // seconds since each button's last accepted press
 };
 
 }  // namespace frame
