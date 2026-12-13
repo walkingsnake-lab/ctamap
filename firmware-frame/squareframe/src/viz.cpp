@@ -1,0 +1,168 @@
+#include "viz.h"
+
+namespace frame {
+
+namespace {
+
+constexpr float kPi = 3.14159265358979f;
+
+struct Star { int x, y; float p, s; };
+Star stars_[46];
+
+struct GalaxyPoint { float r, a, p, w; };
+GalaxyPoint galaxy_[760];
+
+struct FlowPoint { float x, y, age, life, h; };
+FlowPoint flow_[250];
+
+struct WarpStar { float x, y, z, h; };
+WarpStar warp_[230];
+
+struct Ring { float x, y; double t0; float h; };
+Ring rings_[6];
+int ring_count_ = 0;
+double ring_next_ = 0;
+
+void draw_stars(float t, float gain) {
+  for (const Star& s : stars_) {
+    const float k = 0.5f + 0.5f * sinf(s.p + t * (0.8f + s.s));
+    const float a = gain * s.s * (0.35f + 0.65f * k * k);
+    put(s.x, s.y, a, a, a * 1.1f);
+  }
+}
+
+// Slow gas clouds over stars.
+void nebula(float t) {
+  clear_fb();
+  const float s = 0.043f, g = 0.9f;
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+    const float u = x * s, v = y * s;
+    const float q = fbm(u + 3.1f, v + 7.7f, t * 0.05f, 3);
+    const float n = fbm(u + 2.6f * q + t * 0.018f, v + 2.6f * q - t * 0.011f, t * 0.035f + 4, 4);
+    float a = smooth(0.50f, 0.76f, n);
+    a = a * a * 0.85f;
+    if (a < 0.002f) continue;
+    const Rgb c = col((n - 0.47f) * 2.3f + q * 0.55f - 0.1f);
+    a *= g;
+    float* p = fb + (y * W + x) * 3;
+    p[0] = c.r * a; p[1] = c.g * a; p[2] = c.b * a;
+  }
+  draw_stars(t, 0.5f);
+}
+
+// A tilted spiral, turning.
+void galaxy(float t) {
+  clear_fb();
+  const float rot = t * 0.13f, ct = cosf(0.42f), st = sinf(0.42f);
+  for (const GalaxyPoint& s : galaxy_) {
+    const float th = s.a + rot, px = cosf(th) * s.r, py = sinf(th) * s.r * 0.56f;
+    const float x = 31.5f + px * ct - py * st, y = 31.5f + px * st + py * ct;
+    const Rgb c = col(0.05f + s.r / 30 * 0.95f);
+    const float w = s.w * (0.6f + 0.4f * sinf(s.p + t * 1.7f)) * 1.15f;
+    splat(x, y, c.r * w, c.g * w, c.b * w);
+  }
+  for (int dy = -7; dy <= 7; dy++) for (int dx = -7; dx <= 7; dx++) {
+    const float a = expf(-(dx * dx + dy * dy * 2.2f) / 7) * 0.95f;
+    if (a > 0.01f) put(32 + dx, 32 + dy, a, a * 0.86f, a * 0.62f);
+  }
+  draw_stars(t, 0.3f);
+}
+
+// Particles riding a current.
+void flow(float t, float dt) {
+  fade(powf(0.9f, dt * 60));
+  const float sp = 8.5f;
+  for (FlowPoint& p : flow_) {
+    const float a = fbm(p.x * 0.034f, p.y * 0.034f, t * 0.06f, 2) * 12.566f;
+    p.x += cosf(a) * sp * dt; p.y += sinf(a) * sp * dt; p.age += dt;
+    if (p.x < -1 || p.y < -1 || p.x > W || p.y > H || p.age > p.life) {
+      p.x = rnd() * W; p.y = rnd() * H; p.age = 0; p.life = 3 + rnd() * 5;
+      continue;
+    }
+    const Rgb c = col(p.h * 0.5f + a * 0.07f);
+    const float w = 0.34f * fminf(1, p.age * 2) * fminf(1, (p.life - p.age) * 2);
+    splat(p.x, p.y, c.r * w, c.g * w, c.b * w);
+  }
+}
+
+// Flying through a star field.
+void warp(float dt) {
+  clear_fb();
+  const float v = 0.3f;
+  for (WarpStar& s : warp_) {
+    s.z -= v * dt;
+    if (s.z < 0.035f) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 1; s.h = rnd(); }
+    const float z0 = s.z + v * 0.17f;
+    const float x1 = 31.5f + s.x / s.z * 19, y1 = 31.5f + s.y / s.z * 19, x0 = 31.5f + s.x / z0 * 19, y0 = 31.5f + s.y / z0 * 19;
+    if (x1 < -4 || y1 < -4 || x1 > W + 4 || y1 > H + 4) { s.z = 0; continue; }
+    const Rgb c = col(s.h);
+    const float w = powf(1 - s.z, 1.15f) * 1.5f;
+    for (int k = 0; k <= 8; k++) {
+      const float f = k / 8.0f, m = w * (0.25f + 0.75f * f) * 0.5f;
+      splat(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (c.r * 0.6f + 0.4f) * m, (c.g * 0.6f + 0.4f) * m, (c.b * 0.6f + 0.4f) * m);
+    }
+  }
+}
+
+// Rings spreading outward.
+void ripples(double t) {
+  clear_fb();
+  if (t >= ring_next_) {
+    ring_next_ = t + 1.3;
+    if (ring_count_ == 6) { for (int i = 1; i < 6; i++) rings_[i - 1] = rings_[i]; ring_count_ = 5; }
+    Ring& q = rings_[ring_count_++];
+    q.x = 20 + rnd() * 24; q.y = 20 + rnd() * 24; q.t0 = t; q.h = rnd() * 2;
+  }
+  for (int i = 0; i < ring_count_; i++) {
+    const Ring& q = rings_[i];
+    const float age = (float)(t - q.t0), rad = age * 17, life = fmaxf(0, 1 - age / 3.4f);
+    if (life <= 0) continue;
+    const Rgb c = col(q.h);
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+      const float ex = x - q.x, ey = y - q.y, d = sqrtf(ex * ex + ey * ey) - rad;
+      if (d > 4 || d < -4) continue;
+      const float a = expf(-d * d / 2.6f) * life * 0.9f;
+      put(x, y, c.r * a, c.g * a, c.b * a);
+    }
+  }
+}
+
+}  // namespace
+
+void viz_init() {
+  rnd_reset();
+  for (Star& s : stars_) {
+    s.x = (int)floorf(rnd() * W); s.y = (int)floorf(rnd() * H); s.p = rnd() * 6.28f; s.s = 0.25f + rnd() * 0.75f;
+  }
+  for (int i = 0; i < 760; i++) {
+    const bool halo = i >= 620;
+    const float r = halo ? 4 + rnd() * 30 : powf(rnd(), 0.62f) * 29 + 0.5f;
+    const float r3 = rnd() + rnd() + rnd() - 1.5f;
+    const float spread = r3 * (halo ? 6.28f : 0.42f + 2.4f / (r + 3));
+    GalaxyPoint& s = galaxy_[i];
+    s.r = r; s.a = (i % 2) * kPi + r * 0.2f + spread; s.p = rnd() * 6.28f;
+    s.w = halo ? 0.12f + rnd() * 0.2f : 0.2f + rnd() * 0.5f;
+  }
+  for (FlowPoint& p : flow_) { p.x = rnd() * W; p.y = rnd() * H; p.age = rnd() * 5; p.life = 3 + rnd() * 5; p.h = rnd(); }
+  for (WarpStar& s : warp_) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 0.05f + rnd() * 0.95f; s.h = rnd(); }
+  ring_count_ = 0; ring_next_ = 0;
+  clear_fb();
+}
+
+void viz_restart(Viz v) {
+  if (v == kVizRipples) { ring_count_ = 0; ring_next_ = 0; }
+}
+
+void viz_draw(Viz v, double t, float dt) {
+  const float tf = (float)t;
+  switch (v) {
+    case kVizNebula: nebula(tf); break;
+    case kVizGalaxy: galaxy(tf); break;
+    case kVizFlow: flow(tf, dt); break;
+    case kVizWarp: warp(dt); break;
+    case kVizRipples: ripples(t); break;
+    default: clear_fb(); break;
+  }
+}
+
+}  // namespace frame

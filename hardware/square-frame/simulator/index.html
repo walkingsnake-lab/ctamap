@@ -354,7 +354,8 @@ VIZ.push({ id: 'cover', name: 'Cover', blurb: 'Album art at 64 x 64', draw() { f
 // ---------- clocks: faces made for the square
 const CLOCK_COLS = { white: '#e6e6e6', amber: '#ffb000', coral: '#ff5a4e', pink: '#ff4fa8', violet: '#a066ff', blue: '#4a7dff', cyan: '#22c8e6', mint: '#2fe08a', lime: '#a8e23a' };
 let clockStart = Date.now(), clockReal0 = performance.now();
-function clockNow() { return S.fast ? new Date(clockStart + (performance.now() - clockReal0) * 15) : new Date(); }
+let nowFixed = null;                                             // tests pin the clock (window.__viz.setNow)
+function clockNow() { return nowFixed != null ? new Date(nowFixed) : S.fast ? new Date(clockStart + (performance.now() - clockReal0) * 15) : new Date(); }
 function setFast(on) { clockStart = clockNow().getTime(); clockReal0 = performance.now(); S.fast = on; }
 const ccol = () => hex(CLOCK_COLS[S.ccol] || CLOCK_COLS.white);
 const hh = d => String(d.getHours() % 12 || 12), mm = d => String(d.getMinutes()).padStart(2, '0');
@@ -582,7 +583,16 @@ if (S.spotify && S.songCols) S.pal = 'cover';
 sync(); showSong();
 if (reduce) { for (let i = 0; i < 90; i++) { t += 0.033; cur.draw(t, 0.033); } present(1); }
 else requestAnimationFrame(frame);
-window.__viz = { HANDW, VIZ, fb, S, pick, sync, digitMask, DIGIT_FONTS };
+// For the firmware's parity tests (firmware-frame/tests/sim.js): the engine's pieces, and present()'s
+// cap and gamma without the canvas, with the running average taken as settled.
+function toBytes(capAmps, black = 0) {
+  let sum = 0; for (let i = 0; i < fb.length; i++) { const v = fb[i]; sum += v > 1 ? 1 : v; }
+  const amps = 4 * sum / fb.length, k = (amps > capAmps ? capAmps / amps : 1) * (black > 0 ? 1 - black / 0.35 : 1) * 1024, out = new Uint8Array(fb.length);
+  for (let i = 0; i < fb.length; i++) out[i] = LUT[Math.min(1024, fb[i] * k) | 0];
+  return out;
+}
+window.__viz = { HANDW, VIZ, fb, S, pick, sync, digitMask, DIGIT_FONTS, PIXFONTS, PALS, hash3, noise, fbm, rnd, timeOverlay, toBytes,
+  col: t => { col(t); return [PR, PG, PB]; }, setPal: id => { S.pal = id; sync(); }, setDrift: v => { drift = v; }, setNow: ms => { nowFixed = ms; } };
 })();
 </script>
 </body>

@@ -10,3 +10,6 @@ firmware-s3/ctaboard/build/
 # scripts/setup-board.js labels (they carry owner links)
 setup-out/
 firmware/settings.toml
+firmware-frame/squareframe/secrets.h
+firmware-frame/squareframe/version.h
+firmware-frame/squareframe/build/

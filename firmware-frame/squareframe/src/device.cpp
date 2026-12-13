@@ -1,0 +1,165 @@
+// The frame's hardware; see device.h.
+
+#ifdef ARDUINO
+
+#include "device.h"
+
+#include <Arduino.h>
+#include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+#include <WiFi.h>
+#include <esp_timer.h>
+#include <sys/time.h>
+#include <time.h>
+
+namespace frame::device {
+
+// ---- pins (Matrix Portal S3; as in firmware-s3/ctaboard/src/device.cpp) ----
+// k-prefixed: the Arduino core defines B1 (binary.h), and board variants
+// define names like BUTTON_UP as macros.
+static const int8_t kR1 = 42, kG1 = 41, kB1 = 40, kR2 = 38, kG2 = 39, kB2 = 37;
+static const int8_t kA = 45, kB = 36, kC = 48, kD = 35, kE = 21;   // E: the fifth address line a 64-row panel needs
+static const int8_t kLat = 47, kOe = 14, kClk = 2;
+static const int kButtonUp = 6, kButtonDown = 7;
+
+static MatrixPanel_I2S_DMA* dma_ = nullptr;
+static bool double_buffer_ = true;
+static int64_t flipped_at_ = 0;
+
+// Which line (R, G, B) carries each colour, for panels wired in another order (settings.h kColorOrder).
+static void color_pins(const int8_t lines[3], int8_t out[3]) {
+  static const int8_t kOrders[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {2, 0, 1}, {1, 2, 0}, {2, 1, 0}};
+  const int8_t* o = kOrders[kColorOrder >= 0 && kColorOrder < 6 ? kColorOrder : 0];
+  for (int c = 0; c < 3; c++) out[c] = lines[o[c]];
+}
+
+// The driver with or without a back buffer; on failure it is freed.
+static bool start(bool double_buffer) {
+  const int8_t top[3] = {kR1, kG1, kB1}, bottom[3] = {kR2, kG2, kB2};
+  int8_t t[3], b[3];
+  color_pins(top, t);
+  color_pins(bottom, b);
+  HUB75_I2S_CFG::i2s_pins pins = {t[0], t[1], t[2], b[0], b[1], b[2], kA, kB, kC, kD, kE, kLat, kOe, kClk};
+  HUB75_I2S_CFG cfg(64, 64, 1, pins);
+  cfg.double_buff = double_buffer;   // draw into the back buffer, then flip: no half-drawn frames
+  cfg.clkphase = kClkPhase;
+  dma_ = new MatrixPanel_I2S_DMA(cfg);
+  if (dma_->begin()) return true;
+  delete dma_;
+  dma_ = nullptr;
+  return false;
+}
+
+void begin() {
+  Serial.begin(115200);
+  delay(500);                        // let USB serial come up, so the first lines aren't lost (as firmware-s3)
+  pinMode(kButtonUp, INPUT_PULLUP);
+  pinMode(kButtonDown, INPUT_PULLUP);
+  if (!start(true)) {
+    double_buffer_ = false;
+    if (!start(false)) {
+      Serial.println("[frame] panel driver didn't start: nothing will show");
+      return;
+    }
+    Serial.println("[frame] panel: not enough memory to double buffer; using one buffer");
+  }
+  dma_->setBrightness8(255);         // full: the brightness cap is in present(), on the pixel values
+  dma_->clearScreen();
+  if (double_buffer_) {
+    dma_->flipDMABuffer();
+    delay(20);
+    dma_->clearScreen();
+    flipped_at_ = esp_timer_get_time();
+  }
+  Serial.printf("[frame] panel 64x64, E on pin %d, clkphase %d, colour order %d, %s, %d Hz\n", (int)kE, (int)kClkPhase, kColorOrder,
+                double_buffer_ ? "double buffered" : "one buffer", refresh_rate());
+}
+
+int refresh_rate() { return dma_ ? dma_->calculated_refresh_rate : 0; }
+
+bool up_held() { return digitalRead(kButtonUp) == LOW; }
+
+void show(const uint8_t* rgb) {
+  if (!dma_) return;
+  if (double_buffer_) {
+    // A flip takes effect at the end of the panel's current refresh. Until
+    // then the buffer we'd draw into next is still on screen: wait out one
+    // refresh since the last flip (as firmware-s3 and the driver's example do).
+    const int rate = dma_->calculated_refresh_rate > 0 ? dma_->calculated_refresh_rate : 60;
+    const int64_t period = 1000000 / rate + 1000;
+    const int64_t since = esp_timer_get_time() - flipped_at_;
+    if (since < period) delayMicroseconds((uint32_t)(period - since));
+  }
+  for (int y = 0; y < 64; y++) {
+    for (int x = 0; x < 64; x++, rgb += 3) dma_->drawPixelRGB888(x, y, driver_byte(rgb[0]), driver_byte(rgb[1]), driver_byte(rgb[2]));
+  }
+  if (double_buffer_) {
+    dma_->flipDMABuffer();
+    flipped_at_ = esp_timer_get_time();
+  }
+}
+
+// ---- WiFi and the time ----
+
+static bool wifi_ = false, ntp_started_ = false, time_logged_ = false;
+static const char* tz_ = "UTC0";
+static const char *ssid_ = "", *password_ = "";
+static uint32_t join_started_ = 0;
+static const uint32_t kRejoinMs = 30000;   // not joined this long after an attempt: start over
+
+void net_begin(const char* ssid, const char* password, const char* tz_posix) {
+  if (tz_posix && *tz_posix) tz_ = tz_posix;
+  if (!ssid || !*ssid) {
+    Serial.println("[frame] no WiFi in this build (no secrets.h): the clock stays off");
+    return;
+  }
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(ssid, password);          // joins in the background
+  ssid_ = ssid; password_ = password; join_started_ = millis();
+  wifi_ = true;
+  Serial.printf("[frame] joining WiFi \"%s\"\n", ssid);
+}
+
+Input read_input() {
+  Input in;
+  in.up = digitalRead(kButtonUp) == LOW;
+  in.down = digitalRead(kButtonDown) == LOW;
+  // The router may come up after the frame does (a power cut): the driver's
+  // own reconnect only follows a join that once worked, so try again.
+  if (wifi_ && WiFi.status() != WL_CONNECTED && millis() - join_started_ > kRejoinMs) {
+    WiFi.disconnect();
+    WiFi.begin(ssid_, password_);
+    join_started_ = millis();
+  }
+  if (wifi_ && !ntp_started_ && WiFi.status() == WL_CONNECTED) {
+    configTzTime(tz_, "pool.ntp.org", "time.nist.gov");
+    ntp_started_ = true;
+    Serial.printf("[frame] WiFi joined (%s); asking for the time\n", WiFi.localIP().toString().c_str());
+  }
+  if (!ntp_started_) return in;
+  // Not getLocalTime(): it sleeps 10 ms whenever the time isn't set yet.
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  struct tm tm;
+  localtime_r(&tv.tv_sec, &tm);
+  if (tm.tm_year < 2024 - 1900) return in;       // still at the epoch: NTP hasn't answered
+  in.time_ok = true;
+  in.now = {tm.tm_hour, tm.tm_min, tm.tm_sec + tv.tv_usec / 1e6f};
+  if (!time_logged_) {
+    Serial.printf("[frame] time set: %02d:%02d:%02d\n", tm.tm_hour, tm.tm_min, tm.tm_sec);
+    time_logged_ = true;
+  }
+  return in;
+}
+
+float frame_seconds() {
+  static int64_t last = 0;
+  const int64_t now = esp_timer_get_time();
+  const float dt = last ? (now - last) / 1e6f : 0;
+  last = now;
+  return dt;
+}
+
+}  // namespace frame::device
+
+#endif  // ARDUINO

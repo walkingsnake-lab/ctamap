@@ -11,4 +11,5 @@ hardware/
 # secrets: server.js serves any file under the app directory.
 setup-out/
 firmware-s3/ctaboard/secrets.h
+firmware-frame/squareframe/secrets.h
 firmware/settings.toml
