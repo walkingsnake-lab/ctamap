@@ -16,7 +16,8 @@ struct Settings {
   float pal_seconds = 120;      // how long each palette stays
   bool overlay = false;         // the time over the visualizers
   bool rotate = true;           // false: stay on the current view
-  int view = 0;                 // the view asked for (0..4 visualizers, 5 the clock): shown when it changes, and at power-on
+  int view = 0;                 // the view asked for (0..4 visualizers, 5 the clock): where the frame starts at power-on
+  unsigned view_seq = 0;        // bumped with each request for a view, so asking for the same one again counts (not saved)
   int palette = -1;             // -1: palettes rotate; 0..5: hold that one
 };
 

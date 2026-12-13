@@ -5,7 +5,7 @@ Firmware for the personal 64x64 wall frame in
 RGB-Matrix-P3-64x64 driven by an Adafruit Matrix Portal S3. It plays the
 simulator's five visualizers (Nebula, Galaxy, Flow, Warp, Ripples), the
 analog clock and the time overlay, on its own: no server. WiFi is used only
-to set the clock. It is not a Trackside board and shares no code with
+to set the clock and to serve the control page. It is not a Trackside board and shares no code with
 `firmware-s3/`.
 
 **Status: not yet run on hardware.** Everything except `src/device.cpp` and
@@ -61,11 +61,14 @@ off and sets its minutes, holds one palette or leaves them on Auto, turns
 the time overlay on or off, and lowers the brightness limit.
 
 - Changes show on the frame at once. **Save** stores them in the board's
-  flash, so they survive a power cut; the frame starts on the saved view.
+  flash, so they survive a power cut; the frame starts on the saved view
+  (a saved Clock shows Nebula until the time is set, a few seconds after
+  WiFi joins).
 - The brightness limit can only go down from `kCapMaxAmps` (`settings.h`).
 - There is no password: anyone on the home WiFi can open it. Requests that
   change something must carry an `X-Frame: 1` header, which the page sends
-  and a page on another website cannot.
+  and a page on another website cannot, and must be addressed to
+  `squareframe.local` or the board's own address.
 - Not served in bring-up mode, or in a build without `secrets.h`.
 - The page is `page/index.html`, compiled in as `src/page.h`
   (`node scripts/build-frame-page.js` after editing it). Its API is
@@ -81,7 +84,7 @@ the time overlay on or off, and lowers the brightness limit.
    (Arduino IDE)", step 1): the **esp32** boards package by Espressif,
    version **3.3.12**, and the library **ESP32 HUB75 LED MATRIX PANEL DMA
    Display** version **3.1.0** with **Adafruit GFX Library**.
-2. **WiFi, for the clock (optional):** in `firmware-frame/squareframe/`, copy
+2. **WiFi, for the clock and the control page (optional):** in `firmware-frame/squareframe/`, copy
    `secrets.example.h` to `secrets.h` and fill in the network and time zone.
    `secrets.h` is never committed.
 3. **Open** `firmware-frame/squareframe/squareframe.ino`.

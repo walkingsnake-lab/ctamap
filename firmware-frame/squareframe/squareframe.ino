@@ -9,8 +9,9 @@
 #include "src/device.h"
 #include "src/show.h"
 
-// WiFi (for the time only) is compiled in from secrets.h (gitignored;
-// template secrets.example.h). Without it the frame runs with no clock.
+// WiFi (for the time and the control page) is compiled in from secrets.h
+// (gitignored; template secrets.example.h). Without it the frame runs with
+// no clock and no control page.
 #if __has_include("secrets.h")
 #include "secrets.h"
 #endif

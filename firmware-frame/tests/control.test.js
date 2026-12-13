@@ -11,7 +11,7 @@ const { sources } = require('./helpers');
 const skip = skipWithout(CXX, 'no C++ compiler');
 const bin = () => compile('control_test.cpp', sources());
 
-test('what plays when (control_test.cpp)', { skip }, async (t) => {
+test('the control page settings API (control_test.cpp)', { skip }, async (t) => {
   const r = spawnSync(bin(), ['--list'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const names = r.stdout.trim().split('\n');

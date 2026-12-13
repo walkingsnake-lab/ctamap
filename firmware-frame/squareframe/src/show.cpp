@@ -7,8 +7,9 @@ Show::Show(Mode m, Settings* s) : mode_(m), set_(s) {
   viz_init();
   set_pal(kPalNebula);
   set_drift(0);
-  asked_view_ = s->view;
-  if (s->view > 0 && s->view <= kViewClock) view_ = s->view;   // start where it was asked to (no dip at power-on)
+  seen_seq_ = s->view_seq;
+  if (s->view > 0 && s->view < kViewClock) view_ = s->view;    // start where it was asked to (no dip at power-on)
+  want_clock_ = s->view == kViewClock;            // the time isn't set yet at power-on: the clock follows when it is
 }
 
 // Animation time starts over, behind the dip to black.
@@ -71,12 +72,19 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
   if (down) set_->overlay = !set_->overlay;
   since_view_ += dt_real;
   since_pal_ += dt_real;
-  if (set_->view != asked_view_) {                            // the control page asked for a view
-    asked_view_ = set_->view;
-    if (set_->view >= 0 && set_->view <= kViewClock && set_->view != view_) start_view(set_->view);
+  bool asked = false;
+  if (set_->view_seq != seen_seq_) {                          // the control page asked for a view
+    seen_seq_ = set_->view_seq;
+    const int v = set_->view;
+    want_clock_ = v == kViewClock && !time_ok_;               // no time yet: leave the view alone, show the clock when it comes
+    if (v >= 0 && v <= kViewClock && v != view_ && !want_clock_) { start_view(v); asked = true; }
   }
-  if (up || (set_->rotate && since_view_ > set_->view_seconds) || (view_ == kViewClock && !time_ok_)) next_view();
-  else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) restart_anim();   // the clock face keeps no animation time
+  if (up) want_clock_ = false;                                // moving on by hand drops the request
+  if (want_clock_ && time_ok_) { want_clock_ = false; start_view(kViewClock); asked = true; }
+  if (!asked) {
+    if (up || (set_->rotate && since_view_ > set_->view_seconds) || (view_ == kViewClock && !time_ok_)) next_view();
+    else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) restart_anim();   // the clock face keeps no animation time
+  }
   if (set_->palette >= 0 && set_->palette < kPalCount) { pal_ = set_->palette; since_pal_ = 0; }   // held
   else if (since_pal_ > set_->pal_seconds) { pal_ = (pal_ + 1) % kPalCount; since_pal_ = 0; }
 

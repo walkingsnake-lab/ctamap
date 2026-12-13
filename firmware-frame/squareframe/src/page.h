@@ -9,7 +9,7 @@ static const char kPage[] = R"FRAMEPAGE(<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Square frame</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+20&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+20&display=swap" media="print" onload="this.media='all'">
 <style>
 :root { --bg: #0e0e10; --fg: #ededed; --dim: #a0a0a8; --line: #45454d; --accent: #38e8c6; }
 * { box-sizing: border-box; }
@@ -42,7 +42,7 @@ p.note { margin: 14px 0 0; font-size: 14px; }
 <body>
 <main>
 <h1>SQUARE FRAME</h1>
-<p id="status" class="dim" role="status">Connecting to the frame.</p>
+<p id="status" class="dim">Connecting to the frame.</p>
 
 <fieldset>
 <legend>VIEW</legend>
@@ -89,31 +89,44 @@ function render(s) {
   $('cap').min = s.cap_min; $('cap').max = s.cap_max;
   if (busy !== $('cap')) $('cap').value = s.cap;
   $('capval').textContent = Number(busy === $('cap') ? $('cap').value : s.cap).toFixed(1) + ' A';
-  $('status').textContent = 'Showing ' + VIEWS[s.showing] + ', ' + PALETTES[s.palette_now] + ' palette. ' + Math.round(s.fps) + ' fps.';
+  say('Showing ' + VIEWS[s.showing] + ', ' + PALETTES[s.palette_now] + ' palette. ' + Math.round(s.fps) + ' fps.');
   $('saved').textContent = s.dirty ? 'Not saved yet' : justSaved ? 'Saved' : '';
 }
 
+function say(text) { if ($('status').textContent !== text) $('status').textContent = text; }
+
+// One request to the frame. A reply is dropped when a change was sent after
+// the request started: it would show the state from before that change.
+let changes = 0;
 async function call(path, body) {
+  const at = body === undefined ? changes : ++changes;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
   try {
-    const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'X-Frame': '1', 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const r = await fetch(path, body === undefined ? { signal: stop.signal }
+      : { method: 'POST', headers: { 'X-Frame': '1', 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: stop.signal });
     if (!r.ok) throw new Error(r.status);
-    render(await r.json());
+    const s = await r.json();
+    if (at === changes) render(s);
   } catch (e) {
-    $('status').textContent = 'Can’t reach the frame.';
+    if (at === changes) say('Can\u2019t reach the frame.');
   }
+  clearTimeout(timer);
 }
 function set(key, value) { justSaved = false; return call('/api/set', key + '=' + encodeURIComponent(value)); }
+// Lets go of a control once it has been used, so it follows the frame again.
+const done = (e) => e.target.blur();
 
 $('rotate').onchange = (e) => set('rotate', e.target.checked ? 1 : 0);
-$('mins').onchange = (e) => set('view_min', e.target.value);
-$('palette').onchange = (e) => set('palette', e.target.value);
+$('mins').onchange = (e) => { done(e); set('view_min', e.target.value); };
+$('palette').onchange = (e) => { done(e); set('palette', e.target.value); };
 $('overlay').onchange = (e) => set('overlay', e.target.checked ? 1 : 0);
 $('cap').oninput = (e) => { $('capval').textContent = Number(e.target.value).toFixed(1) + ' A'; };
-$('cap').onchange = (e) => set('cap', Number(e.target.value).toFixed(1));
+$('cap').onchange = (e) => { done(e); set('cap', Number(e.target.value).toFixed(1)); };
 $('save').onclick = async () => { justSaved = true; await call('/api/save', ''); };
 
-call('/api/state');
-setInterval(() => call('/api/state'), 2000);
+// Asks the frame for its state every 2 s, one request at a time.
+async function poll() { await call('/api/state'); setTimeout(poll, 2000); }
+poll();
 </script>
 </body>
 </html>

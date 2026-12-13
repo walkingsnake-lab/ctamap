@@ -19,6 +19,11 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
 // refused. Also how saved settings are read back at power-on.
 int apply_form(Settings& s, const std::string& body);
 
+// Reads saved settings back at power-on: as apply_form, except that a cap
+// outside this build's range is clamped into it (a dim setting must not
+// come back as the brightest).
+int load_form(Settings& s, const std::string& body);
+
 // The settings as a form string: what goes to flash.
 std::string save_form(const Settings& s);
 

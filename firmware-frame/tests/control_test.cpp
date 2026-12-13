@@ -45,6 +45,26 @@ static void rejects() {                                      // an invalid value
   CHECK(same(s, before));
 }
 
+static void view_is_a_request() {                            // asking for a view counts even when the value is the same
+  Settings s;
+  const unsigned before = s.view_seq;
+  CHECK(apply_setting(s, "view", "0") && s.view_seq != before);
+  const unsigned mid = s.view_seq;
+  CHECK(!apply_setting(s, "view", "9") && s.view_seq == mid);
+  CHECK(apply_setting(s, "rotate", "0") && s.view_seq == mid);
+}
+
+static void load() {                                         // from flash: a cap outside this build's range is clamped, not dropped
+  Settings s;
+  CHECK(load_form(s, "view=3&cap=0.05&rotate=0") == 0 && s.cap_amps == kCapMinAmps && s.view == 3 && !s.rotate);
+  Settings t;
+  CHECK(load_form(t, "cap=3.2") == 0 && t.cap_amps == kCapMaxAmps);
+  Settings u;
+  CHECK(load_form(u, "cap=banana&view=77") == 2 && same(u, Settings()));
+  Settings v;
+  CHECK(!apply_setting(v, "cap", "3.2"));                    // the page's own posts are still refused out of range
+}
+
 static void unknown() {                                      // fields this build doesn't know are ignored, not errors
   Settings s; const Settings before = s;
   CHECK(apply_setting(s, "spotify", "1"));
@@ -92,6 +112,8 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"every field takes its whole range", fields},
     {"an invalid value is refused and changes nothing", rejects},
     {"unknown fields are ignored", unknown},
+    {"asking for a view is a request, even for the same view", view_is_a_request},
+    {"loading from flash clamps the cap into this build's range", load},
     {"a form applies its good fields and counts the bad", form},
     {"saved settings come back the same", round_trip},
     {"a damaged saved string leaves the defaults", bad_saved},

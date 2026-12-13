@@ -119,6 +119,7 @@ void net_begin(const char* ssid, const char* password, const char* tz_posix) {
     Serial.println("[frame] no WiFi in this build (no secrets.h): the clock stays off");
     return;
   }
+  WiFi.persistent(false);              // the WiFi driver must not write the network to flash itself
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);                // the control page answers promptly
   WiFi.setAutoReconnect(true);
@@ -132,8 +133,10 @@ Input read_input() {
   Input in;
   in.up = digitalRead(kButtonUp) == LOW;
   in.down = digitalRead(kButtonDown) == LOW;
-  // The router may come up after the frame does (a power cut): the driver's
-  // own reconnect only follows a join that once worked, so try again.
+  // A backstop to the driver's own reconnect (the router may come up well
+  // after the frame does): not joined for 30 s since the last try or the
+  // last time it was joined, start the join over.
+  if (wifi_ && WiFi.status() == WL_CONNECTED) join_started_ = millis();
   if (wifi_ && WiFi.status() != WL_CONNECTED && millis() - join_started_ > kRejoinMs) {
     WiFi.disconnect();
     WiFi.begin(ssid_, password_);
@@ -174,16 +177,18 @@ void load_settings(Settings* s) {
   if (p.begin(kNvsSpace, true)) {          // read-only; fails when nothing was ever saved
     const std::string form = p.isKey(kNvsKey) ? p.getString(kNvsKey, "").c_str() : "";
     p.end();
-    const int refused = apply_form(*s, form);
+    const int refused = load_form(*s, form);
     Serial.printf("[frame] saved settings: \"%s\"%s\n", form.c_str(), refused ? " (some values refused: defaults for those)" : "");
+    saved_ = form;                         // as stored: anything load_form changed or dropped shows as not saved
   } else {
     Serial.println("[frame] no saved settings: defaults");
   }
-  saved_ = save_form(*s);
+  if (saved_.empty()) saved_ = save_form(*s);
 }
 
 static bool store_settings(const Settings& s) {
   const std::string form = save_form(s);
+  if (form == saved_) return true;         // nothing to write
   Preferences p;
   if (!p.begin(kNvsSpace, false)) return false;
   const bool ok = p.putString(kNvsKey, form.c_str()) == form.size();
@@ -200,8 +205,15 @@ static void send_state() {
 
 // A POST must carry X-Frame: 1. A page on another site cannot add that
 // header to a request it sends here, so it cannot change the frame.
+// It must also be addressed to this board by name or address: a site that
+// re-points its own name at the board (DNS rebinding) arrives with that
+// name as Host.
 static bool allowed_post() {
-  if (web_->header("X-Frame") == "1") return true;
+  String host = web_->hostHeader();
+  host.toLowerCase();
+  if (host.endsWith(":80")) host.remove(host.length() - 3);
+  const bool ours = host == "squareframe.local" || host == WiFi.localIP().toString();
+  if (ours && web_->header("X-Frame") == "1") return true;
   web_->send(403, "text/plain", "");
   return false;
 }
@@ -210,11 +222,20 @@ static void start_server() {
   web_ = new WebServer(80);
   static const char* kHeaders[] = {"X-Frame"};
   web_->collectHeaders(kHeaders, 1);
-  web_->on("/", HTTP_GET, []() { web_->send(200, "text/html; charset=utf-8", kPage); });
+  web_->on("/", HTTP_GET, []() {
+    web_->sendHeader("Cache-Control", "no-cache");   // a reflash may change the page
+    web_->send_P(200, "text/html; charset=utf-8", kPage);
+  });
   web_->on("/api/state", HTTP_GET, send_state);
   web_->on("/api/set", HTTP_POST, []() {
     if (!allowed_post()) return;
+    const unsigned seq = web_settings_->view_seq;
     for (int i = 0; i < web_->args(); i++) apply_setting(*web_settings_, web_->argName(i).c_str(), web_->arg(i).c_str());
+    // The status was taken before this request: answer with what was just
+    // asked for, which the next frame shows (the clock only once the time is set).
+    const Settings& s = *web_settings_;
+    if (s.view_seq != seq && (s.view != kViewClock || web_status_.time_ok)) web_status_.view = s.view;
+    if (s.palette >= 0) web_status_.palette = s.palette;
     send_state();
   });
   web_->on("/api/save", HTTP_POST, []() {

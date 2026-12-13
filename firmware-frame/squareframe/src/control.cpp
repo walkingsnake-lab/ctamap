@@ -55,6 +55,7 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
   if (key == "view") {
     if (!parse_int(value, &n) || n < 0 || n > kViewClock) return false;
     s.view = n;
+    s.view_seq++;
   } else if (key == "rotate") {
     if (!parse_bool(value, &b)) return false;
     s.rotate = b;
@@ -74,7 +75,7 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
   return true;
 }
 
-int apply_form(Settings& s, const std::string& body) {
+static int each_pair(Settings& s, const std::string& body, bool clamp_cap) {
   int refused = 0;
   size_t at = 0;
   while (at <= body.size()) {
@@ -82,11 +83,19 @@ int apply_form(Settings& s, const std::string& body) {
     if (end == std::string::npos) end = body.size();
     const std::string pair = body.substr(at, end - at);
     const size_t eq = pair.find('=');
-    if (eq != std::string::npos && !apply_setting(s, pair.substr(0, eq), pair.substr(eq + 1))) refused++;
+    if (eq != std::string::npos) {
+      const std::string key = pair.substr(0, eq), value = pair.substr(eq + 1);
+      float f;
+      if (clamp_cap && key == "cap" && parse_decimal(value, &f)) s.cap_amps = f < kCapMinAmps ? kCapMinAmps : f > kCapMaxAmps ? kCapMaxAmps : f;
+      else if (!apply_setting(s, key, value)) refused++;
+    }
     at = end + 1;
   }
   return refused;
 }
+
+int apply_form(Settings& s, const std::string& body) { return each_pair(s, body, false); }
+int load_form(Settings& s, const std::string& body) { return each_pair(s, body, true); }
 
 static int view_min(const Settings& s) {
   const int m = (int)lroundf(s.view_seconds / 60);
