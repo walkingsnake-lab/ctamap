@@ -43,13 +43,36 @@ Two deliberate differences from the simulator:
 | Views rotate: nebula, galaxy, flow, warp, ripples, clock | every 10 min | `Settings::view_seconds`, `rotate` |
 | Palettes rotate (six built-in) | every 120 s | `Settings::pal_seconds` |
 | Time overlay on the visualizers | off | `Settings::overlay` |
-| Brightness cap | 1.6 A | `Settings::cap_amps` |
+| Brightness cap | 1.6 A | `kCapMaxAmps`, `Settings::cap_amps` |
+| Palette held | none (Auto) | `Settings::palette` |
 
 - **UP** steps to the next view. **DOWN** turns the time overlay on or off.
 - Until the time is set (no `secrets.h`, WiFi down, NTP unreachable) the
   clock view is skipped and the overlay hidden. The visualizers always run.
-- Settings are compiled in for now. A control page served by the board is
-  planned; `Settings` is the struct it will change.
+- Defaults are in `settings.h`; the control page (below) changes them while
+  the frame runs.
+
+## Control page
+
+Once WiFi has joined, the board serves a control page on the home network:
+**http://squareframe.local** (or the address the serial log prints as
+`[frame] control page: http://…`). It picks the view, turns rotation on or
+off and sets its minutes, holds one palette or leaves them on Auto, turns
+the time overlay on or off, and lowers the brightness limit.
+
+- Changes show on the frame at once. **Save** stores them in the board's
+  flash, so they survive a power cut; the frame starts on the saved view.
+- The brightness limit can only go down from `kCapMaxAmps` (`settings.h`).
+- There is no password: anyone on the home WiFi can open it. Requests that
+  change something must carry an `X-Frame: 1` header, which the page sends
+  and a page on another website cannot.
+- Not served in bring-up mode, or in a build without `secrets.h`.
+- The page is `page/index.html`, compiled in as `src/page.h`
+  (`node scripts/build-frame-page.js` after editing it). Its API is
+  `src/control.h`: `GET /api/state`, `POST /api/set`, `POST /api/save`.
+- `python3 firmware-frame/tests/page_check.py` drives the page in Chrome
+  against a stand-in board that runs the firmware's settings code (needs
+  Chrome and Playwright for Python; not part of `npm test`).
 
 ## Building and flashing (Arduino IDE)
 
@@ -93,7 +116,7 @@ Then:
 
 1. **Current.** On pattern 4 (white), read the panel lead's current. The cap
    assumes the panel draws 4 A at full white, so it should read about 1.6 A.
-   If it reads `I`, set `cap_amps` in `settings.h` to `1.6 * 1.6 / I` and
+   If it reads `I`, set `kCapMaxAmps` in `settings.h` to `1.6 * 1.6 / I` and
    flash again; it must read 1.6 A or less.
 2. **Voltage.** At least 4.75 V at the S3 with white showing.
 3. **Frame time.** Power on normally and let each view play (UP steps).

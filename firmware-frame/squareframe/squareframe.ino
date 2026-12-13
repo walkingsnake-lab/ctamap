@@ -46,6 +46,7 @@ void setup() {
   delay(300);                                    // let the serial monitor attach
   Serial.printf("[frame] %s\n", BUILD_MARK);
   bring_up = device::up_held();                  // hold UP while powering on: test patterns
+  if (!bring_up) device::load_settings(&settings);   // what the control page saved
   show_ = new Show(bring_up ? kModeBringUp : kModeRun, &settings);
   if (bring_up) Serial.println("[frame] bring-up mode: UP steps red, green, blue, white, border, sweep");
   else device::net_begin(WIFI_SSID, WIFI_PASS, TZ_POSIX);
@@ -61,6 +62,13 @@ void loop() {
   show_->step(dt, in, px);
   const float ms = (esp_timer_get_time() - t0) / 1000.0f;
   device::show(px);
+  if (!bring_up) {                               // the control page (once WiFi has joined)
+    static float fps = 0;
+    if (dt > 0) fps += (1 / dt - fps) * 0.05f;
+    Status st;
+    st.view = show_->view(); st.palette = show_->palette(); st.fps = fps; st.time_ok = in.time_ok; st.build = FIRMWARE_VERSION;
+    device::serve(&settings, st);
+  }
   draw_ms += ms; frames++;
   if (ms > worst_ms) worst_ms = ms;
   since_log += dt;

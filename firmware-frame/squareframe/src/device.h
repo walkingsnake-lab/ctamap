@@ -4,6 +4,7 @@
 #pragma once
 #include <cstdint>
 
+#include "control.h"
 #include "show.h"
 
 namespace frame::device {
@@ -15,6 +16,13 @@ Input read_input();                        // the buttons and, once it is set, t
 // Joins WiFi in the background and sets the clock from NTP once joined.
 // ssid null or empty: no WiFi. Never blocks: the frame runs without it.
 void net_begin(const char* ssid, const char* password, const char* tz_posix);
+// The control page (control.h's API over HTTP at http://squareframe.local).
+// load_settings reads what Save stored in flash into s (defaults where it
+// can't). serve starts the web server once WiFi has joined and then answers
+// at most one request per call; st is what is showing now (its dirty flag
+// is filled in here). s must outlive the calls.
+void load_settings(Settings* s);
+void serve(Settings* s, Status st);
 float frame_seconds();                     // seconds since the last call
 int refresh_rate();                        // the panel's refresh rate, Hz (0: the driver did not start)
 

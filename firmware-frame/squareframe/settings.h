@@ -5,8 +5,14 @@
 
 namespace frame {
 
+// The highest brightness cap, and the default: what the panel may draw at
+// most (model: 4 A at full white). Set at bring-up from the measured
+// current (README); the control page can only go lower.
+constexpr float kCapMaxAmps = 1.6f;
+constexpr float kCapMinAmps = 0.2f;
+
 struct Settings {
-  float cap_amps = 1.6f;        // brightness cap: the most the panel may draw (model: 4 A at full white)
+  float cap_amps = kCapMaxAmps; // brightness cap, kCapMinAmps..kCapMaxAmps
   float view_seconds = 600;     // how long each view stays up
   float pal_seconds = 120;      // how long each palette stays
   bool overlay = false;         // the time over the visualizers
@@ -15,8 +21,6 @@ struct Settings {
   int palette = -1;             // -1: palettes rotate; 0..5: hold that one
 };
 
-constexpr float kCapMaxAmps = 1.6f;         // the highest cap the control page may set (heat and the supply)
-constexpr float kCapMinAmps = 0.2f;
 
 constexpr float kBlackout = 0.35f;          // the dip between views, seconds
 constexpr float kDriftRate = 0.012f;        // palette drift per second

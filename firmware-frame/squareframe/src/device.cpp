@@ -6,10 +6,17 @@
 
 #include <Arduino.h>
 #include <ESP32-HUB75-MatrixPanel-I2S-DMA.h>
+#include <ESPmDNS.h>
+#include <Preferences.h>
+#include <WebServer.h>
 #include <WiFi.h>
 #include <esp_timer.h>
 #include <sys/time.h>
 #include <time.h>
+
+#include <string>
+
+#include "page.h"
 
 namespace frame::device {
 
@@ -109,6 +116,7 @@ void net_begin(const char* ssid, const char* password, const char* tz_posix) {
     return;
   }
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);                // the control page answers promptly
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid, password);          // joins in the background
   wifi_ = true;
@@ -138,6 +146,85 @@ Input read_input() {
     time_logged_ = true;
   }
   return in;
+}
+
+// ---- the control page ----
+
+static const char* const kNvsSpace = "sqframe";
+static const char* const kNvsKey = "cfg";
+static std::string saved_;                 // the settings as last saved (or loaded), as a form string
+static WebServer* web_ = nullptr;
+static Settings* web_settings_ = nullptr;
+static Status web_status_;
+
+void load_settings(Settings* s) {
+  Preferences p;
+  if (p.begin(kNvsSpace, true)) {          // read-only; fails when nothing was ever saved
+    const std::string form = p.isKey(kNvsKey) ? p.getString(kNvsKey, "").c_str() : "";
+    p.end();
+    const int refused = apply_form(*s, form);
+    Serial.printf("[frame] saved settings: \"%s\"%s\n", form.c_str(), refused ? " (some values refused: defaults for those)" : "");
+  } else {
+    Serial.println("[frame] no saved settings: defaults");
+  }
+  saved_ = save_form(*s);
+}
+
+static bool store_settings(const Settings& s) {
+  const std::string form = save_form(s);
+  Preferences p;
+  if (!p.begin(kNvsSpace, false)) return false;
+  const bool ok = p.putString(kNvsKey, form.c_str()) == form.size();
+  p.end();
+  if (ok) saved_ = form;
+  return ok;
+}
+
+static void send_state() {
+  web_status_.dirty = save_form(*web_settings_) != saved_;
+  web_->sendHeader("Cache-Control", "no-store");
+  web_->send(200, "application/json", state_json(*web_settings_, web_status_).c_str());
+}
+
+// A POST must carry X-Frame: 1. A page on another site cannot add that
+// header to a request it sends here, so it cannot change the frame.
+static bool allowed_post() {
+  if (web_->header("X-Frame") == "1") return true;
+  web_->send(403, "text/plain", "");
+  return false;
+}
+
+static void start_server() {
+  web_ = new WebServer(80);
+  static const char* kHeaders[] = {"X-Frame"};
+  web_->collectHeaders(kHeaders, 1);
+  web_->on("/", HTTP_GET, []() { web_->send(200, "text/html; charset=utf-8", kPage); });
+  web_->on("/api/state", HTTP_GET, send_state);
+  web_->on("/api/set", HTTP_POST, []() {
+    if (!allowed_post()) return;
+    for (int i = 0; i < web_->args(); i++) apply_setting(*web_settings_, web_->argName(i).c_str(), web_->arg(i).c_str());
+    send_state();
+  });
+  web_->on("/api/save", HTTP_POST, []() {
+    if (!allowed_post()) return;
+    if (!store_settings(*web_settings_)) Serial.println("[frame] couldn't save the settings to flash");
+    send_state();
+  });
+  web_->onNotFound([]() { web_->send(404, "text/plain", ""); });
+  web_->begin();
+  const bool mdns = MDNS.begin("squareframe");
+  if (mdns) MDNS.addService("http", "tcp", 80);
+  Serial.printf("[frame] control page: http://%s/%s\n", WiFi.localIP().toString().c_str(), mdns ? " and http://squareframe.local/" : "");
+}
+
+void serve(Settings* s, Status st) {
+  web_settings_ = s;
+  web_status_ = st;
+  if (!web_) {
+    if (!wifi_ || WiFi.status() != WL_CONNECTED) return;
+    start_server();
+  }
+  web_->handleClient();
 }
 
 float frame_seconds() {
