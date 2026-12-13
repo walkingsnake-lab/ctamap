@@ -1,4 +1,4 @@
-"""Trackside V7 controller board: schematic (as a netlist), placement and board file, generated with KiCad 7's pcbnew.
+"""Trackside V6C controller board (called V7 until Dec 12): schematic (as a netlist), placement and board file, generated with KiCad 7's pcbnew.
 
     python3 gen_board.py            # writes ../board/trackside-v7.kicad_pcb (UNROUTED: it replaces the routed board; run build_all.py for the whole chain), netlist.csv, bom-jlc.csv
 

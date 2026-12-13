@@ -1,4 +1,4 @@
-"""V7, pass 3 (Nov 27, 2026): one custom board under the top wall, a cable bay behind the panel, a sensor window in
+"""V6C (called V7 until Dec 12, 2026), pass 3 (Nov 27, 2026): one custom board under the top wall, a cable bay behind the panel, a sensor window in
 the knob collar. Built on the V6 P3 case model (v6p3.py). Units mm. Concept geometry: nothing printed or fitted.
 
     python3 v7.py            # model + checks (it reads the V6 model from ../../bar-sleeve-case/src)

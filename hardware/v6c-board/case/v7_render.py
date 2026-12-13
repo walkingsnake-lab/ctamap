@@ -1,4 +1,4 @@
-"""Renders of the V7 first pass (v7.py). Run through:  python3 v7.py render"""
+"""Renders of the V6C (was V7) first pass (v7.py). Run through:  python3 v7.py render"""
 import os, sys, math
 import numpy as np
 import render_v6p3 as RV
