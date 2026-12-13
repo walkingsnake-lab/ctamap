@@ -9,8 +9,9 @@
 #include "src/device.h"
 #include "src/show.h"
 
-// WiFi (for the time only) is compiled in from secrets.h (gitignored;
-// template secrets.example.h). Without it the frame runs with no clock.
+// WiFi (for the time and the control page) is compiled in from secrets.h
+// (gitignored; template secrets.example.h). Without it the frame runs with
+// no clock and no control page.
 #if __has_include("secrets.h")
 #include "secrets.h"
 #endif
@@ -45,6 +46,7 @@ void setup() {
   device::begin();
   Serial.printf("[frame] %s\n", BUILD_MARK);
   bring_up = device::up_held();                  // hold UP while powering on: test patterns
+  if (!bring_up) device::load_settings(&settings);   // what the control page saved
   show_ = new Show(bring_up ? kModeBringUp : kModeRun, &settings);
   if (bring_up) Serial.println("[frame] bring-up mode: UP steps red, green, blue, white, border, sweep");
   else device::net_begin(WIFI_SSID, WIFI_PASS, TZ_POSIX);
@@ -64,6 +66,13 @@ void loop() {
   if (bring_up) {
     static int shown = -1;
     if (show_->pattern() != shown) { shown = show_->pattern(); Serial.printf("[frame] pattern %d: %s\n", shown + 1, kPatterns[shown]); }
+  }
+  if (!bring_up) {                               // the control page (once WiFi has joined)
+    static float fps = 0;
+    if (dt > 0) fps += (1 / dt - fps) * 0.05f;
+    Status st;
+    st.view = show_->view(); st.palette = show_->palette(); st.fps = fps; st.time_ok = in.time_ok; st.build = FIRMWARE_VERSION;
+    device::serve(&settings, st);
   }
   draw_ms += ms; frames++;
   if (ms > worst_ms) worst_ms = ms;

@@ -5,7 +5,7 @@ Firmware for the personal 64x64 wall frame in
 RGB-Matrix-P3-64x64 driven by an Adafruit Matrix Portal S3. It plays the
 simulator's five visualizers (Nebula, Galaxy, Flow, Warp, Ripples), the
 analog clock and the time overlay, on its own: no server. WiFi is used only
-to set the clock. It is not a Trackside board and shares no code with
+to set the clock and to serve the control page. It is not a Trackside board and shares no code with
 `firmware-s3/`.
 
 **Status: not yet run on hardware.** Everything except `src/device.cpp` and
@@ -43,13 +43,39 @@ Two deliberate differences from the simulator:
 | Views rotate: nebula, galaxy, flow, warp, ripples, clock | every 10 min | `Settings::view_seconds`, `rotate` |
 | Palettes rotate (six built-in) | every 120 s | `Settings::pal_seconds` |
 | Time overlay on the visualizers | off | `Settings::overlay` |
-| Brightness cap | 1.6 A | `Settings::cap_amps` |
+| Brightness cap | 1.6 A | `kCapMaxAmps`, `Settings::cap_amps` |
+| Palette held | none (Auto) | `Settings::palette` |
 
 - **UP** steps to the next view. **DOWN** turns the time overlay on or off.
 - Until the time is set (no `secrets.h`, WiFi down, NTP unreachable) the
   clock view is skipped and the overlay hidden. The visualizers always run.
-- Settings are compiled in for now. A control page served by the board is
-  planned; `Settings` is the struct it will change.
+- Defaults are in `settings.h`; the control page (below) changes them while
+  the frame runs.
+
+## Control page
+
+Once WiFi has joined, the board serves a control page on the home network:
+**http://squareframe.local** (or the address the serial log prints as
+`[frame] control page: http://…`). It picks the view, turns rotation on or
+off and sets its minutes, holds one palette or leaves them on Auto, turns
+the time overlay on or off, and lowers the brightness limit.
+
+- Changes show on the frame at once. **Save** stores them in the board's
+  flash, so they survive a power cut; the frame starts on the saved view
+  (a saved Clock shows Nebula until the time is set, a few seconds after
+  WiFi joins).
+- The brightness limit can only go down from `kCapMaxAmps` (`settings.h`).
+- There is no password: anyone on the home WiFi can open it. Requests that
+  change something must carry an `X-Frame: 1` header, which the page sends
+  and a page on another website cannot, and must be addressed to
+  `squareframe.local` or the board's own address.
+- Not served in bring-up mode, or in a build without `secrets.h`.
+- The page is `page/index.html`, compiled in as `src/page.h`
+  (`node scripts/build-frame-page.js` after editing it). Its API is
+  `src/control.h`: `GET /api/state`, `POST /api/set`, `POST /api/save`.
+- `python3 firmware-frame/tests/page_check.py` drives the page in Chrome
+  against a stand-in board that runs the firmware's settings code (needs
+  Chrome and Playwright for Python; not part of `npm test`).
 
 ## Building and flashing (Arduino IDE)
 
@@ -58,7 +84,7 @@ Two deliberate differences from the simulator:
    (Arduino IDE)", step 1): the **esp32** boards package by Espressif,
    version **3.3.12**, and the library **ESP32 HUB75 LED MATRIX PANEL DMA
    Display** version **3.1.0** with **Adafruit GFX Library**.
-2. **WiFi, for the clock (optional):** in `firmware-frame/squareframe/`, copy
+2. **WiFi, for the clock and the control page (optional):** in `firmware-frame/squareframe/`, copy
    `secrets.example.h` to `secrets.h` and fill in the network and time zone.
    `secrets.h` is never committed.
 3. **Open** `firmware-frame/squareframe/squareframe.ino`.

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Square frame</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+20&display=swap" media="print" onload="this.media='all'">
+<style>
+:root { --bg: #0e0e10; --fg: #ededed; --dim: #a0a0a8; --line: #45454d; --accent: #38e8c6; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, sans-serif; accent-color: var(--accent); }
+main { max-width: 430px; margin: 0 auto; padding: 20px; }
+h1 { margin: 0; font: 400 34px/1 'Jersey 20', system-ui, sans-serif; letter-spacing: 1px; }
+.dim, h2, legend { color: var(--dim); }
+#status { margin: 6px 0 0; }
+h2, legend { margin: 22px 0 0; padding: 0; font-size: 12px; font-weight: 400; letter-spacing: 1.5px; }
+fieldset { border: 0; margin: 22px 0 0; padding: 0; }
+legend { margin: 0; }
+#views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+#views button { height: 56px; padding: 0 14px; text-align: left; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 2px; font: inherit; cursor: pointer; }
+#views button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+#views button:disabled { color: var(--dim); cursor: default; }
+label.row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
+input[type=number], select { height: 36px; padding: 0 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
+input[type=number] { width: 64px; }
+select { flex-grow: 1; }
+.cap { display: flex; justify-content: space-between; align-items: baseline; margin-top: 22px; }
+.cap h2 { margin: 0; }
+#capval { font: 22px/1 'Jersey 20', system-ui, sans-serif; }
+input[type=range] { width: 100%; height: 44px; margin: 0; }
+.save { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+#save { min-width: 112px; height: 48px; border: 0; border-radius: 2px; background: var(--fg); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+p.note { margin: 14px 0 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>SQUARE FRAME</h1>
+<p id="status" class="dim">Connecting to the frame.</p>
+
+<fieldset>
+<legend>VIEW</legend>
+<div id="views"></div>
+</fieldset>
+
+<h2>PLAYBACK</h2>
+<label class="row"><input type="checkbox" id="rotate"><span>Rotate views every</span><input type="number" id="mins" min="1" max="120" aria-label="Minutes per view"><span>min</span></label>
+<label class="row"><span style="width: 62px">Palette</span><select id="palette"><option value="-1">Auto (change every 2 min)</option></select></label>
+<label class="row"><input type="checkbox" id="overlay"><span>Show the time over visualizers</span></label>
+
+<div class="cap"><h2 id="caplabel">BRIGHTNESS LIMIT</h2><span id="capval"></span></div>
+<input type="range" id="cap" step="0.1" aria-labelledby="caplabel">
+
+<div class="save"><button type="button" id="save">Save</button><span id="saved" class="dim" role="status"></span></div>
+<p class="note dim">Changes show on the frame straight away. Save keeps them after a power cut.</p>
+</main>
+<script>
+const VIEWS = ['Nebula', 'Galaxy', 'Flow', 'Warp', 'Ripples', 'Clock'];
+const PALETTES = ['Nebula', 'Ember', 'Aurora', 'Ocean', 'Dusk', 'Spectrum'];
+const $ = (id) => document.getElementById(id);
+let justSaved = false;
+
+VIEWS.forEach((name, n) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = name;
+  b.onclick = () => set('view', n);
+  $('views').append(b);
+});
+PALETTES.forEach((name, n) => $('palette').append(new Option(name, n)));
+
+// Shows the frame's state. A control the person is using right now is left alone.
+function render(s) {
+  const busy = document.activeElement;
+  [...$('views').children].forEach((b, n) => {
+    b.setAttribute('aria-pressed', n === s.showing);
+    b.disabled = n === 5 && !s.time_ok;            // no clock until the frame has the time
+    b.title = b.disabled ? 'The frame has not got the time yet (it needs WiFi).' : '';
+  });
+  $('rotate').checked = s.rotate;
+  if (busy !== $('mins')) $('mins').value = s.view_min;
+  if (busy !== $('palette')) $('palette').value = s.palette;
+  $('overlay').checked = s.overlay;
+  $('cap').min = s.cap_min; $('cap').max = s.cap_max;
+  if (busy !== $('cap')) $('cap').value = s.cap;
+  $('capval').textContent = Number(busy === $('cap') ? $('cap').value : s.cap).toFixed(1) + ' A';
+  say('Showing ' + VIEWS[s.showing] + ', ' + PALETTES[s.palette_now] + ' palette. ' + Math.round(s.fps) + ' fps.');
+  $('saved').textContent = s.dirty ? 'Not saved yet' : justSaved ? 'Saved' : '';
+}
+
+function say(text) { if ($('status').textContent !== text) $('status').textContent = text; }
+
+// One request to the frame. A reply is dropped when a change was sent after
+// the request started: it would show the state from before that change.
+let changes = 0;
+async function call(path, body) {
+  const at = body === undefined ? changes : ++changes;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+  try {
+    const r = await fetch(path, body === undefined ? { signal: stop.signal }
+      : { method: 'POST', headers: { 'X-Frame': '1', 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: stop.signal });
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    if (at === changes) render(s);
+  } catch (e) {
+    if (at === changes) say('Can\u2019t reach the frame.');
+  }
+  clearTimeout(timer);
+}
+function set(key, value) { justSaved = false; return call('/api/set', key + '=' + encodeURIComponent(value)); }
+// Lets go of a control once it has been used, so it follows the frame again.
+const done = (e) => e.target.blur();
+
+$('rotate').onchange = (e) => set('rotate', e.target.checked ? 1 : 0);
+$('mins').onchange = (e) => { done(e); set('view_min', e.target.value); };
+$('palette').onchange = (e) => { done(e); set('palette', e.target.value); };
+$('overlay').onchange = (e) => set('overlay', e.target.checked ? 1 : 0);
+$('cap').oninput = (e) => { $('capval').textContent = Number(e.target.value).toFixed(1) + ' A'; };
+$('cap').onchange = (e) => { done(e); set('cap', Number(e.target.value).toFixed(1)); };
+$('save').onclick = async () => { justSaved = true; await call('/api/save', ''); };
+
+// Asks the frame for its state every 2 s, one request at a time.
+async function poll() { await call('/api/state'); setTimeout(poll, 2000); }
+poll();
+</script>
+</body>
+</html>

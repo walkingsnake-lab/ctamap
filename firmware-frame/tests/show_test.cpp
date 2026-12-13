@@ -299,6 +299,68 @@ static void ripples_after_restart() {                        // rings keep comin
   }
 }
 
+static void view_setting() {                                 // the control page changes Settings; Show follows
+  Settings set; set.view = 2;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 2);                                      // starts on the view asked for
+  set.view = 4; set.view_seq++;
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 4);                                      // a request shows on the next frame
+  press_up(s, in);
+  CHECK(s.view() == 5 && set.view == 4);                     // moving on does not rewrite the setting
+  set.view_seconds = 1;
+  for (int i = 0; i < 40; i++) s.step(0.033f, in, px);
+  CHECK(s.view() == 0 && set.view == 4);                     // nor does rotation
+  set.view = 4; set.view_seq++;                              // the same view asked for again, after the frame moved on
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 4);
+  set.rotate = false;
+  set.view = 99; set.view_seq++;
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 4);                                      // out of range: ignored
+}
+
+static void clock_waits_for_time() {                         // the clock asked for before the frame has the time
+  Settings set; set.rotate = false; set.view = 5;            // saved as the clock: power-on comes before WiFi and NTP
+  Show s(kModeRun, &set);
+  Input no_time;
+  for (int i = 0; i < 100; i++) s.step(0.05f, no_time, px);
+  CHECK(s.view() == 0);                                      // nebula meanwhile
+  const Input in = with_time();
+  s.step(0.05f, in, px);
+  CHECK(s.view() == 5);                                      // the clock, as soon as the time is set
+  press_up(s, in);
+  CHECK(s.view() == 0);
+
+  Settings set2; set2.rotate = false;                        // asked for from the page while there is no time
+  Show t(kModeRun, &set2);
+  press_up(t, no_time);
+  CHECK(t.view() == 1);
+  const double before = t.anim_seconds();
+  set2.view = 5; set2.view_seq++;
+  t.step(0.05f, no_time, px);
+  CHECK(t.view() == 1 && t.anim_seconds() > before);         // the view is left alone: no jump, no dip
+  press_up(t, no_time);                                      // moving on by hand drops the request
+  t.step(0.05f, in, px);
+  CHECK(t.view() == 2);
+}
+
+static void palette_setting() {
+  Settings set; set.rotate = false; set.palette = kPalOcean;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 60; i++) s.step(5.0f, in, px);         // 300 s: auto would have moved on twice
+  CHECK(s.palette() == kPalOcean);
+  set.palette = -1;                                          // back to auto: rotation carries on from there
+  for (int i = 0; i < 25; i++) s.step(5.0f, in, px);
+  CHECK(s.palette() == kPalDusk);
+  set.palette = 77;                                          // out of range: treated as auto
+  s.step(0.033f, in, px);
+  CHECK(s.palette() == kPalDusk);
+}
+
 static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"rotation: every 600 s, nebula galaxy flow warp ripples clock", rotation},
     {"a view switch dips to black", blackout},
@@ -313,6 +375,9 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"bring-up: six patterns, white capped on its first frame", bring_up},
     {"settings changed while running apply on the next frame", settings_live},
     {"the animation clock restarts under three hours", clock_restart},
+    {"a view chosen in settings shows on the next frame; rotation does not rewrite it", view_setting},
+    {"a pinned palette holds; auto resumes the rotation", palette_setting},
+    {"the clock asked for without the time shows once the time is set", clock_waits_for_time},
     {"bring-up: UP held from power-on is not a press", bring_up_held_from_power_on},
     {"bring-up: white reads 1 A on the model", bring_up_white_is_one_amp},
     {"a button bounce is one press", bounce},

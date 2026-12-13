@@ -10,6 +10,7 @@
 #include "../squareframe/src/engine.h"
 #include "../squareframe/src/viz.h"
 #include "../squareframe/src/clock.h"
+#include "../squareframe/src/control.h"
 
 using namespace frame;
 
@@ -104,6 +105,18 @@ int main(int argc, char** argv) {
   }
   if (scene == "drivertab") {
     for (int v = 0; v < 256; v++) fputc(driver_byte((uint8_t)v), stdout);
+    return 0;
+  }
+  // api <settings form> <posted form> <saved form>: the settings after the post (line 1), then the state JSON (line 2).
+  // page_check.py's stand-in for the board runs the real API code through this.
+  if (scene == "api" && argc == 5) {
+    Settings set;
+    apply_form(set, argv[2]);
+    const int refused = apply_form(set, argv[3]);
+    Status st;
+    st.view = set.view; st.palette = set.palette >= 0 ? set.palette : kPalEmber; st.fps = 31; st.time_ok = true;
+    st.dirty = save_form(set) != argv[4]; st.build = "page-check";
+    printf("%s\n%s\n%d\n", save_form(set).c_str(), state_json(set, st).c_str(), refused);
     return 0;
   }
   fprintf(stderr, "dump: unknown scene %s\n", argv[1]);

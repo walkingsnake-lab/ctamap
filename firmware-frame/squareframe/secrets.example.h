@@ -1,4 +1,4 @@
-// The frame's WiFi, used only to set the clock. Copy this file to secrets.h
+// The frame's WiFi, used to set the clock and to serve the control page. Copy this file to secrets.h
 // (same folder) and fill it in. secrets.h is never committed (.gitignore).
 // Without it the build has no WiFi: the visualizers run, the clock stays off.
 

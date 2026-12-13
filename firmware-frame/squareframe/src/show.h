@@ -42,6 +42,8 @@ class Show {
   Settings* set_;
   Presenter presenter_;
   int view_ = 0, pal_ = kPalNebula, pattern_ = 0;
+  unsigned seen_seq_ = 0;                                    // Settings::view_seq as last seen
+  bool want_clock_ = false;                                  // the clock was asked for before the time was set
   bool was_up_ = false, was_down_ = false, time_ok_ = false;
   double anim_t_ = 0;
   double since_view_ = 0, since_pal_ = 0;                    // doubles: a float sum of small steps runs slow past an hour
