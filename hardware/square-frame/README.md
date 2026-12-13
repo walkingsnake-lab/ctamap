@@ -2,7 +2,7 @@
 
 A personal build, separate from the Trackside boards: a square wall frame for one Waveshare RGB-Matrix-P3-64x64 panel and a Matrix Portal S3, showing ambient visualizers and an analog clock. Not for sale; nothing here ships with the app (`hardware/` is excluded from the Docker image).
 
-**Status (Dec 12 2026): draft 4. Fit-checked in CAD only. Not printed, not measured.** Panel values marked EST in `src/frame.py` are from photos and the Waveshare drawing; the S3 is sized from Adafruit's 5778 CAD model. Decisions, rejected drafts and review findings: [DESIGN-NOTES.md](DESIGN-NOTES.md).
+**Status (Dec 12 2026): draft 5. Fit-checked in CAD only.** The panel's insert and header positions now come from a photo of the owner's panel, rectified to its 192 mm outline (within about 1 mm); draft 4 used Waveshare's product photo and its posts missed the corner inserts by 6 mm. Panel values marked EST in `src/frame.py` are from photos and the Waveshare drawing; the S3 is sized from Adafruit's 5778 CAD model. Decisions, rejected drafts and review findings: [DESIGN-NOTES.md](DESIGN-NOTES.md).
 
 ![render](img/frame.png)
 216 mm square · 34.5 mm mat edge · 46.5 mm off the wall · wall screws 116 mm apart.
@@ -20,7 +20,7 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 | 7 | 7-back-frame | PETG | wall face down, no supports. Poke out the 0.3 mm skin in the four post holes |
 
 ## Hardware and tools
-- 4x M3x8 flanged button head + 4 foam or felt washers ~1.5 mm thick, OD <= 13, ID >= 3.2 (back frame -> panel)
+- 4x M3x8 flanged button head (back frame -> panel)
 - 4x M3x10 socket cap head (head Ø5.5) + 4x M3 heat-set inserts for a Ø4.0 hole, <= 6 mm long (back frame -> mat)
 - 4x M2.5x8 pan head (S3)
 - 2 wall screws: #8 pan head, head <= Ø9
@@ -36,15 +36,15 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 5. S3 onto the back frame's four stand-offs: USB-C face up, USB-C toward the cable-tie tab. The small socket on its underside drops into the window (it only fits one way). 4x M2.5x8.
 6. Plug USB-C into the S3. Lay the cable on the saddle and tie it through the two slots; the strap sits in the channel on the wall face.
 7. Stand the back frame on edge beside the mat (hinged along one side). Ribbon: panel data-in -> S3 header. Power lead: panel -> S3 posts.
-8. Stick a foam washer on each of the four post tips.
-9. Close the back frame onto the mat: its four tabs drop into the mat's opening, the cable into the notch. Fold the spare ribbon flat.
-10. 4x M3x8 down the post bores into the panel — snug only. 4x M3x10 into the mat.
-11. Wall: mark with the template, drive both screws leaving 3 mm between wall and head. Hang, slide down 12 mm.
+8. Close the back frame onto the mat: its four tabs drop into the mat's opening, the cable into the notch. Fold the spare ribbon flat.
+9. 4x M3x8 down the post bores into the panel: they pull the panel back onto the post tips. 4x M3x10 into the mat.
+10. Wall: mark with the template, drive both screws leaving 3 mm between wall and head. Hang, slide down 12 mm.
 
 ## Measure before printing 5–7 (limits; outside them, change the constant in `src/frame.py`)
 | Measure | Limit | Changes |
 |---------|-------|---------|
-| Panel thickness, LED face to back rim, 4 corners | 13.5–15.0 mm | mat depth, post length |
+| Panel thickness, LED face to back rim, 4 corners | 13.5–14.5 mm | `PAN_T` (post length) |
+| Corner inserts, centre to centre | 176 mm across, 160 mm up | `INSERTS` |
 | Panel insert thread depth | >= 4.5 mm | panel screw length |
 | Ribbon plug seated in the S3 header: board to the highest point incl. the fold | <= 16 mm | total depth |
 | S3 underside socket height | <= 11 mm | back frame |

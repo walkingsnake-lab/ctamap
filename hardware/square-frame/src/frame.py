@@ -18,13 +18,14 @@ ADD = manifold3d.OpType.Add
 PAN = 192.0                  # outline, square (drawing)
 PAN_T = 14.0                 # LED faces to the back rim (drawing; EST to 0.5: the 64x32 measured 14.5)
 PITCH, COLS = 3.0, 64
-# brass M3 inserts on the panel back, front-view (x, z). EST from Waveshare's back photo, +/-1.5 mm; the photo shows the back,
-# so its x is mirrored here. Photo estimates have been 1-3 mm off before (DESIGN-HISTORY, Oct 31): print the check plate first
-INSERTS = {'left': (-86.3, 0.0), 'right': (86.3, 0.0), 'top': (-12.1, 86.7), 'bottom': (12.3, -85.8),
-           'tl': (-86.3, 74.4), 'tr': (86.3, 74.4), 'bl': (-86.3, -74.0), 'br': (86.3, -74.0)}
+# brass M3 inserts on the panel back, front-view (x, z). From the owner's photo of this panel's back (Dec 12, rectified to its
+# 192 mm outline): the eight measured within 0.6 mm of these round numbers; corner spacing 176 x 160. Waveshare's product
+# photo shows a different moulding (corners 6 mm lower) and was wrong for this panel. Still print the check plate first.
+INSERTS = {'left': (-87.2, 0.0), 'right': (87.2, 0.0), 'top': (-7.4, 88.0), 'bottom': (7.4, -88.0),
+           'tl': (-88.0, 80.0), 'tr': (88.0, 80.0), 'bl': (-88.0, -80.0), 'br': (88.0, -80.0)}
 PICKUPS = ('tl', 'tr', 'bl', 'br')          # the back frame bolts to the four outer corners: widest spread, clear of the S3
-HDR_IN = (57.0, 52.0)       # PI IN header centre, front view (photo EST)
-HDR_PWR = (-15.0, 48.0)     # power header centre (photo EST)
+HDR_IN, HDR_IN_SIZE = (56.8, 50.6), (12.0, 34.0)     # data-in header centre, front view, and its window: it stands upright (owner's photo)
+HDR_PWR, HDR_PWR_SIZE = (-13.9, 46.2), (15.0, 23.0)  # 4-pin power header
 
 # ---- diffuser (the bar's proven numbers)
 SKIN, GRID_H = 0.2, 1.5      # one first layer of white; black grid behind it
@@ -67,8 +68,8 @@ BED_T = 8.0
 Y_WALL = Y_BF + BED_T                              # 44.5: the frame's total depth off the wall
 FENCE = 12.0
 MAT_D = Y_WALL - FENCE                             # mat depth: 32.5
-POST_GAP = 1.0                                     # posts stop this short of the panel rim: a 1.5 mm foam washer takes up the
-                                                   # panel-thickness error, so the mat's back edge is the only hard datum (review)
+POST_GAP = 0.5                                     # posts stop this short of the panel rim; the panel screws pull the panel back
+                                                   # onto them. No foam washers: fits panels 13.5-14.5 thick (PAN_T is the number to set)
 
 # ---- back frame
 BF_HALF = MAT_HALF - 1.5                           # fence outline 2 mm inside the mat's: a shadow line, never proud
@@ -76,6 +77,7 @@ RING_IN = 90.0                                     # fence inner edge: the band 
 VENT_H = (MAT_D + 3.0, MAT_D + 8.0)               # vent windows through the fence (y): 18 mm bridges (review: 36-48 sagged)
 BAR_W = 14.0
 HOLE = 4.5                                         # under M3 flanged button heads: +/-0.75 mm float (bar)
+TIP_D, TIP_H = 8.5, 2.0                             # the post's last 2 mm: the round boss beside each corner insert may stand proud
 POST_D, CBORE = 13.0, 9.5                          # long posts to the panel: OD, and the bore a driver and flange head go down
 SEAT_T = 3.0                                       # post floor the head sits on
 PILOT_M25, LEAD = 2.4, 0.5                         # M2.5 into PETG with a lead-in (bar)
@@ -174,7 +176,8 @@ def back_frame():
               box(b - 3.5, b, MAT_D - LOC_T, MAT_D + 0.01, -12, 12), box(-b, -b + 3.5, MAT_D - LOC_T, MAT_D + 0.01, -12, 12)]
     for k in PICKUPS:                                                                       # posts toward the panel's inserts
         x, z = INSERTS[k]
-        parts.append(cyl_y(x, z, Y_PB + POST_GAP, Y_WALL, POST_D))
+        parts.append(cyl_y(x, z, Y_PB + POST_GAP + TIP_H, Y_WALL, POST_D))
+        parts.append(cyl_y(x, z, Y_PB + POST_GAP, Y_PB + POST_GAP + TIP_H + 0.01, TIP_D))   # necked tip: lands on the insert's own boss only
         parts.append(box(min(x, 0), max(x, 0), Y_BF, Y_WALL, z - 4, z + 4) ^ box(-RING_IN - 1, RING_IN + 1, 0, 99, -99, 99))
     for bx, by in S3_HOLES_B:                                                               # stand-offs under the board's back face
         x, z = s3_xz(bx, by)
