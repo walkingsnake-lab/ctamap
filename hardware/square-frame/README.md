@@ -17,7 +17,7 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 | 4 | 4-coupon-keyhole, -post-corner, -standoff | PETG | your wall screw; screw seat, vent bridge, mat-screw counterbore; M2.5 pilot |
 | 5 | 5-diffuser-face + 5-diffuser-grid | white 0.2 mm face, black grid | load BOTH as one multi-part object. Wall generator: Arachne (ribs are 0.7 mm) |
 | 6 | 6-mat | wood / matte PLA | face down. Mouse ears at the corners, not a brim. Wood-fill: a 0.6 nozzle is safer |
-| 7 | 7-back-frame | PETG | wall face down, no supports. Poke out the 0.3 mm skin in the four post holes |
+| 7 | 7-back-frame | PETG | wall face down, no supports, **0.2 mm layers** (the eight screw seats are drawn as two-layer bridges for that height) |
 
 ## Hardware and tools
 - 4x M3x8 flanged button head (back frame -> panel)

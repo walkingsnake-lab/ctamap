@@ -16,6 +16,7 @@
 ## Draft 5 (Dec 12): the real panel
 - Draft 4's back frame was printed and its posts missed: insert positions had been read off Waveshare's product photo, and this panel (PCB marked P3(2121)64X64-32S-M5.1, a two-board moulding with a centre bar) differs. From the owner's photo, rectified to the 192 mm outline: corner inserts at (+/-88, +/-80), i.e. 176 x 160 centre to centre; mid-side inserts at (+/-87.2, 0); top (-7.4, 88) and bottom (7.4, -88) in front view. The data-in header stands upright at (56.8, 50.6); the 4-pin power header is at (-13.9, 46.2).
 - Post tips necked to 8.5 mm for their last 2 mm, so they land on the insert's boss and not on the round boss beside it.
+- Screw seats: the 0.3 mm skin left over each post's hole strung across the bore when printed. The four post seats and the four corner counterbores now use the bar tray's sequential bridge (`drawer.floor_bridge_cuts`): first layer a slot the hole's width across the whole bore, second a square, then the round hole. Nothing to poke out. Drawn for 0.2 mm layers (`BRIDGE_LH`).
 - Foam washers removed (a part people would have to source): the posts stop 0.5 mm short and the screws pull the panel onto them. Fits panels 13.5-14.5 mm thick.
 - The check plate was not what caught this. Print it before the back frame.
 

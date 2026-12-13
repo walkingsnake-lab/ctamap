@@ -161,6 +161,22 @@ def keyhole(x, slot=None):
     return pocket + slot + cyl_y(x, z0, Y_WALL - KEY_LIP - 1, Y_WALL + 1, KEY_ENTRY)
 
 
+BRIDGE_LH = 0.2                                    # the back frame's layer height: the screw seats below are drawn for it
+
+
+def seat_bridge(x, z, seat, bore_d, hole_d, y_tip):
+    """Everything cut for one screw seat that prints as a bridge (wall face down, the bore opening onto the bed).
+    A floor with a round hole in it sags into strands round the hole, and a skin left over the hole strings across the
+    bore. Sequential bridging, as on the bar's tray posts (drawer.floor_bridge_cuts, Nov 3): the seat's first layer is
+    cut as a slot the hole's width right across the bore, so every strand runs wall to wall; the second as a square the
+    hole's size, bridging the other way over the first; the round hole starts above."""
+    h = hole_d / 2
+    bore = cyl_y(x, z, seat, Y_WALL + 1, bore_d)
+    slot = box(x - h, x + h, seat - BRIDGE_LH, seat + 0.01, z - bore_d, z + bore_d) ^ cyl_y(x, z, seat - BRIDGE_LH, seat + 0.01, bore_d)
+    sq = box(x - h, x + h, seat - 2 * BRIDGE_LH, seat - BRIDGE_LH + 0.01, z - h, z + h)
+    return bore + slot + sq + cyl_y(x, z, y_tip, seat - 2 * BRIDGE_LH + 0.01, hole_d, 32)
+
+
 def back_frame():
     xs = [s3_xz(bx, by)[0] for bx, by in S3_HOLES_B]; zs = [s3_xz(bx, by)[1] for bx, by in S3_HOLES_B]
     ux, _ = s3_xz(0, S3_USB_BY); ix, iz = s3_xz(*S3_IDC_B)
@@ -198,13 +214,11 @@ def back_frame():
     seat = Y_PB + POST_GAP + SEAT_T
     for k in PICKUPS:                               # M3 x 8 flanged button heads go down the bore onto a floor at the panel end
         x, z = INSERTS[k]
-        bf -= cyl_y(x, z, seat, Y_WALL + 1, CBORE)
-        bf -= cyl_y(x, z, Y_PB, seat - 0.3, HOLE)   # a 0.3 mm skin stays over the hole so the seat prints as a full bridge: poke it out
+        bf -= seat_bridge(x, z, seat, CBORE, HOLE, Y_PB)
     for sx in (-1, 1):
         bf -= keyhole(sx * KEY_X, KEY_SLOT if sx < 0 else KEY_SLOT_WIDE)
         for sz in (-1, 1):                          # mat screws: M3 x 10 from the wall face, heads in a counterbore
-            bf -= cyl_y(sx * CORNER, sz * CORNER, MAT_D - 1, Y_WALL + 1, 3.4, 32)
-            bf -= cyl_y(sx * CORNER, sz * CORNER, MAT_D + 4.0, Y_WALL + 1, MAT_CBORE, 32)
+            bf -= seat_bridge(sx * CORNER, sz * CORNER, MAT_D + 4.0, MAT_CBORE, 3.4, MAT_D - 1)
     return bf
 
 
