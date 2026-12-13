@@ -11,7 +11,12 @@ struct Settings {
   float pal_seconds = 120;      // how long each palette stays
   bool overlay = false;         // the time over the visualizers
   bool rotate = true;           // false: stay on the current view
+  int view = 0;                 // the view asked for (0..4 visualizers, 5 the clock): shown when it changes, and at power-on
+  int palette = -1;             // -1: palettes rotate; 0..5: hold that one
 };
+
+constexpr float kCapMaxAmps = 1.6f;         // the highest cap the control page may set (heat and the supply)
+constexpr float kCapMinAmps = 0.2f;
 
 constexpr float kBlackout = 0.35f;          // the dip between views, seconds
 constexpr float kDriftRate = 0.012f;        // palette drift per second

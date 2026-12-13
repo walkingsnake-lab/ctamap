@@ -251,6 +251,44 @@ static void ripples_after_restart() {                        // rings keep comin
   }
 }
 
+static void view_setting() {                                 // the control page changes Settings; Show follows
+  Settings set; set.view = 2;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 2);                                      // starts on the view asked for
+  set.view = 4;
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 4);                                      // a change shows on the next frame
+  press_up(s, in);
+  CHECK(s.view() == 5 && set.view == 4);                     // moving on does not rewrite the setting
+  set.view_seconds = 1;
+  for (int i = 0; i < 40; i++) s.step(0.033f, in, px);
+  CHECK(s.view() == 0 && set.view == 4);                     // nor does rotation
+  set.rotate = false;
+  set.view = 5;
+  Input no_time;
+  s.step(0.033f, no_time, px);
+  CHECK(s.view() == 0);                                      // the clock asked for without the time: nebula instead
+  set.view = 99;
+  s.step(0.033f, in, px);
+  CHECK(s.view() == 0);                                      // out of range: ignored
+}
+
+static void palette_setting() {
+  Settings set; set.rotate = false; set.palette = kPalOcean;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 60; i++) s.step(5.0f, in, px);         // 300 s: auto would have moved on twice
+  CHECK(s.palette() == kPalOcean);
+  set.palette = -1;                                          // back to auto: rotation carries on from there
+  for (int i = 0; i < 25; i++) s.step(5.0f, in, px);
+  CHECK(s.palette() == kPalDusk);
+  set.palette = 77;                                          // out of range: treated as auto
+  s.step(0.033f, in, px);
+  CHECK(s.palette() == kPalDusk);
+}
+
 static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"rotation: every 600 s, nebula galaxy flow warp ripples clock", rotation},
     {"a view switch dips to black", blackout},
@@ -265,6 +303,8 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"bring-up: six patterns, white capped on its first frame", bring_up},
     {"settings changed while running apply on the next frame", settings_live},
     {"the animation clock restarts under three hours", clock_restart},
+    {"a view chosen in settings shows on the next frame; rotation does not rewrite it", view_setting},
+    {"a pinned palette holds; auto resumes the rotation", palette_setting},
     {"the clock face never dips, however long it stays up", clock_never_dips},
     {"ripples keep coming after the animation clock restarts", ripples_after_restart},
 };

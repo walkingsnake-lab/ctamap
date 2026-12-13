@@ -40,6 +40,7 @@ class Show {
   Settings* set_;
   Presenter presenter_;
   int view_ = 0, pal_ = kPalNebula, pattern_ = 0;
+  int asked_view_ = 0;                                       // Settings::view as last seen
   bool was_up_ = false, was_down_ = false, time_ok_ = false;
   double anim_t_ = 0;
   float drift_ = 0, blackout_ = 0, since_view_ = 0, since_pal_ = 0, sweep_t_ = 0, cap_scale_ = 1;
