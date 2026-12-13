@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace frame {
@@ -115,6 +116,30 @@ float Presenter::present(float dt_real, float blackout, float cap_amps, uint8_t*
     out[i] = lut_[v >= 1 ? (int)k : v > 0 ? (int)(v * k) : 0];
   }
   return scale;
+}
+
+// ---- the driver's curve
+// ESP32-HUB75-MatrixPanel-DMA's 8-bit table (its tools/generate_cie_luts.py):
+// L = v / 255 * 100, Y = L / 902.3 for L <= 8, else ((L + 16) / 116)^3.
+static int cie8(int v) {
+  const float L = v / 255.0f * 100;
+  const float Y = L <= 8 ? L / 902.3f : powf((L + 16) / 116, 3);
+  return (int)floorf(Y * 255 + 0.5f);
+}
+
+uint8_t driver_byte(uint8_t gamma_byte) {
+  static uint8_t tab[256];
+  static bool ready = false;
+  if (!ready) {
+    int u = 0;
+    for (int v = 0; v < 256; v++) {
+      const int want = (int)lroundf(powf(v / 255.0f, 2.2f) * 255);
+      while (u < 255 && abs(cie8(u + 1) - want) <= abs(cie8(u) - want) && cie8(u) < want) u++;
+      tab[v] = (uint8_t)u;
+    }
+    ready = true;
+  }
+  return tab[gamma_byte];
 }
 
 }  // namespace frame

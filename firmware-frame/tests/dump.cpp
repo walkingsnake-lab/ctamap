@@ -102,6 +102,10 @@ int main(int argc, char** argv) {
     fwrite(px, 1, sizeof px, stdout);
     return 0;
   }
+  if (scene == "drivertab") {
+    for (int v = 0; v < 256; v++) fputc(driver_byte((uint8_t)v), stdout);
+    return 0;
+  }
   fprintf(stderr, "dump: unknown scene %s\n", argv[1]);
   return 2;
 }

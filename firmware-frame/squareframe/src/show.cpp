@@ -58,10 +58,10 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
   since_view_ += dt_real;
   since_pal_ += dt_real;
   if (up || (set_->rotate && since_view_ > set_->view_seconds) || (view_ == kViewClock && !time_ok_)) next_view();
-  else if (anim_t_ + dt > kMaxAnimSeconds) start_view(view_);
+  else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) start_view(view_);   // the clock face keeps no animation time
   if (since_pal_ > set_->pal_seconds) { pal_ = (pal_ + 1) % kPalCount; since_pal_ = 0; }
 
-  anim_t_ += dt;
+  if (view_ != kViewClock) anim_t_ += dt;
   drift_ += dt * kDriftRate;
   if (drift_ >= 2) drift_ -= 2;                              // the palette lookup mirrors with period 2
   if (blackout_ > 0) blackout_ = blackout_ > dt_real ? blackout_ - dt_real : 0;

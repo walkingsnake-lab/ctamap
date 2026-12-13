@@ -226,6 +226,19 @@ static void clock_restart() {                                // a view left on f
   CHECK(dip >= 0 && dip * 3 < amps());                     // it restarts behind the same dip as a view switch
 }
 
+static void clock_never_dips() {                             // the clock face has no animation clock to restart
+  Settings set; set.rotate = false;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 5; i++) press_up(s, in);
+  for (int i = 0; i < 20; i++) s.step(0.05f, in, px);
+  CHECK(s.view() == 5);
+  const long steady = lit();
+  long low = steady;
+  for (int i = 0; i < 216200; i++) { s.step(0.05f, in, px); if (lit() < low) low = lit(); }
+  CHECK(low * 10 > steady * 9);
+}
+
 static void ripples_after_restart() {                        // rings keep coming when the animation clock starts over
   Settings set; set.view_seconds = 5;
   Show s(kModeRun, &set);
@@ -252,6 +265,7 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"bring-up: six patterns, white capped on its first frame", bring_up},
     {"settings changed while running apply on the next frame", settings_live},
     {"the animation clock restarts under three hours", clock_restart},
+    {"the clock face never dips, however long it stays up", clock_never_dips},
     {"ripples keep coming after the animation clock restarts", ripples_after_restart},
 };
 

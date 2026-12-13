@@ -1,0 +1,68 @@
+# Compiles the square frame's firmware (firmware-frame/, a personal 64x64
+# wall frame, not a Trackside board) the way the Arduino IDE does, without
+# secrets.h. It is the only compile check for device.cpp and the sketch:
+# cloud sessions can't build ESP32 code. Each run keeps an artifact
+# (squareframe-<commit>) with squareframe.ino.merged.bin, to flash over USB.
+# Nothing is signed or published: the frame updates over USB only.
+name: Frame firmware
+
+on:
+  push:
+    branches: [main]
+    paths: ['firmware-frame/**', '.github/workflows/firmware-frame.yml']
+  pull_request:
+    paths: ['firmware-frame/**', '.github/workflows/firmware-frame.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # As firmware-s3.yml: Adafruit MatrixPortal ESP32-S3, USB CDC On Boot
+      # enabled, the default TinyUF2 partitions.
+      FQBN: esp32:esp32:adafruit_matrixportal_esp32s3:CDCOnBoot=cdc,PartitionScheme=tinyuf2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install the ESP32 core and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core update-index
+          # The versions the Trackside firmware is built and run with (firmware-s3.yml).
+          arduino-cli core install esp32:esp32@3.3.12
+          arduino-cli lib install "ESP32 HUB75 LED MATRIX PANEL DMA Display@3.1.0" "Adafruit GFX Library"
+
+      - name: Stamp and build (no secrets.h)
+        id: build
+        run: |
+          test ! -e firmware-frame/squareframe/secrets.h
+          v=$(git rev-parse --short HEAD)
+          echo "#define FIRMWARE_VERSION \"$v\"" > firmware-frame/squareframe/version.h
+          arduino-cli compile --fqbn "$FQBN" --warnings default --output-dir build firmware-frame/squareframe
+          grep -a -c "SQUAREFRAME-BUILD:${v};" build/squareframe.ino.bin
+          ls -l build/squareframe.ino.bin build/squareframe.ino.merged.bin
+          size=$(stat -c %s build/squareframe.ino.bin)
+          test "$size" -le 2097152
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Built **$v**: squareframe.ino.bin, $size bytes (app slot: 2097152)." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: squareframe-${{ steps.build.outputs.version }}
+          path: |
+            build/squareframe.ino.bin
+            build/squareframe.ino.merged.bin
+          retention-days: 90

@@ -50,4 +50,10 @@ struct Presenter {
   float present(float dt_real, float blackout, float cap_amps, uint8_t* out);
 };
 
+// present()'s bytes are gamma 2.2, as a screen wants them. The panel driver
+// applies its own CIE 1931 curve to what it is given, so the bytes for the
+// driver are these: the input whose CIE output is nearest the light the
+// gamma byte means.
+uint8_t driver_byte(uint8_t gamma_byte);
+
 }  // namespace frame

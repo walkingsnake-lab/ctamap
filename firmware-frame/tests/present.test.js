@@ -44,3 +44,19 @@ test('a bright frame after dark ones is capped at once', { skip }, () => {
   const a = amps(present(['flash', 1.6]));        // 60 black frames, then full white
   assert.ok(a <= 1.6 * 1.02, `${a} A`);
 });
+
+// The panel driver runs every byte through its own CIE 1931 curve (its
+// tools/generate_cie_luts.py; firmware-s3's color.cpp reproduces it), so
+// present()'s gamma-2.2 bytes are translated before they reach it.
+const cie8 = (v) => { const L = v / 255 * 100, Y = L <= 8 ? L / 902.3 : Math.pow((L + 16) / 116, 3); return Math.floor(Y * 255 + 0.5); };
+test('driver bytes give the light the gamma bytes mean', { skip }, () => {
+  const tab = dump(['drivertab'], undefined, { bytes: true });
+  assert.equal(tab.length, 256);
+  assert.equal(tab[0], 0); assert.equal(tab[255], 255);
+  for (let v = 0; v < 256; v++) {
+    const want = Math.round(Math.pow(v / 255, 2.2) * 255);
+    assert.ok(Math.abs(cie8(tab[v]) - want) <= 2, `gamma byte ${v}: light ${cie8(tab[v])}, want ${want}`);
+    if (v) assert.ok(tab[v] >= tab[v - 1], `not rising at ${v}`);
+    if (want === 0) assert.equal(cie8(tab[v]), 0, `byte ${v} must stay dark`);
+  }
+});
