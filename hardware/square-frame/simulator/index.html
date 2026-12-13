@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Square Frame Visualizers</title>
+<meta name="claude:search" content="A live simulator of a 64 by 64 LED matrix wall frame that plays ambient visualizers (nebula, galaxy, flow, warp, ripples, album cover art) that take their colours and pace from each song and an analog clock. It runs on its own, or takes colours and pace from Spotify. Pick a visualizer, palette, speed and frame colour, step through sample songs, and see how much current each one would draw and how a brightness cap dims it. A pixel-art LED panel mock-up tool, no audio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* plan: a dim gallery wall with the framed panel as the only bright thing; controls sit in a quiet rail beside it */
+:root{color-scheme:dark;--wall:#1c1b19;--rail:#151412;--ink:#ece7dc;--dim:#9c968a;--line:#35322d;--amber:#ffb347;--chip:#24221f;
+  --display:"Pixelify Sans","IBM Plex Mono",monospace;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font:400 15px/1.45 var(--body)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+h1,h2{margin:0;text-wrap:balance}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:minmax(0,1fr);height:100%}
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:28px 24px 30px;
+  background:radial-gradient(120% 90% at 50% 38%,#2a2825 0%,var(--wall) 62%)}
+.head{align-self:stretch;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.head h1{font:600 26px/1 var(--display);letter-spacing:.02em}
+.head p{margin:0;color:var(--dim);font-size:13.5px}
+.stage{min-height:0;overflow:hidden}
+.hang{width:min(100%,600px,calc(100vh - 190px));min-width:220px}
+.mat{position:relative;padding:5.6%;border-radius:3px;background:var(--mat,#5b3d28);
+  box-shadow:0 26px 44px -18px #000c,0 2px 0 #ffffff14 inset,0 -3px 0 #0005 inset;transition:background .25s}
+.mat.wood{background-image:repeating-linear-gradient(92deg,#0000 0 7px,#00000014 7px 8px,#0000 8px 19px,#ffffff0a 19px 20px)}
+.face{position:relative;aspect-ratio:1;background:#050505;overflow:hidden}
+.face canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#glow{filter:blur(16px) saturate(1.25);opacity:.5;transform:scale(1.06)}
+#led{image-rendering:pixelated}
+.face.soft #led{filter:blur(1.6px);image-rendering:auto}
+.now{align-self:stretch;display:flex;justify-content:center;gap:10px 26px;flex-wrap:wrap;color:var(--dim);font-size:13px}
+.now b{color:var(--ink);font-weight:500}
+.now .warn{color:var(--amber)}
+@media (max-width:860px){.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}.stage{overflow:visible}.hang{width:min(100%,520px)}.rail{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<div class="app">
+<main class="stage">
+  <div class="head">
+    <h1>Square Frame Visualizers</h1>
+    <p>A 64 x 64 panel behind a 12 mm mat. Visualizers and clock faces; no audio.</p>
+  </div>
+  <div class="hang">
+    <div class="mat wood" id="mat">
+      <div class="face" id="face">
+        <canvas id="glow" width="64" height="64" aria-hidden="true"></canvas>
+        <canvas id="led" width="768" height="768" role="img" aria-label="Simulated 64 by 64 LED panel"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="now" aria-live="off">
+    <span><b id="nowName">Nebula</b></span>
+    <span>Lit <b class="num" id="lit">0%</b> of full white</span>
+    <span>Draw <b class="num" id="amps">0.0 A</b> uncapped</span>
+    <span id="capNote">Shown at <b class="num" id="shown">100%</b></span>
+  </div>
+</main>
+
+<style>
+.rail{background:var(--rail);border-left:1px solid var(--line);padding:20px 20px 28px;display:flex;flex-direction:column;gap:22px;overflow-y:auto}
+.rail h2{font:500 11.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.viz{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--chip);min-width:0}
+.viz b{display:block;font:500 15px/1.15 var(--display);letter-spacing:.02em}
+.viz span{display:block;color:var(--dim);font-size:12px;line-height:1.3;margin-top:3px}
+.viz em{display:none;float:right;font:500 10px/1.6 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-style:normal}
+.list.tags .viz em{display:inline}
+.viz:hover{border-color:#5a554c}
+.viz[aria-pressed="true"]{border-color:var(--amber);background:#2c2619}
+.viz[aria-pressed="true"] b{color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--chip);font-size:13px}
+.chip i{width:34px;height:14px;border-radius:999px;display:block;border:1px solid #0006}
+.chip.dot i{width:14px}
+.chip[aria-pressed="true"]{border-color:var(--amber)}
+.row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.row label{flex:0 0 96px;color:var(--dim);font-size:13px}
+.row input[type=range]{flex:1 1 120px;min-width:0;accent-color:var(--amber)}
+.row output{flex:0 0 58px;text-align:right;font-size:13px}
+.tog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;cursor:pointer}
+.tog input{accent-color:var(--amber);width:16px;height:16px;margin:0}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--chip);font-size:13px}
+.btn:hover{border-color:#5a554c}
+.file{display:block;margin-top:10px;font-size:13px;color:var(--dim)}
+.file input{display:block;margin-top:6px;max-width:100%;font-size:12.5px}
+.song{display:flex;gap:12px;align-items:center}
+.song canvas{width:64px;height:64px;image-rendering:pixelated;border-radius:3px;background:#000;flex:0 0 auto}
+.song b{display:block;font-weight:500}
+.song span{display:block;color:var(--dim);font-size:13px}
+#songBody.off{opacity:.4;pointer-events:none}
+.viz.hide,.chip.hide{display:none}
+.note{margin:8px 0 0;color:var(--dim);font-size:12.5px;line-height:1.45}
+</style>
+<aside class="rail" aria-label="Controls">
+  <section>
+    <h2>Visualizer</h2>
+    <div class="list" id="list"></div>
+    <label class="tog"><input type="checkbox" id="rotate"> Change every 30 seconds</label>
+  </section>
+
+  <section>
+    <h2>Clock</h2>
+    <div class="list tags" id="clocks"></div>
+    <div class="chips" id="ccols" style="margin-top:10px" aria-label="Clock colour"></div>
+    <label class="tog"><input type="checkbox" id="overlay"> Show the time over visualizers</label>
+    <label class="tog"><input type="checkbox" id="fast"> Run the clock fast (a minute every 4 seconds)</label>
+    <p class="note">The clock colour sets the hands and the time over visualizers. The seconds dot is amber when the hands are white.</p>
+  </section>
+
+  <section>
+    <h2>Spotify</h2>
+    <label class="tog" style="margin-top:0"><input type="checkbox" id="spotify"> Connected</label>
+    <p class="note" id="soloNote">Off: the frame runs on its own. Built-in palettes, a steady pace, and no Cover view.</p>
+    <div id="songBody">
+    <div class="song"><canvas id="songArt" width="64" height="64" aria-label="Current cover"></canvas>
+      <div><b id="songName">Sample song 1</b><span id="songMeta">Pace 1.00x</span></div></div>
+    <div class="row"><button class="btn" id="nextSong" type="button">Next song</button></div>
+    <label class="tog"><input type="checkbox" id="songCols" checked> Take colours from each cover</label>
+    <label class="tog"><input type="checkbox" id="songPaceOn" checked> Give each song its own pace</label>
+    <label class="tog"><input type="checkbox" id="songViz"> Change visualizer with each song</label>
+    <label class="file" for="cover">Or play your own image as a song
+      <input type="file" id="cover" accept="image/*"></label>
+    <p class="note" id="coverNote">Covers here are made-up samples, and an image you add stays in this browser. On the frame the server sends the real cover; the pace comes from the track's ID, so a song always gets the same one.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Colour</h2>
+    <div class="chips" id="pals"></div>
+    <label class="tog"><input type="checkbox" id="shift" checked> Shift colours over time</label>
+    <label class="tog"><input type="checkbox" id="palRotate" checked> Change palette every 2 minutes</label>
+  </section>
+
+  <section>
+    <h2>Motion</h2>
+    <div class="row"><label for="speed">Speed</label><input type="range" id="speed" min="0.25" max="2" step="0.05" value="1"><output class="num" id="speedOut">1.00x</output></div>
+  </section>
+
+  <section>
+    <h2>Power</h2>
+    <div class="row"><label for="cap">Current cap</label><input type="range" id="cap" min="1" max="4" step="0.1" value="2"><output class="num" id="capOut">2.0 A</output></div>
+    <label class="tog"><input type="checkbox" id="applyCap" checked> Show with the cap applied</label>
+    <p class="note">Estimate only: draw is scaled from Waveshare's 4 A full-white rating. The real cap comes from a USB meter on the panel.</p>
+  </section>
+
+  <section>
+    <h2>Frame</h2>
+    <div class="chips" id="mats"></div>
+    <label class="tog"><input type="checkbox" id="soft"> Soft diffuser (blended pixels)</label>
+  </section>
+</aside>
+</div>
+
+<script>
+(() => {
+'use strict';
+const W = 64, H = 64, N = W * H;
+const fb = new Float32Array(N * 3);          // linear light, 0..1 = LED duty
+
+// ---------- helpers
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function hash3(i, j, k) {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1274126177);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function noise(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  let fx = x - xi, fy = y - yi, fz = z - zi;
+  fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+  const a = hash3(xi, yi, zi), b = hash3(xi + 1, yi, zi), c = hash3(xi, yi + 1, zi), d = hash3(xi + 1, yi + 1, zi);
+  const e = hash3(xi, yi, zi + 1), f = hash3(xi + 1, yi, zi + 1), g = hash3(xi, yi + 1, zi + 1), h = hash3(xi + 1, yi + 1, zi + 1);
+  const k0 = a + (b - a) * fx, k1 = c + (d - c) * fx, k2 = e + (f - e) * fx, k3 = g + (h - g) * fx;
+  const m0 = k0 + (k1 - k0) * fy, m1 = k2 + (k3 - k2) * fy;
+  return m0 + (m1 - m0) * fz;
+}
+function fbm(x, y, z, oct) {
+  let s = 0, a = 0.5, n = 0;
+  for (let o = 0; o < oct; o++) { s += a * noise(x, y, z); n += a; x = x * 2.03 + 11.7; y = y * 2.03 + 5.3; a *= 0.5; }
+  return s / n;
+}
+const rnd = (() => { let s = 1234567; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }; })();
+const clearFb = () => fb.fill(0);
+function fade(k) { for (let i = 0; i < fb.length; i++) fb[i] *= k; }
+function put(x, y, r, g, b) { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 3; fb[i] += r; fb[i + 1] += g; fb[i + 2] += b; }
+function splat(x, y, r, g, b) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+  put(xi, yi, r * (1 - fx) * (1 - fy), g * (1 - fx) * (1 - fy), b * (1 - fx) * (1 - fy));
+  put(xi + 1, yi, r * fx * (1 - fy), g * fx * (1 - fy), b * fx * (1 - fy));
+  put(xi, yi + 1, r * (1 - fx) * fy, g * (1 - fx) * fy, b * (1 - fx) * fy);
+  put(xi + 1, yi + 1, r * fx * fy, g * fx * fy, b * fx * fy);
+}
+
+// ---------- palettes (sRGB stops, used in linear light)
+const toLin = v => Math.pow(v / 255, 2.2);
+const hex = h => [toLin(parseInt(h.slice(1, 3), 16)), toLin(parseInt(h.slice(3, 5), 16)), toLin(parseInt(h.slice(5, 7), 16))];
+const PALS = {
+  nebula: { name: 'Nebula', css: ['#1d1a6b', '#7a2aa8', '#e23d8f', '#ff9a5c', '#ffe2a8'] },
+  ember: { name: 'Ember', css: ['#5a0c00', '#c22a00', '#ff6a00', '#ffb800', '#fff1c0'] },
+  aurora: { name: 'Aurora', css: ['#00c27a', '#38e8c6', '#3d8bff', '#8a4dff', '#e04ccf'] },
+  ocean: { name: 'Ocean', css: ['#0a2f9c', '#0f72d6', '#1fb6d8', '#7fe8d8', '#eafff4'] },
+  dusk: { name: 'Dusk', css: ['#3a0f6b', '#b0306a', '#ff6a3d', '#ffc15e', '#fff3c4'] },
+  spectrum: { name: 'Spectrum', css: ['#ff2a2a', '#ffb000', '#3dff5a', '#22c8ff', '#7a4dff', '#ff3ad0'] },
+  cover: { name: 'From cover', css: ['#27306e', '#c0447a', '#f29a4a', '#f6dc9c'] },
+};
+for (const k in PALS) PALS[k].lin = PALS[k].css.map(hex);
+let pal = PALS.nebula, drift = 0;
+let PR = 0, PG = 0, PB = 0;
+function col(t) {                                   // palette lookup; t wraps as a mirror so there is no seam
+  t += drift;
+  let u = t - 2 * Math.floor(t / 2); if (u > 1) u = 2 - u;
+  const s = pal.lin, f = u * (s.length - 1), i = Math.min(s.length - 2, Math.floor(f)), k = f - i, a = s[i], b = s[i + 1];
+  PR = a[0] + (b[0] - a[0]) * k; PG = a[1] + (b[1] - a[1]) * k; PB = a[2] + (b[2] - a[2]) * k;
+}
+
+// ---------- visualizers: draw(t, dt) writes fb
+const stars = Array.from({ length: 46 }, () => ({ x: Math.floor(rnd() * W), y: Math.floor(rnd() * H), p: rnd() * 6.28, s: 0.25 + rnd() * 0.75 }));
+function drawStars(t, gain) {
+  for (const s of stars) { const a = gain * s.s * (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(s.p + t * (0.8 + s.s)), 2)); put(s.x, s.y, a, a, a * 1.1); }
+}
+
+const VIZ = [];
+
+VIZ.push({ id: 'nebula', name: 'Nebula', blurb: 'Slow gas clouds over stars',
+  draw(t, dt) {
+    clearFb(); const s = 0.043, g = 0.9;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = x * s, v = y * s;
+      const q = fbm(u + 3.1, v + 7.7, t * 0.05, 3);
+      const n = fbm(u + 2.6 * q + t * 0.018, v + 2.6 * q - t * 0.011, t * 0.035 + 4, 4);
+      let a = smooth(0.50, 0.76, n); a = a * a * 0.85;
+      if (a < 0.002) continue;
+      col((n - 0.47) * 2.3 + q * 0.55 - 0.1);
+      const i = (y * W + x) * 3; a *= g; fb[i] = PR * a; fb[i + 1] = PG * a; fb[i + 2] = PB * a;
+    }
+    drawStars(t, 0.5);
+  } });
+
+VIZ.push({ id: 'galaxy', name: 'Galaxy', blurb: 'A tilted spiral, turning',
+  init() {
+    this.s = [];
+    for (let i = 0; i < 760; i++) {
+      const halo = i >= 620, r = halo ? 4 + rnd() * 30 : Math.pow(rnd(), 0.62) * 29 + 0.5;
+      const spread = (rnd() + rnd() + rnd() - 1.5) * (halo ? 6.28 : 0.42 + 2.4 / (r + 3));
+      this.s.push({ r, a: (i % 2) * Math.PI + r * 0.2 + spread, p: rnd() * 6.28, w: halo ? 0.12 + rnd() * 0.2 : 0.2 + rnd() * 0.5 });
+    }
+  },
+  draw(t, dt) {
+    clearFb(); const rot = t * 0.13, ct = Math.cos(0.42), st = Math.sin(0.42);
+    for (const s of this.s) {
+      const th = s.a + rot, px = Math.cos(th) * s.r, py = Math.sin(th) * s.r * 0.56;
+      const x = 31.5 + px * ct - py * st, y = 31.5 + px * st + py * ct;
+      col(0.05 + s.r / 30 * 0.95);
+      const w = s.w * (0.6 + 0.4 * Math.sin(s.p + t * 1.7)) * 1.15;
+      splat(x, y, PR * w, PG * w, PB * w);
+    }
+    const core = 1;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+      const a = Math.exp(-(dx * dx + dy * dy * 2.2) / 7) * 0.95 * core;
+      if (a > 0.01) put(32 + dx, 32 + dy, a, a * 0.86, a * 0.62);
+    }
+    drawStars(t, 0.3);
+  } });
+
+VIZ.push({ id: 'flow', name: 'Flow', blurb: 'Particles riding a current',
+  init() { this.p = Array.from({ length: 250 }, () => ({ x: rnd() * W, y: rnd() * H, age: rnd() * 5, life: 3 + rnd() * 5, h: rnd() })); },
+  draw(t, dt) {
+    fade(Math.pow(0.9, dt * 60)); const sp = 8.5;
+    for (const p of this.p) {
+      const a = fbm(p.x * 0.034, p.y * 0.034, t * 0.06, 2) * 12.566;
+      p.x += Math.cos(a) * sp * dt; p.y += Math.sin(a) * sp * dt; p.age += dt;
+      if (p.x < -1 || p.y < -1 || p.x > W || p.y > H || p.age > p.life) { p.x = rnd() * W; p.y = rnd() * H; p.age = 0; p.life = 3 + rnd() * 5; continue; }
+      col(p.h * 0.5 + a * 0.07); const w = 0.34 * Math.min(1, p.age * 2) * Math.min(1, (p.life - p.age) * 2);
+      splat(p.x, p.y, PR * w, PG * w, PB * w);
+    }
+  } });
+
+VIZ.push({ id: 'warp', name: 'Warp', blurb: 'Flying through a star field',
+  init() { this.s = Array.from({ length: 230 }, () => ({ x: rnd() * 2 - 1, y: rnd() * 2 - 1, z: 0.05 + rnd() * 0.95, h: rnd() })); },
+  draw(t, dt) {
+    clearFb(); const v = 0.3;
+    for (const s of this.s) {
+      s.z -= v * dt;
+      if (s.z < 0.035) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 1; s.h = rnd(); }
+      const z0 = s.z + v * 0.17, x1 = 31.5 + s.x / s.z * 19, y1 = 31.5 + s.y / s.z * 19, x0 = 31.5 + s.x / z0 * 19, y0 = 31.5 + s.y / z0 * 19;
+      if (x1 < -4 || y1 < -4 || x1 > W + 4 || y1 > H + 4) { s.z = 0; continue; }
+      col(s.h); const w = Math.pow(1 - s.z, 1.15) * 1.5;
+      for (let k = 0; k <= 8; k++) { const f = k / 8, m = w * (0.25 + 0.75 * f) * 0.5; splat(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (PR * 0.6 + 0.4) * m, (PG * 0.6 + 0.4) * m, (PB * 0.6 + 0.4) * m); }
+    }
+  } });
+
+VIZ.push({ id: 'ripples', name: 'Ripples', blurb: 'Rings spreading outward',
+  init() { this.r = []; this.next = 0; },
+  draw(t, dt) {
+    clearFb();
+    if (t >= this.next) { this.next = t + 1.3; this.r.push({ x: 20 + rnd() * 24, y: 20 + rnd() * 24, t0: t, h: rnd() * 2 }); if (this.r.length > 6) this.r.shift(); }
+    for (const q of this.r) {
+      const age = t - q.t0, rad = age * 17, life = Math.max(0, 1 - age / 3.4); if (life <= 0) continue;
+      col(q.h); const cr = PR, cg = PG, cb = PB;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const d = Math.hypot(x - q.x, y - q.y) - rad; if (d > 4 || d < -4) continue;
+        const a = Math.exp(-d * d / 2.6) * life * 0.9; put(x, y, cr * a, cg * a, cb * a);
+      }
+    }
+  } });
+
+// covers: made-up samples (no real album art), one per simulated song
+const coverPx = new Float32Array(N * 3), coverRGBA = new Uint8ClampedArray(N * 4);
+const cc = document.createElement('canvas'); cc.width = cc.height = 64; const cx2 = cc.getContext('2d', { willReadFrequently: true });
+const COVERS = [
+  g => { const l = g.createLinearGradient(0, 0, 0, 64); l.addColorStop(0, '#27306e'); l.addColorStop(1, '#c0447a'); g.fillStyle = l; g.fillRect(0, 0, 64, 64);
+         g.fillStyle = '#f6c66a'; g.beginPath(); g.arc(40, 25, 17, 0, 7); g.fill(); g.fillStyle = '#191a45'; for (let y = 44; y < 64; y += 5) g.fillRect(0, y, 64, 2); },
+  g => { g.fillStyle = '#0b3d3a'; g.fillRect(0, 0, 64, 64); for (let r = 30; r > 0; r -= 6) { g.fillStyle = (r / 6) % 2 ? '#ff7a2f' : '#13a39a'; g.beginPath(); g.arc(32, 32, r, 0, 7); g.fill(); } },
+  g => { g.fillStyle = '#111'; g.fillRect(0, 0, 64, 64); g.save(); g.translate(32, 32); g.rotate(-0.7); for (let k = -6; k < 6; k++) { g.fillStyle = k % 2 ? '#b6f23a' : '#ff4f9a'; g.fillRect(-60, k * 10, 120, 5); } g.restore(); },
+  g => { g.fillStyle = '#0d1a63'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#e8ecff'; for (let y = 6; y < 64; y += 8) for (let x = 6; x < 64; x += 8) g.fillRect(x, y, 2, 2); g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(22, 40, 13, 0, 7); g.fill(); },
+  g => { g.fillStyle = '#f1e2c4'; g.fillRect(0, 0, 64, 64); for (const [x, y, r, c] of [[18, 20, 16, '#8a4a2b'], [44, 30, 18, '#d98c3a'], [26, 48, 14, '#5b2a1a']]) { const q = g.createRadialGradient(x, y, 1, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(241,226,196,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); } },
+  g => { g.fillStyle = '#3b1270'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#1fd3e0'; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 64); g.lineTo(0, 64); g.fill(); g.fillStyle = '#ffd400'; g.beginPath(); g.moveTo(32, 14); g.lineTo(50, 46); g.lineTo(14, 46); g.fill(); },
+];
+function useCover(d) {                                            // d: 64 x 64 RGBA bytes; sets the Cover view and the cover palette
+  coverRGBA.set(d); const bins = new Map();
+  for (let i = 0; i < N; i++) {
+    const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+    coverPx[i * 3] = toLin(r); coverPx[i * 3 + 1] = toLin(g); coverPx[i * 3 + 2] = toLin(b);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0; if (mx < 40) continue;
+    const key = (r >> 5) << 6 | (g >> 5) << 3 | (b >> 5), q = bins.get(key) || [0, 0, 0, 0];
+    const w = 0.25 + sat * 1.5; q[0] += w; q[1] += r * w; q[2] += g * w; q[3] += b * w; bins.set(key, q);
+  }
+  const top = [...bins.values()].sort((a, b) => b[0] - a[0]).map(q => [q[1] / q[0], q[2] / q[0], q[3] / q[0]]), keep = [];
+  for (const c2 of top) { if (keep.every(k => Math.hypot(k[0] - c2[0], k[1] - c2[1], k[2] - c2[2]) > 60)) keep.push(c2); if (keep.length === 5) break; }
+  if (keep.length >= 2) {
+    keep.sort((a, b) => (a[0] * 0.3 + a[1] * 0.59 + a[2] * 0.11) - (b[0] * 0.3 + b[1] * 0.59 + b[2] * 0.11));
+    PALS.cover.css = keep.map(k => '#' + k.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
+    PALS.cover.lin = PALS.cover.css.map(hex);
+  }
+}
+function sampleCover(n) { cx2.clearRect(0, 0, 64, 64); COVERS[n % COVERS.length](cx2); return cx2.getImageData(0, 0, 64, 64).data; }
+const song = { n: 0, name: 'Sample song 1', pace: 1 };
+useCover(sampleCover(0));
+VIZ.push({ id: 'cover', name: 'Cover', blurb: 'Album art at 64 x 64', draw() { fb.set(coverPx); } });
+
+
+// ---------- clocks: faces made for the square
+const CLOCK_COLS = { white: '#e6e6e6', amber: '#ffb000', coral: '#ff5a4e', pink: '#ff4fa8', violet: '#a066ff', blue: '#4a7dff', cyan: '#22c8e6', mint: '#2fe08a', lime: '#a8e23a' };
+let clockStart = Date.now(), clockReal0 = performance.now();
+function clockNow() { return S.fast ? new Date(clockStart + (performance.now() - clockReal0) * 15) : new Date(); }
+function setFast(on) { clockStart = clockNow().getTime(); clockReal0 = performance.now(); S.fast = on; }
+const ccol = () => hex(CLOCK_COLS[S.ccol] || CLOCK_COLS.white);
+const hh = d => String(d.getHours() % 12 || 12), mm = d => String(d.getMinutes()).padStart(2, '0');
+function disc(cx, cy, r, c, k = 1) {
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+    const a = clamp(r + 0.5 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy), 0, 1) * k; if (a > 0) put(x, y, c[0] * a, c[1] * a, c[2] * a);
+  }
+}
+
+// Digits from pixel fonts, captured once as bitmaps at each font's native size (clean, no anti-aliasing)
+// and scaled up by a whole number here, so every browser shows the same pixels. Per glyph: [ink offset, advance, rows].
+const PIXFONTS = {"jersey20":{"h":20,"g":{"0":[1,15,["000111111000","011111111110","011111111110","111111111111","111110011111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111110011111","111111111111","011111111110","011111111110","000111111000"]],"1":[1,10,["1111111","1111111","1111111","1111111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111"]],"2":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000000111110","0000001111100","0000011111000","0000111110000","0001111100000","0011111000000","0111110000000","1111100000000","1111111111111","1111111111111","1111111111111","1111111111111"]],"3":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000111111110","0000111111100","0000111111110","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"4":[1,15,["000000001111","000000011111","000000111111","000001111111","000011111111","000111111111","001111101111","011111001111","111110001111","111100001111","111100001111","111100001111","111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000001111"]],"5":[1,16,["1111111111111","1111111111111","1111111111111","1111111111111","1111000000000","1111000000000","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"6":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"7":[1,15,["111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000011111","000000011111","000000111110","000000111110","000001111100","000001111100","000011111000","000011111000","000011110000","000011110000","000011110000","000011110000","000011110000"]],"8":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111100011111","0111111111110","0011111111100","0111111111110","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"9":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111111","0111111111111","0001111111111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],":":[1,7,["0000","0000","0000","0000","1111","1111","1111","1111","0000","0000","0000","0000","0000","0000","0000","0000","1111","1111","1111","1111"]]}}};
+const DIGIT_FONTS = {
+  jersey20: { name: 'Jersey 20' },
+};
+const OVERLAY_FONT = 'jersey20';
+const maskCache = new Map();
+function lineBits(str, key) {
+  const P = PIXFONTS[key], parts = []; let pen = 0, x0 = 1e9, x1 = -1e9;
+  for (const ch of str) { const g = P.g[ch]; if (!g) continue; const w = g[2][0].length; parts.push([pen + g[0], g[2]]); x0 = Math.min(x0, pen + g[0]); x1 = Math.max(x1, pen + g[0] + w - 1); pen += g[1]; }
+  const w = Math.max(0, x1 - x0 + 1), b = new Uint8Array(w * P.h);
+  for (const [ox, rows] of parts) for (let y = 0; y < P.h; y++) for (let x = 0; x < rows[y].length; x++) if (rows[y][x] === '1') b[y * w + ox - x0 + x] = 1;
+  return { w, b };
+}
+function digitMask(lines, box, gap, key = 'jersey20') {
+  const ck = key + lines.join('|') + box.join(',') + gap; if (maskCache.has(ck)) return maskCache.get(ck);
+  const h = PIXFONTS[key].h, L = lines.map(l => lineBits(l, key)), [bx, by, bw, bh] = box;
+  const k = Math.min(DIGIT_FONTS[key].max || 99, Math.max(1, Math.floor(Math.min((bh - gap * (lines.length - 1)) / (lines.length * h), bw / Math.max(1, ...L.map(l => l.w))))));
+  const total = lines.length * h * k + gap * (lines.length - 1), m = new Float32Array(N);
+  let top = by + Math.floor((bh - total) / 2);
+  for (const l of L) {
+    const left = bx + Math.floor((bw - l.w * k) / 2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < l.w; x++) if (l.b[y * l.w + x])
+      for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const X = left + x * k + i, Y = top + y * k + j; if (X >= 0 && Y >= 0 && X < 64 && Y < 64) m[Y * 64 + X] = 1; }
+    top += h * k + gap;
+  }
+  if (maskCache.size > 40) maskCache.clear();
+  maskCache.set(ck, m); return m;
+}
+// Analog: hour and minute hands drawn as smooth capsules, twelve marks, the seconds as a dot on the rim.
+function blend(x, y, c, a) { if (x < 0 || y < 0 || x >= W || y >= H) return; const j = (y * W + x) * 3; fb[j] += (c[0] - fb[j]) * a; fb[j + 1] += (c[1] - fb[j + 1]) * a; fb[j + 2] += (c[2] - fb[j + 2]) * a; }
+function capsule(x0, y0, x1, y1, w, c) {
+  const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+  for (let y = Math.floor(Math.min(y0, y1) - w); y <= Math.max(y0, y1) + w; y++) for (let x = Math.floor(Math.min(x0, x1) - w); x <= Math.max(x0, x1) + w; x++) {
+    const px = x + 0.5, py = y + 0.5, t = clamp(((px - x0) * dx + (py - y0) * dy) / L2, 0, 1);
+    const a = clamp(w / 2 + 0.5 - Math.hypot(px - x0 - t * dx, py - y0 - t * dy), 0, 1); if (a > 0) blend(x, y, c, a);
+  }
+}
+// Bauhaus: long bars at 12, 3, 6 and 9, short bars between, slim hands, a red seconds hand and red centre.
+const RED = hex('#ff3b2f'), HANDW = { h: 1.8, m: 1.1 };
+VIZ.push({ id: 'analog', clock: true, name: 'Analog', blurb: 'Bauhaus: bar marks, slim hands, red seconds',
+  draw() {
+    clearFb(); const d = clockNow(), c = ccol(), C = 32;
+    const s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = d.getHours() % 12 + m / 60;
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * 6.2832, big = i % 3 === 0, r0 = big ? 23 : 26, r1 = 29.5, k = big ? 0.9 : 0.7;
+      capsule(C + Math.sin(a) * r0, C - Math.cos(a) * r0, C + Math.sin(a) * r1, C - Math.cos(a) * r1, big ? 2.6 : 1.6, c.map(v => v * k));
+    }
+    const hand = (f, back, len, w, col) => { const a = f * 6.2832, sx = Math.sin(a), cy = -Math.cos(a); capsule(C - sx * back, C - cy * back, C + sx * len, C + cy * len, w, col); };
+    hand(h / 12, 3, 15, HANDW.h, c);
+    hand(m / 60, 3, 23, HANDW.m, c);
+    const acc = S.ccol === 'white' ? RED : hex('#e6e6e6');            // red seconds on white; white seconds on a coloured clock
+    hand(s / 60, 6, 25, 1.0, acc);
+    disc(C, C, 1.8, acc);
+  } });
+
+function timeOverlay() {
+  const d = clockNow(), bh = Math.max(14, PIXFONTS[OVERLAY_FONT].h), m = digitMask([hh(d) + ':' + mm(d)], [2, 61 - bh, 60, bh], 0, OVERLAY_FONT), c = ccol();
+  for (let i = 0; i < N; i++) { const x = i % 64, y = (i / 64) | 0;                 // a 1 px shadow down and right
+    if (!m[i] && x > 0 && y > 0 && m[i - 65]) { const j = i * 3; fb[j] = fb[j + 1] = fb[j + 2] = 0; } }
+  for (let i = 0; i < N; i++) if (m[i]) { const j = i * 3; fb[j] = c[0]; fb[j + 1] = c[1]; fb[j + 2] = c[2]; }
+}
+
+// ---------- state
+const S = { viz: 'nebula', pal: 'nebula', spotify: false, palRotate: true, shift: true, speed: 1, songCols: true, songPace: true, songViz: false, ccol: 'white', overlay: false, fast: false, cap: 2, applyCap: true, soft: false, mat: 'walnut', rotate: false };
+try { Object.assign(S, JSON.parse(localStorage.getItem('square-viz') || '{}')); } catch (e) {}
+S.fast = false;
+const save = () => { try { localStorage.setItem('square-viz', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const MATS = { walnut: ['Walnut', '#5b3d28', 1], birch: ['Birch', '#c9ab7f', 1], charcoal: ['Charcoal', '#2a2a2c', 0], blue: ['Blue', '#17408f', 0], orange: ['Orange', '#d9571b', 0] };
+
+// ---------- controls
+const list = $('list');
+const clocksEl = $('clocks');
+for (const v of VIZ) {
+  if (v.init) v.init();
+  const el = document.createElement('button'); el.className = 'viz'; el.type = 'button'; el.dataset.id = v.id;
+  el.innerHTML = '<b></b><span></span>'; el.firstChild.textContent = v.name; el.lastChild.textContent = v.blurb;
+  el.addEventListener('click', () => pick(v.id)); (v.clock ? clocksEl : list).appendChild(el);
+}
+const pals = $('pals');
+for (const k in PALS) {
+  const el = document.createElement('button'); el.className = 'chip'; el.type = 'button'; el.dataset.id = k;
+  el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = PALS[k].name; el.addEventListener('click', () => { S.pal = k; sync(); }); pals.appendChild(el);
+}
+const ccols = $('ccols');
+for (const k in CLOCK_COLS) {
+  const el = document.createElement('button'); el.className = 'chip dot'; el.type = 'button'; el.dataset.id = k;
+  el.innerHTML = '<i></i><span></span>'; el.firstChild.style.background = CLOCK_COLS[k]; el.lastChild.textContent = k[0].toUpperCase() + k.slice(1);
+  el.addEventListener('click', () => { S.ccol = k; sync(); }); ccols.appendChild(el);
+}
+const mats = $('mats');
+for (const k in MATS) {
+  const el = document.createElement('button'); el.className = 'chip dot'; el.type = 'button'; el.dataset.id = k;
+  el.innerHTML = '<i></i><span></span>'; el.firstChild.style.background = MATS[k][1]; el.lastChild.textContent = MATS[k][0];
+  el.addEventListener('click', () => { S.mat = k; sync(); }); mats.appendChild(el);
+}
+let cur = VIZ[0], blackout = 0, sinceSwitch = 0, sincePal = 0;
+function pick(id) { if (id === S.viz) return; S.viz = id; blackout = 0.35; sinceSwitch = 0; sync(); }
+function sync() {
+  if (!S.spotify) { if (S.pal === 'cover') S.pal = 'nebula'; if (S.viz === 'cover') S.viz = 'nebula'; }
+  cur = VIZ.find(v => v.id === S.viz) || VIZ[0]; S.viz = cur.id;
+  pal = PALS[S.pal] || PALS.nebula;
+  for (const el of document.querySelectorAll('.viz')) el.classList.toggle('hide', !S.spotify && el.dataset.id === 'cover');
+  for (const el of pals.children) el.classList.toggle('hide', !S.spotify && el.dataset.id === 'cover');
+  $('songBody').classList.toggle('off', !S.spotify); $('soloNote').hidden = S.spotify; $('spotify').checked = S.spotify; $('palRotate').checked = S.palRotate;
+  for (const el of document.querySelectorAll('.viz')) el.setAttribute('aria-pressed', el.dataset.id === S.viz);
+  for (const el of ccols.children) el.setAttribute('aria-pressed', el.dataset.id === S.ccol);
+  $('overlay').checked = S.overlay; $('fast').checked = S.fast;
+  for (const el of pals.children) { el.setAttribute('aria-pressed', el.dataset.id === S.pal); el.firstChild.style.background = 'linear-gradient(90deg,' + PALS[el.dataset.id].css.join(',') + ')'; }
+  for (const el of mats.children) el.setAttribute('aria-pressed', el.dataset.id === S.mat);
+  const m = MATS[S.mat] || MATS.walnut; $('mat').style.setProperty('--mat', m[1]); $('mat').classList.toggle('wood', !!m[2]);
+  $('face').classList.toggle('soft', S.soft);
+  $('nowName').textContent = cur.name;
+  $('shift').checked = S.shift; $('songCols').checked = S.songCols; $('songPaceOn').checked = S.songPace; $('songViz').checked = S.songViz; $('applyCap').checked = S.applyCap; $('soft').checked = S.soft; $('rotate').checked = S.rotate;
+  $('speed').value = S.speed; $('speedOut').textContent = (+S.speed).toFixed(2) + 'x';
+  $('cap').value = S.cap; $('capOut').textContent = (+S.cap).toFixed(1) + ' A';
+  save();
+}
+for (const [id, key] of [['shift', 'shift'], ['palRotate', 'palRotate'], ['songCols', 'songCols'], ['songPaceOn', 'songPace'], ['songViz', 'songViz'], ['applyCap', 'applyCap'], ['soft', 'soft'], ['rotate', 'rotate']])
+  $(id).addEventListener('change', e => { S[key] = e.target.checked; if (key === 'songCols' && S.songCols) S.pal = 'cover'; sync(); showSong(); });
+$('overlay').addEventListener('change', e => { S.overlay = e.target.checked; sync(); });
+$('spotify').addEventListener('change', e => { S.spotify = e.target.checked; if (S.spotify && S.songCols) S.pal = 'cover'; sync(); showSong(); });
+$('fast').addEventListener('change', e => { setFast(e.target.checked); sync(); });
+for (const id of ['speed', 'cap']) $(id).addEventListener('input', e => { S[id] = +e.target.value; sync(); });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const i = VIZ.indexOf(cur); pick(VIZ[(i + (e.key === 'ArrowRight' ? 1 : VIZ.length - 1)) % VIZ.length].id);
+});
+
+// cover image: resample to 64 x 64 and pull a palette out of it
+$('cover').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const sq = Math.min(img.width, img.height); x.drawImage(img, (img.width - sq) / 2, (img.height - sq) / 2, sq, sq, 0, 0, W, H);
+    URL.revokeObjectURL(url); playSong(f.name.replace(/\.[^.]+$/, ''), f.name + f.size, x.getImageData(0, 0, W, H).data);
+    $('coverNote').textContent = 'Playing your image as a song. Pick Cover to see it at 64 x 64.';
+  };
+  img.onerror = () => { $('coverNote').textContent = 'That file did not open as an image. Try a JPEG or PNG.'; URL.revokeObjectURL(url); };
+  img.src = url;
+});
+
+// ---------- songs
+function songPace(id) {                                         // FNV-1a, then a final mix so near-identical IDs still spread out
+  let h = 2166136261; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+  return 0.75 + ((h >>> 0) / 4294967295) * 0.6;
+}
+const art = $('songArt').getContext('2d');
+function showSong() {
+  art.putImageData(new ImageData(new Uint8ClampedArray(coverRGBA), 64, 64), 0, 0);
+  $('songName').textContent = song.name; $('songMeta').textContent = 'Pace ' + song.pace.toFixed(2) + 'x' + (S.songPace && S.spotify ? '' : ' (off)');
+}
+function playSong(name, id, rgba) {
+  song.name = name; song.pace = songPace(id); useCover(rgba);
+  if (S.songCols) S.pal = 'cover';
+  if (S.songViz && !cur.clock) { const g = VIZ.filter(v => !v.clock && v.id !== 'cover' && v.id !== cur.id); pick(g[Math.floor(rnd() * g.length)].id); }
+  sync(); showSong();
+}
+$('nextSong').addEventListener('click', () => { song.n++; playSong('Sample song ' + (song.n + 1), 'track-' + song.n, sampleCover(song.n)); });
+song.pace = songPace('track-0');
+
+// ---------- render
+const led = $('led'), lx = led.getContext('2d'), glow = $('glow').getContext('2d');
+const off = document.createElement('canvas'); off.width = W; off.height = H; const ox = off.getContext('2d'), im = ox.createImageData(W, H);
+for (let i = 0; i < N; i++) im.data[i * 4 + 3] = 255;
+const CELL = led.width / W, grid = document.createElement('canvas'); grid.width = grid.height = led.width;
+{ const g = grid.getContext('2d'); g.fillStyle = '#060606'; const rib = Math.round(CELL * 0.7 / 3);        // 0.7 mm ribs on a 3 mm pitch
+  for (let k = 0; k <= W; k++) { const p = Math.round(k * CELL - rib / 2); g.fillRect(p, 0, rib, led.height); g.fillRect(0, p, led.width, rib); } }
+const LUT = new Uint8Array(1025); for (let i = 0; i <= 1024; i++) LUT[i] = Math.round(Math.pow(i / 1024, 1 / 2.2) * 255);
+let litAvg = 0, hud = 0;
+function present(dt) {
+  let sum = 0; for (let i = 0; i < fb.length; i++) { const v = fb[i]; sum += v > 1 ? 1 : v; }
+  const mean = sum / fb.length, amps = 4 * mean;
+  litAvg += (mean - litAvg) * Math.min(1, dt * 3);
+  const avgAmps = 4 * litAvg, capScale = S.applyCap && avgAmps > S.cap ? S.cap / avgAmps : 1;
+  const k = capScale * (blackout > 0 ? 1 - blackout / 0.35 : 1) * 1024, d = im.data;
+  for (let i = 0, j = 0; i < fb.length; i += 3, j += 4) {
+    d[j] = LUT[Math.min(1024, fb[i] * k) | 0]; d[j + 1] = LUT[Math.min(1024, fb[i + 1] * k) | 0]; d[j + 2] = LUT[Math.min(1024, fb[i + 2] * k) | 0];
+  }
+  ox.putImageData(im, 0, 0);
+  lx.imageSmoothingEnabled = S.soft; lx.globalAlpha = 1; lx.drawImage(off, 0, 0, led.width, led.height);
+  lx.globalAlpha = S.soft ? 0.22 : 0.86; lx.drawImage(grid, 0, 0);
+  glow.drawImage(off, 0, 0);
+  hud -= dt;
+  if (hud <= 0) {
+    hud = 0.25; $('lit').textContent = Math.round(litAvg * 100) + '%'; $('amps').textContent = avgAmps.toFixed(1) + ' A';
+    $('shown').textContent = Math.round(capScale * 100) + '%'; $('capNote').classList.toggle('warn', capScale < 0.995);
+  }
+  return amps;
+}
+
+// ---------- clock
+let t = 0, prev = 0;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(ms) {
+  const dtReal = Math.min(0.05, (ms - prev) / 1000 || 0.016); prev = ms;
+  const dt = dtReal * S.speed * (S.spotify && S.songPace ? song.pace : 1); t += dt; if (S.shift) drift += dt * 0.012;
+  sincePal += dtReal;
+  if (S.palRotate && !(S.spotify && S.songCols) && sincePal > 120) {   // on its own, the frame moves to the next built-in palette
+    const ks = Object.keys(PALS).filter(k => k !== 'cover'); S.pal = ks[(ks.indexOf(S.pal) + 1) % ks.length]; sincePal = 0; sync();
+  }
+  if (blackout > 0) blackout = Math.max(0, blackout - dtReal);
+  sinceSwitch += dtReal;
+  if (S.rotate && sinceSwitch > 30) { const g = VIZ.filter(v => !!v.clock === !!cur.clock); pick(g[(g.indexOf(cur) + 1) % g.length].id); }
+  cur.draw(t, dt);
+  if (S.overlay && !cur.clock) timeOverlay();
+  present(dtReal);
+  if (!reduce) requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(() => S);
+if (S.spotify && S.songCols) S.pal = 'cover';
+sync(); showSong();
+if (reduce) { for (let i = 0; i < 90; i++) { t += 0.033; cur.draw(t, 0.033); } present(1); }
+else requestAnimationFrame(frame);
+window.__viz = { HANDW, VIZ, fb, S, pick, sync, digitMask, DIGIT_FONTS };
+})();
+</script>
+</body>
+</html>
