@@ -10,11 +10,13 @@ namespace frame {
 constexpr float kCapMaxAmps = 1.6f;
 constexpr float kCapMinAmps = 0.2f;
 
+constexpr int kSpeedMin = 10;                // percent: the slowest the animation may run
 constexpr int kBrightnessMin = 5;            // percent: the dimmest the control page offers
 
 struct Settings {
   float cap_amps = kCapMaxAmps; // brightness cap, kCapMinAmps..kCapMaxAmps
   int brightness = 100;         // percent, kBrightnessMin..100, even steps to the eye; applied before the cap
+  int speed = 100;              // percent of the animation's normal speed, kSpeedMin..100 (views still rotate on real time)
   float view_seconds = 600;     // how long each view stays up
   float pal_seconds = 120;      // how long each palette stays
   bool overlay = false;         // the time over the visualizers

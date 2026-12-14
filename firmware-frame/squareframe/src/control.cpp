@@ -74,6 +74,9 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
   } else if (key == "brightness") {
     if (!parse_int(value, &n) || n < kBrightnessMin || n > 100) return false;
     s.brightness = n;
+  } else if (key == "speed") {
+    if (!parse_int(value, &n) || n < kSpeedMin || n > 100) return false;
+    s.speed = n;
   }
   return true;
 }
@@ -107,8 +110,8 @@ static int view_min(const Settings& s) {
 
 std::string save_form(const Settings& s) {
   char buf[128];
-  snprintf(buf, sizeof buf, "view=%d&rotate=%d&view_min=%d&palette=%d&overlay=%d&cap=%.3g&brightness=%d", s.view, s.rotate ? 1 : 0, view_min(s), s.palette,
-           s.overlay ? 1 : 0, (double)s.cap_amps, s.brightness);
+  snprintf(buf, sizeof buf, "view=%d&rotate=%d&view_min=%d&palette=%d&overlay=%d&cap=%.3g&brightness=%d&speed=%d", s.view, s.rotate ? 1 : 0, view_min(s), s.palette,
+           s.overlay ? 1 : 0, (double)s.cap_amps, s.brightness, s.speed);
   return buf;
 }
 
@@ -120,9 +123,9 @@ std::string state_json(const Settings& s, const Status& st) {
   }
   char buf[384];
   snprintf(buf, sizeof buf,
-           "{\"view\":%d,\"rotate\":%s,\"view_min\":%d,\"palette\":%d,\"overlay\":%s,\"brightness\":%d,\"cap\":%.3g,\"cap_min\":%.3g,\"cap_max\":%.3g,"
+           "{\"view\":%d,\"rotate\":%s,\"view_min\":%d,\"palette\":%d,\"overlay\":%s,\"brightness\":%d,\"speed\":%d,\"cap\":%.3g,\"cap_min\":%.3g,\"cap_max\":%.3g,"
            "\"showing\":%d,\"palette_now\":%d,\"fps\":%.1f,\"time_ok\":%s,\"dirty\":%s,\"build\":\"",
-           s.view, s.rotate ? "true" : "false", view_min(s), s.palette, s.overlay ? "true" : "false", s.brightness, (double)s.cap_amps, (double)kCapMinAmps,
+           s.view, s.rotate ? "true" : "false", view_min(s), s.palette, s.overlay ? "true" : "false", s.brightness, s.speed, (double)s.cap_amps, (double)kCapMinAmps,
            (double)kCapMaxAmps, st.view, st.palette, (double)st.fps, st.time_ok ? "true" : "false", st.dirty ? "true" : "false");
   return std::string(buf) + build + "\"}";
 }

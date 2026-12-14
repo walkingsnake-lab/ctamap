@@ -22,7 +22,7 @@ test('page.h is in step with page/index.html', () => {
 
 test('the page sets exactly the fields the API takes', () => {
   const used = new Set([...page().matchAll(/\bset\('(\w+)'/g)].map((m) => m[1]));
-  assert.deepEqual([...used].sort(), ['brightness', 'cap', 'overlay', 'palette', 'rotate', 'view', 'view_min']);
+  assert.deepEqual([...used].sort(), ['brightness', 'cap', 'overlay', 'palette', 'rotate', 'speed', 'view', 'view_min']);
 });
 
 test('the page uses the API paths and sends the X-Frame header on posts', () => {
@@ -93,7 +93,7 @@ test('the page shows the frame\'s state when it loads', { skip }, async () => {
   await p.next();
   assert.equal(p.els.status.textContent, 'Showing Nebula, Ember palette. 31 fps.');
   assert.deepEqual(pressed(p), ['true', 'false', 'false', 'false', 'false', 'false']);
-  assert.equal(JSON.stringify([p.els.rotate.checked, p.els.mins.value, p.els.palette.value, p.els.overlay.checked, p.els.capval.textContent, p.els.brightval.textContent]), JSON.stringify([true, 10, -1, false, '1.6 A', '100%']));
+  assert.equal(JSON.stringify([p.els.rotate.checked, p.els.mins.value, p.els.palette.value, p.els.overlay.checked, p.els.capval.textContent, p.els.brightval.textContent, p.els.speed.value]), JSON.stringify([true, 10, -1, false, '1.6 A', '100%', 100]));
   assert.equal(p.els.saved.textContent, '');
   assert.equal(p.els.palette.children.length, 6);     // the six palettes, added to the page's own Auto option
   assert.ok(p.timers.some((t) => t.ms === 2000), 'the next poll is scheduled');
@@ -116,13 +116,14 @@ test('every control posts its field; Save stores and says so', { skip }, async (
   p.els.mins.onchange({ target: Object.assign(p.els.mins, { value: '25' }) }); await p.next();
   p.els.palette.onchange({ target: Object.assign(p.els.palette, { value: '3' }) }); await p.next();
   p.els.overlay.onchange({ target: { checked: true } }); await p.next();
+  p.els.speed.onchange({ target: Object.assign(p.els.speed, { value: '50' }) }); await p.next();
   p.els.bright.oninput({ target: { value: '40' } });
   assert.equal(p.els.brightval.textContent, '40%');
   p.els.bright.onchange({ target: Object.assign(p.els.bright, { value: '40' }) }); await p.next();
   p.els.cap.oninput({ target: { value: '0.8' } });
   assert.equal(p.els.capval.textContent, '0.8 A');
   p.els.cap.onchange({ target: Object.assign(p.els.cap, { value: '0.8' }) }); await p.next();
-  assert.equal(b.form, 'view=0&rotate=0&view_min=25&palette=3&overlay=1&cap=0.8&brightness=40');
+  assert.equal(b.form, 'view=0&rotate=0&view_min=25&palette=3&overlay=1&cap=0.8&brightness=40&speed=50');
   assert.ok(p.els.mins.blurred && p.els.palette.blurred && p.els.cap.blurred && p.els.bright.blurred, 'used controls let go, so they follow the frame again');
   assert.equal(p.els.status.textContent, 'Showing Nebula, Ocean palette. 31 fps.');
   p.els.save.onclick(); await p.next();

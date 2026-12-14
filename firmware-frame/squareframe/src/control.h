@@ -3,7 +3,8 @@
 // reads. device.cpp serves it; plain C++ so it is tested on a computer.
 //
 // Fields: view 0..5, rotate 0/1, view_min 1..120, palette -1 (auto) or 0..5,
-// overlay 0/1, cap kCapMinAmps..kCapMaxAmps, brightness kBrightnessMin..100.
+// overlay 0/1, cap kCapMinAmps..kCapMaxAmps, brightness kBrightnessMin..100,
+// speed kSpeedMin..100.
 #pragma once
 #include <string>
 

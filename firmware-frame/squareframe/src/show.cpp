@@ -49,7 +49,8 @@ void Show::draw_pattern() {
 
 void Show::step(float dt_real, const Input& in, uint8_t* out) {
   if (dt_real < 0) dt_real = 0;
-  const float dt = dt_real > kMaxDt ? kMaxDt : dt_real;     // a stalled frame must not make the animation jump
+  float dt = dt_real > kMaxDt ? kMaxDt : dt_real;           // a stalled frame must not make the animation jump
+  if (mode_ == kModeRun && set_->speed < 100) dt *= (set_->speed < kSpeedMin ? kSpeedMin : set_->speed) / 100.0f;   // the speed setting
   // A press is a rising edge, and not one that follows the last press within the debounce time.
   if (since_up_ < 1) since_up_ += dt_real;
   if (since_down_ < 1) since_down_ += dt_real;

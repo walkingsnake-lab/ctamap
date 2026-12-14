@@ -274,6 +274,28 @@ static void long_view_still_rotates() {                      // a view time past
   CHECK(s.view() == 4);
 }
 
+static void speed_setting() {                                // speed slows the animation, not the schedule
+  Settings set; set.speed = 50; set.view_seconds = 2;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 20; i++) s.step(0.05f, in, px);        // 1 s of real time
+  CHECK(fabs(s.anim_seconds() - 0.5) < 1e-4);                // half a second of animation
+  set.speed = 25;
+  const double before = s.anim_seconds();
+  s.step(0.05f, in, px);
+  CHECK(fabs(s.anim_seconds() - before - 0.0125) < 1e-5);    // applies on the next frame
+  for (int i = 0; i < 25; i++) s.step(0.05f, in, px);
+  CHECK(s.view() == 1);                                      // views still rotate on real time (2 s)
+  set.speed = 100;
+  const double b2 = s.anim_seconds();
+  s.step(0.05f, in, px);
+  CHECK(fabs(s.anim_seconds() - b2 - 0.05) < 1e-5);
+  set.speed = 0;                                             // out of range in Settings: treated as the slowest, never frozen or negative
+  const double b3 = s.anim_seconds();
+  s.step(0.05f, in, px);
+  CHECK(s.anim_seconds() > b3);
+}
+
 static void brightness_setting() {                           // brightness dims the whole frame, evenly to the eye
   Settings set; set.rotate = false; set.cap_amps = kCapMaxAmps;
   Show s(kModeRun, &set);
@@ -409,6 +431,7 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"bring-up: white reads 1 A on the model", bring_up_white_is_one_amp},
     {"a button bounce is one press", bounce},
     {"a view time over three hours still rotates", long_view_still_rotates},
+    {"speed slows the animation, not the rotation", speed_setting},
     {"brightness dims the frame; bring-up ignores it", brightness_setting},
     {"the clock face never dips, however long it stays up", clock_never_dips},
     {"ripples keep coming after the animation clock restarts", ripples_after_restart},

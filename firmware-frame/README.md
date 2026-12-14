@@ -53,6 +53,7 @@ Three deliberate differences from the simulator:
 | Brightness cap | 1.6 A | `kCapMaxAmps`, `Settings::cap_amps` |
 | Palette held | none (Auto) | `Settings::palette` |
 | Brightness | 100% | `Settings::brightness` |
+| Animation speed | 100% | `Settings::speed` |
 
 - **UP** steps to the next view. **DOWN** turns the time overlay on or off.
 - Until the time is set (no `secrets.h`, WiFi down, NTP unreachable) the
@@ -66,7 +67,8 @@ Once WiFi has joined, the board serves a control page on the home network:
 **http://squareframe.local** (or the address the serial log prints as
 `[frame] control page: http://…`). It picks the view, turns rotation on or
 off and sets its minutes, holds one palette or leaves them on Auto, turns
-the time overlay on or off, sets the brightness, and lowers the brightness
+the time overlay on or off, slows the animation (three-quarter, half or
+quarter speed), sets the brightness, and lowers the brightness
 limit.
 
 - Changes show on the frame at once. **Save** stores them in the board's
