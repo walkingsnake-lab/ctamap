@@ -12,13 +12,14 @@ float fb[N * 3];
 float hash3(int32_t i, int32_t j, int32_t k) {
   uint32_t n = (uint32_t)i * 374761393u + (uint32_t)j * 668265263u + (uint32_t)k * 1274126177u;
   n = (n ^ (n >> 13)) * 1274126177u;
-  return (float)(n ^ (n >> 16)) * (1.0f / 4294967295.0f);
+  // The top 24 bits through a signed conversion: the S3's FPU converts signed
+  // ints itself, unsigned ones go through a library call. Within 6e-8 of n / (2^32 - 1).
+  return (float)(int32_t)((n ^ (n >> 16)) >> 8) * (1.0f / 16777215.0f);
 }
 
 float noise(float x, float y, float z) {
-  const float xf = floorf(x), yf = floorf(y), zf = floorf(z);
-  const int32_t xi = (int32_t)xf, yi = (int32_t)yf, zi = (int32_t)zf;
-  float fx = x - xf, fy = y - yf, fz = z - zf;
+  const int32_t xi = ifloor(x), yi = ifloor(y), zi = ifloor(z);
+  float fx = x - xi, fy = y - yi, fz = z - zi;
   fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
   const float a = hash3(xi, yi, zi), b = hash3(xi + 1, yi, zi), c = hash3(xi, yi + 1, zi), d = hash3(xi + 1, yi + 1, zi);
   const float e = hash3(xi, yi, zi + 1), f = hash3(xi + 1, yi, zi + 1), g = hash3(xi, yi + 1, zi + 1), h = hash3(xi + 1, yi + 1, zi + 1);
@@ -82,11 +83,11 @@ Rgb col(float t) {
     lin_ready_ = true;
   }
   t += drift_;
-  float u = t - 2 * floorf(t / 2);
+  float u = t - 2 * ifloor(t / 2);
   if (u > 1) u = 2 - u;
   const int n = kStopCount[pal_];
   const float f = u * (n - 1);
-  int i = (int)floorf(f);
+  int i = (int)f;                      // f >= 0
   if (i > n - 2) i = n - 2;
   const float k = f - i;
   const Rgb &a = lin_[pal_][i], &b = lin_[pal_][i + 1];

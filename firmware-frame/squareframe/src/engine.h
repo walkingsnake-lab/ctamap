@@ -12,6 +12,8 @@ namespace frame {
 constexpr int W = 64, H = 64, N = W * H;
 extern float fb[N * 3];                        // linear light, 0..1 = LED duty
 
+// floor() for values well inside int range, without the library call (slow on the S3).
+inline int ifloor(float v) { const int i = (int)v; return v < i ? i - 1 : i; }
 inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 inline float smooth(float a, float b, float v) { const float t = clampf((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 

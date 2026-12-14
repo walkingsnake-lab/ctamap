@@ -26,7 +26,14 @@ and frame rate are unproven until the bring-up below.
   the compile check, and keeps each build as an artifact.
 - `src/font.h` is generated: `node scripts/build-frame-font.js`.
 
-Two deliberate differences from the simulator:
+Three deliberate differences from the simulator:
+
+- **Nebula's noise is keyed.** A full Nebula frame took 76 ms on the S3
+  (12 fps, measured Dec 13). The two noise values per pixel are now worked
+  out for key fields a quarter second apart, a few rows per frame, and each
+  frame blends the fields around it; the cloud edge and colour are still
+  computed every frame. Against the simulator about 95% of pixels are
+  identical and the rest are a code or two off, bar a few at cloud edges.
 
 - **Brightness cap.** The simulator eases the cap in over about a third of a
   second; the board applies it to a bright frame at once, and clamps

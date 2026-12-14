@@ -32,20 +32,65 @@ void draw_stars(float t, float gain) {
 }
 
 // Slow gas clouds over stars.
-void nebula(float t) {
-  clear_fb();
-  const float s = 0.043f, g = 0.9f;
-  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+//
+// The clouds cost seven octaves of noise per pixel: 76 ms a frame on the S3,
+// measured, which is 12 frames a second. They also move slowly, so the noise
+// is worked out only for key fields a quarter second apart, a few rows per
+// frame, and each frame blends the two fields around it. A field holds the
+// two noise values per pixel, which change smoothly; everything the
+// simulator's loop does with them (the cloud's edge, its colour) is still
+// done every frame, so the look and palette changes are exact.
+constexpr float kKeyStep = 0.25f;                 // seconds between key fields
+struct KeyField { uint16_t q[N], n[N]; };         // the two fbm values, x 65535
+KeyField key_[3];
+int key_prev_ = 0, key_cur_ = 1, key_next_ = 2;
+long key_at_ = -1;                                // key_prev_ is for time key_at_ * kKeyStep; -1: none yet
+int key_rows_ = 0;                                // rows of key_next_ done
+
+void key_rows(KeyField& k, float t, int y0, int y1) {
+  const float s = 0.043f;
+  for (int y = y0; y < y1; y++) for (int x = 0; x < W; x++) {
     const float u = x * s, v = y * s;
     const float q = fbm(u + 3.1f, v + 7.7f, t * 0.05f, 3);
     const float n = fbm(u + 2.6f * q + t * 0.018f, v + 2.6f * q - t * 0.011f, t * 0.035f + 4, 4);
+    const int i = y * W + x;
+    k.q[i] = (uint16_t)(clampf(q, 0, 1) * 65535 + 0.5f);
+    k.n[i] = (uint16_t)(clampf(n, 0, 1) * 65535 + 0.5f);
+  }
+}
+
+void nebula(float t) {
+  const long at = (long)ifloor(t / kKeyStep);
+  if (key_at_ < 0 || at < key_at_ || at > key_at_ + 1) {      // starting, or time jumped: both fields at once
+    key_rows(key_[key_prev_], at * kKeyStep, 0, H);
+    key_rows(key_[key_cur_], (at + 1) * kKeyStep, 0, H);
+    key_rows_ = 0;
+  } else if (at == key_at_ + 1) {                              // into the next quarter second
+    key_rows(key_[key_next_], (at + 1) * kKeyStep, key_rows_, H);   // (whatever is left of it)
+    const int old = key_prev_;
+    key_prev_ = key_cur_; key_cur_ = key_next_; key_next_ = old;
+    key_rows_ = 0;
+  }
+  key_at_ = at;
+  const float f = t / kKeyStep - at;
+  // The field after next, spread over this quarter second and done a little before its end.
+  int want = (int)(f / 0.9f * H) + 1;
+  if (want > H) want = H;
+  if (want > key_rows_) { key_rows(key_[key_next_], (at + 2) * kKeyStep, key_rows_, want); key_rows_ = want; }
+
+  clear_fb();
+  const KeyField &p = key_[key_prev_], &c = key_[key_cur_];
+  const float g = 0.9f, k16 = 1.0f / 65535;
+  for (int i = 0; i < N; i++) {
+    const float n = (p.n[i] + (c.n[i] - (float)p.n[i]) * f) * k16;
     float a = smooth(0.50f, 0.76f, n);
     a = a * a * 0.85f;
     if (a < 0.002f) continue;
-    const Rgb c = col((n - 0.47f) * 2.3f + q * 0.55f - 0.1f);
+    const float q = (p.q[i] + (c.q[i] - (float)p.q[i]) * f) * k16;
+    const Rgb k = col((n - 0.47f) * 2.3f + q * 0.55f - 0.1f);
     a *= g;
-    float* p = fb + (y * W + x) * 3;
-    p[0] = c.r * a; p[1] = c.g * a; p[2] = c.b * a;
+    float* o = fb + i * 3;
+    o[0] = k.r * a; o[1] = k.g * a; o[2] = k.b * a;
   }
   draw_stars(t, 0.5f);
 }
@@ -146,11 +191,13 @@ void viz_init() {
   for (FlowPoint& p : flow_) { p.x = rnd() * W; p.y = rnd() * H; p.age = rnd() * 5; p.life = 3 + rnd() * 5; p.h = rnd(); }
   for (WarpStar& s : warp_) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 0.05f + rnd() * 0.95f; s.h = rnd(); }
   ring_count_ = 0; ring_next_ = 0;
+  key_at_ = -1;
   clear_fb();
 }
 
 void viz_restart(Viz v) {
   if (v == kVizRipples) { ring_count_ = 0; ring_next_ = 0; }
+  if (v == kVizNebula) key_at_ = -1;
 }
 
 void viz_draw(Viz v, double t, float dt) {

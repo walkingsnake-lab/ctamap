@@ -36,6 +36,19 @@ for (const [n, id] of IDS.entries()) {
   });
 }
 
+// Nebula is drawn from key fields a quarter second apart, blended (viz.cpp):
+// at a frame time that lands between them, over many of them. A few pixels
+// at a cloud's edge may differ: the edge is a hard cut-off, and the blend
+// moves it by a hair.
+test('nebula matches the simulator at 60 frames a second, across key fields', { skip }, () => {
+  const sim = loadSim(), viz = sim.VIZ.find((v) => v.id === 'nebula');
+  sim.setPal('nebula'); sim.setDrift(0); sim.fb.fill(0);
+  const want = {};
+  for (let f = 1, t = 5; f <= 200; f++) { t += 0.017; viz.draw(t, 0.017); if (f === 37 || f === 200) want[f] = sim.toBytes(99, 0); }
+  const got = dump(['viz', 0, 5, 0.017, 200, 37, 200]);
+  for (const [k, f] of [37, 200].entries()) assertClose(bytesOf(got.subarray(k * N3, (k + 1) * N3)), want[f], { within: 3, stray: 0.003, strayWithin: 12 }, `frame ${f}`);
+});
+
 // The animation clock is kept under three hours (show.cpp restarts it):
 // beyond that a float clock steps too coarsely and motion judders, some
 // frames not moving and the next jumping. Here: over six frames 1/30 s
