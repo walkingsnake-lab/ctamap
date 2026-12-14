@@ -235,7 +235,6 @@ static void start_server() {
     // asked for, which the next frame shows (the clock only once the time is set).
     const Settings& s = *web_settings_;
     if (s.view_seq != seq && (s.view != kViewClock || web_status_.time_ok)) web_status_.view = s.view;
-    if (s.palette >= 0) web_status_.palette = s.palette;
     send_state();
   });
   web_->on("/api/save", HTTP_POST, []() {

@@ -1,5 +1,5 @@
 // What plays when: the views rotate (five visualizers, then the clock), the
-// palettes rotate, a switch dips to black, UP steps to the next view and
+// palette is the one set, a switch dips to black, UP steps to the next view and
 // DOWN toggles the time overlay. Bring-up mode shows test patterns instead.
 // No Arduino headers: device.cpp feeds it buttons and the time.
 #pragma once
@@ -46,7 +46,7 @@ class Show {
   bool want_clock_ = false;                                  // the clock was asked for before the time was set
   bool was_up_ = false, was_down_ = false, time_ok_ = false;
   double anim_t_ = 0;
-  double since_view_ = 0, since_pal_ = 0;                    // doubles: a float sum of small steps runs slow past an hour
+  double since_view_ = 0;                                    // doubles: a float sum of small steps runs slow past an hour
   float drift_ = 0, blackout_ = 0, sweep_t_ = 0, cap_scale_ = 1;
   float since_up_ = 1, since_down_ = 1;                      // seconds since each button's last accepted press
 };

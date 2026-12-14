@@ -63,7 +63,7 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
     if (!parse_int(value, &n) || n < 1 || n > 120) return false;
     s.view_seconds = n * 60.0f;
   } else if (key == "palette") {
-    if (!parse_int(value, &n) || n < -1 || n >= kPalCount) return false;
+    if (!parse_int(value, &n) || n < 0 || n >= kPalCount) return false;
     s.palette = n;
   } else if (key == "overlay") {
     if (!parse_bool(value, &b)) return false;
@@ -124,9 +124,9 @@ std::string state_json(const Settings& s, const Status& st) {
   char buf[384];
   snprintf(buf, sizeof buf,
            "{\"view\":%d,\"rotate\":%s,\"view_min\":%d,\"palette\":%d,\"overlay\":%s,\"brightness\":%d,\"speed\":%d,\"cap\":%.3g,\"cap_min\":%.3g,\"cap_max\":%.3g,"
-           "\"showing\":%d,\"palette_now\":%d,\"fps\":%.1f,\"time_ok\":%s,\"dirty\":%s,\"build\":\"",
+           "\"showing\":%d,\"fps\":%.1f,\"time_ok\":%s,\"dirty\":%s,\"build\":\"",
            s.view, s.rotate ? "true" : "false", view_min(s), s.palette, s.overlay ? "true" : "false", s.brightness, s.speed, (double)s.cap_amps, (double)kCapMinAmps,
-           (double)kCapMaxAmps, st.view, st.palette, (double)st.fps, st.time_ok ? "true" : "false", st.dirty ? "true" : "false");
+           (double)kCapMaxAmps, st.view, (double)st.fps, st.time_ok ? "true" : "false", st.dirty ? "true" : "false");
   return std::string(buf) + build + "\"}";
 }
 

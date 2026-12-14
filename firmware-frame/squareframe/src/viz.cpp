@@ -137,15 +137,11 @@ void warp(float dt) {
   for (WarpStar& s : warp_) {
     s.z -= v * dt;
     if (s.z < 0.035f) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 1; s.h = rnd(); }
-    const float z0 = s.z + v * 0.17f;
-    const float x1 = 31.5f + s.x / s.z * 19, y1 = 31.5f + s.y / s.z * 19, x0 = 31.5f + s.x / z0 * 19, y0 = 31.5f + s.y / z0 * 19;
+    const float x1 = 31.5f + s.x / s.z * 19, y1 = 31.5f + s.y / s.z * 19;
     if (x1 < -4 || y1 < -4 || x1 > W + 4 || y1 > H + 4) { s.z = 0; continue; }
     const Rgb c = col(s.h);
-    const float w = powf(1 - s.z, 1.15f) * 1.5f;
-    for (int k = 0; k <= 8; k++) {
-      const float f = k / 8.0f, m = w * (0.25f + 0.75f * f) * 0.5f;
-      splat(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (c.r * 0.6f + 0.4f) * m, (c.g * 0.6f + 0.4f) * m, (c.b * 0.6f + 0.4f) * m);
-    }
+    const float m = fminf(1, powf(1 - s.z, 1.15f) * 1.95f);    // one pixel per star, brighter as it nears
+    put(ifloor(x1 + 0.5f), ifloor(y1 + 0.5f), (c.r * 0.6f + 0.4f) * m, (c.g * 0.6f + 0.4f) * m, (c.b * 0.6f + 0.4f) * m);
   }
 }
 

@@ -72,7 +72,6 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
 
   if (down) set_->overlay = !set_->overlay;
   since_view_ += dt_real;
-  since_pal_ += dt_real;
   bool asked = false;
   if (set_->view_seq != seen_seq_) {                          // the control page asked for a view
     seen_seq_ = set_->view_seq;
@@ -86,8 +85,7 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
     if (up || (set_->rotate && since_view_ > set_->view_seconds) || (view_ == kViewClock && !time_ok_)) next_view();
     else if (view_ != kViewClock && anim_t_ + dt > kMaxAnimSeconds) restart_anim();   // the clock face keeps no animation time
   }
-  if (set_->palette >= 0 && set_->palette < kPalCount) { pal_ = set_->palette; since_pal_ = 0; }   // held
-  else if (since_pal_ > set_->pal_seconds) { pal_ = (pal_ + 1) % kPalCount; since_pal_ = 0; }
+  pal_ = set_->palette >= 0 && set_->palette < kPalCount ? set_->palette : 0;
 
   if (view_ != kViewClock) anim_t_ += dt;
   drift_ += dt * kDriftRate;

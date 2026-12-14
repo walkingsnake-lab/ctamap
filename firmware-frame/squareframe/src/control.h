@@ -2,7 +2,7 @@
 // may be set to, the string that is saved to flash, and the state the page
 // reads. device.cpp serves it; plain C++ so it is tested on a computer.
 //
-// Fields: view 0..5, rotate 0/1, view_min 1..120, palette -1 (auto) or 0..5,
+// Fields: view 0..5, rotate 0/1, view_min 1..120, palette 0..kPalCount-1,
 // overlay 0/1, cap kCapMinAmps..kCapMaxAmps, brightness kBrightnessMin..100,
 // speed kSpeedMin..100.
 #pragma once
@@ -29,7 +29,7 @@ int load_form(Settings& s, const std::string& body);
 std::string save_form(const Settings& s);
 
 struct Status {
-  int view = 0, palette = 0;      // what is showing now
+  int view = 0;                   // the view showing now
   float fps = 0;
   bool time_ok = false;
   bool dirty = false;             // the settings differ from what is saved

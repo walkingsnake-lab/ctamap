@@ -9,7 +9,7 @@ namespace frame {
 namespace {
 
 constexpr uint32_t kClockColour = 0xe6e6e6, kRed = 0xff3b2f;
-constexpr float kHourW = 1.8f, kMinuteW = 1.1f;
+constexpr float kHourW = 1.1f, kMinuteW = 0.9f, kSecondW = 0.7f, kHubR = 1.2f;
 
 void blend(int x, int y, const Rgb& c, float a) {
   if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -53,8 +53,8 @@ const Glyph* glyph(char ch) {
 uint8_t mask_[N];
 int mask_h_ = -1, mask_m_ = -1;
 
-// The simulator's digitMask for one line in the box (2, 41, 60, 20) at scale 1:
-// centred, clipped to the panel. Rebuilt only when the minute changes.
+// The simulator's time overlay: one line, small, in the bottom right corner,
+// 3 px in from each edge. Rebuilt only when the minute changes.
 void build_mask(int h12, int m) {
   if (h12 == mask_h_ && m == mask_m_) return;
   mask_h_ = h12; mask_m_ = m;
@@ -74,7 +74,7 @@ void build_mask(int h12, int m) {
     pen += g->adv;
   }
   const int w = x1 - x0 + 1;
-  const int left = 2 + (int)floorf((60 - w) / 2.0f), top = 41 + (20 - kFontH) / 2;
+  const int left = 61 - w, top = 61 - kFontH;
   memset(mask_, 0, sizeof mask_);
   pen = 0;
   for (int i = 0; i < n; i++) {
@@ -99,12 +99,12 @@ void draw_analog(const Hms& now) {
     const float a = i / 12.0f * 6.2832f;
     const bool big = i % 3 == 0;
     const float r0 = big ? 23 : 26, r1 = 29.5f, k = big ? 0.9f : 0.7f;
-    capsule(C + sinf(a) * r0, C - cosf(a) * r0, C + sinf(a) * r1, C - cosf(a) * r1, big ? 2.6f : 1.6f, {c.r * k, c.g * k, c.b * k});
+    capsule(C + sinf(a) * r0, C - cosf(a) * r0, C + sinf(a) * r1, C - cosf(a) * r1, big ? 1.1f : 1.0f, {c.r * k, c.g * k, c.b * k});
   }
   hand(h / 12, 3, 15, kHourW, c);
   hand(m / 60, 3, 23, kMinuteW, c);
-  hand(s / 60, 6, 25, 1.0f, red);
-  disc(C, C, 1.8f, red);
+  hand(s / 60, 6, 25, kSecondW, red);
+  disc(C, C, kHubR, red);
 }
 
 void draw_overlay(const Hms& now) {

@@ -13,7 +13,7 @@ static int fails = 0;
 #define CHECK(c) do { if (!(c)) { fails++; fprintf(stderr, "  line %d: CHECK(%s)\n", __LINE__, #c); } } while (0)
 
 static bool same(const Settings& a, const Settings& b) {
-  return a.cap_amps == b.cap_amps && a.view_seconds == b.view_seconds && a.pal_seconds == b.pal_seconds && a.overlay == b.overlay &&
+  return a.cap_amps == b.cap_amps && a.view_seconds == b.view_seconds && a.overlay == b.overlay &&
          a.rotate == b.rotate && a.view == b.view && a.palette == b.palette && a.brightness == b.brightness && a.speed == b.speed;
 }
 
@@ -25,8 +25,8 @@ static void fields() {
   CHECK(apply_setting(s, "rotate", "1") && s.rotate);
   CHECK(apply_setting(s, "view_min", "1") && s.view_seconds == 60);
   CHECK(apply_setting(s, "view_min", "120") && s.view_seconds == 7200);
-  CHECK(apply_setting(s, "palette", "-1") && s.palette == -1);
-  CHECK(apply_setting(s, "palette", "5") && s.palette == 5);
+  CHECK(apply_setting(s, "palette", "16") && s.palette == 16);
+  CHECK(apply_setting(s, "palette", "0") && s.palette == 0);
   CHECK(apply_setting(s, "overlay", "1") && s.overlay);
   CHECK(apply_setting(s, "cap", "0.2") && s.cap_amps == 0.2f);
   CHECK(apply_setting(s, "cap", "1.6") && s.cap_amps == 1.6f);
@@ -43,7 +43,7 @@ static void rejects() {                                      // an invalid value
   for (const char* v : {"6", "-1", "", "abc", "3x", " 3", "3.5", "99999999999999999999"}) CHECK(!apply_setting(s, "view", v));
   for (const char* v : {"2", "-1", "yes", "true", ""}) CHECK(!apply_setting(s, "rotate", v));
   for (const char* v : {"0", "121", "-5", "1.5", ""}) CHECK(!apply_setting(s, "view_min", v));
-  for (const char* v : {"-2", "6", "x"}) CHECK(!apply_setting(s, "palette", v));
+  for (const char* v : {"-1", "17", "x", ""}) CHECK(!apply_setting(s, "palette", v));   // -1 was "auto" in an earlier build: now refused
   for (const char* v : {"2", "1x"}) CHECK(!apply_setting(s, "overlay", v));
   for (const char* v : {"1.7", "0.19", "0", "-1", "nan", "inf", "1e9", "1.6.1", "", "1,2", "0x1"}) CHECK(!apply_setting(s, "cap", v));
   for (const char* v : {"4", "0", "101", "-10", "50.5", "", "half"}) CHECK(!apply_setting(s, "brightness", v));
@@ -106,11 +106,11 @@ static void bad_saved() {                                    // a damaged saved 
 }
 
 static void json() {
-  Settings s; s.view = 1; s.palette = -1; s.cap_amps = 1.2f; s.view_seconds = 600;
-  Status st; st.view = 3; st.palette = 4; st.fps = 31.26f; st.time_ok = true; st.dirty = true; st.build = "ab\"c\\d\n";
+  Settings s; s.view = 1; s.palette = 9; s.cap_amps = 1.2f; s.view_seconds = 600;
+  Status st; st.view = 3; st.fps = 31.26f; st.time_ok = true; st.dirty = true; st.build = "ab\"c\\d\n";
   const std::string j = state_json(s, st);
-  CHECK(j == "{\"view\":1,\"rotate\":true,\"view_min\":10,\"palette\":-1,\"overlay\":false,\"brightness\":100,\"speed\":100,\"cap\":1.2,\"cap_min\":0.2,\"cap_max\":1.6,"
-             "\"showing\":3,\"palette_now\":4,\"fps\":31.3,\"time_ok\":true,\"dirty\":true,\"build\":\"ab\\\"c\\\\d \"}");
+  CHECK(j == "{\"view\":1,\"rotate\":true,\"view_min\":10,\"palette\":9,\"overlay\":false,\"brightness\":100,\"speed\":100,\"cap\":1.2,\"cap_min\":0.2,\"cap_max\":1.6,"
+             "\"showing\":3,\"fps\":31.3,\"time_ok\":true,\"dirty\":true,\"build\":\"ab\\\"c\\\\d \"}");
   if (fails) fprintf(stderr, "  got %s\n", j.c_str());
 }
 

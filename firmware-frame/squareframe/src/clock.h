@@ -1,5 +1,5 @@
 // The analog clock face (Bauhaus: bar marks, slim hands, red seconds) and
-// the time overlay (Jersey 20 digits with a 1 px shadow), ported from the
+// the time overlay (small Jersey-style digits in the corner, 1 px shadow), ported from the
 // simulator. Both draw into frame::fb.
 #pragma once
 #include "engine.h"

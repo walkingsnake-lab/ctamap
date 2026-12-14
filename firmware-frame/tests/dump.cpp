@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
     apply_form(set, argv[2]);
     const int refused = apply_form(set, argv[3]);
     Status st;
-    st.view = set.view; st.palette = set.palette >= 0 ? set.palette : kPalEmber; st.fps = 31; st.time_ok = true;
+    st.view = set.view; st.fps = 31; st.time_ok = true;
     st.dirty = save_form(set) != argv[4]; st.build = "page-check";
     printf("%s\n%s\n%d\n", save_form(set).c_str(), state_json(set, st).c_str(), refused);
     return 0;

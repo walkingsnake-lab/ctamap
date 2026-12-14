@@ -18,12 +18,11 @@ struct Settings {
   int brightness = 100;         // percent, kBrightnessMin..100, even steps to the eye; applied before the cap
   int speed = 100;              // percent of the animation's normal speed, kSpeedMin..100 (views still rotate on real time)
   float view_seconds = 600;     // how long each view stays up
-  float pal_seconds = 120;      // how long each palette stays
   bool overlay = false;         // the time over the visualizers
   bool rotate = true;           // false: stay on the current view
   int view = 0;                 // the view asked for (0..4 visualizers, 5 the clock): where the frame starts at power-on
   unsigned view_seq = 0;        // bumped with each request for a view, so asking for the same one again counts (not saved)
-  int palette = -1;             // -1: palettes rotate; 0..5: hold that one
+  int palette = 0;              // which palette (engine.h Pal); it never changes by itself
 };
 
 

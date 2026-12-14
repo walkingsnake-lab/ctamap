@@ -25,6 +25,10 @@ legend { margin: 0; }
 #views button { height: 56px; padding: 0 14px; text-align: left; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 2px; font: inherit; cursor: pointer; }
 #views button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
 #views button:disabled { color: var(--dim); cursor: default; }
+#pals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+#pals button { padding: 4px 4px 6px; background: var(--bg); color: var(--dim); border: 1px solid var(--bg); border-radius: 2px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+#pals .bar { display: block; height: 30px; margin-bottom: 5px; border-radius: 1px; }
+#pals button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
 label.row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
 input[type=number], select { height: 36px; padding: 0 8px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 2px; font: inherit; }
@@ -49,9 +53,13 @@ p.note { margin: 14px 0 0; font-size: 14px; }
 <div id="views"></div>
 </fieldset>
 
+<fieldset>
+<legend>PALETTE</legend>
+<div id="pals"></div>
+</fieldset>
+
 <h2>PLAYBACK</h2>
 <label class="row"><input type="checkbox" id="rotate"><span>Rotate views every</span><input type="number" id="mins" min="1" max="120" aria-label="Minutes per view"><span>min</span></label>
-<label class="row"><span style="width: 62px">Palette</span><select id="palette"><option value="-1">Auto (change every 2 min)</option></select></label>
 <label class="row"><span style="width: 62px">Speed</span><select id="speed"><option value="100">Normal</option><option value="75">Three-quarter speed</option><option value="50">Half speed</option><option value="25">Quarter speed</option></select></label>
 <label class="row"><input type="checkbox" id="overlay"><span>Show the time over visualizers</span></label>
 
@@ -66,7 +74,8 @@ p.note { margin: 14px 0 0; font-size: 14px; }
 </main>
 <script>
 const VIEWS = ['Nebula', 'Galaxy', 'Flow', 'Warp', 'Ripples', 'Clock'];
-const PALETTES = ['Nebula', 'Ember', 'Aurora', 'Ocean', 'Dusk', 'Spectrum'];
+// The firmware's palettes, in its order: name, colour stops (a test checks them against the simulator's).
+const PALETTES = [["Nebula","#1d1a6b,#7a2aa8,#e23d8f,#ff9a5c,#ffe2a8"],["Ember","#5a0c00,#c22a00,#ff6a00,#ffb800,#fff1c0"],["Aurora","#00c27a,#38e8c6,#3d8bff,#8a4dff,#e04ccf"],["Ocean","#0a2f9c,#0f72d6,#1fb6d8,#7fe8d8,#eafff4"],["Dusk","#3a0f6b,#b0306a,#ff6a3d,#ffc15e,#fff3c4"],["Spectrum","#ff2a2a,#ffb000,#3dff5a,#22c8ff,#7a4dff,#ff3ad0"],["Lava","#1a0000,#7a0a00,#e02a00,#ff7a00,#ffe36a"],["Gold","#2a1600,#8a5a00,#e0a000,#ffd24a,#fff6c8"],["Rose","#3a0a1e,#9a1f4a,#e8557a,#ffa3b5,#ffe8ea"],["Candy","#ff5fa2,#ffa1c9,#ffd36a,#7fe0ff,#b08cff"],["Violet","#12063a,#3f1fa0,#7a4dff,#c08cff,#f0e0ff"],["Ice","#0a1a3a,#1f5fa8,#5fb8e8,#b8ecff,#ffffff"],["Deep sea","#020a2a,#0a2f6b,#0f6b8a,#1fb6a0,#a8ffd8"],["Mint","#003b36,#0a8a78,#3fe0b0,#b6ffe0,#f2fff8"],["Forest","#0b2a14,#1f6b3a,#59b35a,#b8e06a,#f4f7c0"],["Neon","#ff00a8,#ff7a00,#f6ff00,#00ffa0,#00b4ff,#a000ff"],["Mono","#101010,#555555,#aaaaaa,#e6e6e6,#ffffff"]];
 const $ = (id) => document.getElementById(id);
 let justSaved = false;
 
@@ -76,7 +85,13 @@ VIEWS.forEach((name, n) => {
   b.onclick = () => set('view', n);
   $('views').append(b);
 });
-PALETTES.forEach((name, n) => $('palette').append(new Option(name, n)));
+PALETTES.forEach(([name, stops], n) => {
+  const b = document.createElement('button'), bar = document.createElement('span'), label = document.createElement('span');
+  b.type = 'button'; bar.className = 'bar'; bar.style.background = 'linear-gradient(90deg,' + stops + ')'; label.textContent = name;
+  b.append(bar, label);
+  b.onclick = () => set('palette', n);
+  $('pals').append(b);
+});
 
 // Shows the frame's state. A control the person is using right now is left alone.
 function render(s) {
@@ -88,7 +103,7 @@ function render(s) {
   });
   $('rotate').checked = s.rotate;
   if (busy !== $('mins')) $('mins').value = s.view_min;
-  if (busy !== $('palette')) $('palette').value = s.palette;
+  [...$('pals').children].forEach((b, n) => b.setAttribute('aria-pressed', n === s.palette));
   if (busy !== $('speed')) $('speed').value = s.speed;
   $('overlay').checked = s.overlay;
   if (busy !== $('bright')) $('bright').value = s.brightness;
@@ -96,7 +111,7 @@ function render(s) {
   $('cap').min = s.cap_min; $('cap').max = s.cap_max;
   if (busy !== $('cap')) $('cap').value = s.cap;
   $('capval').textContent = Number(busy === $('cap') ? $('cap').value : s.cap).toFixed(1) + ' A';
-  say('Showing ' + VIEWS[s.showing] + ', ' + PALETTES[s.palette_now] + ' palette. ' + Math.round(s.fps) + ' fps.');
+  say('Showing ' + VIEWS[s.showing] + ', ' + PALETTES[s.palette][0] + ' palette. ' + Math.round(s.fps) + ' fps.');
   $('saved').textContent = s.dirty ? 'Not saved yet' : justSaved ? 'Saved' : '';
 }
 
@@ -125,7 +140,6 @@ const done = (e) => e.target.blur();
 
 $('rotate').onchange = (e) => set('rotate', e.target.checked ? 1 : 0);
 $('mins').onchange = (e) => { done(e); set('view_min', e.target.value); };
-$('palette').onchange = (e) => { done(e); set('palette', e.target.value); };
 $('speed').onchange = (e) => { done(e); set('speed', e.target.value); };
 $('overlay').onchange = (e) => set('overlay', e.target.checked ? 1 : 0);
 $('bright').oninput = (e) => { $('brightval').textContent = e.target.value + '%'; };

@@ -71,7 +71,7 @@ void loop() {
     static float fps = 0;
     if (dt > 0) fps += (1 / dt - fps) * 0.05f;
     Status st;
-    st.view = show_->view(); st.palette = show_->palette(); st.fps = fps; st.time_ok = in.time_ok; st.build = FIRMWARE_VERSION;
+    st.view = show_->view(); st.fps = fps; st.time_ok = in.time_ok; st.build = FIRMWARE_VERSION;
     device::serve(&settings, st);
   }
   draw_ms += ms; frames++;

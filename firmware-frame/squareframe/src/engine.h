@@ -34,7 +34,11 @@ inline void put(int x, int y, float r, float g, float b) {
 void splat(float x, float y, float r, float g, float b);
 
 struct Rgb { float r, g, b; };
-enum Pal { kPalNebula, kPalEmber, kPalAurora, kPalOcean, kPalDusk, kPalSpectrum, kPalCount };
+// In the simulator's order (its PALS, without "cover"); the control page lists the same.
+enum Pal {
+  kPalNebula, kPalEmber, kPalAurora, kPalOcean, kPalDusk, kPalSpectrum, kPalLava, kPalGold, kPalRose, kPalCandy, kPalViolet,
+  kPalIce, kPalDeep, kPalMint, kPalForest, kPalNeon, kPalMono, kPalCount
+};
 void set_pal(Pal p);
 void set_drift(float d);
 Rgb col(float t);                              // palette lookup; t wraps as a mirror, so there is no seam

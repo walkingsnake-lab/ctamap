@@ -48,10 +48,9 @@ Three deliberate differences from the simulator:
 | | Default | Where |
 |---|---|---|
 | Views rotate: nebula, galaxy, flow, warp, ripples, clock | every 10 min | `Settings::view_seconds`, `rotate` |
-| Palettes rotate (six built-in) | every 120 s | `Settings::pal_seconds` |
 | Time overlay on the visualizers | off | `Settings::overlay` |
 | Brightness cap | 1.6 A | `kCapMaxAmps`, `Settings::cap_amps` |
-| Palette held | none (Auto) | `Settings::palette` |
+| Palette (17 built-in; it never changes by itself) | Nebula | `Settings::palette` |
 | Brightness | 100% | `Settings::brightness` |
 | Animation speed | 100% | `Settings::speed` |
 
@@ -66,7 +65,7 @@ Three deliberate differences from the simulator:
 Once WiFi has joined, the board serves a control page on the home network:
 **http://squareframe.local** (or the address the serial log prints as
 `[frame] control page: http://…`). It picks the view, turns rotation on or
-off and sets its minutes, holds one palette or leaves them on Auto, turns
+off and sets its minutes, picks the palette from a grid of swatches, turns
 the time overlay on or off, slows the animation (three-quarter, half or
 quarter speed), sets the brightness, and lowers the brightness
 limit.

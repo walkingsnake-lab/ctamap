@@ -60,18 +60,19 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto(url)
-        expect(page.locator('#status')).to_have_text('Showing Nebula, Ember palette. 31 fps.')
-        expect(page.get_by_role('button', name='Nebula')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#status')).to_have_text('Showing Nebula, Nebula palette. 31 fps.')
+        expect(page.locator('#views').get_by_role('button', name='Nebula')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#mins')).to_have_value('10')
         expect(page.locator('#capval')).to_have_text('1.6 A')
         expect(page.locator('#saved')).to_have_text('')
 
-        page.get_by_role('button', name='Flow').click()
-        expect(page.get_by_role('button', name='Flow')).to_have_attribute('aria-pressed', 'true')
+        page.locator('#views').get_by_role('button', name='Flow').click()
+        expect(page.locator('#views').get_by_role('button', name='Flow')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#status')).to_contain_text('Showing Flow')
         expect(page.locator('#saved')).to_have_text('Not saved yet')
 
-        page.locator('#palette').select_option(label='Ocean')
+        page.locator('#pals').get_by_role('button', name='Ocean').click()
+        expect(page.locator('#pals').get_by_role('button', name='Ocean')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('#status')).to_contain_text('Ocean palette')
         page.locator('#speed').select_option(label='Half speed')
         page.locator('#rotate').uncheck()
@@ -94,8 +95,9 @@ def main():
         assert state['saved'] == state['form']
 
         page.reload()                                                         # a fresh load shows what the board holds
-        expect(page.get_by_role('button', name='Flow')).to_have_attribute('aria-pressed', 'true')
-        expect(page.locator('#palette')).to_have_value('3')
+        expect(page.locator('#views').get_by_role('button', name='Flow')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#pals').get_by_role('button', name='Ocean')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#pals button')).to_have_count(17)
         expect(page.locator('#rotate')).not_to_be_checked()
         expect(page.locator('#overlay')).to_be_checked()
         expect(page.locator('#capval')).to_have_text('0.8 A')

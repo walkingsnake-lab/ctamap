@@ -41,7 +41,7 @@ test('col matches for every palette', { skip }, () => {
   const sim = loadSim(), ts = new Float32Array(601);
   for (let i = 0; i <= 600; i++) ts[i] = i * 0.01 - 3;
   const pals = Object.keys(sim.PALS).filter((k) => k !== 'cover');
-  assert.deepEqual(pals, ['nebula', 'ember', 'aurora', 'ocean', 'dusk', 'spectrum']);
+  assert.equal(pals.length, 17);
   for (const [n, id] of pals.entries()) for (const drift of [0, 0.37]) {
     sim.setPal(id); sim.setDrift(drift);
     const out = dump(['col', n, drift], ts);

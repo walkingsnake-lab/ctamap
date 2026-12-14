@@ -26,7 +26,7 @@ static void press_down(Show& s, Input in) { in.down = true; s.step(0.02f, in, px
 
 static void rotation() {
   Settings set;
-  CHECK(set.view_seconds == 600 && set.pal_seconds == 120 && set.cap_amps == 1.6f && !set.overlay && set.rotate);
+  CHECK(set.view_seconds == 600 && set.palette == kPalNebula && set.cap_amps == 1.6f && !set.overlay && set.rotate);
   Show s(kModeRun, &set);
   const Input in = with_time();
   CHECK(s.view() == 0);
@@ -58,11 +58,9 @@ static void palette() {
   Show s(kModeRun, &set);
   const Input in = with_time();
   CHECK(s.palette() == kPalNebula);
-  for (int i = 0; i < 24; i++) s.step(5.0f, in, px);
+  for (int i = 0; i < 400; i++) s.step(5.0f, in, px);        // over half an hour: no rotation
   CHECK(s.palette() == kPalNebula);
-  s.step(5.0f, in, px);
-  CHECK(s.palette() == kPalEmber);
-  for (int n = 2; n <= 6; n++) { for (int i = 0; i < 25; i++) s.step(5.0f, in, px); CHECK(s.palette() == n % kPalCount); }
+  CHECK(kPalCount == 17);
 }
 
 static void time_not_set() {
@@ -400,20 +398,24 @@ static void palette_setting() {
   Settings set; set.rotate = false; set.palette = kPalOcean;
   Show s(kModeRun, &set);
   const Input in = with_time();
-  for (int i = 0; i < 60; i++) s.step(5.0f, in, px);         // 300 s: auto would have moved on twice
+  for (int i = 0; i < 60; i++) s.step(5.0f, in, px);
   CHECK(s.palette() == kPalOcean);
-  set.palette = -1;                                          // back to auto: rotation carries on from there
-  for (int i = 0; i < 25; i++) s.step(5.0f, in, px);
-  CHECK(s.palette() == kPalDusk);
-  set.palette = 77;                                          // out of range: treated as auto
+  const std::vector<uint8_t> ocean = frame_of();
+  set.palette = kPalMono;                                    // a change shows on the next frame
   s.step(0.033f, in, px);
-  CHECK(s.palette() == kPalDusk);
+  CHECK(s.palette() == kPalMono && frame_of() != ocean);
+  set.palette = 77;                                          // out of range in Settings: the first palette, never a crash
+  s.step(0.033f, in, px);
+  CHECK(s.palette() == kPalNebula);
+  set.palette = -1;
+  s.step(0.033f, in, px);
+  CHECK(s.palette() == kPalNebula);
 }
 
 static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"rotation: every 600 s, nebula galaxy flow warp ripples clock", rotation},
     {"a view switch dips to black", blackout},
-    {"palette: every 120 s, wrapping after spectrum", palette},
+    {"the palette never changes by itself", palette},
     {"time not set: the clock view is skipped and the overlay hidden", time_not_set},
     {"the overlay is drawn only once the time is known", overlay_needs_time},
     {"time set later: the clock view appears; lost again, it moves on", time_set_later},
@@ -425,7 +427,7 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"settings changed while running apply on the next frame", settings_live},
     {"the animation clock restarts under three hours", clock_restart},
     {"a view chosen in settings shows on the next frame; rotation does not rewrite it", view_setting},
-    {"a pinned palette holds; auto resumes the rotation", palette_setting},
+    {"the palette follows the setting", palette_setting},
     {"the clock asked for without the time shows once the time is set", clock_waits_for_time},
     {"bring-up: UP held from power-on is not a press", bring_up_held_from_power_on},
     {"bring-up: white reads 1 A on the model", bring_up_white_is_one_amp},
