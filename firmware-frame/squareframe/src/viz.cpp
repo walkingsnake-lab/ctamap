@@ -1,5 +1,7 @@
 #include "viz.h"
 
+#include <cstdlib>
+
 namespace frame {
 
 namespace {
@@ -42,7 +44,20 @@ void draw_stars(float t, float gain) {
 // done every frame, so the look and palette changes are exact.
 constexpr float kKeyStep = 0.25f;                 // seconds between key fields
 struct KeyField { uint16_t q[N], n[N]; };         // the two fbm values, x 65535
-KeyField key_[3];
+KeyField* key_[3] = {nullptr, nullptr, nullptr};
+void* (*key_alloc_)(size_t) = malloc;
+bool key_failed_ = false;
+
+// The three fields, taken once; false when there is no memory for them.
+bool key_memory() {
+  if (key_[0]) return true;
+  if (key_failed_) return false;
+  for (KeyField*& k : key_) k = (KeyField*)key_alloc_(sizeof(KeyField));
+  if (key_[0] && key_[1] && key_[2]) return true;
+  for (KeyField*& k : key_) { free(k); k = nullptr; }
+  key_failed_ = true;
+  return false;
+}
 int key_prev_ = 0, key_cur_ = 1, key_next_ = 2;
 long key_at_ = -1;                                // key_prev_ is for time key_at_ * kKeyStep; -1: none yet
 int key_rows_ = 0;                                // rows of key_next_ done
@@ -59,14 +74,34 @@ void key_rows(KeyField& k, float t, int y0, int y1) {
   }
 }
 
+// The simulator's loop as it stands: every pixel's noise, every frame.
+void nebula_direct(float t) {
+  clear_fb();
+  const float s = 0.043f, g = 0.9f;
+  for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+    const float u = x * s, v = y * s;
+    const float q = fbm(u + 3.1f, v + 7.7f, t * 0.05f, 3);
+    const float n = fbm(u + 2.6f * q + t * 0.018f, v + 2.6f * q - t * 0.011f, t * 0.035f + 4, 4);
+    float a = smooth(0.50f, 0.76f, n);
+    a = a * a * 0.85f;
+    if (a < 0.002f) continue;
+    const Rgb c = col((n - 0.47f) * 2.3f + q * 0.55f - 0.1f);
+    a *= g;
+    float* p = fb + (y * W + x) * 3;
+    p[0] = c.r * a; p[1] = c.g * a; p[2] = c.b * a;
+  }
+  draw_stars(t, 0.5f);
+}
+
 void nebula(float t) {
+  if (!key_memory()) { nebula_direct(t); return; }
   const long at = (long)ifloor(t / kKeyStep);
   if (key_at_ < 0 || at < key_at_ || at > key_at_ + 1) {      // starting, or time jumped: both fields at once
-    key_rows(key_[key_prev_], at * kKeyStep, 0, H);
-    key_rows(key_[key_cur_], (at + 1) * kKeyStep, 0, H);
+    key_rows(*key_[key_prev_], at * kKeyStep, 0, H);
+    key_rows(*key_[key_cur_], (at + 1) * kKeyStep, 0, H);
     key_rows_ = 0;
   } else if (at == key_at_ + 1) {                              // into the next quarter second
-    key_rows(key_[key_next_], (at + 1) * kKeyStep, key_rows_, H);   // (whatever is left of it)
+    key_rows(*key_[key_next_], (at + 1) * kKeyStep, key_rows_, H);   // (whatever is left of it)
     const int old = key_prev_;
     key_prev_ = key_cur_; key_cur_ = key_next_; key_next_ = old;
     key_rows_ = 0;
@@ -76,10 +111,10 @@ void nebula(float t) {
   // The field after next, spread over this quarter second and done a little before its end.
   int want = (int)(f / 0.9f * H) + 1;
   if (want > H) want = H;
-  if (want > key_rows_) { key_rows(key_[key_next_], (at + 2) * kKeyStep, key_rows_, want); key_rows_ = want; }
+  if (want > key_rows_) { key_rows(*key_[key_next_], (at + 2) * kKeyStep, key_rows_, want); key_rows_ = want; }
 
   clear_fb();
-  const KeyField &p = key_[key_prev_], &c = key_[key_cur_];
+  const KeyField &p = *key_[key_prev_], &c = *key_[key_cur_];
   const float g = 0.9f, k16 = 1.0f / 65535;
   for (int i = 0; i < N; i++) {
     const float n = (p.n[i] + (c.n[i] - (float)p.n[i]) * f) * k16;
@@ -190,6 +225,9 @@ void viz_init() {
   key_at_ = -1;
   clear_fb();
 }
+
+void viz_set_alloc(void* (*alloc)(size_t)) { key_alloc_ = alloc ? alloc : malloc; }
+bool viz_nebula_keyed() { return key_[0] != nullptr; }
 
 void viz_restart(Viz v) {
   if (v == kVizRipples) { ring_count_ = 0; ring_next_ = 0; }

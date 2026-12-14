@@ -106,7 +106,9 @@ limit.
 5. **Upload:** hold BOOT, tap RESET, release BOOT, pick the port, click
    Upload, then press RESET.
 6. **Serial log:** Tools → Serial Monitor at 115200 baud. Every 10 s:
-   `[frame] nebula: 30.1 fps, draw 28.4 ms (worst 31.0), cap x1.00, palette 0`.
+   `[frame] nebula: 55.8 fps, draw 10.2 ms (worst 15.4), cap x1.00, palette 0, wifi joined 192.168.1.20, 61234 bytes free`.
+   At start it prints the memory free, whether the board's external RAM was
+   found, the panel line, and each change in WiFi's state.
 
 Updates are the same upload again. Each CI run also keeps its build as an
 artifact (`squareframe-<commit>`), without WiFi, as a record of what compiled.

@@ -56,9 +56,27 @@ static bool start(bool double_buffer) {
   return false;
 }
 
+// Memory for Nebula's key fields (viz.h): the board's external RAM when it
+// has some; otherwise internal memory, but only while that leaves WiFi and
+// the control page what they need.
+static const size_t kKeepFreeBytes = 70000;
+static void* key_alloc(size_t bytes) {
+  if (psramFound()) {
+    void* p = ps_malloc(bytes);
+    if (p) return p;
+  }
+  if (ESP.getFreeHeap() < bytes + kKeepFreeBytes) return nullptr;
+  return malloc(bytes);
+}
+
+unsigned free_heap() { return ESP.getFreeHeap(); }
+
 void begin() {
   Serial.begin(115200);
   delay(500);                        // let USB serial come up, so the first lines aren't lost (as firmware-s3)
+  Serial.printf("[frame] memory at start: %u bytes free, largest block %u, external RAM %s\n", (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getMaxAllocHeap(), psramFound() ? "yes" : "no");
+  viz_set_alloc(key_alloc);
   pinMode(kButtonUp, INPUT_PULLUP);
   pinMode(kButtonDown, INPUT_PULLUP);
   if (!start(true)) {
@@ -129,10 +147,23 @@ void net_begin(const char* ssid, const char* password, const char* tz_posix) {
   Serial.printf("[frame] joining WiFi \"%s\"\n", ssid);
 }
 
+const char* net_state() {
+  static char buf[40];
+  if (!wifi_) return "off (no secrets.h)";
+  if (WiFi.status() == WL_CONNECTED) snprintf(buf, sizeof buf, "joined %s", WiFi.localIP().toString().c_str());
+  else snprintf(buf, sizeof buf, "joining (status %d)", (int)WiFi.status());
+  return buf;
+}
+
 Input read_input() {
   Input in;
   in.up = digitalRead(kButtonUp) == LOW;
   in.down = digitalRead(kButtonDown) == LOW;
+  static int last_status = -1;                // say when WiFi's state changes, so the log shows a join that fails
+  if (wifi_ && (int)WiFi.status() != last_status) {
+    last_status = (int)WiFi.status();
+    Serial.printf("[frame] WiFi: %s, %u bytes free\n", net_state(), (unsigned)ESP.getFreeHeap());
+  }
   // A backstop to the driver's own reconnect (the router may come up well
   // after the frame does): not joined for 30 s since the last try or the
   // last time it was joined, start the join over.

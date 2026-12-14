@@ -78,9 +78,10 @@ void loop() {
   if (ms > worst_ms) worst_ms = ms;
   since_log += dt;
   if (since_log >= 10) {                         // every 10 s: what is showing, and how long a frame takes to draw
-    Serial.printf("[frame] %s: %.1f fps, draw %.1f ms (worst %.1f), cap x%.2f, palette %d%s\n",
-                  bring_up ? kPatterns[show_->pattern()] : kViews[show_->view()], frames / since_log, draw_ms / frames, worst_ms,
-                  show_->cap_scale(), show_->palette(), in.time_ok ? "" : ", no time");
+    Serial.printf("[frame] %s%s: %.1f fps, draw %.1f ms (worst %.1f), cap x%.2f, palette %d%s, wifi %s, %u bytes free\n",
+                  bring_up ? kPatterns[show_->pattern()] : kViews[show_->view()],
+                  !bring_up && show_->view() == kVizNebula && !viz_nebula_keyed() ? " (direct: no memory for key fields)" : "", frames / since_log, draw_ms / frames, worst_ms,
+                  show_->cap_scale(), show_->palette(), in.time_ok ? "" : ", no time", device::net_state(), device::free_heap());
     since_log = 0; draw_ms = 0; worst_ms = 0; frames = 0;
   }
 }

@@ -49,6 +49,16 @@ test('nebula matches the simulator at 60 frames a second, across key fields', { 
   for (const [k, f] of [37, 200].entries()) assertClose(bytesOf(got.subarray(k * N3, (k + 1) * N3)), want[f], { within: 3, stray: 0.003, strayWithin: 12 }, `frame ${f}`);
 });
 
+// The key fields are taken from the heap when Nebula first shows. If there is
+// no memory for them, Nebula is drawn the direct way: slow, but right.
+test('nebula without memory for its key fields still matches the simulator', { skip }, () => {
+  const sim = loadSim(), viz = sim.VIZ.find((v) => v.id === 'nebula');
+  sim.setPal('nebula'); sim.setDrift(0); sim.fb.fill(0);
+  let want;
+  for (let f = 1, t = 5; f <= 20; f++) { t += 0.017; viz.draw(t, 0.017); if (f === 20) want = sim.toBytes(99, 0); }
+  assertClose(bytesOf(dump(['viz-nomem', 0, 5, 0.017, 20, 20])), want, { within: 3, stray: 0.002, strayWithin: 12 }, 'nebula, direct');
+});
+
 // The animation clock is kept under three hours (show.cpp restarts it):
 // beyond that a float clock steps too coarsely and motion judders, some
 // frames not moving and the next jumping. Here: over six frames 1/30 s

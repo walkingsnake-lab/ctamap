@@ -56,7 +56,8 @@ int main(int argc, char** argv) {
     return 0;
   }
   // viz <index> <t0> <dt> <frames> <frame to write>...: from a fresh start, palette nebula, no drift
-  if (scene == "viz" && argc >= 7) {
+  if ((scene == "viz" || scene == "viz-nomem") && argc >= 7) {
+    if (scene == "viz-nomem") viz_set_alloc([](size_t) -> void* { return nullptr; });
     viz_init(); set_pal(kPalNebula); set_drift(0);
     double t = atof(argv[3]);
     const double dt = atof(argv[4]);

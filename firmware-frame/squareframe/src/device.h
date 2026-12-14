@@ -23,6 +23,8 @@ void net_begin(const char* ssid, const char* password, const char* tz_posix);
 // is filled in here). s must outlive the calls.
 void load_settings(Settings* s);
 void serve(Settings* s, Status st);
+const char* net_state();                   // for the log: "off", "joining (status 6)", "joined 192.168.1.20"
+unsigned free_heap();                      // bytes of internal memory free
 float frame_seconds();                     // seconds since the last call
 int refresh_rate();                        // the panel's refresh rate, Hz (0: the driver did not start)
 
