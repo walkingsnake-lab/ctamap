@@ -2,7 +2,7 @@
 
 A personal build, separate from the Trackside boards: a square wall frame for one Waveshare RGB-Matrix-P3-64x64 panel and a Matrix Portal S3, showing ambient visualizers and an analog clock. Not for sale; nothing here ships with the app (`hardware/` is excluded from the Docker image).
 
-**Status (Dec 12 2026): draft 5. Fit-checked in CAD only.** The panel's insert and header positions now come from a photo of the owner's panel, rectified to its 192 mm outline (within about 1 mm); draft 4 used Waveshare's product photo and its posts missed the corner inserts by 6 mm. Panel values marked EST in `src/frame.py` are from photos and the Waveshare drawing; the S3 is sized from Adafruit's 5778 CAD model. Decisions, rejected drafts and review findings: [DESIGN-NOTES.md](DESIGN-NOTES.md).
+**Status (Dec 13 2026): draft 6. Fit-checked in CAD only.** The four corner inserts are at the owner's steel-rule measurements on the panel: 173 mm across, 158 mm up. Two back frames have been printed to wrong positions (draft 4 from Waveshare's product photo, draft 5 from a photo of this panel scaled to the wrong outline); the mat and diffuser fit. Print the check plate before the back frame. Decisions, rejected drafts and review findings: [DESIGN-NOTES.md](DESIGN-NOTES.md).
 
 ![render](img/frame.png)
 216 mm square · 34.5 mm mat edge · 46.5 mm off the wall · wall screws 116 mm apart.
@@ -11,7 +11,7 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 | # | File | Material | What it is for |
 |---|------|----------|----------------|
 | 0 | 0-wall-template | any | strip with two 3 mm holes 116 mm apart: level its top edge, mark the wall |
-| 1 | 1-check-plate | any | lay on the panel's back, two notches at the top, corner notch top-LEFT: an M3 must drop into all 8 inserts and both headers show in their windows. Holes are 3.6 mm (tighter than the frame's 4.5) |
+| 1 | 1-check-plate | any | lay on the panel's back, two notches at the top, corner notch top-LEFT: an M3 must drop into all 8 inserts and both headers show in their windows. Holes are 4.0 mm (tighter than the frame's 5.0) |
 | 2 | 2-coupon-diffuser-corner-face + -grid, 2-coupon-diffuser-ring | white face + black grid (load both as one object); ring black | rib alignment on the LEDs; snap and clearance round the whole panel |
 | 3 | 3-coupon-mat-corner, -ring | mat filament | lip overlap, heat-set insert; bore fit round the whole diffuser |
 | 4 | 4-coupon-keyhole, -post-corner, -standoff | PETG | your wall screw; screw seat, vent bridge, mat-screw counterbore; M2.5 pilot |
@@ -37,14 +37,14 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 6. Plug USB-C into the S3. Lay the cable on the saddle and tie it through the two slots; the strap sits in the channel on the wall face.
 7. Stand the back frame on edge beside the mat (hinged along one side). Ribbon: panel data-in -> S3 header. Power lead: panel -> S3 posts.
 8. Close the back frame onto the mat: its four tabs drop into the mat's opening, the cable into the notch. Fold the spare ribbon flat.
-9. 4x M3x8 down the post bores into the panel: they pull the panel back onto the post tips. 4x M3x10 into the mat.
+9. 4x M3x8 down the post bores into the panel, all four started before any is tightened: they pull the panel back onto the post tips. Then 4x M3x10 into the mat.
 10. Wall: mark with the template, drive both screws leaving 3 mm between wall and head. Hang, slide down 12 mm.
 
 ## Measure before printing 5–7 (limits; outside them, change the constant in `src/frame.py`)
 | Measure | Limit | Changes |
 |---------|-------|---------|
 | Panel thickness, LED face to back rim, 4 corners | 13.5–14.5 mm | `PAN_T` (post length) |
-| Corner inserts, centre to centre | 176 mm across, 160 mm up | `INSERTS` |
+| Corner inserts, centre to centre (same edge to same edge of the brass) | 173 mm across, 158 mm up | `INSERTS` |
 | Panel insert thread depth | >= 4.5 mm | panel screw length |
 | Ribbon plug seated in the S3 header: board to the highest point incl. the fold | <= 16 mm | total depth |
 | S3 underside socket height | <= 11 mm | back frame |

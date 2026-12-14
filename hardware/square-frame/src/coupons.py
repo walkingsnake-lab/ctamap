@@ -15,7 +15,7 @@ def check_plate():
     t = 1.2
     s = box(-PAN / 2, PAN / 2, Y_PB, Y_PB + t, -PAN / 2, PAN / 2)
     for k, (x, z) in INSERTS.items():
-        s -= cyl_y(x, z, Y_PB - 1, Y_PB + t + 1, 3.6)       # tighter than the frame's 4.5: a pass here leaves the frame its float
+        s -= cyl_y(x, z, Y_PB - 1, Y_PB + t + 1, 4.0)       # tighter than the frame's 5.0: a pass here leaves the frame +/-0.5 to spare
     for (x, z), (w, h) in ((HDR_IN, HDR_IN_SIZE), (HDR_PWR, HDR_PWR_SIZE)):
         s -= box(x - w / 2, x + w / 2, Y_PB - 1, Y_PB + t + 1, z - h / 2, z + h / 2)
     # big lightening windows keep it quick; ribs stay over every insert and a 5 mm border round each header window

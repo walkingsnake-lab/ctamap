@@ -18,14 +18,17 @@ ADD = manifold3d.OpType.Add
 PAN = 192.0                  # outline, square (drawing)
 PAN_T = 14.0                 # LED faces to the back rim (drawing; EST to 0.5: the 64x32 measured 14.5)
 PITCH, COLS = 3.0, 64
-# brass M3 inserts on the panel back, front-view (x, z). From the owner's photo of this panel's back (Dec 12, rectified to its
-# 192 mm outline): the eight measured within 0.6 mm of these round numbers; corner spacing 176 x 160. Waveshare's product
-# photo shows a different moulding (corners 6 mm lower) and was wrong for this panel. Still print the check plate first.
-INSERTS = {'left': (-87.2, 0.0), 'right': (87.2, 0.0), 'top': (-7.4, 88.0), 'bottom': (7.4, -88.0),
-           'tl': (-88.0, 80.0), 'tr': (88.0, 80.0), 'bl': (-88.0, -80.0), 'br': (88.0, -80.0)}
+# brass M3 inserts on the panel back, front-view (x, z).
+# Corners: the owner's steel-rule measurements on the panel (Dec 13): 173 across (top pair and bottom pair), 158 up (left
+# pair and right pair), the top-left insert's near edge 6 from the back's left edge and 13 from its top edge. Taken as centred.
+# The other four and the headers: the Dec 12 photo's positions, scaled by 173/176.15 in x and 158/159.8 in z. That photo was
+# scaled to a 192 mm outline, but the back of the housing is about 190 x 189 (the LED face is 192), so it read 1.8% wide and
+# 1.1% tall: 176 x 160, and a back frame printed to it did not go on. Good to about 0.5 mm; HOLE's float is sized for that.
+INSERTS = {'left': (-85.6, 0.0), 'right': (85.6, 0.0), 'top': (-7.3, 86.9), 'bottom': (7.3, -86.9),
+           'tl': (-86.5, 79.0), 'tr': (86.5, 79.0), 'bl': (-86.5, -79.0), 'br': (86.5, -79.0)}
 PICKUPS = ('tl', 'tr', 'bl', 'br')          # the back frame bolts to the four outer corners: widest spread, clear of the S3
-HDR_IN, HDR_IN_SIZE = (56.8, 50.6), (12.0, 34.0)     # data-in header centre, front view, and its window: it stands upright (owner's photo)
-HDR_PWR, HDR_PWR_SIZE = (-13.9, 46.2), (15.0, 23.0)  # 4-pin power header
+HDR_IN, HDR_IN_SIZE = (55.8, 50.0), (14.0, 36.0)     # data-in header centre, front view, and its window: it stands upright (owner's photo)
+HDR_PWR, HDR_PWR_SIZE = (-13.7, 45.7), (17.0, 25.0)  # 4-pin power header
 
 # ---- diffuser (the bar's proven numbers)
 SKIN, GRID_H = 0.2, 1.5      # one first layer of white; black grid behind it
@@ -76,7 +79,8 @@ BF_HALF = MAT_HALF - 1.5                           # fence outline 2 mm inside t
 RING_IN = 90.0                                     # fence inner edge: the band sits on the mat's back edge and 7.65 inside the bore
 VENT_H = (MAT_D + 3.0, MAT_D + 8.0)               # vent windows through the fence (y): 18 mm bridges (review: 36-48 sagged)
 BAR_W = 14.0
-HOLE = 4.5                                         # under M3 flanged button heads: +/-0.75 mm float (bar)
+HOLE = 5.0                                         # under M3 flanged button heads (flange 6.9): +/-1.0 mm float (bar: 4.5, +/-0.75)
+MAT_HOLE = 4.0                                     # mat screws: +/-0.5, so the back frame can follow the panel's inserts
 TIP_D, TIP_H = 8.5, 2.0                             # the post's last 2 mm: the round boss beside each corner insert may stand proud
 POST_D, CBORE = 13.0, 9.5                          # long posts to the panel: OD, and the bore a driver and flange head go down
 SEAT_T = 3.0                                       # post floor the head sits on
@@ -89,7 +93,7 @@ XBAR = (52.0, 82.0)                                # the cross bar (z)
 KEY_ENTRY, KEY_SLOT, KEY_TRAVEL = 10.0, 4.8, 12.0
 KEY_SLOT_WIDE = 5.6                                # the right-hand keyhole: +/-1 mm on the 116 screw spacing
 VENTS = ((-54.0, -36.0), (-30.0, -12.0), (12.0, 30.0), (36.0, 54.0))
-LOC_T, LOC_CLR = 3.0, 0.3                          # locating tabs: the back frame drops into the mat's bore before any screw   # bar v2/v3 keyholes (entry 8.0 there), travel doubled (review: 6 was too little)
+LOC_T, LOC_CLR = 3.0, 0.6                          # locating tabs: the back frame drops into the mat's bore before any screw   # bar v2/v3 keyholes (entry 8.0 there), travel doubled (review: 6 was too little)
 KEY_HEAD, KEY_LIP = 10.5, 1.6                      # head pocket (a #8 pan head is up to ~8.4) and the lip in front of the wall
 USB_NOTCH_W = 9.0                                  # cable notch in the mat's bottom wall, open to its back edge
 
@@ -218,7 +222,7 @@ def back_frame():
     for sx in (-1, 1):
         bf -= keyhole(sx * KEY_X, KEY_SLOT if sx < 0 else KEY_SLOT_WIDE)
         for sz in (-1, 1):                          # mat screws: M3 x 10 from the wall face, heads in a counterbore
-            bf -= seat_bridge(sx * CORNER, sz * CORNER, MAT_D + 4.0, MAT_CBORE, 3.4, MAT_D - 1)
+            bf -= seat_bridge(sx * CORNER, sz * CORNER, MAT_D + 4.0, MAT_CBORE, MAT_HOLE, MAT_D - 1)
     return bf
 
 
