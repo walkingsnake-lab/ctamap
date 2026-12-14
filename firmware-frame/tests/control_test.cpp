@@ -14,7 +14,7 @@ static int fails = 0;
 
 static bool same(const Settings& a, const Settings& b) {
   return a.cap_amps == b.cap_amps && a.view_seconds == b.view_seconds && a.pal_seconds == b.pal_seconds && a.overlay == b.overlay &&
-         a.rotate == b.rotate && a.view == b.view && a.palette == b.palette;
+         a.rotate == b.rotate && a.view == b.view && a.palette == b.palette && a.brightness == b.brightness;
 }
 
 static void fields() {
@@ -31,6 +31,8 @@ static void fields() {
   CHECK(apply_setting(s, "cap", "0.2") && s.cap_amps == 0.2f);
   CHECK(apply_setting(s, "cap", "1.6") && s.cap_amps == 1.6f);
   CHECK(apply_setting(s, "cap", "1") && s.cap_amps == 1.0f);
+  CHECK(apply_setting(s, "brightness", "5") && s.brightness == 5);
+  CHECK(apply_setting(s, "brightness", "100") && s.brightness == 100);
 }
 
 static void rejects() {                                      // an invalid value is refused and changes nothing
@@ -42,6 +44,7 @@ static void rejects() {                                      // an invalid value
   for (const char* v : {"-2", "6", "x"}) CHECK(!apply_setting(s, "palette", v));
   for (const char* v : {"2", "1x"}) CHECK(!apply_setting(s, "overlay", v));
   for (const char* v : {"1.7", "0.19", "0", "-1", "nan", "inf", "1e9", "1.6.1", "", "1,2", "0x1"}) CHECK(!apply_setting(s, "cap", v));
+  for (const char* v : {"4", "0", "101", "-10", "50.5", "", "half"}) CHECK(!apply_setting(s, "brightness", v));
   CHECK(same(s, before));
 }
 
@@ -83,7 +86,7 @@ static void form() {
 }
 
 static void round_trip() {
-  Settings s; s.view = 5; s.rotate = false; s.view_seconds = 1500; s.palette = 3; s.overlay = true; s.cap_amps = 0.7f;
+  Settings s; s.view = 5; s.rotate = false; s.view_seconds = 1500; s.palette = 3; s.overlay = true; s.cap_amps = 0.7f; s.brightness = 35;
   const std::string saved = save_form(s);
   Settings back;
   CHECK(apply_form(back, saved) == 0);
@@ -103,7 +106,7 @@ static void json() {
   Settings s; s.view = 1; s.palette = -1; s.cap_amps = 1.2f; s.view_seconds = 600;
   Status st; st.view = 3; st.palette = 4; st.fps = 31.26f; st.time_ok = true; st.dirty = true; st.build = "ab\"c\\d\n";
   const std::string j = state_json(s, st);
-  CHECK(j == "{\"view\":1,\"rotate\":true,\"view_min\":10,\"palette\":-1,\"overlay\":false,\"cap\":1.2,\"cap_min\":0.2,\"cap_max\":1.6,"
+  CHECK(j == "{\"view\":1,\"rotate\":true,\"view_min\":10,\"palette\":-1,\"overlay\":false,\"brightness\":100,\"cap\":1.2,\"cap_min\":0.2,\"cap_max\":1.6,"
              "\"showing\":3,\"palette_now\":4,\"fps\":31.3,\"time_ok\":true,\"dirty\":true,\"build\":\"ab\\\"c\\\\d \"}");
   if (fails) fprintf(stderr, "  got %s\n", j.c_str());
 }

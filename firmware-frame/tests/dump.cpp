@@ -89,9 +89,9 @@ int main(int argc, char** argv) {
       viz_init(); set_pal(kPalNebula); set_drift(0);
       viz_draw(kVizNebula, 3, 0.033f);
       p.present(0.033f, (float)atof(argv[4]), (float)atof(argv[3]), px);
-    } else if (what == "fill" && argc == 6) {
+    } else if (what == "fill" && (argc == 6 || argc == 7)) {       // an optional gain last
       for (int i = 0; i < N * 3; i++) fb[i] = (float)atof(argv[3]);
-      p.present(0.033f, (float)atof(argv[5]), (float)atof(argv[4]), px);
+      p.present(0.033f, (float)atof(argv[5]), (float)atof(argv[4]), px, argc == 7 ? (float)atof(argv[6]) : 1);
     } else if (what == "flash") {
       clear_fb();
       for (int i = 0; i < 60; i++) p.present(0.033f, 0, (float)atof(argv[3]), px);

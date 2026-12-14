@@ -71,6 +71,9 @@ bool apply_setting(Settings& s, const std::string& key, const std::string& value
   } else if (key == "cap") {
     if (!parse_decimal(value, &f) || f < kCapMinAmps || f > kCapMaxAmps) return false;
     s.cap_amps = f;
+  } else if (key == "brightness") {
+    if (!parse_int(value, &n) || n < kBrightnessMin || n > 100) return false;
+    s.brightness = n;
   }
   return true;
 }
@@ -103,9 +106,9 @@ static int view_min(const Settings& s) {
 }
 
 std::string save_form(const Settings& s) {
-  char buf[96];
-  snprintf(buf, sizeof buf, "view=%d&rotate=%d&view_min=%d&palette=%d&overlay=%d&cap=%.3g", s.view, s.rotate ? 1 : 0, view_min(s), s.palette,
-           s.overlay ? 1 : 0, (double)s.cap_amps);
+  char buf[128];
+  snprintf(buf, sizeof buf, "view=%d&rotate=%d&view_min=%d&palette=%d&overlay=%d&cap=%.3g&brightness=%d", s.view, s.rotate ? 1 : 0, view_min(s), s.palette,
+           s.overlay ? 1 : 0, (double)s.cap_amps, s.brightness);
   return buf;
 }
 
@@ -115,11 +118,11 @@ std::string state_json(const Settings& s, const Status& st) {
     if (*p == '"' || *p == '\\') { build += '\\'; build += *p; }
     else build += (unsigned char)*p < 0x20 ? ' ' : *p;
   }
-  char buf[320];
+  char buf[384];
   snprintf(buf, sizeof buf,
-           "{\"view\":%d,\"rotate\":%s,\"view_min\":%d,\"palette\":%d,\"overlay\":%s,\"cap\":%.3g,\"cap_min\":%.3g,\"cap_max\":%.3g,"
+           "{\"view\":%d,\"rotate\":%s,\"view_min\":%d,\"palette\":%d,\"overlay\":%s,\"brightness\":%d,\"cap\":%.3g,\"cap_min\":%.3g,\"cap_max\":%.3g,"
            "\"showing\":%d,\"palette_now\":%d,\"fps\":%.1f,\"time_ok\":%s,\"dirty\":%s,\"build\":\"",
-           s.view, s.rotate ? "true" : "false", view_min(s), s.palette, s.overlay ? "true" : "false", (double)s.cap_amps, (double)kCapMinAmps,
+           s.view, s.rotate ? "true" : "false", view_min(s), s.palette, s.overlay ? "true" : "false", s.brightness, (double)s.cap_amps, (double)kCapMinAmps,
            (double)kCapMaxAmps, st.view, st.palette, (double)st.fps, st.time_ok ? "true" : "false", st.dirty ? "true" : "false");
   return std::string(buf) + build + "\"}";
 }

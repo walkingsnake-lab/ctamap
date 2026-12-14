@@ -32,6 +32,15 @@ test('full white is capped on the first frame', { skip }, () => {
   assert.ok(a >= 1.6 * 0.95, `${a} A: capped, not dimmed further`);
 });
 
+test('gain dims before the cap: a dimmed frame that fits is not capped further', { skip }, () => {
+  const full = amps(present(['fill', 1, 1.6, 0]));                 // white, capped at 1.6 A
+  const dim = amps(present(['fill', 1, 1.6, 0, 0.25]));            // white at a quarter of the light: 1 A, under the cap
+  assert.ok(full <= 1.6 * 1.02);
+  assert.ok(dim > 0.95 && dim < 1.05, `${dim} A`);
+  const both = amps(present(['fill', 1, 0.5, 0, 0.25]));           // and the cap still holds when the dimmed frame is over it
+  assert.ok(both <= 0.5 * 1.03 && both > 0.45, `${both} A`);
+});
+
 test('duty above 1 counts as 1', { skip }, () => {
   assert.deepEqual(present(['fill', 5, 1.6, 0]), present(['fill', 1, 1.6, 0]));
 });

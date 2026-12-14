@@ -76,10 +76,12 @@ def main():
         page.locator('#rotate').uncheck()
         page.locator('#overlay').check()
         page.locator('#mins').fill('25'); page.locator('#mins').blur()
+        page.locator('#bright').fill('40'); page.locator('#bright').dispatch_event('change')
+        expect(page.locator('#brightval')).to_have_text('40%')
         page.locator('#cap').fill('0.8'); page.locator('#cap').dispatch_event('change')
         expect(page.locator('#capval')).to_have_text('0.8 A')
         page.wait_for_function("() => true"); page.wait_for_timeout(300)
-        assert state['form'] == 'view=2&rotate=0&view_min=25&palette=3&overlay=1&cap=0.8', state['form']
+        assert state['form'] == 'view=2&rotate=0&view_min=25&palette=3&overlay=1&cap=0.8&brightness=40', state['form']
 
         page.locator('#mins').fill('500'); page.locator('#mins').blur()      # out of range: the board refuses, the page shows the board's value
         page.locator('body').click(position={'x': 5, 'y': 5})
@@ -96,6 +98,7 @@ def main():
         expect(page.locator('#rotate')).not_to_be_checked()
         expect(page.locator('#overlay')).to_be_checked()
         expect(page.locator('#capval')).to_have_text('0.8 A')
+        expect(page.locator('#brightval')).to_have_text('40%')
         expect(page.locator('#saved')).to_have_text('')
 
         code = page.evaluate("() => fetch('/api/set', {method: 'POST', body: 'view=0'}).then(r => r.status)")   # no X-Frame header

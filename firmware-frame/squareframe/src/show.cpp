@@ -101,7 +101,10 @@ void Show::step(float dt_real, const Input& in, uint8_t* out) {
     viz_draw((Viz)view_, anim_t_, dt);
     if (overlay()) draw_overlay(in.now);
   }
-  cap_scale_ = presenter_.present(dt_real, blackout_, model_cap(set_->cap_amps), out);
+  // The brightness slider in even steps to the eye: light goes as its 2.2 power.
+  const int pct = set_->brightness < kBrightnessMin ? kBrightnessMin : set_->brightness > 100 ? 100 : set_->brightness;
+  const float gain = pct == 100 ? 1 : powf(pct / 100.0f, 2.2f);
+  cap_scale_ = presenter_.present(dt_real, blackout_, model_cap(set_->cap_amps), out, gain);
 }
 
 }  // namespace frame

@@ -48,8 +48,10 @@ Rgb hex(uint32_t rgb);                         // 0xRRGGBB (sRGB) to linear ligh
 struct Presenter {
   float lit_avg = 0;
   // out: N*3 bytes, R G B. blackout: seconds left of a view switch's dip
-  // (0.35 = black, 0 = none). Returns the cap's scale (1 = not capped).
-  float present(float dt_real, float blackout, float cap_amps, uint8_t* out);
+  // (0.35 = black, 0 = none). gain: the brightness setting as a factor on
+  // the light (1 = full); the cap is applied to what is left after it.
+  // Returns the cap's scale (1 = not capped).
+  float present(float dt_real, float blackout, float cap_amps, uint8_t* out, float gain = 1);
 };
 
 // present()'s bytes are gamma 2.2, as a screen wants them. The panel driver

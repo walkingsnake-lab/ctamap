@@ -274,6 +274,33 @@ static void long_view_still_rotates() {                      // a view time past
   CHECK(s.view() == 4);
 }
 
+static void brightness_setting() {                           // brightness dims the whole frame, evenly to the eye
+  Settings set; set.rotate = false; set.cap_amps = kCapMaxAmps;
+  Show s(kModeRun, &set);
+  const Input in = with_time();
+  for (int i = 0; i < 5; i++) press_up(s, in);               // the clock: a steady frame
+  for (int i = 0; i < 30; i++) s.step(0.033f, in, px);
+  const double full = amps();
+  set.brightness = 50;
+  s.step(0.033f, in, px);
+  const double half = amps();
+  CHECK(half > full * 0.19 && half < full * 0.25);           // 50% on the slider is 0.5^2.2 = 22% of the light
+  set.brightness = 5;
+  s.step(0.033f, in, px);
+  CHECK(amps() > 0 && amps() < full * 0.01);
+  set.brightness = 100;
+  s.step(0.033f, in, px);
+  CHECK(fabs(amps() - full) < full * 0.01);
+
+  Settings b;                                                // bring-up ignores it: the white reading stays a known load
+  b.brightness = 10;
+  Show t(kModeBringUp, &b);
+  Input none;
+  t.step(0.033f, none, px);
+  for (int i = 0; i < 3; i++) press_up(t, none);
+  CHECK(amps() >= 1.0 * 0.95);
+}
+
 static void clock_never_dips() {                             // the clock face has no animation clock to restart
   Settings set; set.rotate = false;
   Show s(kModeRun, &set);
@@ -382,6 +409,7 @@ static const struct { const char* name; void (*fn)(); } kCases[] = {
     {"bring-up: white reads 1 A on the model", bring_up_white_is_one_amp},
     {"a button bounce is one press", bounce},
     {"a view time over three hours still rotates", long_view_still_rotates},
+    {"brightness dims the frame; bring-up ignores it", brightness_setting},
     {"the clock face never dips, however long it stays up", clock_never_dips},
     {"ripples keep coming after the animation clock restarts", ripples_after_restart},
 };

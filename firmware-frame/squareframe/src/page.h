@@ -32,7 +32,7 @@ input[type=number] { width: 64px; }
 select { flex-grow: 1; }
 .cap { display: flex; justify-content: space-between; align-items: baseline; margin-top: 22px; }
 .cap h2 { margin: 0; }
-#capval { font: 22px/1 'Jersey 20', system-ui, sans-serif; }
+#capval, #brightval { font: 22px/1 'Jersey 20', system-ui, sans-serif; }
 input[type=range] { width: 100%; height: 44px; margin: 0; }
 .save { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
 #save { min-width: 112px; height: 48px; border: 0; border-radius: 2px; background: var(--fg); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
@@ -54,11 +54,14 @@ p.note { margin: 14px 0 0; font-size: 14px; }
 <label class="row"><span style="width: 62px">Palette</span><select id="palette"><option value="-1">Auto (change every 2 min)</option></select></label>
 <label class="row"><input type="checkbox" id="overlay"><span>Show the time over visualizers</span></label>
 
+<div class="cap"><h2 id="brightlabel">BRIGHTNESS</h2><span id="brightval"></span></div>
+<input type="range" id="bright" min="5" max="100" step="5" aria-labelledby="brightlabel">
+
 <div class="cap"><h2 id="caplabel">BRIGHTNESS LIMIT</h2><span id="capval"></span></div>
 <input type="range" id="cap" step="0.1" aria-labelledby="caplabel">
 
 <div class="save"><button type="button" id="save">Save</button><span id="saved" class="dim" role="status"></span></div>
-<p class="note dim">Changes show on the frame straight away. Save keeps them after a power cut.</p>
+<p class="note dim">Changes show on the frame straight away. Save keeps them after a power cut. The limit is the most power the panel may draw, whatever the brightness.</p>
 </main>
 <script>
 const VIEWS = ['Nebula', 'Galaxy', 'Flow', 'Warp', 'Ripples', 'Clock'];
@@ -86,6 +89,8 @@ function render(s) {
   if (busy !== $('mins')) $('mins').value = s.view_min;
   if (busy !== $('palette')) $('palette').value = s.palette;
   $('overlay').checked = s.overlay;
+  if (busy !== $('bright')) $('bright').value = s.brightness;
+  $('brightval').textContent = (busy === $('bright') ? $('bright').value : s.brightness) + '%';
   $('cap').min = s.cap_min; $('cap').max = s.cap_max;
   if (busy !== $('cap')) $('cap').value = s.cap;
   $('capval').textContent = Number(busy === $('cap') ? $('cap').value : s.cap).toFixed(1) + ' A';
@@ -120,6 +125,8 @@ $('rotate').onchange = (e) => set('rotate', e.target.checked ? 1 : 0);
 $('mins').onchange = (e) => { done(e); set('view_min', e.target.value); };
 $('palette').onchange = (e) => { done(e); set('palette', e.target.value); };
 $('overlay').onchange = (e) => set('overlay', e.target.checked ? 1 : 0);
+$('bright').oninput = (e) => { $('brightval').textContent = e.target.value + '%'; };
+$('bright').onchange = (e) => { done(e); set('brightness', e.target.value); };
 $('cap').oninput = (e) => { $('capval').textContent = Number(e.target.value).toFixed(1) + ' A'; };
 $('cap').onchange = (e) => { done(e); set('cap', Number(e.target.value).toFixed(1)); };
 $('save').onclick = async () => { justSaved = true; await call('/api/save', ''); };

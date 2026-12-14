@@ -98,7 +98,7 @@ Rgb col(float t) {
 static uint8_t lut_[1025];
 static bool lut_ready_ = false;
 
-float Presenter::present(float dt_real, float blackout, float cap_amps, uint8_t* out) {
+float Presenter::present(float dt_real, float blackout, float cap_amps, uint8_t* out, float gain) {
   if (!lut_ready_) {
     for (int i = 0; i <= 1024; i++) lut_[i] = (uint8_t)lroundf(powf(i / 1024.0f, 1 / 2.2f) * 255);
     lut_ready_ = true;
@@ -107,9 +107,9 @@ float Presenter::present(float dt_real, float blackout, float cap_amps, uint8_t*
   for (int i = 0; i < N * 3; i++) { const float v = fb[i]; sum += v > 1 ? 1 : v; }
   const float mean = sum / (N * 3);
   lit_avg += (mean - lit_avg) * fminf(1, dt_real * 3);
-  const float amps = 4 * fmaxf(mean, lit_avg);
+  const float amps = 4 * fmaxf(mean, lit_avg) * gain;
   const float scale = amps > cap_amps ? cap_amps / amps : 1;
-  const float k = scale * (blackout > 0 ? fmaxf(0, 1 - blackout / 0.35f) : 1) * 1024;
+  const float k = scale * gain * (blackout > 0 ? fmaxf(0, 1 - blackout / 0.35f) : 1) * 1024;
   for (int i = 0; i < N * 3; i++) {
     // Clamp to full duty before scaling (the simulator scales first): a
     // pixel driven past 1 would otherwise slip out from under the cap.
