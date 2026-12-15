@@ -75,6 +75,13 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
+- **One-wall diffuser halves** (Dec 14, the owner's trial; not printed): p3x2-v6-diffuser-onewall-{A,B}-{white,black}.stl, one
+  object of two parts per half (p3x2.diffuser_halves(split=False)). Half A carries the whole joint rib (a normal rib, 0.7)
+  and half B has no wall at the seam, so the joint is one grid line where the split halves make two (1.4). A is 0.35
+  longer than B. The white seam lies at the rib's edge over B's open cells: with the halves butted nothing shows; if they
+  part, bare LED shows through the gap from an angle (why Nov 13 ruled this out on the P4). B's horizontal ribs end as
+  free fingers 2.3 long until it is on its panel. Same fit as the split halves. Rows: A's rib solid, nothing of B past
+  the seam, the pair as long as the split pair.
 - **Gray-only diffuser halves** (Dec 10, the owner's trial; not printed, not seen lit): p3x2-v6-diffuser-gray2-{A,B}-gray.stl
   + -grid.stl, one object of two parts per half (p3x2.diffuser_halves(skin=GRAY2_FACE, grid=GRAY2_GRID)). Face 0.4
   translucent gray (two 0.2 layers), no white; the grid 1.3, for a silver PETG. Stack 1.70 and the same outside as the
@@ -354,6 +361,33 @@ if STAGE == 'skin':
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-gray2-{side}-{col}.stl')
             print(f'p3x2-v6-diffuser-gray2-{side}', np.round(ts['grid'].extents, 1).tolist(),
                   f'gray {PX.GRAY2_FACE} + grid {PX.GRAY2_GRID} = {PX.GRAY2_FACE + PX.GRAY2_GRID:.2f}', g2[side])
+        # the one-wall halves (Dec 14, the owner's trial): A carries the whole joint rib, a normal rib wide, and B has no wall
+        # at the seam, so the joint is one grid line and not two. The white seam then lies at the rib's edge over B's open
+        # cells: if the halves part, bare LED shows through the gap from an angle (the Nov 13 objection). Same fit as the
+        # split halves (shrink, no end bumps, end skirts clear).
+        h1 = PX.diffuser_halves(rib=PX.panel.P['rib'], split=False)
+        rib1, un1 = PX.panel.P['rib'], 1.0 / PX.DIFF_SCALE
+        for side in ('A', 'B'):
+            w, k = PX.tm(h1[(side, 'white')], process=True), PX.tm(h1[(side, 'black')], process=True)
+            assert w.is_watertight and k.is_watertight and len(h1[(side, 'black')].decompose()) == 1, f'one-wall half {side}'
+            lo = np.minimum(w.bounds[0], k.bounds[0])
+            for col, t in (('white', w), ('black', k)):
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-onewall-{side}-{col}.stl')
+        ga, gb = (h1[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        hy1 = PX._DF.PH / 2
+        zs = (PX.DIFF_FACE + 0.05, PX.DIFF_FACE + PX._DF.GRID_H - 0.05)
+        slab = lambda x0, x1: box(x0, x1, -hy1 + 2.0, hy1 - 2.0, zs[0], zs[1])
+        full = slab(-rib1 / 2 + 0.02, rib1 / 2 - 0.02).volume()
+        wall_a = (ga ^ slab(-rib1 / 2 + 0.02, rib1 / 2 - 0.02)).volume() / full          # A's rib at the joint: solid
+        b_past = (gb ^ box(-5, rib1 / 2 - 0.001, -hy1 - 5, hy1 + 5, -5, 30)).volume()     # nothing of B on A's side of the seam
+        b_open = (gb ^ slab(rib1 / 2 + 0.02, rib1 / 2 + 0.3)).volume() / slab(rib1 / 2 + 0.02, rib1 / 2 + 0.3).volume()   # B at the seam: rib ends only
+        both = (ga ^ gb).volume()
+        lens = [float(np.ptp(PX.tm(h1[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        std = [float(np.ptp(PX.tm(h[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser-onewall: A {lens[0]:.2f} long (split half {std[0]:.2f}), B {lens[1]:.2f} ({std[1]:.2f}); A\'s joint rib {rib1} wide,'
+              f' solid {wall_a:.3f}; B past the seam {b_past:.4f} mm3, B solid in the first 0.3 beside the rib {b_open:.2f} (rib ends only); overlap {both:.4f} mm3')
+        assert wall_a > 0.999 and b_past < 1e-3 and 0.05 < b_open < 0.5 and both < 1e-3, 'one-wall halves'
+        assert abs(sum(lens) - sum(std)) < 0.01, 'the one-wall pair is as long as the split pair'
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
