@@ -275,14 +275,22 @@ if STAGE == 'skin':
     def fit_strips():
         """the strips to print before the halves (one material, the grid's; face down as exported; the docstring, "The halves'
         fit"). 'shrink': the bottom STRIP_H of half A over its whole length, flange edge to seam face, built DIFF_SCALE
-        larger as the halves are. 'size-N-minus-0.Nmm' (N 0 to 3): a STRIP_W slice of half A, full height, at its outer
+        larger as the halves are. Its cells are open (no face over them), to look through at the LEDs. 'size-N-minus-0.Nmm' (N 0 to 3): a STRIP_W slice of half A, full height, at its outer
         bump, the opening between the top and bottom skirts 0.1 x N smaller than the halves' (SKIRT_TIGHT included), N
         notches in its top edge. Returns ({name: manifold} in the diffuser's frame, the shrink strip's (built, wanted) length)"""
         import diffuser as DF
         whole = lambda: Manifold.batch_boolean([m for (side, col), m in PX.diffuser_halves(split=True, wall=PX.JOINT_WALL, scale=1.0).items() if side == 'A'], ADD)
         a = whole()
         lo = a.bounding_box()
-        out = {'shrink': (a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)).scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
+        # the shrink strip's cells are open (Dec 15: printed in the grid's black with its face on, it hid the LEDs it is laid
+        # over): the face is kept only under the grid, flange and skirt, so the ribs still start on the bed
+        sk, hy_, rb = PX.DIFF_FACE, DF.PH / 2, PX.panel.P['rib']
+        strip = a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)
+        lay = strip ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, sk + 0.01, sk + 0.11)          # the grid just behind the face
+        under = Manifold.extrude(lay.project(), sk + 1.5).translate([0, 0, -1.2])                    # ... carried down through it
+        cells = box(-2 * PX.PANEL_CX + rb / 2 + 0.01, -PX.JOINT_WALL - 0.01, -hy_ + rb / 2 + 0.01, lo[1] + STRIP_H + 1, -1, sk + 0.02) - under
+        strip = strip - cells                                                                        # the face stays under ribs, flange and skirt
+        out = {'shrink': strip.scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
         want = lo[3] - lo[0]
         xb, h0 = min(DF.BUMP_XS), DF.HOUSE_H
         xc = xb - DF.PITCH / 2                                  # the slice is cut through cells, not along a rib
