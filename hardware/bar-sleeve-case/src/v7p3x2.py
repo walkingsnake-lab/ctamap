@@ -67,7 +67,7 @@ def diffuser_stage(out, bore_l):
     PX.DIFF_SHRINK, PX.DIFF_SCALE = sh, 1.0 / (1.0 - sh)
     PX._DF.END_BUMPS = False
     PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
-    tight = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
+    tight = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.1'))
     if tight:
         PX._DF.HOUSE_H = PX._DF.PH - tight
     PX._DF.FL_HX = (bore_l - 0.6) / 2

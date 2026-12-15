@@ -56,7 +56,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   Nov 17 with halves sized to snap on tight, but those also had a 2.4 grid and 5 mm skirts, which the P3's do not: that
   sizing alone cures the 128 is not established. The 128's halves never got the sizing. Now: built DIFF_SHRINK 0.21% large (V6P3X2_DIFF_SHRINK;
   the only figure measured on the owner's PETG, and that was black: the silver is not measured), no end bumps, the
-  outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0) to close the
+  outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0.1 since Dec 15: the owner's strips in the new black PETG, LEDs centred end to
+  end on the shrink strip and the one-notch size strip the one that grips) to close the
   opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
   (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom 22 mm of half A, flange edge to seam face, built
   201.7 x DIFF_SCALE long, it should measure 201.7 along its cut edge (the other edge is short by the flange's corner
@@ -175,7 +176,7 @@ if STAGE == 'skin':
     PX.DIFF_SHRINK, PX.DIFF_SCALE = DIFF_SHRINK, 1.0 / (1.0 - DIFF_SHRINK)
     PX._DF.END_BUMPS = False
     PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
-    SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
+    SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.1'))
     if SKIRT_TIGHT:
         PX._DF.HOUSE_H = PX._DF.PH - SKIRT_TIGHT
     STRIP_W, STRIP_H = 28.0, 22.0   # the size strips' width (the P4's); the shrink strip's height: twice the flange's corner radius, so half of it is full length
