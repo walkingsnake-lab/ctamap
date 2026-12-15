@@ -82,6 +82,10 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   part, bare LED shows through the gap from an angle (why Nov 13 ruled this out on the P4). B's horizontal ribs end as
   free fingers 2.3 long until it is on its panel. Same fit as the split halves. Rows: A's rib solid, nothing of B past
   the seam, the pair as long as the split pair.
+- **Thin-wall diffuser halves** (Dec 15, the owner's trial; not printed): p3x2-v6-diffuser-thinwall-{A,B}-{white,black}.stl,
+  the split joint with each half's seam wall 0.45 (one bead of the 0.4 nozzle; V6P3X2_THIN_WALL) and not a rib: 0.9 of
+  black at the joint, the default has 1.4. Black behind both sides of the white seam, so a gap shows no LED. The risk is
+  how a one-line wall prints: gaps where the ribs meet it (the P4, Nov 13; the 0.6 grid, Dec 4). Same fit as the default.
 - **Gray-only diffuser halves** (Dec 10, the owner's trial; not printed, not seen lit): p3x2-v6-diffuser-gray2-{A,B}-gray.stl
   + -grid.stl, one object of two parts per half (p3x2.diffuser_halves(skin=GRAY2_FACE, grid=GRAY2_GRID)). Face 0.4
   translucent gray (two 0.2 layers), no white; the grid 1.3, for a silver PETG. Stack 1.70 and the same outside as the
@@ -388,6 +392,28 @@ if STAGE == 'skin':
               f' solid {wall_a:.3f}; B past the seam {b_past:.4f} mm3, B solid in the first 0.3 beside the rib {b_open:.2f} (rib ends only); overlap {both:.4f} mm3')
         assert wall_a > 0.999 and b_past < 1e-3 and 0.05 < b_open < 0.5 and both < 1e-3, 'one-wall halves'
         assert abs(sum(lens) - sum(std)) < 0.01, 'the one-wall pair is as long as the split pair'
+        # the thin-wall halves (Dec 15, the owner's trial): the split joint with each half's wall one bead of the 0.4 nozzle
+        # (THIN_WALL, V6P3X2_THIN_WALL) and not a rib (0.7): 0.9 of black at the joint where the default has 1.4, and black
+        # behind both sides of the white seam, so a gap shows no LED. One-line walls printed with gaps at the rib crossings
+        # on the P4 (Nov 13) and on this grid's 0.6 ribs (Dec 4); here the line is the half's own outer wall.
+        THIN_WALL = float(os.environ.get('V6P3X2_THIN_WALL', '0.45'))
+        ht = PX.diffuser_halves(split=True, wall=THIN_WALL)
+        for side in ('A', 'B'):
+            w, k = PX.tm(ht[(side, 'white')], process=True), PX.tm(ht[(side, 'black')], process=True)
+            assert w.is_watertight and k.is_watertight and len(ht[(side, 'black')].decompose()) == 1, f'thin-wall half {side}'
+            lo = np.minimum(w.bounds[0], k.bounds[0])
+            for col, t in (('white', w), ('black', k)):
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-thinwall-{side}-{col}.stl')
+        ta, tb = (ht[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        in_a, in_b = slab(-THIN_WALL + 0.02, -0.02), slab(0.02, THIN_WALL - 0.02)
+        wa, wb = (ta ^ in_a).volume() / in_a.volume(), (tb ^ in_b).volume() / in_b.volume()       # each wall: solid over its width
+        past = slab(-THIN_WALL - 0.25, -THIN_WALL - 0.03)
+        beyond = (ta ^ past).volume() / past.volume()                                              # and no wider: rib ends only
+        tl = [float(np.ptp(PX.tm(ht[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser-thinwall: each half\'s joint wall {THIN_WALL} (default {PX.JOINT_WALL}), {2 * THIN_WALL:.2f} of black at the joint;'
+              f' solid A {wa:.3f} / B {wb:.3f}; just past A\'s wall {beyond:.2f} solid (rib ends only); halves {tl[0]:.2f} / {tl[1]:.2f} long (default {std[0]:.2f})')
+        assert wa > 0.999 and wb > 0.999 and 0.05 < beyond < 0.5 and (ta ^ tb).volume() < 1e-3, 'thin-wall halves'
+        assert max(abs(tl[0] - std[0]), abs(tl[1] - std[1])) < 0.01, 'the thin-wall halves are as long as the default ones'
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
