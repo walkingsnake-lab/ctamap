@@ -412,7 +412,8 @@ if STAGE == 'skin':
         # joined to the ribs it is a row of short stretches between crossings, which is how one-line walls came out broken
         # (P4 Nov 13, the 0.6 grid Dec 4). Wider than twice the slicer's gap-closing radius (0.049), narrow enough for the
         # rib ends' lines to squash across. The white face and the frame at both ends hold the wall. Not sliced or printed.
-        THIN_SLIT = float(os.environ.get('V6P3X2_THIN_SLIT', '0.12'))
+        # Off by default since Dec 15: the owner printed the 0.45 walls without it (Classic walls) and they came out solid.
+        THIN_SLIT = float(os.environ.get('V6P3X2_THIN_SLIT', '0'))
         if THIN_SLIT > 0:
             sc_, yk = PX.DIFF_SCALE, PX._DF.PH / 2 - 1.0
             for side, x0, x1 in (('A', -THIN_WALL - THIN_SLIT, -THIN_WALL), ('B', THIN_WALL, THIN_WALL + THIN_SLIT)):
