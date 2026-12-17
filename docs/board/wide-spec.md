@@ -41,7 +41,7 @@ Mockups: `docs/board/mockups/w128/`, rendered by `scripts/mock-128-screens.js` a
 
 ### Busy stations, replacing the chronological view (built)
 The chronological view is the weakest transit screen. For stations with 4–5 lines (Clark/Lake), three layouts were mocked:
-1. **One row per line:** up to 5 lines; a line's second destination starts at column 66 (`O'HARE 3 10 18 | FOREST 6 21 33`). Short names (`destinations.js`), three times per destination.
+1. **One row per line:** up to 5 lines; a line's second destination starts at column 66 (`O'HARE 3 10 18 | FOREST PK 6 21`). Short names (`destinations.js`), up to three times per destination: a time is dropped to keep a name whole, as in a half.
 2. **Two columns of four under the header:** up to 8 destinations, short names, three times each. **A line between the columns** (Dec 6, 2026): 1 px `#333333` at x63, from the first row's top to the last row's bottom, whenever both columns have rows (trains \| buses in two columns included). The list runs down the left column and on down the right, while one row per line reads across; an independent review read both the same way and split Green across the gutter at Roosevelt. The line marks the list as two columns; one row per line and the split get none. Owner's choice A of `mockups/rows-review/wide-reading-order.png`; also mocked there and not taken: a line with three destinations taking two rows of the per-line layout (B), and breaking the list between lines (C, costs the header). Not seen on a panel.
 3. **Five rows, no header:** full names; only for five destinations or fewer.
 
