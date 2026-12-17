@@ -76,6 +76,10 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
+- **Three-part thin-wall halves** (Dec 16, the owner's; not printed): p3x2-v6-diffuser3-thinwall-{A,B}-{gray,white,black}.stl,
+  one object of three parts per half. Gray 0.2, white 0.2 (V6P3X2_T3_WHITE; no height-range modifier: every layer is a
+  plain 0.2 one), grid 1.4, tips at 1.80 (0.10 deeper than the two-colour stack, so the face sits 0.10 further forward:
+  0.15 of the 0.25 behind the sheet is left). Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
 - **One-wall diffuser halves** (Dec 14, the owner's trial; not printed): p3x2-v6-diffuser-onewall-{A,B}-{white,black}.stl, one
   object of two parts per half (p3x2.diffuser_halves(split=False)). Half A carries the whole joint rib (a normal rib, 0.7)
   and half B has no wall at the seam, so the joint is one grid line where the split halves make two (1.4). A is 0.35
@@ -438,6 +442,38 @@ if STAGE == 'skin':
         assert wa > 0.999 and wb > 0.999 and 0.05 < beyond < 0.5 and (ta ^ tb).volume() < 1e-3, 'thin-wall halves'
         assert max(gapv) < 1e-4 and all(ends), 'thin-wall halves: the slit is clear and the walls are joined to the frame'
         assert max(abs(tl[0] - std[0]), abs(tl[1] - std[1])) < 0.01, 'the thin-wall halves are as long as the default ones'
+        # the three-part thin-wall halves (Dec 16, the owner: "I want the size adjustments and wall changes applied to this
+        # too. Also I'd like it to work as a .2 base layer .2 white layer .2 grid layers"): gray 0.2, white T3_WHITE 0.2 (the
+        # default three-part's is 0.08 and needs a height-range modifier), grid 1.4, every layer a plain 0.2 one; the seam
+        # walls THIN_WALL as the thin-wall halves'; the fit as all the halves'. Stack 1.80: 0.10 deeper than the two-colour.
+        T3_WHITE = float(os.environ.get('V6P3X2_T3_WHITE', '0.2'))
+        keep3 = (PX.TINT_WHITE, PX.TINT_SKIN)
+        try:
+            PX.TINT_WHITE, PX.TINT_SKIN = T3_WHITE, PX.TINT_GRAY + T3_WHITE
+            h3t = PX.diffuser_halves(split=True, wall=THIN_WALL, tint=True)
+        finally:
+            PX.TINT_WHITE, PX.TINT_SKIN = keep3
+        skin3 = PX.TINT_GRAY + T3_WHITE
+        for side in ('A', 'B'):
+            ts3 = {col: PX.tm(h3t[(side, col)], process=True) for col in ('gray', 'white', 'black')}
+            assert all(t.is_watertight for t in ts3.values()) and len(h3t[(side, 'black')].decompose()) == 1, f'three-part thin-wall half {side}'
+            lo = np.min([t.bounds[0] for t in ts3.values()], axis=0)
+            zz = {col: (round(float(t.bounds[0][2]), 3), round(float(t.bounds[1][2]), 3)) for col, t in ts3.items()}
+            assert zz['gray'] == (0.0, PX.TINT_GRAY) and zz['white'] == (PX.TINT_GRAY, round(skin3, 3)) and zz['black'][0] == round(skin3, 3), (side, zz)
+            for col, t in ts3.items():
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser3-thinwall-{side}-{col}.stl')
+        z3 = (skin3 + 0.05, skin3 + PX.TINT_GRID - 0.05)
+        slab3 = lambda x0, x1: box(x0, x1, -hy1 + 2.0, hy1 - 2.0, z3[0], z3[1])
+        t3a, t3b = (h3t[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        w3 = [(m_ ^ slab3(*xs)).volume() / slab3(*xs).volume() for m_, xs in ((t3a, (-THIN_WALL + 0.02, -0.02)), (t3b, (0.02, THIN_WALL - 0.02)))]
+        p3_ = slab3(-THIN_WALL - 0.25, -THIN_WALL - 0.03)
+        b3 = (t3a ^ p3_).volume() / p3_.volume()
+        tips3 = max(float(PX.tm(h3t[(sd, 'black')] ^ box(-2 * PX.PANEL_CX + 3, -3, -hy1 + 3, hy1 - 3, -1, 30)).bounds[1][2]) for sd in ('A',))
+        l3 = [float(np.ptp(PX.tm(h3t[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser3-thinwall: gray {PX.TINT_GRAY} + white {T3_WHITE} + grid {PX.TINT_GRID}, tips at {tips3:.2f} (two-colour {PX.DIFF_FACE + PX._DF.GRID_H:.2f});'
+              f' seam walls {THIN_WALL}, solid A {w3[0]:.3f} / B {w3[1]:.3f}, past A\'s {b3:.2f}; halves {l3[0]:.2f} / {l3[1]:.2f} long')
+        assert min(w3) > 0.999 and 0.05 < b3 < 0.5 and (t3a ^ t3b).volume() < 1e-3 and max(abs(l3[0] - std[0]), abs(l3[1] - std[1])) < 0.01, 'three-part thin-wall halves'
+        assert abs(tips3 - (skin3 + PX.TINT_GRID)) < 0.011 and abs(round(tips3 / 0.2) * 0.2 - tips3) < 0.011, 'three-part thin-wall: the tips on a 0.2 layer line'
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
