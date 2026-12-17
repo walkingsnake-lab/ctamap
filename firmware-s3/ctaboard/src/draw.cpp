@@ -718,9 +718,8 @@ static int alert_icon_x(const ustr &text, int x) {
   return text.empty() ? x : x + measure(FONT_SMALL, text) + ALERT_ICON_GAP;
 }
 
-// steps: the third time a step dimmer than the second (payload ts).
 // x0, right: the row's columns (a wide board's halves).
-static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, bool steps = false, int x0 = 0, int right = 63) {
+static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, int x0 = 0, int right = 63) {
   // A kept row with nothing coming: one dim cell where the times go. Its
   // time is 0, so it never pairs with a real one (draw.js layoutCells).
   if (r.tn.empty()) {
@@ -753,8 +752,7 @@ static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, bool ste
   int x = right;
   for (int k = (int)texts.size() - 1; k >= 0; k--) {
     bool sch = r.s[k] != 0;
-    RGB color = sch ? (k == 0 ? C::sch : steps && k >= 2 ? C::schDim2 : C::schDim)
-                    : (k == 0 ? C::amber : steps && k >= 2 ? C::dimAmber2 : C::dimAmber);
+    RGB color = sch ? (k == 0 ? C::sch : C::schDim) : (k == 0 ? C::amber : C::dimAmber);
     ViewCell &c = cells[k];
     c.t = r.tn[k];
     c.text = texts[k];
@@ -803,7 +801,7 @@ View build_transit_view(const Value &p, double now) {
     if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
     vr.top = tops[i];
     vr.alpha = 1;
-    vr.cells = layout_cells(rows[i], now, p["ts"].is_true(), 0, v.w - 1);
+    vr.cells = layout_cells(rows[i], now, 0, v.w - 1);
     v.rows.push_back(vr);
   }
   return v;
@@ -865,7 +863,7 @@ static View build_halves_view(const Value &p, double now) {
       if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
       vr.top = y < (int)tops.size() ? tops[y] : 0;
       vr.alpha = 1;
-      vr.cells = layout_cells(lr, now, p["ts"].is_true(), vr.x0, vr.right);
+      vr.cells = layout_cells(lr, now, vr.x0, vr.right);
       v.rows.push_back(vr);
     }
     return v;
@@ -900,7 +898,7 @@ static View build_halves_view(const Value &p, double now) {
       if (!r["al"].is_null()) vr.al = vstr(r["al"]);
       vr.top = i < tops.size() ? tops[i] : 0;
       vr.alpha = 1;
-      vr.cells = layout_cells(per[h][i], now, p["ts"].is_true(), vr.x0, vr.right);
+      vr.cells = layout_cells(per[h][i], now, vr.x0, vr.right);
       v.rows.push_back(vr);
     }
   return v;
@@ -1587,7 +1585,11 @@ View TransitAnimator::step(const Value &p, double now, double t) {
 // ---- ticker ----
 
 // sch: schedule-only (the item's `s`, or every item while the data is stale).
-static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
+// tkm (payload `tkm`): the time as digits, 1 px and a lowercase m,
+// right-aligned to the last column, and the name from x6, which leaves a
+// name 41 px (`Forest Pk`). Without it, as before: the name from x7, the
+// `min` glyph to column 62 (draw.js drawTickerItem).
+static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch, bool tkm) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1600,8 +1602,19 @@ static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double
   } else {
     f.text(FONT_SMALL, num_text(idx), 1, base, C::label);
   }
-  f.text(FONT_5X7, vstr(it["d"]), 7, base, white);
+  f.text(FONT_5X7, vstr(it["d"]), tkm ? 6 : 7, base, white);
   long long m = minutes_until(it["t"].num(), now);
+  if (tkm) {
+    // A second train within a minute of the first: 2m, not also Due.
+    if (m <= 1 && due) {
+      rtext(f, FONT_5X7, U"Due", 63, base, white);
+      return;
+    }
+    int mw = measure(FONT_5X7, U"m");
+    f.text(FONT_5X7, U"m", 63 - mw + 1, base, white);
+    rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 63 - mw - 1, base, white);
+    return;
+  }
   if (m <= 1 && due) {
     rtext(f, FONT_5X7, U"Due", 62, base, white);
   } else {
@@ -1625,7 +1638,7 @@ static const TickerIcon TICKER_SCH = {122, 4, 5, {".###.", "#.#.#", "#.###", "#.
 // A major alert: the circle TICKER_ALERT_GAP px after the name, as on the
 // CTA's signs; the row number stays in the index column.
 static const int TICKER_ALERT_GAP = 3;
-static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
+static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch, bool) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1665,6 +1678,7 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
   if (th.truthy()) draw_header(f, vstr(th), now, p["tzo"].num(0), false, !p["hclock"].is_false());
   std::vector<const Value *> items = live_ticker(p, now);
   double fill = (p["tickerFill"].truthy() ? p["tickerFill"].num() : 55) / 100;
+  bool tkm = p["tkm"].is_true();  // a 64 board's lowercase m (draw_ticker_item)
   int pages = (int)std::max(1LL, -fdiv(-(long long)items.size(), 2));
   page = (int)fmod_floor(page, pages);
   int offset = (int)jsround(ease_in_out(std::min(1.0, std::max(0.0, slide))) * 26);
@@ -1693,7 +1707,7 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
       if (n >= items.size()) break;
       const Value &it = *items[n];
       bool sch = p["stale"].truthy() || it["s"].truthy();  // draw.js liveTicker
-      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill, sch);
+      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill, sch, tkm);
     }
   };
   f.push_clip(0, 7, f.w - 1, 31);

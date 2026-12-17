@@ -1827,7 +1827,7 @@ static Rig *menu_rig() {
   r->run_for(5000);
   return r;
 }
-static const draw::RGB LABEL = draw::hexc(0xd8d8d8), RED = draw::hexc(0xff2020);
+static const draw::RGB LABEL = draw::hexc(0xd8d8d8), RED = draw::hexc(0xa01414);
 
 // Hold the knob down past the menu's hold, then let go.
 static void hold(const std::unique_ptr<Rig> &r) {
