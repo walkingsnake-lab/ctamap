@@ -564,3 +564,25 @@ test('night mode: a dark panel or a clock overnight asks Train Tracker nothing',
   assert.equal(tracker.asked.length, 2);
   await s.close();
 });
+
+test('tkm: a 64 board whose firmware draws the ticker\'s lowercase m gets the flag and the longer names', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const arrivals = [{ ln: 'BL', dest: 'Forest Pk', full: 'Forest Park', known: true, dir: 5, t: now + 300, s: 0, rn: '101' }];
+  const s = await serve({ tracker: fakeTracker({ arrivals, fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  // Firmware from before (and the M4): no flag, the old name beside `min`.
+  let b = (await s.req('/board/update?b=home&s=ticker', h)).body;
+  assert.equal('tkm' in b, false);
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest']);
+  b = (await s.req('/board/update?b=home&s=ticker&hk=skyline:peek', h)).body;
+  assert.equal('tkm' in b, false);
+  // With the capability: the flag, and the name fitted to 41 px.
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm', h)).body;
+  assert.equal(b.tkm, true);
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest Pk']);
+  // Two panels keep `min` and the full names: no flag.
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm&w=128', h)).body;
+  assert.equal('tkm' in b, false);
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest Park']);
+  await s.close();
+});

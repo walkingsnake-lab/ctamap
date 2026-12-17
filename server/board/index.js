@@ -454,7 +454,7 @@ function createBoard({
   // caps.face(name): whether the firmware draws that clock face; `peek`: it
   // draws the peek chooser, so it gets every screen's sections and every
   // variant's data (`pv`).
-  const capsOf = (id, q = {}) => ({ clock: clockOk(id, q), announce: announceOk(id, q), face: (f) => capOk(id, q, f) && (!WIDE_FACES.includes(f) || wideNow(id, q)), peek: capOk(id, q, 'peek'), bus: capOk(id, q, 'bus'), metra: capOk(id, q, 'metra'), menu: capOk(id, q, 'menu') });
+  const capsOf = (id, q = {}) => ({ clock: clockOk(id, q), announce: announceOk(id, q), face: (f) => capOk(id, q, f) && (!WIDE_FACES.includes(f) || wideNow(id, q)), peek: capOk(id, q, 'peek'), bus: capOk(id, q, 'bus'), metra: capOk(id, q, 'metra'), menu: capOk(id, q, 'menu'), tkm: capOk(id, q, 'tkm') });
 
   // The announce screen's message as the board draws it (draw.js
   // messageLayout: the lines for its style), or null when none is set.
@@ -702,8 +702,11 @@ function createBoard({
     // the phone set a name of its own.
     const stName = board.cols === 128 && st && st.wide && board.station.name === st.short ? st.wide : board.station.name;
     const busPreds = busData ? busData.preds : [];
+    // A 64 board on firmware that draws the ticker's time with a lowercase m
+    // (`hk=...:tkm`): the flag, and names fitted to the room that leaves.
+    const tickerM = !!caps.tkm && board.cols !== 128;
     const { view, viewState, rows, ticker, bars, halves } = format(data ? data.arrivals : [], cfg, {
-      now, alerts: alertLines, alertWords, prevView: views.get(viewKey),
+      now, alerts: alertLines, alertWords, prevView: views.get(viewKey), tickerM,
       busRows: buses && board.cols === 128 ? busHalfRows(buses, busPreds, now, 1) : null,
     });
     views.set(viewKey, viewState);
@@ -776,6 +779,7 @@ function createBoard({
       // Divider lines under the top bar and over the bottom one, every view.
       headerDivider: board.headerDivider === true,
       tickerHeader: stName,
+      ...(tickerM ? { tkm: true } : {}),
       // Header clock (transit and ticker) and line-colored labels.
       hclock: board.headerClock !== false,
       // Clock digits roll at each minute (off: they just change).
