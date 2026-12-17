@@ -109,7 +109,7 @@ const TEMP_UNITS = ['F', 'C'];  // temperatures on every weather display
 // Retired settings, dropped from saved state on load: per-layout animated
 // weather icons, the rain bars, the transit key layout, the old weather
 // row's divider, and Rain nearby with its hold.
-const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold'];
+const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold', 'timeSteps'];
 // Speed settings: the allowed values (defaults in defaultBoard).
 const SPEEDS = {
   tickerHold: [5, 6, 8, 10, 12, 15],         // s each ticker page holds
@@ -208,9 +208,6 @@ function defaultBoard(stations) {
     lineNames: 'white',
     // Transit and ticker header: the clock at the right.
     headerClock: true,
-    // Transit times: third time dimmer than the second (100/40/20%) instead
-    // of both later times at 40%.
-    timeSteps: false,
     // Radar screen: show a clock and AM/PM (off: current conditions instead).
     radarTime: true,
     // The radar clock (RADAR_CLOCKS): 'frame' (the frame's time, dim), 'now'
@@ -369,7 +366,6 @@ function validatePatch(patch, stations, cols) {
       case 'tempShadow':
       case 'wxTop':
       case 'headerClock':
-      case 'timeSteps':
       case 'boats':
       case 'twinkle':
       case 'showTemp':
@@ -552,9 +548,11 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
         b.msg = unflap(b.msg);
         if (Array.isArray(b.msgPresets)) b.msgPresets = b.msgPresets.map(unflap);
       }
-      // 54th/Cermak's short name was 54th; Ashland/63rd's was 63rd.
-      const RENAMED = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashland' };
-      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = b.rows.map((r) => RENAMED[r] || r);
+      // Short names that changed: 54th/Cermak's was 54th; Ashland/63rd's was
+      // 63rd, then Ashland; Forest Park's Forest; Cottage Grove's Cottage
+      // (Dec 17, 2026). Two old names for one destination leave one row.
+      const RENAMED = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove' };
+      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = [...new Set(b.rows.map((r) => RENAMED[r] || r))];
     } catch (e) {
       if (e.code !== 'ENOENT') {
         const aside = `${file}.corrupt-${Date.now()}`;

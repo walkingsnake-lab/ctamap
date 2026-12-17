@@ -22,8 +22,8 @@ test('a fresh store starts with the home board at Morse and writes the file', ()
   assert.deepEqual([home.night, home.nightFrom, home.nightTo, home.nightScreen], [false, 1380, 360, 'off']);
   assert.ok(!('wxVisit' in home) && !('radarEvery' in home) && !('radarFor' in home), 'Rain nearby is gone');
   // Settings defaults reproduce the behavior before they were settings.
-  assert.deepEqual([home.autoScreens, home.autoEvery, home.alertJump, home.bbTeams, home.bbPre, home.bbFinal, home.bbPriority, home.lineNames, home.headerClock, home.timeSteps],
-    [['transit'], 60, 'off', ['cubs', 'sox', 'post'], 30, 15, 'live', 'white', true, false]);
+  assert.deepEqual([home.autoScreens, home.autoEvery, home.alertJump, home.bbTeams, home.bbPre, home.bbFinal, home.bbPriority, home.lineNames, home.headerClock],
+    [['transit'], 60, 'off', ['cubs', 'sox', 'post'], 30, 15, 'live', 'white', true]);
   assert.ok(fs.existsSync(path.join(dir, 'board-state.json')));
 });
 
@@ -60,22 +60,26 @@ test('Cycle, lines and the transit screen: validation', () => {
 
 test('settings validation: lists, choices, and ranges', () => {
   const store = createStore({ dir: tmpDir(), log: quiet });
-  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', lineNames: 'line', headerClock: false, timeSteps: true };
+  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', lineNames: 'line', headerClock: false };
   const b = store.update('home', ok);
   assert.deepEqual(b.autoScreens, ['transit', 'ticker']); // stored in a fixed order
   assert.deepEqual(b.bbTeams, []);
   for (const bad of [{ autoScreens: [] }, { autoScreens: ['weather'] }, { autoScreens: ['transit', 'transit'] }, { autoEvery: 45 },
-    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { lineNames: 'red' }, { headerClock: 'no' }, { timeSteps: 1 }]) {
+    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { lineNames: 'red' }, { headerClock: 'no' }]) {
     assert.throws(() => store.update('home', bad), /must/, JSON.stringify(bad));
   }
   // Retired: the key layout and the old weather row's divider.
-  for (const bad of [{ transitLayout: 'header' }, { wxDivider: true }]) assert.throws(() => store.update('home', bad), /unknown field/);
+  for (const bad of [{ transitLayout: 'header' }, { wxDivider: true }, { timeSteps: true }]) assert.throws(() => store.update('home', bad), /unknown field/);
 });
 
-test('a saved filter with an old short name (54th, 63rd) loads with the new one', () => {
+test('a saved filter with an old short name (54th, 63rd, Forest, Ashland, Cottage) loads with the new one', () => {
   const dir = tmpDir();
-  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40380', name: 'CLARK/LAKE' }, rows: ['PK:54th', 'BL:Forest', 'GR:63rd'], showHeader: true, showWeather: true, screen: 'auto', bright: 'auto' } } }));
-  assert.deepEqual(createStore({ dir, log: quiet }).get('home').rows, ['PK:54/Crmk', 'BL:Forest', 'GR:Ashland']);
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40380', name: 'CLARK/LAKE' }, rows: ['PK:54th', 'BL:Forest', 'GR:63rd', 'GR:Ashland', 'GR:Cottage'], timeSteps: true, showHeader: true, showWeather: true, screen: 'auto', bright: 'auto' } } }));
+  const home = createStore({ dir, log: quiet }).get('home');
+  // 63rd and Ashland were both Ashland/63rd: one row.
+  assert.deepEqual(home.rows, ['PK:54/Crmk', 'BL:Forest Pk', 'GR:Ashl/63', 'GR:Cg Grove']);
+  // The dim-later-times setting is gone (Dec 17, 2026).
+  assert.ok(!('timeSteps' in home));
 });
 
 test('state survives a restart (new store on the same dir)', () => {
