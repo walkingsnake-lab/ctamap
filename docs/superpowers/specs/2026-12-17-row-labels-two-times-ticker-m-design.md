@@ -1,21 +1,24 @@
-# Destination labels, two times a row, the 64 ticker's `m`, a darker alert circle (Dec 17, 2026)
+# Destination labels, the 64 ticker's `m`, a darker red (Dec 17, 2026)
 
-Status: approaches picked by the owner in chat, Dec 17, 2026. The mocks were
+Status: approaches picked by the owner in chat, Dec 17, 2026 (revised the same day: three times kept for shorter names, one red, no dim steps). The mocks were
 drawn from scratch copies of `draw.js` outside the repo and have not been seen
 on a panel. Not built when this was written.
 
 ## Why
 On the rows screen `FOREST` and `COTTAGE` read as generic nouns, not places
-(owner). Longer labels need room, so a row gives up its third time. The same
-names should reach the 64 ticker, which has no room beside `min`. The alert
-circle is too bright (owner).
+(owner). Longer labels need room, so a row with a long name gives up its third
+time. The same names should reach the 64 ticker, which has no room beside
+`min`. The alert circle is too bright (owner), and the board's other status
+reds follow it.
 
 ## Goals
 - Rows: `FOREST PK`, `ASHL/63`, `CG GROVE` in place of `FOREST`, `ASHLAND`,
   `COTTAGE`.
-- A 64 board's destination rows show at most two times.
+- A 64 row keeps three times when its name fits beside them and shows two
+  when it doesn't; the name is never cut to keep a third time.
 - The 64 ticker shows `Forest Pk`, `Ashl/63`, `Cg Grove` whole.
-- The alert circle is a darker red.
+- The alert circle and the board's other status reds are one darker red.
+- The "Dim later times step by step" setting is removed.
 
 ## Not goals
 - Two panels: the ticker and full-width rows keep the full names; nothing in
@@ -23,16 +26,17 @@ circle is too bright (owner).
   own rule (up to three times, a time dropped to keep a name whole).
 - The frozen M4 and S3 builds from before this change keep `min`, today's
   ticker names and today's red.
-- The stale-data line, Metra's late times, the two-panel alert words and the
-  knob menu's confirm keep `#ff2020`.
+- Line colors, the weather warning colors and the clock faces' art (the
+  skyline's beacons and hulls) keep their reds.
 
 ## Approaches
 **Rows: how far two times goes.**
 - A. Two times on every 64 row. One rule and an even screen; every row loses
-  its third time. **Picked** (the owner's first ask; with `CG GROVE` at 29 px
-  two of the three new names need the room, so B is patchy).
+  its third time.
 - B. Two only where the name needs it (the Dec 6 alert rule, widened). Keeps
   the most times; a Green Line station shows rows of three and of two.
+  **Picked** by the owner after seeing both ("keep 3 times for shorter
+  names").
 
 **Ticker: where `Forest Pk`'s last 2 px come from** (41 px against the 39 px
 that `m` leaves).
@@ -44,11 +48,18 @@ that `m` leaves).
 
 ## Design
 **Rows (server only).**
-- `MAX_TIMES` for a 64 board's destination rows is 2. Label room beside the
-  widest two times is 36 px (27 px beside three): `FOREST PK` 33, `ASHL/63`
-  27, `CG GROVE` 29.
-- An alerted row: the name and circle have 37 px. `FOREST PK` (40 px with the
-  circle) is cut to `FOREST‥`, the existing rule; nothing drops to one time.
+- A name is fitted against the **widest** its row's times can get (the first
+  `DUE`, the rest two digits, 2 px apart), so a row's count depends on its
+  name and never changes as the times count down. Room is 27 px beside three
+  times and 36 px beside two: `ASHL/63` (27) and the short names keep three;
+  `CG GROVE` (29), `FOREST PK` (33) and `ROSEMONT` (31, cut until now) show
+  two. Only the third time is given up: a name too long beside two is cut as
+  today (`CUMBERLAND`).
+- An alerted row keeps its rule (the name and circle fitted the same way).
+  `FOREST PK` with the circle (40 px against 37) is cut to `FOREST‥` and
+  keeps two times.
+- "Dim later times step by step" (`timeSteps`, payload `ts`) goes: the
+  control, the saved setting, and the payload field (retired, as `key` was).
 - The short-name table changes (`destinations.js`), so row keys do too:
   saved filters are renamed on load (`BL:Forest` → `BL:Forest Pk`,
   `GR:Ashland` and the older `GR:63rd` → `GR:Ashl/63`, `GR:Cottage` →
@@ -64,15 +75,20 @@ that `m` leaves).
   two-digit time starts at column 49, so a 41 px name has 2 px clear.
 - Without the flag everything draws as today, so the M4 and older S3 builds
   are untouched and their parity scenarios stay as they are.
-- The alert circle's red layer is `#a01414` on rows and both tickers (my
-  call on the shade; the owner judges it on the panel).
+- The status red (`C.red`) becomes `#a01414` everywhere it is used: the alert
+  circle, the two-panel alert words, the stale-data line, Metra's late times
+  and the knob menu's confirm (the owner: "use that color for the other reds
+  on the board too"; the shade is my call, to judge on the panel). Thin red
+  text (late times, alert words) gets dimmer with it.
+- The renderers' third-time dim step and its scenarios are removed.
 
 ## Calls made here, not by the owner
 - `CG GROVE` over `C GROVE` (the owner's proposal; C and G are close at 3x5).
 - The shade `#a01414`.
 - The halves take the short names, not the full ones.
-- The third-time-dimmer setting no longer does anything on a 64 board's rows.
+- "The other reds" read as the status red only, not line colors, warning
+  colors or clock-face art.
 
 ## Delivery
-Two PRs: the rows (server only, live on merge), then the ticker and the red
+Two PRs: the rows and the removed setting (server only, live on merge), then the ticker and the red
 (needs an S3 build and a look at the panel).
