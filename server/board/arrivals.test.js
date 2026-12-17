@@ -45,7 +45,7 @@ test('Belmont: line order, then direction; Brown "Loop" kept as-is', () => {
 test('Clark/Lake: five destinations fit five rows; short names', () => {
   const all = run('clark-lake-2026-10-03-2317.json', { ...base, showHeader: false });
   assert.equal(all.view, 'dest');
-  assert.deepEqual(all.rows.map((r) => r.lbl), ["O'HARE", 'FOREST', 'KIMBALL', 'HARLEM', '54/CRMK']);
+  assert.deepEqual(all.rows.map((r) => r.lbl), ["O'HARE", 'FOREST PK', 'KIMBALL', 'HARLEM', '54/CRMK']);
   // The ticker's 5x7 can't fit 54/Crmk (34px of 32): it's cut to fit.
   const tk = all.ticker.find((x) => x.ln === 'PK');
   if (tk) assert.equal(tk.d, '54/Crm');
@@ -215,7 +215,7 @@ test('row cap follows the header and weather toggles', () => {
 });
 
 test('the destination filter runs before the overflow check', () => {
-  const { view, rows } = run('clark-lake-2026-10-03-2317.json', { ...base, rows: ["BL:O'Hare", 'BL:Forest', 'BR:Kimball'] });
+  const { view, rows } = run('clark-lake-2026-10-03-2317.json', { ...base, rows: ["BL:O'Hare", 'BL:Forest Pk', 'BR:Kimball'] });
   assert.equal(view, 'dest');
   assert.equal(rows.length, 3);
 });
@@ -314,14 +314,14 @@ test('alerted rows (64): a name short enough keeps its three times; one too long
   assert.ok(5 + measure('small', long.al) + 2 + 5 + 2 + widestTimesWidth(2) <= 64);
 });
 
-test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the two longest', () => {
+test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the three longest', () => {
   const { LINE_DESTS, shortDest } = require('./destinations');
   const t0 = 1_800_000_000;
   for (const [ln, dests] of Object.entries(LINE_DESTS)) for (const d of dests) {
     const name = shortDest(d).name;
     const arr = [180, 600, 1020].map((m, i) => ({ ln, dest: name, known: true, dir: 1, t: t0 + m, s: 0, rn: String(i) }));
     const row = format(arr, base, { now: t0, alerts: new Set([ln]) }).rows[0];
-    const cut = { ROSEMONT: 'ROSEMO', CUMBERLAND: 'CUMBER' }[name.toUpperCase()];
+    const cut = { ROSEMONT: 'ROSEMO', CUMBERLAND: 'CUMBER', 'FOREST PK': 'FOREST' }[name.toUpperCase()];
     assert.equal(row.al, cut ? cut + String.fromCodePoint(G.CUT) : name.toUpperCase(), `${ln} ${name}`);
     assert.ok(row.t.length >= 2, `${ln} ${name}: ${row.t.length} time(s)`);
   }
@@ -384,12 +384,12 @@ test('two trains within a minute: the second is measured as 2, not DUE, so the l
   assert.equal(rows[0].lbl, 'HOWARD');
 });
 
-test('Green Line "63rd Street" is shown as Ashland (both branches end on 63rd)', () => {
+test('Green Line "63rd Street" is shown as Ashl/63 (both branches end on 63rd)', () => {
   const json = load('clark-lake-2026-10-03-2317.json');
   json.ctatt.eta[0].destNm = '63rd Street';
   const warnings = [];
   const { rows } = format(normalize(json, { log: { warn: (m) => warnings.push(m) } }), { ...base, showHeader: false }, { now: nowOf(json) });
-  assert.ok(rows.some((r) => r.ln === 'GR' && r.lbl === 'ASHLAND'));
+  assert.ok(rows.some((r) => r.ln === 'GR' && r.lbl === 'ASHL/63'));
   assert.equal(warnings.length, 0);
 });
 
@@ -406,7 +406,7 @@ test('trains ending at the station are dropped even when CTA names the destinati
   // Elsewhere, "63rd Street" trains are shown normally.
   json.ctatt.eta.forEach((e) => { e.staId = '41160'; e.staNm = 'Clinton'; e.stpDe = 'Service toward 63rd'; });
   const other = format(normalize({ ctatt: { ...json.ctatt, eta: json.ctatt.eta.slice(0, 2) } }, { log: quiet }), base, { now: nowOf(json) });
-  assert.deepEqual(other.rows.map((r) => r.lbl).sort(), ['ASHLAND', 'HARLEM']);
+  assert.deepEqual(other.rows.map((r) => r.lbl).sort(), ['ASHL/63', 'HARLEM']);
 });
 
 test('every terminal in the destination map is a real station', () => {
@@ -564,7 +564,7 @@ test('wide: northbound | southbound or westbound | eastbound where every line ru
   r = run('jefferson-park-2026-10-03-2316.json', wide('41280'));
   assert.equal(r.view, 'split');
   assert.deepEqual(r.halves, SPLIT_LABELS.ew);
-  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, "O'HARE"], [1, 'FOREST']]);
+  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, "O'HARE"], [1, 'FOREST PK']]);
   // Not a direction split: the Loop (Clark/Lake); an end of the line
   // (Howard) is departing to | arriving from instead (its own test).
   assert.notEqual(run('clark-lake-2026-10-03-2317.json', wide('40380')).view, 'split');
@@ -786,4 +786,48 @@ test('wide with buses: trains | buses, the split up to three destinations, else 
   // No buses: the usual layouts.
   assert.equal(format(morse, cfg, { now: t0, busRows: [] }).viewState.view, 'split');
   assert.deepEqual(format(morse, cfg, { now: t0, busRows: [] }).halves, ['NORTHBOUND', 'SOUTHBOUND']);
+});
+
+test('64 rows: a name that fits beside three times keeps them; a longer one stays whole beside two', () => {
+  const now = 1_800_000_000;
+  const a = (ln, dest, dir, at) => at.map((m, i) => ({ ln, dest, known: true, dir, t: now + m * 60, s: 0, rn: `${ln}${dest}${i}` }));
+  const of = (at) => format([...a('BL', "O'Hare", 1, at), ...a('BL', 'Rosemont', 1, at), ...a('BL', 'Forest Pk', 5, at), ...a('GR', 'Ashl/63', 5, at), ...a('GR', 'Cg Grove', 5, at)], { ...base, showHeader: false }, { now }).rows.map((r) => [r.lbl, r.t.length]);
+  const want = [["O'HARE", 3], ['ROSEMONT', 2], ['FOREST PK', 2], ['ASHL/63', 3], ['CG GROVE', 2]];
+  assert.deepEqual(of([11, 22, 31]), want);
+  assert.deepEqual(of([3, 5, 8]), want, 'the count follows the name, not how wide the times are now');
+  // 27 px beside the widest three times, 36 px beside two.
+  assert.equal(63 - 3 - widestTimesWidth(3) - 5 + 1, 27);
+  assert.equal(63 - 3 - widestTimesWidth(2) - 5 + 1, 36);
+  assert.deepEqual(['ASHL/63', 'CG GROVE', 'FOREST PK'].map((n) => measure('small', n)), [27, 29, 33]);
+});
+
+test('64 rows: a name too long beside two times is still cut, and keeps both', () => {
+  const now = 1_800_000_000;
+  const items = [10, 22, 31].map((m, i) => ({ ln: 'BL', dest: 'Cumberland', known: true, dir: 1, t: now + m * 60, s: 0, rn: String(i) }));
+  const [row] = format(items, base, { now }).rows;
+  assert.equal(row.t.length, 2);
+  assert.ok(measure('small', row.lbl) <= 36 && row.lbl !== 'CUMBERLAND' && row.lbl.startsWith('CUMBER'), row.lbl);
+});
+
+test('64 rows: an alerted Forest Park row is cut and keeps two times', () => {
+  const now = 1_800_000_000;
+  const items = [10, 22, 31].map((m, i) => ({ ln: 'BL', dest: 'Forest Pk', known: true, dir: 5, t: now + m * 60, s: 0, rn: String(i) }));
+  const [row] = format(items, base, { now, alerts: new Set(['BL']) }).rows;
+  assert.equal(row.al, 'FOREST' + String.fromCodePoint(G.CUT));
+  assert.equal(row.t.length, 2);
+});
+
+test('Train Tracker names map to the new short names; the 64 ticker keeps the old ones', () => {
+  const { shortDest, legacyTickerDest } = require('./destinations');
+  const { ligatures } = require('./fonts');
+  assert.equal(shortDest('Forest Park').name, 'Forest Pk');
+  assert.equal(shortDest('63rd Street').name, 'Ashl/63');
+  assert.equal(shortDest('Ashland/63rd').name, 'Ashl/63');
+  assert.equal(shortDest('Cottage Grove').name, 'Cg Grove');
+  assert.equal(legacyTickerDest('Howard'), 'Howard');
+  const now = 1_800_000_000;
+  const t = (dest) => format([{ ln: 'GR', dest, known: true, dir: 5, t: now + 300, s: 0 }], base, { now }).ticker[0].d;
+  assert.equal(t('Forest Pk'), 'Forest');
+  assert.equal(t('Ashl/63'), 'Ashlan');
+  assert.equal(t('Cg Grove'), ligatures('Cottage'));
 });

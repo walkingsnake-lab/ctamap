@@ -10,19 +10,25 @@ const LINE_ORDER = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
 
 // CTA `destNm` -> short name (mixed case; transit renders it uppercase).
 const SHORT_DEST = {
-  'Forest Park': 'Forest',
+  'Forest Park': 'Forest Pk',
   '54th/Cermak': '54/Crmk',
   '95th/Dan Ryan': '95th',
-  // Ashland, not 63rd: both Green Line branches end on 63rd Street (Cottage
+  // Not 63rd alone: both Green Line branches end on 63rd Street (Cottage
   // Grove is at 63rd too), so the branch's other name tells them apart.
-  'Ashland/63rd': 'Ashland',
-  '63rd Street': 'Ashland',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
+  'Ashland/63rd': 'Ashl/63',
+  '63rd Street': 'Ashl/63',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
   'Harlem/Lake': 'Harlem',
   'Dempster-Skokie': 'Skokie',
   'UIC-Halsted': 'UIC',
   'Jefferson Park': 'Jeff Pk',
-  'Cottage Grove': 'Cottage',
+  'Cottage Grove': 'Cg Grove',
 };
+
+// The short names before Dec 17, 2026 (`Forest` and `Cottage` read as plain
+// nouns on the rows). A 64 board's ticker has no room for the new ones
+// beside `min`, so it keeps these.
+const TICKER_LEGACY = { 'Forest Pk': 'Forest', 'Ashl/63': 'Ashland', 'Cg Grove': 'Cottage' };
+const legacyTickerDest = (name) => TICKER_LEGACY[name] || name;
 
 // CTA `destNm` -> the full name a wide board shows (wide-spec §3), where
 // Train Tracker's isn't the station's.
@@ -131,4 +137,4 @@ function stationDestinations(st) {
   return out;
 }
 
-module.exports = { LINE_ORDER, DEST_MAPID, LINE_DESTS, HOWARD_LAT, originOf, lineCode, shortDest, fullDest, resolveDest, endsHere, stationDestinations };
+module.exports = { LINE_ORDER, DEST_MAPID, LINE_DESTS, HOWARD_LAT, originOf, lineCode, shortDest, legacyTickerDest, fullDest, resolveDest, endsHere, stationDestinations };
