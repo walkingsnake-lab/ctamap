@@ -415,7 +415,10 @@ function createBoard({
   // without it. Without the clock or announce screen a board gets transit
   // (and no entry on the knob's ring); without the chosen face, the skyline.
   const capOk = (id, q, cap) => {
-    if (typeof q.hk === 'string' && q.hk.split(':').includes(cap)) return true;
+    // A request that says what its firmware draws is believed over the last
+    // health report: after a rollback to a build without a capability, a
+    // stale yes would (for `tkm`) fit names to room that build doesn't have.
+    if (typeof q.hk === 'string') return q.hk.split(':').includes(cap);
     const h = healthOf.get(id);
     return !!(h && h.caps && h.caps.includes(cap));
   };

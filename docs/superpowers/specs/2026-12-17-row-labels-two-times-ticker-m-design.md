@@ -24,8 +24,8 @@ reds follow it.
 - Two panels: the ticker and full-width rows keep the full names; nothing in
   their layout changes. The halves take the new short names and keep their
   own rule (up to three times, a time dropped to keep a name whole).
-- The frozen M4 and S3 builds from before this change keep `min`, today's
-  ticker names and today's red.
+- The frozen M4 and S3 builds from before this change keep `min` and today's
+  red; their ticker shows the new names cut to 32 px (`Ashl/6`, `Cg Grov`).
 - Line colors, the weather warning colors and the clock faces' art (the
   skyline's beacons and hulls) keep their reds.
 

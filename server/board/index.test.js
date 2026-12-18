@@ -582,5 +582,14 @@ test('tkm: a 64 board whose firmware draws the ticker\'s lowercase m gets the lo
   // Two panels: the full name.
   b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm&w=128', h)).body;
   assert.deepEqual(b.ticker.map((x) => x.d), ['Ashland/63rd']);
+  // A health report with the capability, then a rollback to a build
+  // without it: the request's own list wins, so the name is cut again.
+  await s.req('/board/version?b=home&hk=peek:tkm&hu=60&hm=100000', h);
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
+  // No list at all (the simulator, the control page): the last report's.
+  await s.req('/board/version?b=home&hk=peek:tkm&hu=120&hm=100000', h);
+  b = (await s.req('/board/update?b=home&s=ticker', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/63']);
   await s.close();
 });
