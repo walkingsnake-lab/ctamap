@@ -594,3 +594,10 @@ test('metra: the setting, the metra screen, and its place among the transit vari
   b = store.update('home', { metra: null });
   assert.deepEqual([b.metra, b.screen, b.transitScreen], [null, 'transit', 'transit']);
 });
+
+test('a control page left open across the rename still posts old row keys: they are saved under the new names', () => {
+  const dir = tmpDir();
+  const store = createStore({ dir, log: quiet });
+  store.update('home', { rows: ['RD:Howard', 'GR:Ashland', 'GR:63rd', 'GR:Cottage'] });
+  assert.deepEqual(store.get('home').rows, ['RD:Howard', 'GR:Ashl/63', 'GR:Cg Grove']);
+});
