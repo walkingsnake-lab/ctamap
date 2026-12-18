@@ -564,3 +564,32 @@ test('night mode: a dark panel or a clock overnight asks Train Tracker nothing',
   assert.equal(tracker.asked.length, 2);
   await s.close();
 });
+
+test('tkm: a 64 board whose firmware draws the ticker\'s lowercase m gets the longer names', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const arrivals = [{ ln: 'GR', dest: 'Ashl/63', full: 'Ashland/63rd', known: true, dir: 5, t: now + 300, s: 0, rn: '101' }];
+  const s = await serve({ tracker: fakeTracker({ arrivals, fetchedAt: now }) });
+  const h = { headers: { 'X-Board-Token': 'tok' } };
+  // Firmware from before draws `min`: the name cut to the 32 px beside it.
+  let b = (await s.req('/board/update?b=home&s=ticker', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
+  b = (await s.req('/board/update?b=home&s=ticker&hk=skyline:peek', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
+  // With the capability: fitted to 41 px. No payload field goes with it.
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/63']);
+  assert.equal('tkm' in b, false);
+  // Two panels: the full name.
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm&w=128', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashland/63rd']);
+  // A health report with the capability, then a rollback to a build
+  // without it: the request's own list wins, so the name is cut again.
+  await s.req('/board/version?b=home&hk=peek:tkm&hu=60&hm=100000', h);
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
+  // No list at all (the simulator, the control page): the last report's.
+  await s.req('/board/version?b=home&hk=peek:tkm&hu=120&hm=100000', h);
+  b = (await s.req('/board/update?b=home&s=ticker', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/63']);
+  await s.close();
+});

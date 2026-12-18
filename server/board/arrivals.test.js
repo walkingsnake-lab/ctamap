@@ -826,19 +826,41 @@ test('64 rows: an alerted Forest Park row is cut and keeps two times', () => {
   assert.equal(row.t.length, 2);
 });
 
-test('Train Tracker names map to the new short names; the 64 ticker keeps the old ones', () => {
-  const { shortDest, legacyTickerDest } = require('./destinations');
+test('Train Tracker names map to the new short names; a 64 ticker beside `min` gets them cut', () => {
+  const { shortDest } = require('./destinations');
   const { ligatures } = require('./fonts');
   assert.equal(shortDest('Forest Park').name, 'Forest Pk');
   assert.equal(shortDest('63rd Street').name, 'Ashl/63');
   assert.equal(shortDest('Ashland/63rd').name, 'Ashl/63');
   assert.equal(shortDest('Cottage Grove').name, 'Cg Grove');
-  assert.equal(legacyTickerDest('Howard'), 'Howard');
   const now = 1_800_000_000;
   const t = (dest) => format([{ ln: 'GR', dest, known: true, dir: 5, t: now + 300, s: 0 }], base, { now }).ticker[0].d;
   assert.equal(t('Forest Pk'), 'Forest');
-  assert.equal(t('Ashl/63'), 'Ashlan');
-  assert.equal(t('Cg Grove'), ligatures('Cottage'));
+  assert.equal(t('Ashl/63'), 'Ashl/6');
+  assert.equal(t('Cg Grove'), 'Cg Grov');
+  for (const n of ['Forest Pk', 'Ashl/63', 'Cg Grove']) assert.ok(measure('5x7', ligatures(t(n))) <= TICKER_DEST_PX);
+});
+
+test('64 ticker with a lowercase m (tickerM): 41 px for the name, the new short names whole', () => {
+  const { TICKER_M_DEST_PX } = require('./arrivals');
+  const { ligatures } = require('./fonts');
+  // Name from x6; a two-digit time, 1 px and the 5 px m end at column 63; 2 px clear.
+  assert.equal(TICKER_M_DEST_PX, 41);
+  assert.equal(63 - (measure('5x7', '99') + 1 + measure('5x7', 'm')) - 2 - 6 + 1, 41);
+  const now = 1_800_000_000;
+  const d = (dest, opts = {}, cfg = base) => format([{ ln: 'BL', dest, full: `${dest} (full)`, known: true, dir: 5, t: now + 300, s: 0 }], cfg, { now, ...opts }).ticker[0].d;
+  for (const name of ['Forest Pk', 'Ashl/63', 'Cg Grove', '54/Crmk', 'Rosemont', 'Jeff Pk']) assert.equal(d(name, { tickerM: true }), ligatures(name), name);
+  assert.equal(measure('5x7', 'Forest Pk'), 41);
+  // Still too long: cut, within the room.
+  const cumb = d('Cumberland', { tickerM: true });
+  assert.ok(cumb !== 'Cumberland' && measure('5x7', cumb) <= 41, cumb);
+  // Without it (firmware that draws `min`): cut to 32 px.
+  assert.equal(d('Forest Pk'), 'Forest');
+  assert.equal(d('Rosemont'), d('Rosemont', { tickerM: false }));
+  assert.ok(measure('5x7', d('Rosemont')) <= TICKER_DEST_PX);
+  // Two panels: the full name either way.
+  const wide = { ...base, cols: 128, station: { mapid: '40380' } };
+  assert.equal(d('Forest Pk', { tickerM: true }, wide), d('Forest Pk', {}, wide));
 });
 
 test('64 rows: a row\'s count of times holds as its trains count down, through DUE', () => {

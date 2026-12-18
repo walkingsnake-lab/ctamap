@@ -59,14 +59,20 @@ async function build() {
   // Transit rows on a line with a CTA alert changed after the freeze (the
   // label, shortened if needed, then the red alert circle; the M4 still dims
   // the block under a "!"), so any scenario with one is S3 only.
-  const alerted = (p) => (p.rows || []).some((r) => r.a);
+  // The status red changed after the freeze too (#a01414, Dec 17, 2026;
+  // the M4 keeps #ff2020), so a ticker item with the alert circle is S3 only
+  // as well (stale-data scenarios already are).
+  const alerted = (p) => (p.rows || []).some((r) => r.a) || (p.ticker || []).some((x) => x.a);
   // A tornado warning on its blink phase pulses dim on the S3 (Dec 6, 2026);
   // the M4 still hides it, so those scenarios are S3 only too.
   const pulsing = (p, optsList) => p.warn && p.warn.kind === 'tor' && p.warn.lvl === 'warning' && optsList.some((o) => o.blink);
+  // The 64 ticker's layout changed after the freeze as well (a lowercase m
+  // to the last column, Dec 17, 2026; the M4 draws `min`).
+  const ticker64 = (p, optsList) => p.cols !== 128 && optsList.some((o) => (o.screen || p.screen) === 'ticker');
   const add = (name, payload, optsList, frames, logos, extra = {}) => {
     const { clouds, ...rest } = extra;
     S.push({
-      ...(alerted(payload) || pulsing(payload, optsList) ? { s3only: true } : {}),
+      ...(alerted(payload) || pulsing(payload, optsList) || ticker64(payload, optsList) ? { s3only: true } : {}),
       ...rest,
       name, payload,
       frames: arrays(frames),
@@ -89,7 +95,6 @@ async function build() {
   // Options: no header clock, line-colored labels (dest and chrono), ticker header.
   const mo = payloadFrom('morse-2026-10-03-2316.json', 'MORSE');
   add('options: no header clock, line-colored names (dest)', { ...mo, hclock: false, lnc: true }, [{ screen: 'transit' }, { screen: 'ticker' }]);
-  add('options: time dim steps (dest)', { ...mo, ts: true }, [{ screen: 'transit' }, { screen: 'transit', now: mo.now + 75 }]);
   add('options: line-colored names (chrono)', { ...cl, lnc: true }, [{ screen: 'transit' }]);
   add('options: no header clock (chrono)', { ...cl, hclock: false }, [{ screen: 'transit' }, { screen: 'ticker' }]);
   add('chrono clark/lake weather + warning', payloadFrom('clark-lake-2026-10-03-2317.json', 'CLARK/LAKE', { wx: WX, warn: { kind: 'svr', lvl: 'warning' } }), [{ screen: 'transit' }]);
@@ -137,6 +142,14 @@ async function build() {
     add('bunched chrono', chrono, [{ screen: 'transit' }]);
     const tkr = { ...base, rows: [], ticker: [{ ln: 'RD', d: 'Howard', t: t0 + 20, s: 0, a: 0 }, { ln: 'RD', d: 'Howard', t: t0 + 45, s: 0, a: 0 }, { ln: 'RD', d: '95th', t: t0 + 50, s: 0, a: 0 }, { ln: 'RD', d: '95th', t: t0 + 400, s: 0, a: 0 }] };
     add('bunched ticker', tkr, [{ screen: 'ticker' }]);
+    // The 64 ticker's names from x6 and its time, with a lowercase m, to
+    // column 63 (Dec 17, 2026).
+    const s3 = { s3only: true };
+    add('ticker m bunched: Due, then 2m', tkr, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }], undefined, undefined, s3);
+    const names = [['BL', 'Forest Pk', 720], ['GR', 'Ashl/63', 540], ['GR', 'Cg Grove', 1380], ['PK', '54/Crmk', 300], ['BL', 'Rosemont', 5940], ['BL', "O'Hare", 130]];
+    const tkm = { ...base, rows: [], ticker: names.map(([ln, d, dt], i) => ({ ln, d, t: t0 + dt, s: i === 3 ? 1 : 0, a: i === 1 ? 1 : 0 })) };
+    add('ticker m names, alert, scheduled', tkm, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }, { screen: 'ticker', page: 2 }, { screen: 'ticker', page: 0, slide: 0.5 }, { screen: 'ticker', now: t0 + 700 }], undefined, undefined, s3);
+    add('ticker m stale, no header clock', { ...tkm, stale: 1, hclock: false }, [{ screen: 'ticker' }], undefined, undefined, s3);
   }
   // Overnight.
   const night = { ...payloadFrom('morse-2026-10-03-2316.json', 'MORSE'), rows: [], ticker: [] };
@@ -156,8 +169,9 @@ async function build() {
 
   // Ticker: pages and slides.
   const tk = payloadFrom('morse-2026-10-03-2316.json', 'MORSE', { alerts: [] });
-  tk.ticker[1] = { ...tk.ticker[1], a: 1 };
   add('ticker', tk, [0, 1, 2].flatMap((page) => [0, 0.3, 0.5, 0.8].map((slide) => ({ screen: 'ticker', page, slide }))));
+  // The alert circle in the index column (S3 only: `alerted`).
+  add('ticker alert circle', { ...tk, ticker: tk.ticker.map((x, i) => (i === 1 ? { ...x, a: 1 } : x)) }, [0, 0.3, 0.5, 0.8].map((slide) => ({ screen: 'ticker', page: 0, slide })));
   add('ticker no header', { ...tk, header: null }, [{ screen: 'ticker' }, { screen: 'ticker', now: tk.now + 400 }]);
   // Latin-1 and General Punctuation glyphs (S3 only: the M4's fonts are ASCII).
   const ext = { ...tk, header: 'É—“Ñ”…€', ticker: tk.ticker.map((x, i) => (i === 0 ? { ...x, d: 'Café’s' } : i === 2 ? { ...x, d: '¿Qué–ño?' } : x)) };
@@ -1175,7 +1189,7 @@ async function build() {
         const q = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { layout: 'rows', wx: WX, warn });
         add(`wide transit ${name} on the strip`, q, [{ screen: 'transit' }, { screen: 'transit', blink: true }], undefined, undefined, S3);
       }
-      add('wide transit rows alert, line colors, steps', { ...r, lnc: true, ts: true }, at(r), undefined, undefined, S3);
+      add('wide transit rows alert, line colors', { ...r, lnc: true }, at(r), undefined, undefined, S3);
       const st = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { extra: { stale: 1, hclock: false } });
       add('wide transit split stale, no clock', st, at(st), undefined, undefined, S3);
       // A half with no trains (one direction's run ended).

@@ -718,9 +718,8 @@ static int alert_icon_x(const ustr &text, int x) {
   return text.empty() ? x : x + measure(FONT_SMALL, text) + ALERT_ICON_GAP;
 }
 
-// steps: the third time a step dimmer than the second (payload ts).
 // x0, right: the row's columns (a wide board's halves).
-static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, bool steps = false, int x0 = 0, int right = 63) {
+static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, int x0 = 0, int right = 63) {
   // A kept row with nothing coming: one dim cell where the times go. Its
   // time is 0, so it never pairs with a real one (draw.js layoutCells).
   if (r.tn.empty()) {
@@ -753,8 +752,7 @@ static std::vector<ViewCell> layout_cells(const LiveRow &r, double now, bool ste
   int x = right;
   for (int k = (int)texts.size() - 1; k >= 0; k--) {
     bool sch = r.s[k] != 0;
-    RGB color = sch ? (k == 0 ? C::sch : steps && k >= 2 ? C::schDim2 : C::schDim)
-                    : (k == 0 ? C::amber : steps && k >= 2 ? C::dimAmber2 : C::dimAmber);
+    RGB color = sch ? (k == 0 ? C::sch : C::schDim) : (k == 0 ? C::amber : C::dimAmber);
     ViewCell &c = cells[k];
     c.t = r.tn[k];
     c.text = texts[k];
@@ -803,7 +801,7 @@ View build_transit_view(const Value &p, double now) {
     if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
     vr.top = tops[i];
     vr.alpha = 1;
-    vr.cells = layout_cells(rows[i], now, p["ts"].is_true(), 0, v.w - 1);
+    vr.cells = layout_cells(rows[i], now, 0, v.w - 1);
     v.rows.push_back(vr);
   }
   return v;
@@ -865,7 +863,7 @@ static View build_halves_view(const Value &p, double now) {
       if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
       vr.top = y < (int)tops.size() ? tops[y] : 0;
       vr.alpha = 1;
-      vr.cells = layout_cells(lr, now, p["ts"].is_true(), vr.x0, vr.right);
+      vr.cells = layout_cells(lr, now, vr.x0, vr.right);
       v.rows.push_back(vr);
     }
     return v;
@@ -900,7 +898,7 @@ static View build_halves_view(const Value &p, double now) {
       if (!r["al"].is_null()) vr.al = vstr(r["al"]);
       vr.top = i < tops.size() ? tops[i] : 0;
       vr.alpha = 1;
-      vr.cells = layout_cells(per[h][i], now, p["ts"].is_true(), vr.x0, vr.right);
+      vr.cells = layout_cells(per[h][i], now, vr.x0, vr.right);
       v.rows.push_back(vr);
     }
   return v;
@@ -1587,6 +1585,9 @@ View TransitAnimator::step(const Value &p, double now, double t) {
 // ---- ticker ----
 
 // sch: schedule-only (the item's `s`, or every item while the data is stale).
+// The time is digits, 1 px and a lowercase m, right-aligned to the last
+// column, and the name starts at x6, which leaves a name 41 px (`Forest Pk`;
+// draw.js drawTickerItem).
 static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
   int base = top + 9;
   RGB white = C::white;
@@ -1600,16 +1601,16 @@ static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double
   } else {
     f.text(FONT_SMALL, num_text(idx), 1, base, C::label);
   }
-  f.text(FONT_5X7, vstr(it["d"]), 7, base, white);
+  f.text(FONT_5X7, vstr(it["d"]), 6, base, white);
   long long m = minutes_until(it["t"].num(), now);
   if (m <= 1 && due) {
-    rtext(f, FONT_5X7, U"Due", 62, base, white);
-  } else {
-    // A second train within a minute of the first shows 2, not Due.
-    int mw = measure(FONT_5X7, g(assets::G_MIN));
-    f.text(FONT_5X7, g(assets::G_MIN), 62 - mw + 1, base, white);
-    rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 62 - mw - 2, base, white);
+    rtext(f, FONT_5X7, U"Due", 63, base, white);
+    return;
   }
+  // A second train within a minute of the first: 2m, not also Due.
+  int mw = measure(FONT_5X7, U"m");
+  f.text(FONT_5X7, U"m", 63 - mw + 1, base, white);
+  rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 63 - mw - 1, base, white);
 }
 
 // Wide board (draw.js drawTickerItemWide): the CTA platform sign's row:
@@ -1635,7 +1636,8 @@ static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, d
   f.text(FONT_5X7, d, 7, base, white);
   if (it["a"].truthy()) {
     int ax = 7 + measure(FONT_5X7, d) + TICKER_ALERT_GAP;
-    f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ax, base, C::red);
+    // On the line-color band: the status red vanished on the Red Line's.
+    f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ax, base, C::alertOnBand);
     f.text(FONT_SMALL, g(assets::G_ALERT_MARK), ax, base, C::white);
   }
   long long m = minutes_until(it["t"].num(), now);

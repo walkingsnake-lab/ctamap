@@ -93,9 +93,9 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 - **X11 5x7**: CTA-style ticker destinations and the radar time.
 - Both made **proportional** (advance = ink width + 1px). CircuitPython honors per-glyph widths.
 - Patched glyphs: **W** and **w** widened to 5px (the stock 4px versions read as H/u). 5x7 **M** and **m** widened to 5px with a middle stem (Dec 6, 2026; the stock 4px ones read as H and н in `Midway`, `Kimball`, `Belmont`; m matches the `min` glyph's; the frozen M4 keeps the old ones). 5x7 **t** narrowed to 3px (bottom hook tucked under the crossbar).
-- **`tt` ligature** (5x7, 6px): two narrow t's sharing one crossbar, at a private-use codepoint. The server substitutes it for "tt" in ticker destinations. `Cottage` is 31px with it, leaving a 4px gap before a two-digit time.
+- **`tt` ligature** (5x7, 6px): two narrow t's sharing one crossbar, at a private-use codepoint. The server substitutes it for "tt" in ticker destinations. (`Cottage`, the name it was made for, was 31px with it; Cottage Grove is `Cg Grove` since Dec 17, 2026, and no current short name has a double t.)
 - Custom glyphs at private-use codepoints:
-  - `min`: one 11px glyph with a 5-wide m.
+  - `min`: one 11px glyph with a 5-wide m (the two-panel ticker, and a 64 ticker on firmware from before Dec 17, 2026; since then a 64 ticker draws a plain lowercase `m`, §6).
   - Inline **bolt** (3x5) and **funnel** (4x5): used in the weather strip tag **and** next to AM/PM on the radar.
   - **Alert circle** (5x5): red circle with a white "!": the ticker index column and after the label on transit rows.
   - **Cut mark** (3x1, `CUT`): two dots on the baseline (an ellipsis with one dot less), after a transit label shortened to make room for the alert circle.
@@ -121,7 +121,8 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | Dividers (header line, weather screens) | `#333333` |
 | Lake fill | `#060e22` (S3, since Dec 6, 2026) |
 | Shoreline | `#10357a` (navy, since Dec 6, 2026; drawn only without the lake fill; `#34485e` before, kept by the frozen M4) |
-| Alert circle (transit and ticker) | red `#ff2020` with white `#ffffff` "!" |
+| Alert circle (transit and ticker) | the status red `#a01414` with white `#ffffff` "!". On the two-panel ticker, where the circle sits on the line-color band, it stays `#ff2020`: `#a01414` is nearly the Red Line's band and the circle vanished there, leaving only the "!" (found in review, Dec 17, 2026). |
+| Status red | `#a01414`, one red for everything that says something is wrong: the alert circle, the two-panel alert words, the stale-data line, Metra's late times, the knob menu's confirm, and the firmware's own `NO WIFI` / `NO SERVER` screens. Was `#ff2020` until Dec 17, 2026: the alert circle was too bright on the panel (owner), and the others follow it. The shade was picked from a screen mockup (as built: `mockups/rows-review/ticker-m-64.png`), so it is still to judge on the panel; thin red text (late times, alert words) dims with it. Not this red: line colors, the weather warning colors (a tornado warning keeps `#ff2020`), the temperature scale and the clock faces' art. The frozen M4 keeps `#ff2020`. |
 
 - **Global brightness:** 100% sunrise to sunset, ~40% overnight (times from WeatherAPI); the night level is set per board on the phone. An S3 with the optional light sensor (VEML7700) follows the room instead, from full down to the night level (§10). Every dim element has a **minimum floor** so it never drops to black at night.
 - **Radar rain fills** render at ~65%; **ticker row fills** at 55%. Text stays full brightness.
@@ -220,7 +221,7 @@ Mockups: [`mockups/metra/`](mockups/metra/) (`node scripts/mock-metra-128.js`): 
 - **Station names** (decided Nov 28): the full name when it fits the station line, else a short one by stop (`STATION_SHORT`: `ARL HTS`, `DAVIS ST`, `UNION STA`; each fits a 64 beside its line's name), else cut. On a 64 at a station on several lines the line names are dropped from the station line; the rows' blocks carry the lines.
 - **Numbers are never stepped down:** every row is a different train, so no dim amber or dimmer grey for later rows.
 - **Countdown colors:** full amber for a train Metra's realtime feed is tracking; the schedule grey `#6a6a6a` for one it isn't yet (most trains not yet started), one level on every row.
-- **Late is red from six minutes** behind schedule (Metra's own on-time measure is under six minutes at the last stop): the expected time turns red `#ff2020`. Under six minutes it stays white; blank means on time. One late color (also drawn: orange; orange then red by severity).
+- **Late is red from six minutes** behind schedule (Metra's own on-time measure is under six minutes at the last stop): the expected time turns the status red (`#a01414`, §4). Under six minutes it stays white; blank means on time. One late color (also drawn: orange; orange then red by severity).
 - **Canceled is grey:** the train keeps its row, greyed out: grey time, `CANCELED` in grey, no countdown. Late and canceled never share a color. (Also drawn: late orange with canceled red; late red with canceled white.)
 - **Countdowns appear under 60 minutes** in a half (full-width rows always show them), so tomorrow's first trains need no overnight screen. **Minutes round down** (decided Nov 28), unlike CTA's round-up: for a departure, rounding up says there's more time than there is. `DUE` under a minute, as on the 'L'.
 - **Line colors** come from Metra's GTFS `routes.txt` (UP-N `#008000`, UP-NW `#FFE600`, …), and so do line names, which Metra plans to change.
@@ -268,19 +269,19 @@ No longer sent; the renderers still draw it, and the parity scenarios still chec
 - CTA alerts are per line, so **every row of the affected line is marked, both directions**. Marking only one direction would need parsing the alert text; not planned for v1.
 
 ### Destination labels
-Server-side short-name map so labels fit. Shared by the transit screen (rendered uppercase) and the ticker (mixed case), except where noted. **Changed Dec 17, 2026:** `Forest` and `Cottage` read as plain nouns on the rows, not places (owner), so three names got longer and give up a row's third time where they need the room (*Rows*). A 64 board's ticker has no room for them beside `min` and keeps the old ones (`legacyTickerDest` in `destinations.js`).
+Server-side short-name map so labels fit. Shared by the transit screen (rendered uppercase) and the ticker (mixed case), except where noted. **Changed Dec 17, 2026:** `Forest` and `Cottage` read as plain nouns on the rows, not places (owner), so three names got longer and give up a row's third time where they need the room (*Rows*). The 64 ticker shows them too, beside a lowercase `m` (§6); on firmware from before, which draws `min`, they are cut to the room it leaves.
 
 | CTA destination | Shown |
 |---|---|
-| Forest Park | `Forest Pk` (was `Forest` until Dec 17, 2026; the 64 ticker: `Forest`) |
+| Forest Park | `Forest Pk` (was `Forest` until Dec 17, 2026) |
 | 54th/Cermak | `54/Crmk` (the ticker's 5x7 cuts it to `54/Crm`) |
 | 95th/Dan Ryan | `95th` |
-| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashl/63` (was `Ashland` Nov 28 to Dec 17, 2026, and `63rd` before: both Green Line branches end on 63rd Street, so 63rd alone doesn't tell them apart; the 64 ticker: `Ashland`, cut to `Ashlan`) |
+| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashl/63` (was `Ashland` Nov 28 to Dec 17, 2026, and `63rd` before: both Green Line branches end on 63rd Street, so 63rd alone doesn't tell them apart) |
 | Harlem/Lake | `Harlem` |
 | Dempster-Skokie | `Skokie` |
 | UIC-Halsted (Blue Line short turn) | `UIC` |
 | Jefferson Park (Blue Line short turn) | `Jeff Pk` |
-| Cottage Grove | `Cg Grove` (was `Cottage` until Dec 17, 2026; the 64 ticker: `Cottage`). C and G are close at 3x5: check on the panel. |
+| Cottage Grove | `Cg Grove` (was `Cottage` until Dec 17, 2026). C and G are close at 3x5: check on the panel. |
 
 - **Two possible destinations** (Train Tracker's `Howard (or Loop)` before a Purple trip starts, local or Express): shown in the first one's row (`Howard`; every such train gets there), or the second one's at the first one's own station (`Loop` at Howard). Any `A (or B)` is handled the same way (`resolveDest` in `destinations.js`).
 - Green Line eastbound at Ashland: separate `ASHL/63` and `CG GROVE` rows.
@@ -291,15 +292,15 @@ Server-side short-name map so labels fit. Shared by the transit screen (rendered
 
 ### Other states
 - **Overnight / no predictions: the owl** (CTA calls its overnight service Owl). A 13x15 pixel-art owl (`OWL` in `server/board/icons.js`) sits at x 2 on a solid `#4a4a4a` line across row 31 (row 25 with the weather strip on), feet on the line. The large **9x15 Bold** clock (`#cccccc`, 2x2 square colon) and the dim `NO TRAINS` label are centered in x 16–63 (clock top on row 5, or 3 with the weather strip). On the S3 the owl mostly sits still, blinks (150 ms) now and then and glances right once in its ~11 s cycle, on the icon clock; the board redraws only when its frame changes. No hard on/off rhythm, since a 1 s blink means a tornado warning. The owl is only for no service: with stale data it isn't drawn (see *Stale data*). The frozen M4 keeps the plain centered clock. Mockups of the alternatives: `docs/board/mockups/no-trains/`.
-- **Stale data:** when the server has no Train Tracker data, or it's more than 3 minutes old (CTA failing), the transit and ticker screens show a red (`#ff2020`) line along the top edge (row 0, which no screen draws on, with or without the header), and every time is drawn as schedule-only (grey; the ticker's schedule clock in place of the number), as Metra's are when its feed is stale, since nothing is tracking them. Bus rows beside the trains on two panels keep theirs (`stale` there is the trains'); on the buses view `stale` is Bus Tracker's and its times grey. Once none are left: no owl and no line, the big clock and `NO TIMES` centered on the panel (the weather strip stays). Decided Dec 1, 2026, after a usability review read the owl with `NO DATA` as night mode: the owl means no service, not a fault, and `NO DATA` differed from `NO TRAINS` by one word. Was the owl with `NO DATA`, and amber times under the red line.
+- **Stale data:** when the server has no Train Tracker data, or it's more than 3 minutes old (CTA failing), the transit and ticker screens show a red (the status red `#a01414`, §4) line along the top edge (row 0, which no screen draws on, with or without the header), and every time is drawn as schedule-only (grey; the ticker's schedule clock in place of the number), as Metra's are when its feed is stale, since nothing is tracking them. Bus rows beside the trains on two panels keep theirs (`stale` there is the trains'); on the buses view `stale` is Bus Tracker's and its times grey. Once none are left: no owl and no line, the big clock and `NO TIMES` centered on the panel (the weather strip stays). Decided Dec 1, 2026, after a usability review read the owl with `NO DATA` as night mode: the owl means no service, not a fault, and `NO DATA` differed from `NO TRAINS` by one word. Was the owl with `NO DATA`, and amber times under the red line.
 
 ---
 
 ## 6. Screen 2: CTA-style ticker (easter egg)
 
 - **Header:** the transit header's: station and clock `#808080`, flush to the edges, no background. (No divider option: the rows start at row 7.)
-- **Two 12px rows** with a 1px gap; dark grey index column `#2d2d2d` (neutral: a tinted dark color collapses to one saturated channel on the panel), **5px wide**, numbered 1–6 in Tom Thumb. The row fill starts right after it (no gap); the destination starts 2px into the fill. Minutes are right-aligned to column 62, with a 2px gap between the digits and `min`.
-- Row fill = line color at 55% (adjustable per board on the phone, 25–80%); **white** destination (X11 5x7 proportional, mixed case) + minutes (5x7 digits + `min` glyph); `Due` within 60 s (minutes round up, like CTA; see contract countdown rules). Yellow rows also use white text.
+- **Two 12px rows** with a 1px gap; dark grey index column `#2d2d2d` (neutral: a tinted dark color collapses to one saturated channel on the panel), **5px wide**, numbered 1–6 in Tom Thumb. The row fill starts right after it (no gap). **The time is digits, 1px and a lowercase `m`, right-aligned to the last column (63), and the destination starts 1px into the fill (x6)** (Dec 17, 2026): that leaves a name 41px, 2px clear of a two-digit time, which is what `Forest Pk` needs; `Ashl/63`, `Cg Grove`, `54/Crmk` and `Rosemont` fit whole too (`Cumberland` is still cut). Lowercase `m` after a number is the board's rule already (§3). Was: the destination 2px into the fill, minutes right-aligned to column 62 with a 2px gap before the `min` glyph, which left a name 32px (`Ashlan`, `54/Crm`); firmware from before still draws that, and the server cuts its names to the 32px (`Ashl/6`, `Cg Grov`) until it reports the `tkm` capability (contract, ticker `d`); the renderers have the one layout. With `m` alone the room is 39px, 2px short of `Forest Pk`; three ways to find the last 2px were mocked from a scratch copy of `draw.js` (not kept; as built: `mockups/rows-review/ticker-m-64.png`): a closed-up word space (reads `ForestPk`), 1px before the time (`Pk` nearly touches it), and using the row's two edge pixels, which the owner picked. The two-panel ticker keeps `min` and the full names.
+- Row fill = line color at 55% (adjustable per board on the phone, 25–80%); **white** destination (X11 5x7 proportional, mixed case) + minutes (5x7 digits + `m`); `Due` within 60 s (minutes round up, like CTA; see contract countdown rules). Yellow rows also use white text.
 - Destinations use the short-name map, so short-turns appear as `UIC` and `Jeff Pk`.
 - **Schedule-based arrivals:** the **index number is replaced by a 5x5 clock** (`CLOCK` glyph: ring with hands up and right), drawn in the index number's color. If an arrival is both scheduled and on an alerted line, the alert circle wins.
 - **CTA alerts:** on arrivals whose line has an active alert, the **index number is replaced by the 5x5 red alert circle** (white "!"), which fills the 5px column exactly. It sits on the dark index column, so it never collides with the destination or time. Static, no blinking.

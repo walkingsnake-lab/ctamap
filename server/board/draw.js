@@ -234,9 +234,9 @@
     // BUS: a bus row's block (design spec §5, "Buses"); no CTA line is grey.
     const LINE = { RD: '#c60c30', BL: '#00a1de', BR: '#62361b', GR: '#009b3a', OR: '#f9461c', PR: '#522398', PK: '#e27ea6', YL: '#f9e300', BUS: '#8a8a8a' };
     const C = {
-      label: '#d8d8d8', clock: '#cccccc', radarTime: '#7a7a7a', radarAmpm: '#8f8f8f', radarSub: '#666666', wxText: '#8f8f8f', amber: '#ffb000', dimAmber: '#664600', dimAmber2: '#332300',
-      sch: '#6a6a6a', schDim: '#2e2e2e', schDim2: '#151515', grey: '#8f8f8f', divider: '#333333',
-      head: '#808080', dimHead: '#555555', index: '#2d2d2d', white: '#ffffff', red: '#ff2020',
+      label: '#d8d8d8', clock: '#cccccc', radarTime: '#7a7a7a', radarAmpm: '#8f8f8f', radarSub: '#666666', wxText: '#8f8f8f', amber: '#ffb000', dimAmber: '#664600',
+      sch: '#6a6a6a', schDim: '#2e2e2e', grey: '#8f8f8f', divider: '#333333',
+      head: '#808080', dimHead: '#555555', index: '#2d2d2d', white: '#ffffff', red: '#a01414', alertOnBand: '#ff2020',
       watch: '#ffd800', warnSevere: '#ff8000', warnTornado: '#ff2020', noTrains: '#6c6c6c', indicator: '#3a3a3a', perch: '#4a4a4a',
     };
 
@@ -451,9 +451,8 @@
 
     // Lay out one row's times: right-aligned group, 3px gaps tightening to 2px
     // when the row is full. Returns cells (right-to-left order not assumed).
-    // steps: the third time a step dimmer than the second (state timeSteps).
     // x0, right: the row's columns (a wide board's halves; contract "Width").
-    function layoutCells(r, now, steps, x0 = 0, right = 63) {
+    function layoutCells(r, now, x0 = 0, right = 63) {
       // A kept row with nothing coming: one dim cell where the times go. Its
       // time is 0, so it never pairs with a real one: it fades out as the
       // first time fades in, and back in after the last one leaves.
@@ -467,8 +466,7 @@
         const sch = r.s && r.s[k];
         cells[k] = {
           id: slotKey(r, k), t: r.t[k], text: texts[k], right: x, alpha: 1, roll: null,
-          color: sch ? [C.sch, C.schDim, steps ? C.schDim2 : C.schDim][Math.min(k, 2)]
-            : [C.amber, C.dimAmber, steps ? C.dimAmber2 : C.dimAmber][Math.min(k, 2)],
+          color: sch ? (k ? C.schDim : C.sch) : (k ? C.dimAmber : C.amber),
         };
         x -= measure('small', texts[k]) + gap;
       }
@@ -497,7 +495,7 @@
         tzo: p.tzo,
         rows: rows.map((r, i) => ({
           key: `${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, top: tops[i], alpha: 1,
-          cells: layoutCells(r, now, p.ts === true, 0, right),
+          cells: layoutCells(r, now, 0, right),
         })),
       };
     }
@@ -530,7 +528,7 @@
             const [x0, right] = full ? [0, WIDE - 1] : HALVES[h];
             return {
               key: `${full ? 'f' : h}:${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, h: full ? undefined : h, x0, right, top: tops[bylineY(r)], alpha: 1,
-              cells: layoutCells(r, now, p.ts === true, x0, right),
+              cells: layoutCells(r, now, x0, right),
             };
           }),
         };
@@ -560,7 +558,7 @@
           const [x0, right] = HALVES[h];
           return {
             key: `${h}:${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, h, x0, right, top: tops[i], alpha: 1,
-            cells: layoutCells(r, now, p.ts === true, x0, right),
+            cells: layoutCells(r, now, x0, right),
           };
         })),
       };
@@ -1059,6 +1057,10 @@
       };
     }
 
+    // The time is digits, 1 px and a lowercase m, right-aligned to the last
+    // column, and the name starts at x6, which leaves a name 41 px
+    // (`Forest Pk`; Dec 17, 2026). Firmware from before draws the name from
+    // x7 and a `min` glyph to column 62, and the server fits its names to that.
     function drawTickerItem(f, it, idx, top, now, due, fill) {
       const base = top + 9;
       f.fill(0, top, 5, 12, C.index);
@@ -1071,20 +1073,13 @@
       } else {
         f.text('small', String(idx), 1, base, C.label);
       }
-      f.text('5x7', it.d, 7, base, C.white);
+      f.text('5x7', it.d, 6, base, C.white);
       const min = minutesUntil(it.t, now);
-      if (min <= 1 && due) {
-        rtext(f, '5x7', 'Due', 62, base, C.white);
-      } else if (min <= 1) {
-        // A second train within a minute of the first: not also Due.
-        const mw = measure('5x7', s(G.MIN));
-        f.text('5x7', s(G.MIN), 62 - mw + 1, base, C.white);
-        rtext(f, '5x7', '2', 62 - mw - 2, base, C.white);
-      } else {
-        const mw = measure('5x7', s(G.MIN));
-        f.text('5x7', s(G.MIN), 62 - mw + 1, base, C.white);
-        rtext(f, '5x7', String(min), 62 - mw - 2, base, C.white);
-      }
+      if (min <= 1 && due) return rtext(f, '5x7', 'Due', 63, base, C.white);
+      // A second train within a minute of the first: 2m, not also Due.
+      const mw = measure('5x7', 'm');
+      f.text('5x7', 'm', 63 - mw + 1, base, C.white);
+      rtext(f, '5x7', String(min <= 1 ? 2 : min), 63 - mw - 1, base, C.white);
     }
 
     // Wide board (contract "Width"): the CTA platform sign's row. The row
@@ -1110,7 +1105,9 @@
       f.text('5x7', it.d, 7, base, C.white);
       if (it.a) {
         const ax = 7 + measure('5x7', it.d) + TICKER_ALERT_GAP;
-        f.text('small', s(G.ALERT_DISC), ax, base, C.red);
+        // On the line-color band, not the dark index column: the status red
+        // is nearly the Red Line's band and the circle vanished on it.
+        f.text('small', s(G.ALERT_DISC), ax, base, C.alertOnBand);
         f.text('small', s(G.ALERT_MARK), ax, base, C.white);
       }
       const min = minutesUntil(it.t, now);

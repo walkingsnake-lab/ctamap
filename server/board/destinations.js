@@ -24,12 +24,6 @@ const SHORT_DEST = {
   'Cottage Grove': 'Cg Grove',
 };
 
-// The short names before Dec 17, 2026 (`Forest` and `Cottage` read as plain
-// nouns on the rows). A 64 board's ticker has no room for the new ones
-// beside `min`, so it keeps these.
-const TICKER_LEGACY = { 'Forest Pk': 'Forest', 'Ashl/63': 'Ashland', 'Cg Grove': 'Cottage' };
-const legacyTickerDest = (name) => TICKER_LEGACY[name] || name;
-
 // CTA `destNm` -> the full name a wide board shows (wide-spec §3), where
 // Train Tracker's isn't the station's.
 const FULL_DEST = { '63rd Street': 'Ashland/63rd' };
@@ -137,4 +131,4 @@ function stationDestinations(st) {
   return out;
 }
 
-module.exports = { LINE_ORDER, DEST_MAPID, LINE_DESTS, HOWARD_LAT, originOf, lineCode, shortDest, legacyTickerDest, fullDest, resolveDest, endsHere, stationDestinations };
+module.exports = { LINE_ORDER, DEST_MAPID, LINE_DESTS, HOWARD_LAT, originOf, lineCode, shortDest, fullDest, resolveDest, endsHere, stationDestinations };
