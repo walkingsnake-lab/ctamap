@@ -426,16 +426,18 @@ function halfOf(mapid, g, axis) {
 function halfRow(g, h, now, alerted) {
   const [x0, right] = HALVES[h];
   const name = g.dest.toUpperCase();
-  // An alerted line's circle (after the name, as wideRow) counts against the
-  // times, so the name stays whole and a time drops instead (wide-spec §3).
+  // The 64 row's rule in a half's columns (format; wide-spec §3): the name
+  // (and an alerted line's circle, after it) is fitted against the widest
+  // its times can get, so the count follows the name and holds as they count
+  // down; only the third time is given up, and a name still too long beside
+  // two is cut.
   const nameW = measure('small', fit('small', name, Infinity)) + (alerted ? ALERT_ICON_GAP + ALERT_ICON_PX : 0);
   const room = (k) => {
     const t = g.items.slice(0, k).map((a) => a.t);
-    const timesPx = alerted ? Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) : worstTimesWidth(t, now);
-    return right - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - timesPx - (x0 + LABEL_X) + 1;
+    return right - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) - (x0 + LABEL_X) + 1;
   };
   let k = Math.min(MAX_TIMES, g.items.length);
-  while (k > 1 && nameW > room(k)) k--;
+  if (k > MIN_TIMES && nameW > room(k)) k = MIN_TIMES;
   const items = g.items.slice(0, k);
   const t = items.map((a) => a.t);
   const row = { ln: g.ln, lbl: fit('small', name, room(k)), t, s: items.map((a) => a.s), a: alerted ? 1 : 0, h };
