@@ -4,7 +4,7 @@
 // option (Rows, Ticker, Buses, Metra, each weather view, each clock face), and
 // a 128x32 one (`w:<tile>`) for wide boards, drawn by the reference renderer
 // from fixed sample payloads (the parity scenarios in
-// firmware/tests/scenarios.js), so a tile looks the
+// firmware-s3/tests/scenarios.js), so a tile looks the
 // same whatever the board is doing. Saved as PNGs (one pixel per LED; the page
 // scales them up square) in server/board/control-tiles.json, served at
 // `tiles.json`.
