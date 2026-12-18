@@ -1,8 +1,7 @@
 # Board firmware for the Matrix Portal S3 (C++)
 
 Runs on the Adafruit Matrix Portal S3 driving one 64x32 panel, or two chained
-(128x32; see "Two panels" below). Like the M4's
-CircuitPython firmware (`firmware/`, now frozen), the server does all fetching
+(128x32; see "Two panels" below). The server does all fetching
 and formatting (`server/board/`, API in `docs/board/contract.md`) and the
 board draws what it receives.
 
@@ -286,13 +285,6 @@ test screen, at full brightness, less what the board draws on a black screen.
 While it is on, the serial log says so at startup, and every minute it gives
 the LEDs' estimated current, the peak, and how many frames it dimmed.
 
-### Going back to CircuitPython
-
-Press RESET, wait for the NeoPixel to turn purple, press RESET again: the
-`MATRXS3BOOT` drive appears. Drag the CircuitPython `.uf2` onto it. If no
-drive appears, use Open Installer on circuitpython.org for the Matrix Portal
-S3.
-
 ## A board for someone else (by hand)
 
 `scripts/setup-board.js` (above) does all of this in one command. By hand:
@@ -421,13 +413,13 @@ then on.
 | Path | What |
 |---|---|
 | `ctaboard/ctaboard.ino` | Entry point: reads `secrets.h`, wires up the hardware, runs the loop. |
-| `ctaboard/src/draw.*` | Renderer and transit animator. Must stay pixel-identical to `server/board/draw.js`, the reference. Ported from the frozen `firmware/boardlib/draw.py`, so most names follow it; the skyline face (`render_skyline`) and new work port draw.js directly. |
-| `ctaboard/src/json.*` | Small JSON tree with Python dict semantics, so the renderer reads payloads exactly as `draw.py` did. |
+| `ctaboard/src/draw.*` | Renderer and transit animator. Must stay pixel-identical to `server/board/draw.js`, the reference. It began as a port of the retired CircuitPython renderer, so older names are snake_case; the skyline face (`render_skyline`) and new work port draw.js directly. |
+| `ctaboard/src/json.*` | Small JSON tree with Python dict semantics (`truthy()`: `[]` and `{}` are false), which `draw.cpp` and `player.cpp` rely on. |
 | `ctaboard/src/screen.h` | The screens as an enum (names only at the JSON boundary) and the redraw key. |
-| `ctaboard/src/player.*` | What to draw at each moment and when the next animation starts (`player.py`). |
-| `ctaboard/src/sched.h`, `control.h` | Network jobs, run when due one at a time on the worker; buttons vs. the phone (`control.py`); the knob's choosers (the old wheel, and the peek chooser: twist, press, hold and turn, rest; S3 only) and its menu (hold 2 s: screen off, units, WiFi setup, restart). |
+| `ctaboard/src/player.*` | What to draw at each moment and when the next animation starts. |
+| `ctaboard/src/sched.h`, `control.h` | Network jobs, run when due one at a time on the worker; buttons vs. the phone; the knob's peek chooser (twist, press, hold and turn, rest) and its menu (hold 2 s: screen off, units, WiFi setup, restart). |
 | `ctaboard/src/qr.h` | The QR encoder for the WiFi setup screen (versions 1-3, checked against the `qrcode` package in `tests/qr.test.js`). |
-| `ctaboard/src/app.*` | Main loop (`app.py`): connecting, scheduled jobs, buttons, redraws, OTA installs. The `sky` job fetches the skyline's cloud strip (`/board/sky/<id>`) while the clock screen shows; health reports `hk=skyline` so the server sends the clock screen to this build (and `bus`, so it gets bus rows: `ln` `BUS`, kept with `--` when nothing is predicted). |
+| `ctaboard/src/app.*` | Main loop: connecting, scheduled jobs, buttons, redraws, OTA installs. The `sky` job fetches the skyline's cloud strip (`/board/sky/<id>`) while the clock screen shows; health reports `hk=skyline` so the server sends the clock screen to this build (and `bus`, so it gets bus rows: `ln` `BUS`, kept with `--` when nothing is predicted). |
 | `ctaboard/src/config.*` | Settings in flash: saving a setup build's `secrets.h`, reading them back in a generic build; the WiFi setup page and its rules. |
 | `ctaboard/src/ota.h` | OTA trial rules: keep, roll back, don't reinstall a rolled-back build. |
 | `ctaboard/src/color.*`, `calibrate.*` | Color curves (compensated for the driver's CIE curve) and the calibration pattern. |
@@ -436,14 +428,13 @@ then on.
 | `ctaboard/src/signing_key.h` | The public key OTA builds must be signed with. **Generated** by `node scripts/firmware-key.js`; empty until the key exists (then no OTA build installs). |
 | `ctaboard/src/certs.h` | Root certificates for HTTPS. **Generated** by `node scripts/build-firmware-certs.js`. |
 | `ctaboard/version.h` | The build's commit, for health. **Generated** by `node scripts/stamp-firmware-version.js`; gitignored. |
-| `tests/` | Run by `npm test` (needs g++ or clang++): `parity` renders every scenario in `firmware/tests/scenarios.js` and compares pixels with draw.js; `app_test` runs the main loop against a simulated server, clock, and buttons (OTA installs and trials included); `config_test` checks settings in flash and the OTA status screens. |
+| `tests/` | Run by `npm test` (needs g++ or clang++): `parity` renders every scenario in `tests/scenarios.js` and compares pixels with draw.js; `app_test` runs the main loop against a simulated server, clock, and buttons (OTA installs and trials included); `config_test` checks settings in flash and the OTA status screens. |
 
 ## Rules
 
 - **draw.js is the reference.** Change it first, then mirror the change in
-  `draw.cpp`; `npm test` fails until they match. `draw.py` (the M4) is
-  frozen: tag new scenarios `s3only` (see `firmware/tests/scenarios.js`),
-  and don't keep `draw.cpp` shaped like it.
+  `draw.cpp`; `npm test` fails until they match. Add a scenario to
+  `tests/scenarios.js` for a new case.
 - Everything except `device.cpp` and the `.ino` is plain C++17 with no
   Arduino headers, so it builds natively for the tests.
 - Mirror Python's semantics where the port depends on them: floor division

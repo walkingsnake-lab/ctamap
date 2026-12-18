@@ -398,17 +398,6 @@ const OWL = {
   frames: [[4000, OWL_OPEN], [150, OWL_BLINK], [3000, OWL_OPEN], [1600, OWL_LOOK], [300, OWL_OPEN], [150, OWL_BLINK], [2200, OWL_OPEN]],
 };
 
-// Frozen M4 only (firmware/boardlib/draw.py): a CTA alert's 1px "!" over the
-// row's 3x5 block at 20%, in the line color. draw.js and the S3 show the
-// label and the red alert circle instead.
-const ALERT_BANG = [
-  '.#.',
-  '.#.',
-  '.#.',
-  '...',
-  '.#.',
-];
-
 // WMO weather code -> icon name. isDay picks sun/moon variants.
 function iconForCode(code, isDay) {
   if (code === 0 || code === 1) return isDay ? 'sun' : 'moon'; // clear, mainly clear
@@ -431,4 +420,4 @@ function drawIcon(frame, name, x, y) {
   }));
 }
 
-module.exports = { ICONS, ICONS16, PALETTE, PALETTE16, ALERT_BANG, OWL, iconForCode, drawIcon };
+module.exports = { ICONS, ICONS16, PALETTE, PALETTE16, OWL, iconForCode, drawIcon };

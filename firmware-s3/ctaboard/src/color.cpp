@@ -30,7 +30,7 @@ void Pipeline::set_curve(int curve) {
     switch (curve_) {
       case DRIVER: level = cie8(v); break;
       case GAMMA26: level = (int)floor(pow(x, 2.6) * 255 + 0.5); break;
-      default: level = (int)floor(pow(x, 2.2) * 255 + 0.5); break;  // GAMMA22, CIRCUITPY (device.py gamma_lut)
+      default: level = (int)floor(pow(x, 2.2) * 255 + 0.5); break;  // GAMMA22, CIRCUITPY
     }
     lv_[v] = (uint8_t)level;
   }
@@ -43,7 +43,7 @@ void Pipeline::set_curve(int curve) {
   inv_[0] = 0;
   if (curve_ == CIRCUITPY) {
     // RGB565 into a 6-bit panel: red and blue keep 5 bits, green 6. The floor
-    // is the smallest value that survives (device.py: 256 >> min(depth, 5)).
+    // is the smallest value that survives (256 >> min(depth, 5)).
     floor_ = 8;
     mask_[0] = 0xF8;
     mask_[1] = 0xFC;

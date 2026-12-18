@@ -5,9 +5,6 @@
 // server/board/draw.js. Run after any font, icon, or glyph change:
 //   node scripts/build-firmware-assets.js
 // (A test fails if the committed file is stale.)
-//
-// The M4's firmware/boardlib/assets.py came from this script too; it's frozen
-// with the rest of the M4 firmware and no longer generated.
 
 const fs = require('fs');
 const path = require('path');
@@ -16,8 +13,7 @@ const icons = require('../server/board/icons');
 const { WORLD, WORLD_PALETTE, WORLD_WIDE, WORLD_WIDE_PALETTE } = require('../server/board/world');
 const glyphs = require('../server/board/glyphs');
 
-// Fonts are packed into one byte array each (the format the M4's assets.py
-// uses, so both firmwares read glyphs the same way). Per glyph record:
+// Fonts are packed into one byte array each. Per glyph record:
 //   dwidth, w, h, xoff + 128, yoff + 128, then h rows of ceil(w / 8) bytes
 //   (big-endian, MSB-left within the glyph width; at least 1 byte per row).
 // FONT_LOW / FONT_PUNCT / FONT_PUA map codepoints 32-255, U+2010-U+20AF
@@ -71,7 +67,7 @@ function buildCpp() {
     '// Fonts d13 and d23: digits from UW ttyp0 Bold, Copyright (C) 2012-2025 Uwe Waldmann,',
     '// changed and renamed; license and notice in server/board/fonts/board-d13.bdf.',
     '//',
-    '// Same packing as the M4\'s firmware/boardlib/assets.py. FONT_DATA[font] holds glyph',
+    '// FONT_DATA[font] holds glyph',
     '// records: dwidth, w, h, xoff + 128, yoff + 128, then h rows of',
     '// max(1, ceil(w / 8)) bytes (big-endian, MSB-left within the width).',
     `// FONT_LOW[font] / FONT_PUNCT[font] / FONT_PUA[font]: 2-byte big-endian`,
@@ -146,8 +142,6 @@ function buildCpp() {
   lines.push('};', 'static const IconColor WORLD_WIDE_PALETTE[] = {');
   for (const [k, v] of Object.entries(WORLD_WIDE_PALETTE)) lines.push(colorLine(k, v));
   lines.push('};', `static const int WORLD_WIDE_PALETTE_N = ${Object.keys(WORLD_WIDE_PALETTE).length};`, '');
-  lines.push(`static const char *const ALERT_BANG[] = {${icons.ALERT_BANG.map((r) => `"${r}"`).join(', ')}};`);
-  lines.push(`static const int ALERT_BANG_N = ${icons.ALERT_BANG.length};`, '');
   // G_ prefix: the ESP32's headers define MIN/MAX macros.
   for (const [k, v] of Object.entries(glyphs)) if (typeof v === 'number') lines.push(`static const uint32_t G_${k} = ${v};`);
   lines.push('', '}  // namespace assets');

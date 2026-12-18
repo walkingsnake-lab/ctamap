@@ -1,6 +1,5 @@
 // The board's main loop (src/app.cpp) against a simulated server, clock,
-// display, and buttons: the C++ twin of firmware/tests/test_app.py, with the
-// same scenarios. Requests take simulated time on a simulated worker, so
+// display, and buttons. Requests take simulated time on a simulated worker, so
 // these check the scheduling the board depends on: animations never wait
 // for a request, data stays fresh, settings changes show up fast, radar
 // frames and logos are fetched only when needed, and buttons follow "last

@@ -530,13 +530,13 @@ test('Train Tracker is asked only while a board shows the transit family; the re
   s.store.update('home', { screen: 'weather' });
   assert.equal(await asks('/board/update?b=home'), false);
   assert.equal(await asks('/board/secret123/api/update?b=home'), true);
-  // A board that can't draw its screen shows transit, so it asks: the M4
-  // (no hk) on the clock, or a Cycle of screens it can't draw.
+  // A board that can't draw its screen shows transit, so it asks: a board
+  // that reports no capabilities (no hk) on the clock, or a Cycle of screens it can't draw.
   s.store.update('home', { screen: 'clock' });
-  const m4 = async () => { const before = tracker.asked.length; await s.req('/board/update?b=home', H); return tracker.asked.length > before; };
-  assert.equal(await m4(), true, 'the M4 on the clock shows transit');
+  const noCaps = async () => { const before = tracker.asked.length; await s.req('/board/update?b=home', H); return tracker.asked.length > before; };
+  assert.equal(await noCaps(), true, 'a board with no capabilities on the clock shows transit');
   s.store.update('home', { screen: 'auto', cycle: ['clock', 'announce'] });
-  assert.equal(await m4(), true, 'a Cycle the M4 can draw none of');
+  assert.equal(await noCaps(), true, 'a Cycle it can draw none of');
   assert.equal(await asks('/board/update?b=home'), false, 'the same Cycle on an S3 that draws them');
   // The knob choosing transit asks, in the select's own answer.
   const before = tracker.asked.length;
@@ -556,7 +556,7 @@ test('night mode: a dark panel or a clock overnight asks Train Tracker nothing',
   s.store.update('home', { nightScreen: 'clock' });
   await s.req(S3, H);
   assert.deepEqual(tracker.asked, []);
-  // The M4 draws no clock: its night clock is transit, so it asks.
+  // A board with no capabilities draws no clock: its night clock is transit, so it asks.
   await s.req('/board/update?b=home', H);
   assert.equal(tracker.asked.length, 1);
   s.store.update('home', { night: false });

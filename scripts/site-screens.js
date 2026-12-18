@@ -3,7 +3,7 @@
 //
 //   node scripts/site-screens.js
 //
-// Draws a handful of the parity scenarios (firmware/tests/scenarios.js) with the
+// Draws a handful of the parity scenarios (firmware-s3/tests/scenarios.js) with the
 // reference renderer and writes each as a PNG, one pixel per LED, into
 // hardware/bar-sleeve-case/site-screens/. They are what the board draws for those
 // payloads, so the renders show real screens. Run it again after a layout change.
@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
-const { build } = require('../firmware/tests/scenarios');
+const { build } = require('../firmware-s3/tests/scenarios');
 const { render } = require('../server/board/render');
 
 const OUT = path.join(__dirname, '..', 'hardware', 'bar-sleeve-case', 'site-screens');

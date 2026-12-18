@@ -1,6 +1,6 @@
 // UP/DOWN buttons vs. the phone (design spec §9): last action wins.
-// A port of firmware/boardlib/control.py. Also the knob's lists (S3 only,
-// design spec §10, "Knob"): the peek chooser and the knob menu.
+// Also the knob's lists (design spec §10, "Knob"): the peek chooser and
+// the knob menu.
 //
 // A button press sets a local screen override and records the server's
 // settings version. The override holds until the version changes (someone

@@ -4,7 +4,7 @@
 // Fonts d13 and d23: digits from UW ttyp0 Bold, Copyright (C) 2012-2025 Uwe Waldmann,
 // changed and renamed; license and notice in server/board/fonts/board-d13.bdf.
 //
-// Same packing as the M4's firmware/boardlib/assets.py. FONT_DATA[font] holds glyph
+// FONT_DATA[font] holds glyph
 // records: dwidth, w, h, xoff + 128, yoff + 128, then h rows of
 // max(1, ceil(w / 8)) bytes (big-endian, MSB-left within the width).
 // FONT_LOW[font] / FONT_PUNCT[font] / FONT_PUA[font]: 2-byte big-endian
@@ -976,9 +976,6 @@ static const IconColor WORLD_WIDE_PALETTE[] = {
   {'X', 200, 200, 200},
 };
 static const int WORLD_WIDE_PALETTE_N = 24;
-
-static const char *const ALERT_BANG[] = {".#.", ".#.", ".#.", "...", ".#."};
-static const int ALERT_BANG_N = 5;
 
 static const uint32_t G_TT = 57344;
 static const uint32_t G_MIN = 57345;

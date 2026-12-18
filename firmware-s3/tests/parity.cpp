@@ -1,6 +1,6 @@
-// Renders the scenarios from firmware/tests/scenarios.js with the S3
+// Renders the scenarios from scenarios.js (this folder) with the S3
 // firmware's renderer (firmware-s3/ctaboard/src/draw.cpp) and compares every
-// pixel with draw.js. The C++ twin of firmware/tests/parity.py.
+// pixel with draw.js.
 //   parity scenarios.json
 // Exit status 0 when everything matches; otherwise prints the first mismatches.
 

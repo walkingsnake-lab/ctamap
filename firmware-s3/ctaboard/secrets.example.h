@@ -71,7 +71,7 @@
 #define MATRIX_DOUBLE_BUFFER 1
 
 // Color curves (src/color.h): 0 = the panel driver's own curve, 1 = gamma
-// 2.2, 2 = the CircuitPython firmware's look (gamma 2.2 + its 6-bit
+// 2.2, 2 = the "CircuitPython look" (gamma 2.2 + 6-bit
 // truncation), 3 = gamma 2.6. MATRIX_CURVE at full brightness, the night one
 // whenever the board is dimmed. Pick them on the panel with MATRIX_CALIBRATE.
 #define MATRIX_CURVE 2

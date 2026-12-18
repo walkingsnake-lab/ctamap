@@ -12,7 +12,7 @@ Mockups: `docs/board/mockups/w128/`, rendered by `scripts/mock-128-screens.js` a
 |---|---|
 | Panels | Two 64 × 32 P4 panels chained: 512 × 128 mm, twice the length of the current bar case. |
 | Driver | The S3's ESP32-HUB75-MatrixPanel-DMA driver chains panels (chain length 2). The frame buffer and the power at full white double. |
-| Board | Matrix Portal S3 only. The frozen M4 stays 64 wide. |
+| Board | Matrix Portal S3. |
 
 ## 2. Principles
 
@@ -184,7 +184,7 @@ Also mocked (`dial-*.png`): icons in place with the chosen one named, a centered
 
 - **The board's width.** `cols` (64 or 128) in the S3's flash sets the chain length; the board sends `w=128` with each `/board/update` and `/board/select`, the server keeps it as the board's `cols` and sends `cols: 128` in its payloads. A 64 board gets exactly what it got before. Frames are 128 wide; slides and fades run across all 128 columns (contract: "Width").
 - **Server layouts by width.** `arrivals.js` (rows, the split, the busy-station chain, alert words), weather (7 days, 24 hours, wide conditions), radar crop width and masks, sun times, warning expiries, the announce layout and its validation, and the baseball line score: chosen per board width.
-- **`draw.js` and `draw.cpp`.** Every screen has a 128 layout behind the width, with parity scenarios at both widths (`firmware/tests/scenarios.js`, the `wide …` ones).
+- **`draw.js` and `draw.cpp`.** Every screen has a 128 layout behind the width, with parity scenarios at both widths (`firmware-s3/tests/scenarios.js`, the `wide …` ones).
 - **Assets.** New glyphs and the 80 × 32 world map, generated as before.
 - **Firmware.** Radar frame buffers for 128-wide frames (`pk=4`, 2 KB a frame packed). The status screens (WiFi, setup, portal, no server, updating, no setup) are drawn across both panels, centered on 128, with room for twice the detail (a whole network name, the MAC on one line): `render_status(f, kind, detail, cols)`, the width from the panel (`Display::cols()`). Memory (review, Nov 6): the frame-sized buffers kept for the board's life (the panel's frame, the transition copies, the peek and skyline scratch frames: eight of 12 KB) come from PSRAM (`draw::big_alloc`, set by `device::use_psram`), leaving internal RAM to TLS and the HUB75 DMA buffers, which double with two panels; if the driver can't double buffer it starts with one buffer, and if it can't start at all frames go nowhere instead of to a half-made driver. The serial log and `hl` show the largest internal-RAM block. First hardware run (Nov 8): with the core's 16 KB PSRAM threshold, everything smaller (the payload's JSON tree, strings, TLS) stayed internal and a two-panel board went online with 4 KB free; `use_psram` now sends allocations of 64 bytes and up to PSRAM first.
 - **Control page.** Renders, previews and the picker tiles are 4:1 on a wide board: `tiles.json` carries a 128 × 32 tile (`w:<tile>`) for each picker option, which the page uses on a wide board.

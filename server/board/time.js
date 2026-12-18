@@ -41,7 +41,7 @@ function wallSeconds(s) {
 }
 
 // Chicago's UTC offset in seconds (e.g. -18000 in CDT) at epoch second t.
-// Sent to the board as `tzo`: CircuitPython has no time zone database.
+// Sent to the board as `tzo`: the board has no time zone database.
 const tzOffset = (t) => offsetAt(t * 1000) / 1000;
 
 module.exports = { parseCtaTime, wallSeconds, tzOffset, TZ };

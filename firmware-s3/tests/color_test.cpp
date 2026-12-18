@@ -1,7 +1,7 @@
 // The panel color pipeline (src/color.cpp): the driver's CIE table, its
-// inverse, and the curves. Expected values for the CircuitPython look come
-// from firmware/boardlib/device.py (gamma_lut + correct) plus RGB565 6-bit
-// truncation, computed independently in Python.
+// inverse, and the curves. Expected values for the CircuitPython look
+// (gamma 2.2 with the dim-color floor, then RGB565 6-bit truncation) were
+// computed independently in Python.
 //   color_test   (exit status 0 when every check passes)
 
 #include <math.h>
@@ -52,7 +52,7 @@ int main() {
   CHECK(color::cie8(255) == 255, "%d", color::cie8(255));
   for (int v = 1; v < 256; v++) CHECK(color::cie8(v) >= color::cie8(v - 1), "%d", v);
 
-  // CircuitPython look: device.py gamma 2.2 + floor, then 565 truncation.
+  // CircuitPython look: gamma 2.2 + floor, then 565 truncation.
   const Case cp[] = {
       {0x62, 0x36, 0x1b, 24, 8, 0},    // CTA brown: reddish brown, the faint blue gone
       {0xf9, 0x46, 0x1c, 240, 12, 0},  // CTA orange

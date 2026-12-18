@@ -1,6 +1,4 @@
-// Port of firmware/boardlib/app.py (Board); see app.h. No MemoryError
-// handling: the S3 has PSRAM and C++ doesn't fragment the heap the way
-// CircuitPython's collector did.
+// The main loop (Board); see app.h.
 
 #include "app.h"
 

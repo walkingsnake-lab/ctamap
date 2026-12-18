@@ -12,4 +12,3 @@ hardware/
 setup-out/
 firmware-s3/ctaboard/secrets.h
 firmware-frame/squareframe/secrets.h
-firmware/settings.toml

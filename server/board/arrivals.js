@@ -332,7 +332,7 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
     const items = g.items.slice(0, k);
     const row = {
       ln: g.ln,
-      lbl: fit('small', name, RIGHT_X - LABEL_GAP - timesW(k) - LABEL_X + 1),  // without the circle: what the frozen M4 draws
+      lbl: fit('small', name, RIGHT_X - LABEL_GAP - timesW(k) - LABEL_X + 1),  // without the circle (the row's key; `al` is what an alerted row draws)
       t: items.map((a) => a.t),
       s: items.map((a) => a.s),
       a: alerted ? 1 : 0,

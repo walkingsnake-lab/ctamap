@@ -1,5 +1,4 @@
 // The board's main loop: connects, keeps the payload fresh, and draws.
-// A port of firmware/boardlib/app.py (Board).
 //
 // Board takes its hardware as interfaces so the whole loop runs natively
 // against a fake network and clock (firmware-s3/tests/app_test.cpp):

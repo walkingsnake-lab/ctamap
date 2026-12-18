@@ -427,8 +427,8 @@ function createBoard({
   const canDraw = (screen, caps) => (screen === 'clock' ? caps.clock : screen === 'announce' ? caps.announce : true);
   const forBoard = (body, caps) => (canDraw(body.screen, caps) ? body : { ...body, screen: 'transit' });
   // The board's width (contract "Width"): `w=128` on every update and
-  // select from two chained panels; no `w` is 64 (the M4, and older S3
-  // builds). Saved so the simulator, the control page and the next payload
+  // select from two chained panels; no `w` is 64 (one panel, and S3 builds
+  // from before width support). Saved so the simulator, the control page and the next payload
   // know it. Returns the request's width, which that payload is laid out for
   // (two boards flashed with one ID but different widths each get theirs). A
   // width that flips back within COLS_SETTLE_S isn't saved again (no state
@@ -798,7 +798,7 @@ function createBoard({
       anim: animOf(board),
       tickerFill: board.tickerFill,
       radar: {
-        // `visit`: always null; kept for the frozen M4.
+        // `visit`: always null (Rain nearby is retired); older S3 builds read it.
         // The lake mask only with the fill (radarLake 'outline': the shoreline).
         ...radarState, ...(board.radarLake === 'outline' ? { lake: undefined } : {}), visit: null, showTime: board.radarTime !== false, tempShadow: board.tempShadow === true, temp: wd ? toWx(wd).temp : null, icon: wd ? toWx(wd).icon : null,
         // Radar clock: the current time instead of the frame's; conditions under it.

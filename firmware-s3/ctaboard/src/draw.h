@@ -3,11 +3,11 @@
 // this must produce the same pixels, and firmware-s3/tests/parity checks
 // that against draw.js. Change draw.js first, then mirror it here.
 //
-// It began as a line-by-line port of firmware/boardlib/draw.py (the M4's,
-// now frozen), so older code follows draw.py's snake_case names; newer
-// code (the skyline) ports draw.js directly. Follow draw.js, not draw.py,
-// when changing or restructuring it. Deliberate differences from the
-// Python:
+// It began as a line-by-line port of the retired CircuitPython firmware's
+// renderer, so older code has snake_case names and Python's semantics;
+// newer code (the skyline) ports draw.js directly. Follow draw.js when
+// changing or restructuring it. How Python's types and operators are
+// carried:
 //   - Payloads are json::Value (Python dict semantics, see json.h).
 //   - Text is std::u32string (one element per character, like a Python
 //     str); payload strings are UTF-8 and converted with U().
@@ -499,8 +499,7 @@ struct BaseballTexts {
 };
 std::optional<BaseballTexts> baseball_texts(const Value &p, double now);
 
-// Status screens (firmware/boardlib/status.py, plus the S3's "updating"
-// and "nosetup").
+// Status screens (connecting, no WiFi, no server, "updating", "nosetup").
 // cols: the chain's width; at 128 the screen is drawn across both panels,
 // with room for longer details (narrower frames show on each panel).
 // kind "nowifi" with detail "press": a third line, a press of the knob opens setup.
