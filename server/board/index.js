@@ -781,8 +781,6 @@ function createBoard({
       // Clock digits roll at each minute (off: they just change).
       croll: board.clockRoll !== false,
       lnc: board.lineNames === 'line',
-      // Third transit time one step dimmer than the second.
-      ts: board.timeSteps === true,
       hidden: busView ? [] : bars.hidden,
       view: tv.view,
       // Wide board, split view: the halves' direction labels (contract "Width").

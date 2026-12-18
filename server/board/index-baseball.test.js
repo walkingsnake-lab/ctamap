@@ -63,10 +63,10 @@ test('Cycle: its screens take turns; nothing takes it over (ballgames, alerts); 
   b = await get();
   assert.deepEqual([b.mlb.games.length, b.mlb.all], [2, true]);
   // Header clock and line-colored names.
-  assert.equal(b.ts, false);
-  await post({ headerClock: false, lineNames: 'line', timeSteps: true, clockRoll: false });
+  assert.ok(!('ts' in b), 'retired Dec 17, 2026: no longer sent');
+  await post({ headerClock: false, lineNames: 'line', clockRoll: false });
   b = await get();
-  assert.deepEqual([b.hclock, b.lnc, b.ts, b.croll], [false, true, true, false]);
+  assert.deepEqual([b.hclock, b.lnc, b.croll], [false, true, false]);
   await s.close();
 });
 

@@ -109,7 +109,7 @@ const TEMP_UNITS = ['F', 'C'];  // temperatures on every weather display
 // Retired settings, dropped from saved state on load: per-layout animated
 // weather icons, the rain bars, the transit key layout, the old weather
 // row's divider, and Rain nearby with its hold.
-const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold'];
+const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold', 'timeSteps'];
 // Speed settings: the allowed values (defaults in defaultBoard).
 const SPEEDS = {
   tickerHold: [5, 6, 8, 10, 12, 15],         // s each ticker page holds
@@ -119,6 +119,13 @@ const SPEEDS = {
   gameEvery: [30, 45, 60, 90, 120],
 };
 const LINE_CODES = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
+// Short names that changed: 54th/Cermak's was 54th; Ashland/63rd's was 63rd,
+// then Ashland; Forest Park's Forest; Cottage Grove's Cottage (Dec 17,
+// 2026). Saved filters are renamed on load, and a control page left open
+// across the change still posts the old keys. Two old names for one
+// destination leave one row.
+const RENAMED_ROWS = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove' };
+const renameRows = (rows) => [...new Set(rows.map((r) => RENAMED_ROWS[r] || r))];
 const ROW_RE = new RegExp(`^(${LINE_CODES.join('|')}):[^:]{1,24}$`);
 const BOARD_ID_RE = /^[a-z0-9-]{1,32}$/;
 // Boards one server keeps (BOARD_MAX to change it). A guard against a flood
@@ -208,9 +215,6 @@ function defaultBoard(stations) {
     lineNames: 'white',
     // Transit and ticker header: the clock at the right.
     headerClock: true,
-    // Transit times: third time dimmer than the second (100/40/20%) instead
-    // of both later times at 40%.
-    timeSteps: false,
     // Radar screen: show a clock and AM/PM (off: current conditions instead).
     radarTime: true,
     // The radar clock (RADAR_CLOCKS): 'frame' (the frame's time, dim), 'now'
@@ -350,7 +354,7 @@ function validatePatch(patch, stations, cols) {
         if (!Array.isArray(val) || val.length > MAX_ROWS || !val.every((r) => typeof r === 'string' && ROW_RE.test(r))) {
           throw new ValidationError(`rows must be up to ${MAX_ROWS} strings like "RD:Howard"`);
         }
-        out.rows = [...val];
+        out.rows = renameRows(val);
         break;
       case 'metra':
         out.metra = cleanMetra(val);
@@ -369,7 +373,6 @@ function validatePatch(patch, stations, cols) {
       case 'tempShadow':
       case 'wxTop':
       case 'headerClock':
-      case 'timeSteps':
       case 'boats':
       case 'twinkle':
       case 'showTemp':
@@ -552,9 +555,8 @@ function createStore({ dir = resolveDir(), stations = loadStations(), log = cons
         b.msg = unflap(b.msg);
         if (Array.isArray(b.msgPresets)) b.msgPresets = b.msgPresets.map(unflap);
       }
-      // 54th/Cermak's short name was 54th; Ashland/63rd's was 63rd.
-      const RENAMED = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashland' };
-      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = b.rows.map((r) => RENAMED[r] || r);
+      // Destination short names that changed (RENAMED_ROWS).
+      for (const b of Object.values(state.boards)) if (b && Array.isArray(b.rows)) b.rows = renameRows(b.rows);
     } catch (e) {
       if (e.code !== 'ENOENT') {
         const aside = `${file}.corrupt-${Date.now()}`;

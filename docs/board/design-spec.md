@@ -115,8 +115,8 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | Labels | white `#d8d8d8` |
 | **Clocks** | 80% white `#cccccc` (overnight, no-games); the transit header clock uses the transit dark grey `#555555`, the ticker's the header grey `#808080` |
 | First arrival time | amber `#ffb000` |
-| Later times | dim amber `#664600` (~40% of the first time; at ~61% it was hard to tell apart on the panel). With **time dim steps** on (per board, `timeSteps`), the third time drops to `#332300` (20%), so the three read 100/40/20% |
-| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber; with time dim steps the third is `#151515`. A schedule-only train can read `DUE`, in grey: reviewed Dec 6, 2026 and kept. At Morse a grey `DUE` is generally followed by a train within a minute (owner), and Train Tracker itself marks such predictions as approaching (`isSch` with `isApp` in the recorded fixtures) |
+| Later times | dim amber `#664600` (~40% of the first time; at ~61% it was hard to tell apart on the panel). (An option to dim the third time a step further, to 20%, was removed Dec 17, 2026: owner.) |
+| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber. A schedule-only train can read `DUE`, in grey: reviewed Dec 6, 2026 and kept. At Morse a grey `DUE` is generally followed by a train within a minute (owner), and Train Tracker itself marks such predictions as approaching (`isSch` with `isApp` in the recorded fixtures) |
 | Secondary text (station name, high/low) | grey `#8f8f8f` |
 | Dividers (header line, weather screens) | `#333333` |
 | Lake fill | `#060e22` (S3, since Dec 6, 2026) |
@@ -133,7 +133,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 ## 5. Screen 1: Transit station
 
 ### Rows
-- 3px line-color block, Tom Thumb label (uppercase), **3 times**, right-aligned as a group, not in columns (amber first, dim the rest; optionally the third dimmer still, see §4). Times are 3px apart, tightening to 2px when the row is full, so long names like `KIMBALL` and `COTTAGE` always fit. Fixed columns (each time right-aligned at x44 / x54 / x63, so the next train sits in one place down the screen) were mocked Dec 6, 2026 (`mockups/rows-review/columns-64.png`) and declined by the owner: a lone time leaves the right edge ragged.
+- 3px line-color block, Tom Thumb label (uppercase), **up to 3 times**, right-aligned as a group, not in columns (amber first, dim the rest). Times are 3px apart, tightening to 2px when the row is full. **The name comes first** (Dec 17, 2026): a name is fitted against the **widest** its row's times can get (the first `DUE`, the rest two digits, 2px apart), 3px clear, and a row whose name doesn't fit beside three times (27px) shows **two** (36px). So `O'HARE`, `HOWARD`, `KIMBALL`, `54/CRMK` and `ASHL/63` (27px) keep three; `CG GROVE` (29px), `FOREST PK` (33px) and `ROSEMONT` (31px) show two, whole. A row's count follows its name, never how wide its times are now, so nothing changes as they count down. Only the third time is given up: a name too long beside two is cut (`CUMBERLAND`). Two times on every row was mocked the same day (`mockups/rows-review/labels-64.png`) and not taken: the owner keeps three for shorter names. Was, until Dec 17: three times always, a plain row's name cut to whatever its times left. Fixed columns (each time right-aligned at x44 / x54 / x63, so the next train sits in one place down the screen) were mocked Dec 6, 2026 (`mockups/rows-review/columns-64.png`) and declined by the owner: a lone time leaves the right edge ragged.
 - **Schedule-based predictions** (`isSch`, e.g. southbound trains at Morse that haven't left the Howard terminal) are shown, with the time in grey instead of amber. `isFlt` (possible fault) predictions are shown normally.
 - **Trains ending at this station** are not shown (Terminal Arrival at Howard; "63rd Street" trains at Ashland/63rd, which only shows Harlem trains).
 - **Minutes round up**, like CTA's own predictions: `DUE` within 60 s (when CTA flags the train as approaching), then 2, 3, …; never 1.
@@ -263,27 +263,27 @@ No longer sent; the renderers still draw it, and the parity scenarios still chec
 ### CTA alerts
 - **Which alerts:** major alerts only (CTA severity `major`, or flagged MajorAlert). A sample on Oct 4 had 7 active alerts (a 2029 station closure across 5 lines, a schedule change, a station bypass, elevators, and an Orange/Green minor delay) and none of them blink.
 - Affected rows keep their color block and show the label followed, 2px later, by the **ticker's red alert circle** (white "!"), so both screens use one glyph. **Static, no blink.** That's the whole indicator; no alert text is shown (details are on the phone).
-- **Fitting** (changed Dec 6, 2026: the name stays, the third time goes): the name and circle are fitted against the **widest** times the row's count can reach (the first time `DUE`, the rest two digits, 2px apart), with 2px clear before the times, so nothing moves as the times count down. When the whole name doesn't fit beside three times, the row shows **two**: `HOWARD`, `KIMBALL`, `COTTAGE`, `LINDEN`, `54/CRMK` and the like keep their names with two times; `LOOP`, `95TH`, `O'HARE` and `UIC` keep all three. Only the third time is given up: a name still too long beside two is cut, ending with the two-dot cut mark (of the destinations CTA normally uses, the Blue Line's `ROSEMO‥` and `CUMBER‥`; a test holds the list). The two-panel halves keep the name the same way (wide-spec §3). The server sends the times it kept and the label as `al` (contract, Row); the frozen M4 just gets the shorter list. Was, until Dec 6: three times always and the name cut to fit (`KIMB‥`, `HOWA‥`), which an independent review read as a mistake: the name is what you look for during an alert, and the cut left empty pixels beside it.
+- **Fitting** (Dec 6, 2026: the name stays, the third time goes; since Dec 17 every row is fitted this way, *Rows*): the name and circle are fitted against the **widest** times the row's count can reach (the first time `DUE`, the rest two digits, 2px apart), with 2px clear before the times, so nothing moves as the times count down. When the whole name and circle don't fit beside three times, the row shows **two**: `HOWARD`, `KIMBALL`, `ASHL/63`, `CG GROVE`, `LINDEN`, `54/CRMK` and the like keep their names with two times; `LOOP`, `95TH`, `O'HARE` and `UIC` keep all three. Only the third time is given up: a name still too long beside two is cut, ending with the two-dot cut mark (of the destinations CTA normally uses, `ROSEMO‥`, `CUMBER‥` and `FOREST‥` for `FOREST PK`; a test holds the list). The two-panel halves keep the name the same way (wide-spec §3). The server sends the times it kept and the label as `al` (contract, Row); the frozen M4 just gets the shorter list. Was, until Dec 6: three times always and the name cut to fit (`KIMB‥`, `HOWA‥`), which an independent review read as a mistake: the name is what you look for during an alert, and the cut left empty pixels beside it.
 - (Replaced, Oct 25 2026: the block at 20% of the line color under a 1px full-color "!" (`ALERT_BANG`, still used by the frozen M4), barely noticeable on the panel; before that a 1 s blink between the block and the bare "!". Also mocked and declined: a line-color band behind the row, a red label, red times, the alert circle in place of the block, and the block running on under the label as an underline.)
 - CTA alerts are per line, so **every row of the affected line is marked, both directions**. Marking only one direction would need parsing the alert text; not planned for v1.
 
 ### Destination labels
-Server-side short-name map so labels fit (~6–7 characters next to a two-digit time). Shared by the transit screen (rendered uppercase) and the ticker (mixed case).
+Server-side short-name map so labels fit. Shared by the transit screen (rendered uppercase) and the ticker (mixed case), except where noted. **Changed Dec 17, 2026:** `Forest` and `Cottage` read as plain nouns on the rows, not places (owner), so three names got longer and give up a row's third time where they need the room (*Rows*). A 64 board's ticker has no room for them beside `min` and keeps the old ones (`legacyTickerDest` in `destinations.js`).
 
 | CTA destination | Shown |
 |---|---|
-| Forest Park | `Forest` |
+| Forest Park | `Forest Pk` (was `Forest` until Dec 17, 2026; the 64 ticker: `Forest`) |
 | 54th/Cermak | `54/Crmk` (the ticker's 5x7 cuts it to `54/Crm`) |
 | 95th/Dan Ryan | `95th` |
-| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashland` (was `63rd` until Nov 28, 2026: both Green Line branches end on 63rd Street; the one-panel ticker cuts it to `Ashlan`) |
+| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashl/63` (was `Ashland` Nov 28 to Dec 17, 2026, and `63rd` before: both Green Line branches end on 63rd Street, so 63rd alone doesn't tell them apart; the 64 ticker: `Ashland`, cut to `Ashlan`) |
 | Harlem/Lake | `Harlem` |
 | Dempster-Skokie | `Skokie` |
 | UIC-Halsted (Blue Line short turn) | `UIC` |
 | Jefferson Park (Blue Line short turn) | `Jeff Pk` |
-| Cottage Grove | `Cottage` (borderline; check on panel) |
+| Cottage Grove | `Cg Grove` (was `Cottage` until Dec 17, 2026; the 64 ticker: `Cottage`). C and G are close at 3x5: check on the panel. |
 
 - **Two possible destinations** (Train Tracker's `Howard (or Loop)` before a Purple trip starts, local or Express): shown in the first one's row (`Howard`; every such train gets there), or the second one's at the first one's own station (`Loop` at Howard). Any `A (or B)` is handled the same way (`resolveDest` in `destinations.js`).
-- Green Line eastbound at Ashland: separate `ASHLAND` and `COTTAGE` rows.
+- Green Line eastbound at Ashland: separate `ASHL/63` and `CG GROVE` rows.
 - Same destination on two lines (e.g. Brown and Purple `LOOP` at Merchandise Mart): two rows told apart by the color block only. Accepted.
 - **Short-turn trains** (e.g. Blue Line to UIC-Halsted or Jefferson Park) get **their own row**. The layout follows the row count as these come and go.
 - **Unknown destinations** (disruptions, reroutes): own row, name truncated to fit; the server logs them so they can be added to the map.
@@ -424,7 +424,6 @@ Redesigned Nov 2026 ("Control Page Redesign Decisions"; mockups: the Board Contr
 - **Live preview** of what the board is showing at the top of the page (refreshes every 10 s and after each change).
 - **Header and weather strip:** independent on/off toggles per board (see §5 for how many rows each combination fits), and **divider lines** under the top bar and over the bottom one.
 - **Header clock** (transit and ticker) on/off, and **destination names** in white or the line's color (Brown and Purple read dim as text in their true colors).
-- **Time dim steps** (Transit): the third arrival time at 20% instead of 40% (default off).
 - **Board health:** last report, uptime, free memory (and lowest), skipped frames, failed fetches, reconnects, restarts, last error, WiFi signal. Sent by the board with the version check about once a minute, so problems show without a USB serial console.
 
 ### Behavior
@@ -502,7 +501,7 @@ Decided Oct 31, 2026.
 
 ## 12. Open questions
 
-- On-panel checks: yellow rows, `Cottage` width, dimming factors, dim-color floors (incl. the 20% third time at night), Tom Thumb `M`/`N` legibility (3px wide; may need widening like `W`), 3x5 bolt legibility.
+- On-panel checks: yellow rows, `CG GROVE` (C and G are close at 3x5) and `ASHL/63` beside three wide times, dimming factors, dim-color floors, Tom Thumb `M`/`N` legibility (3px wide; may need widening like `W`), 3x5 bolt legibility.
 - Whether the work visitor WiFi has a captive portal (check with a phone).
 - Measure the real fetch time on the M4 to set its scheduler's fetch budget (the S3 reports its average request time as `hb`).
 - On-panel check: lowercase `m` legibility (diffuser glow between the humps), and whether `4m` needs a 2px gap.

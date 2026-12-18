@@ -3,7 +3,7 @@
 // Rules: docs/board/design-spec.md §5–6 and docs/board/contract.md.
 
 const { parseCtaTime, wallSeconds } = require('./time');
-const { lineCode, shortDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
+const { lineCode, shortDest, legacyTickerDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
 const { measure, fit, ligatures } = require('./fonts');
 const G = require('./glyphs');
 
@@ -16,6 +16,10 @@ const LABEL_GAP = 3;     // min px between label and times
 // same), so labels are fitted against the 2px spacing.
 const MIN_TIME_GAP = 2;
 const MAX_TIMES = 3;
+// A 64 board's row gives up its third time for a name that doesn't fit
+// beside three (design spec §5, Rows), no more: a name still too long
+// beside two is cut.
+const MIN_TIMES = 2;
 
 // Ticker geometry: destination starts 2px into the fill (x=7); minutes and
 // the 11px "min" glyph are right-aligned to column 62.
@@ -51,13 +55,12 @@ const CHRONO_TIME_PX = Math.max(measure('small', '99m'), measure('small', 'DUE')
 // circle 2px after it, at least 2px clear of the times. The label (`al`) is
 // fitted against the widest times this row's count can reach, so it doesn't
 // change length as the times count down. The name stays whole and the row
-// shows fewer times instead (format: the third only; halfRow and wideRow:
-// down to one); a name still too long is cut and ends with the two-dot CUT
-// glyph.
+// shows fewer times instead (format: the third only, MIN_TIMES; halfRow and
+// wideRow: down to one); a name still too long is cut and ends with the
+// two-dot CUT glyph.
 const ALERT_ICON_PX = 5;
 const ALERT_ICON_GAP = 2;  // blank px between the label and the circle
 const ALERT_TIME_GAP = 2;  // blank px between the circle and the times
-const ALERT_MIN_TIMES = 2; // a 64 board's alerted row gives up its third time for the name, no more
 const CUT = String.fromCodePoint(G.CUT);
 
 // Widest `n` times can be: the first may read DUE (later ones can't: one DUE
@@ -305,31 +308,27 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
   }) : pick.groups.map((g) => {
     const alerted = alerts.has(g.ln);
     const name = g.dest.toUpperCase();
-    // Room from the label's x to the end of the alert circle, beside the
-    // widest the first k times can get.
-    const alertRoom = (k) => {
-      const t = g.items.slice(0, k).map((a) => a.t);
-      return RIGHT_X - ALERT_TIME_GAP - Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) - LABEL_X + 1;
-    };
-    // An alerted line's circle counts against the times: the name stays
-    // whole and the third time drops instead (design spec §5, CTA alerts).
-    // Only the third: a name still too long beside two is cut (alertLabel).
+    // Room from the label's x to where the name (and an alerted line's
+    // circle) must end, beside the widest the first k times can get: the
+    // first `DUE`, the rest two digits. So a row's count follows its name
+    // and never changes as the times count down.
+    const timesW = (k) => Math.max(widestTimesWidth(k), worstTimesWidth(g.items.slice(0, k).map((a) => a.t), now));
+    const room = (k) => RIGHT_X - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - timesW(k) - LABEL_X + 1;
+    // The name stays whole and the third time drops instead (design spec §5,
+    // Rows; an alerted line's circle counts with the name). Only the third:
+    // a name still too long beside two is cut (fit, alertLabel).
+    const nameW = measure('small', fit('small', name, Infinity)) + (alerted ? ALERT_ICON_GAP + ALERT_ICON_PX : 0);
     let k = Math.min(MAX_TIMES, g.items.length);
-    if (alerted && k > ALERT_MIN_TIMES) {
-      const nameW = measure('small', fit('small', name, Infinity)) + ALERT_ICON_GAP + ALERT_ICON_PX;
-      if (nameW > alertRoom(k)) k = ALERT_MIN_TIMES;
-    }
+    if (k > MIN_TIMES && nameW > room(k)) k = MIN_TIMES;
     const items = g.items.slice(0, k);
-    const t = items.map((a) => a.t);
-    const labelPx = RIGHT_X - LABEL_GAP - worstTimesWidth(t, now) - LABEL_X + 1;
     const row = {
       ln: g.ln,
-      lbl: fit('small', name, labelPx),
-      t,
+      lbl: fit('small', name, RIGHT_X - LABEL_GAP - timesW(k) - LABEL_X + 1),  // without the circle: what the frozen M4 draws
+      t: items.map((a) => a.t),
       s: items.map((a) => a.s),
       a: alerted ? 1 : 0,
     };
-    if (alerted) row.al = alertLabel(name, alertRoom(k));
+    if (alerted) row.al = alertLabel(name, room(k));
     return row;
   });
 
@@ -343,7 +342,7 @@ function tickerOf(shown, alerts, wide = false) {
     ln: a.ln,
     d: wide
       ? fit('5x7', ligatures(a.full || a.dest), WIDE_TICKER_DEST_PX - (alerts.has(a.ln) ? WIDE_TICKER_ALERT_GAP + ALERT_ICON_PX : 0))
-      : fit('5x7', ligatures(a.dest), TICKER_DEST_PX),
+      : fit('5x7', ligatures(legacyTickerDest(a.dest)), TICKER_DEST_PX),
     t: a.t,
     s: a.s,
     a: alerts.has(a.ln) ? 1 : 0,
@@ -427,16 +426,18 @@ function halfOf(mapid, g, axis) {
 function halfRow(g, h, now, alerted) {
   const [x0, right] = HALVES[h];
   const name = g.dest.toUpperCase();
-  // An alerted line's circle (after the name, as wideRow) counts against the
-  // times, so the name stays whole and a time drops instead (wide-spec §3).
+  // The 64 row's rule in a half's columns (format; wide-spec §3): the name
+  // (and an alerted line's circle, after it) is fitted against the widest
+  // its times can get, so the count follows the name and holds as they count
+  // down; only the third time is given up, and a name still too long beside
+  // two is cut.
   const nameW = measure('small', fit('small', name, Infinity)) + (alerted ? ALERT_ICON_GAP + ALERT_ICON_PX : 0);
   const room = (k) => {
     const t = g.items.slice(0, k).map((a) => a.t);
-    const timesPx = alerted ? Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) : worstTimesWidth(t, now);
-    return right - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - timesPx - (x0 + LABEL_X) + 1;
+    return right - (alerted ? ALERT_TIME_GAP : LABEL_GAP) - Math.max(widestTimesWidth(k), worstTimesWidth(t, now)) - (x0 + LABEL_X) + 1;
   };
   let k = Math.min(MAX_TIMES, g.items.length);
-  while (k > 1 && nameW > room(k)) k--;
+  if (k > MIN_TIMES && nameW > room(k)) k = MIN_TIMES;
   const items = g.items.slice(0, k);
   const t = items.map((a) => a.t);
   const row = { ln: g.ln, lbl: fit('small', name, room(k)), t, s: items.map((a) => a.s), a: alerted ? 1 : 0, h };
