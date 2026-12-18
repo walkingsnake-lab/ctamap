@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ICONS, ICONS16, PALETTE, PALETTE16, ALERT_BANG, iconForCode } = require('./icons');
+const { ICONS, ICONS16, PALETTE, PALETTE16, iconForCode } = require('./icons');
 
 // Icon names the contract's wx.icon allows (docs/board/contract.md).
 const CONTRACT_ICONS = ['sun', 'moon', 'pcloudy_day', 'pcloudy_night', 'cloudy', 'rain', 'ice', 'snow', 'storm', 'tsnow', 'fog'];
@@ -46,7 +46,3 @@ test('WMO codes map to the spec icons', () => {
   for (const c of [95, 96, 99]) assert.equal(iconForCode(c, true), 'storm', `code ${c}`);
 });
 
-test('transit alert "!" fits the 3x5 color block', () => {
-  assert.equal(ALERT_BANG.length, 5);
-  for (const r of ALERT_BANG) assert.equal(r.length, 3);
-});

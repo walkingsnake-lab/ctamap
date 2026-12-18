@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
-const { build } = require('../firmware/tests/scenarios');
+const { build } = require('../firmware-s3/tests/scenarios');
 const B = path.join(__dirname, '..', 'server', 'board');
 const draw = require(path.join(B, 'render'));
 const { normalize, format } = require(path.join(B, 'arrivals'));

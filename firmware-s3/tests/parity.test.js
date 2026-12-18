@@ -1,8 +1,8 @@
 'use strict';
 // The S3 firmware's renderer (firmware-s3/ctaboard/src/draw.cpp) must draw
 // exactly what the reference renderer (server/board/draw.js) draws. Compiles
-// the renderer natively and renders every scenario in
-// firmware/tests/scenarios.js both ways. Needs a C++17 compiler (g++ or
+// the renderer natively and renders every scenario in scenarios.js (this
+// folder) both ways. Needs a C++17 compiler (g++ or
 // clang++); skipped without one.
 
 const test = require('node:test');
@@ -12,7 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { build } = require('../../firmware/tests/scenarios');
+const { build } = require('./scenarios');
 const assets = require('../../scripts/build-firmware-assets');
 
 const { compile, prebuild, CXX, skipWithout } = require('./cxx');

@@ -1,6 +1,6 @@
 # Runs the test suites on every PR and every push to main: npm test (the
 # board server, the reference renderer, the firmware parity and main-loop
-# tests in C++, the setup script, and the frozen M4 firmware's Python tests),
+# tests in C++, and the setup script),
 # then the esbuild bundles. CI_REQUIRE_ALL=1: a test that would skip for a
 # missing tool (g++, python3, the NVS generator) fails instead.
 name: Tests
@@ -43,7 +43,6 @@ jobs:
           pip install esp-idf-nvs-partition-gen==0.4.0
           g++ --version
 
-      # The M4's Python tests run inside npm test (firmware/tests/parity.test.js).
       - name: npm test
         env:
           CI_REQUIRE_ALL: '1'

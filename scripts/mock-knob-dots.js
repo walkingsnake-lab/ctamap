@@ -15,7 +15,7 @@ const B = path.join(__dirname, '..', 'server', 'board');
 const { Frame } = require(path.join(B, 'raster'));
 const draw = require(path.join(B, 'render'));
 const orig = process.env.ORIG ? require(path.join(process.env.ORIG, 'render')) : null;
-const { build } = require(path.join(__dirname, '..', 'firmware', 'tests', 'scenarios'));
+const { build } = require(path.join(__dirname, '..', 'firmware-s3', 'tests', 'scenarios'));
 
 const OUT = path.join(__dirname, '..', 'docs', 'board', 'mockups', 'knob');
 (async () => {

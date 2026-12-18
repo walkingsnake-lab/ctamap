@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
-const { build } = require('../firmware/tests/scenarios');
+const { build } = require('../firmware-s3/tests/scenarios');
 const { render } = require('../server/board/render');
 
 const OUT = path.join(__dirname, '..', 'hardware', 'bar-sleeve-case', 'site-screens');
