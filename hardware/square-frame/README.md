@@ -61,6 +61,6 @@ A personal build, separate from the Trackside boards: a square wall frame for on
 ## Files
 - `src/frame.py` — the parametric model (Python, manifold3d). `src/coupons.py` — test prints. `src/checks.py` — fit checks, exits 1 on a failure. `src/export.py` — writes `stl/`. `src/render.py` — writes `img/frame.png` using the bar case's renderer.
 - `stl/` — print files, already in print orientation. Regenerate with `cd src && python3 export.py` rather than editing them.
-- `simulator/index.html` — the visualizer and clock mock-up for the 64x64 panel: open it in a browser. No firmware exists yet.
+- `simulator/index.html` — the visualizer and clock mock-up for the 64x64 panel: open it in a browser. It is the reference for the firmware in [`firmware-frame/`](../../firmware-frame/README.md), whose tests run this page's script: keep `window.__viz` working.
 
 Requirements: `pip install -r ../bar-sleeve-case/requirements.txt` (rendering also needs `pyrender` with EGL or OSMesa).

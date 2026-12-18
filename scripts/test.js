@@ -8,7 +8,7 @@
 const os = require('os');
 const { spawnSync } = require('child_process');
 
-const SUITES = ['server/*.test.js', 'server/board/**/*.test.js', 'firmware/tests/*.test.js', 'firmware-s3/tests/*.test.js'];
+const SUITES = ['server/*.test.js', 'server/board/**/*.test.js', 'firmware/tests/*.test.js', 'firmware-s3/tests/*.test.js', 'firmware-frame/tests/*.test.js'];
 const jobs = Math.max(2, os.availableParallelism() - 1);
 const r = spawnSync(process.execPath, ['--test', `--test-concurrency=${jobs}`, ...process.argv.slice(2), ...SUITES], { stdio: 'inherit', cwd: `${__dirname}/..` });
 process.exit(r.status ?? 1);
