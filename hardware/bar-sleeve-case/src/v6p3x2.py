@@ -56,7 +56,8 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   Nov 17 with halves sized to snap on tight, but those also had a 2.4 grid and 5 mm skirts, which the P3's do not: that
   sizing alone cures the 128 is not established. The 128's halves never got the sizing. Now: built DIFF_SHRINK 0.21% large (V6P3X2_DIFF_SHRINK;
   the only figure measured on the owner's PETG, and that was black: the silver is not measured), no end bumps, the
-  outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0) to close the
+  outer end skirts END_CLR 0.4 clear (V6P3X2_DIFF_END_CLR), and SKIRT_TIGHT (V6P3X2_SKIRT_TIGHT, 0.1 since Dec 15: the owner's strips in the new black PETG, LEDs centred end to
+  end on the shrink strip and the one-notch size strip the one that grips) to close the
   opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
   (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom 22 mm of half A, flange edge to seam face, built
   201.7 x DIFF_SCALE long, it should measure 201.7 along its cut edge (the other edge is short by the flange's corner
@@ -75,6 +76,21 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
+- **Three-part thin-wall halves** (Dec 16, the owner's; not printed): p3x2-v6-diffuser3-thinwall-{A,B}-{gray,white,black}.stl,
+  one object of three parts per half. Gray 0.16 (the first layer; V6P3X2_T3_GRAY), white 0.08 (V6P3X2_T3_WHITE), grid 1.4 in 0.2 layers, tips at 1.64
+  (0.06 shallower than the two-colour stack). Slicing: first layer 0.16, a height-range modifier 0.16-0.24 at 0.08, 0.2
+  above. Its first build the same day was 0.2 / 0.2 / 1.4. Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
+- **One-wall diffuser halves** (Dec 14, the owner's trial; not printed): p3x2-v6-diffuser-onewall-{A,B}-{white,black}.stl, one
+  object of two parts per half (p3x2.diffuser_halves(split=False)). Half A carries the whole joint rib (a normal rib, 0.7)
+  and half B has no wall at the seam, so the joint is one grid line where the split halves make two (1.4). A is 0.35
+  longer than B. The white seam lies at the rib's edge over B's open cells: with the halves butted nothing shows; if they
+  part, bare LED shows through the gap from an angle (why Nov 13 ruled this out on the P4). B's horizontal ribs end as
+  free fingers 2.3 long until it is on its panel. Same fit as the split halves. Rows: A's rib solid, nothing of B past
+  the seam, the pair as long as the split pair.
+- **Thin-wall diffuser halves** (Dec 15, the owner's trial; not printed): p3x2-v6-diffuser-thinwall-{A,B}-{white,black}.stl,
+  the split joint with each half's seam wall 0.45 (one bead of the 0.4 nozzle; V6P3X2_THIN_WALL) and not a rib: 0.9 of
+  black at the joint, the default has 1.4. Black behind both sides of the white seam, so a gap shows no LED. The risk is
+  how a one-line wall prints: gaps where the ribs meet it (the P4, Nov 13; the 0.6 grid, Dec 4). Same fit as the default.
 - **Gray-only diffuser halves** (Dec 10, the owner's trial; not printed, not seen lit): p3x2-v6-diffuser-gray2-{A,B}-gray.stl
   + -grid.stl, one object of two parts per half (p3x2.diffuser_halves(skin=GRAY2_FACE, grid=GRAY2_GRID)). Face 0.4
   translucent gray (two 0.2 layers), no white; the grid 1.3, for a silver PETG. Stack 1.70 and the same outside as the
@@ -164,7 +180,7 @@ if STAGE == 'skin':
     PX.DIFF_SHRINK, PX.DIFF_SCALE = DIFF_SHRINK, 1.0 / (1.0 - DIFF_SHRINK)
     PX._DF.END_BUMPS = False
     PX._DF.END_CLR = float(os.environ.get('V6P3X2_DIFF_END_CLR', '0.4'))
-    SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.0'))
+    SKIRT_TIGHT = float(os.environ.get('V6P3X2_SKIRT_TIGHT', '0.1'))
     if SKIRT_TIGHT:
         PX._DF.HOUSE_H = PX._DF.PH - SKIRT_TIGHT
     STRIP_W, STRIP_H = 28.0, 22.0   # the size strips' width (the P4's); the shrink strip's height: twice the flange's corner radius, so half of it is full length
@@ -264,14 +280,22 @@ if STAGE == 'skin':
     def fit_strips():
         """the strips to print before the halves (one material, the grid's; face down as exported; the docstring, "The halves'
         fit"). 'shrink': the bottom STRIP_H of half A over its whole length, flange edge to seam face, built DIFF_SCALE
-        larger as the halves are. 'size-N-minus-0.Nmm' (N 0 to 3): a STRIP_W slice of half A, full height, at its outer
+        larger as the halves are. Its cells are open (no face over them), to look through at the LEDs. 'size-N-minus-0.Nmm' (N 0 to 3): a STRIP_W slice of half A, full height, at its outer
         bump, the opening between the top and bottom skirts 0.1 x N smaller than the halves' (SKIRT_TIGHT included), N
         notches in its top edge. Returns ({name: manifold} in the diffuser's frame, the shrink strip's (built, wanted) length)"""
         import diffuser as DF
         whole = lambda: Manifold.batch_boolean([m for (side, col), m in PX.diffuser_halves(split=True, wall=PX.JOINT_WALL, scale=1.0).items() if side == 'A'], ADD)
         a = whole()
         lo = a.bounding_box()
-        out = {'shrink': (a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)).scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
+        # the shrink strip's cells are open (Dec 15: printed in the grid's black with its face on, it hid the LEDs it is laid
+        # over): the face is kept only under the grid, flange and skirt, so the ribs still start on the bed
+        sk, hy_, rb = PX.DIFF_FACE, DF.PH / 2, PX.panel.P['rib']
+        strip = a ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[1] + STRIP_H, -1, 30)
+        lay = strip ^ box(lo[0] - 1, lo[3] + 1, lo[1] - 1, lo[4] + 1, sk + 0.01, sk + 0.11)          # the grid just behind the face
+        under = Manifold.extrude(lay.project(), sk + 1.5).translate([0, 0, -1.2])                    # ... carried down through it
+        cells = box(-2 * PX.PANEL_CX + rb / 2 + 0.01, -PX.JOINT_WALL - 0.01, -hy_ + rb / 2 + 0.01, lo[1] + STRIP_H + 1, -1, sk + 0.02) - under
+        strip = strip - cells                                                                        # the face stays under ribs, flange and skirt
+        out = {'shrink': strip.scale([PX.DIFF_SCALE, PX.DIFF_SCALE, 1.0])}
         want = lo[3] - lo[0]
         xb, h0 = min(DF.BUMP_XS), DF.HOUSE_H
         xc = xb - DF.PITCH / 2                                  # the slice is cut through cells, not along a rib
@@ -354,6 +378,104 @@ if STAGE == 'skin':
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-gray2-{side}-{col}.stl')
             print(f'p3x2-v6-diffuser-gray2-{side}', np.round(ts['grid'].extents, 1).tolist(),
                   f'gray {PX.GRAY2_FACE} + grid {PX.GRAY2_GRID} = {PX.GRAY2_FACE + PX.GRAY2_GRID:.2f}', g2[side])
+        # the one-wall halves (Dec 14, the owner's trial): A carries the whole joint rib, a normal rib wide, and B has no wall
+        # at the seam, so the joint is one grid line and not two. The white seam then lies at the rib's edge over B's open
+        # cells: if the halves part, bare LED shows through the gap from an angle (the Nov 13 objection). Same fit as the
+        # split halves (shrink, no end bumps, end skirts clear).
+        h1 = PX.diffuser_halves(rib=PX.panel.P['rib'], split=False)
+        rib1, un1 = PX.panel.P['rib'], 1.0 / PX.DIFF_SCALE
+        for side in ('A', 'B'):
+            w, k = PX.tm(h1[(side, 'white')], process=True), PX.tm(h1[(side, 'black')], process=True)
+            assert w.is_watertight and k.is_watertight and len(h1[(side, 'black')].decompose()) == 1, f'one-wall half {side}'
+            lo = np.minimum(w.bounds[0], k.bounds[0])
+            for col, t in (('white', w), ('black', k)):
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-onewall-{side}-{col}.stl')
+        ga, gb = (h1[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        hy1 = PX._DF.PH / 2
+        zs = (PX.DIFF_FACE + 0.05, PX.DIFF_FACE + PX._DF.GRID_H - 0.05)
+        slab = lambda x0, x1: box(x0, x1, -hy1 + 2.0, hy1 - 2.0, zs[0], zs[1])
+        full = slab(-rib1 / 2 + 0.02, rib1 / 2 - 0.02).volume()
+        wall_a = (ga ^ slab(-rib1 / 2 + 0.02, rib1 / 2 - 0.02)).volume() / full          # A's rib at the joint: solid
+        b_past = (gb ^ box(-5, rib1 / 2 - 0.001, -hy1 - 5, hy1 + 5, -5, 30)).volume()     # nothing of B on A's side of the seam
+        b_open = (gb ^ slab(rib1 / 2 + 0.02, rib1 / 2 + 0.3)).volume() / slab(rib1 / 2 + 0.02, rib1 / 2 + 0.3).volume()   # B at the seam: rib ends only
+        both = (ga ^ gb).volume()
+        lens = [float(np.ptp(PX.tm(h1[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        std = [float(np.ptp(PX.tm(h[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser-onewall: A {lens[0]:.2f} long (split half {std[0]:.2f}), B {lens[1]:.2f} ({std[1]:.2f}); A\'s joint rib {rib1} wide,'
+              f' solid {wall_a:.3f}; B past the seam {b_past:.4f} mm3, B solid in the first 0.3 beside the rib {b_open:.2f} (rib ends only); overlap {both:.4f} mm3')
+        assert wall_a > 0.999 and b_past < 1e-3 and 0.05 < b_open < 0.5 and both < 1e-3, 'one-wall halves'
+        assert abs(sum(lens) - sum(std)) < 0.01, 'the one-wall pair is as long as the split pair'
+        # the thin-wall halves (Dec 15, the owner's trial): the split joint with each half's wall one bead of the 0.4 nozzle
+        # (THIN_WALL, V6P3X2_THIN_WALL) and not a rib (0.7): 0.9 of black at the joint where the default has 1.4, and black
+        # behind both sides of the white seam, so a gap shows no LED. One-line walls printed with gaps at the rib crossings
+        # on the P4 (Nov 13) and on this grid's 0.6 ribs (Dec 4); here the line is the half's own outer wall.
+        THIN_WALL = float(os.environ.get('V6P3X2_THIN_WALL', '0.45'))
+        ht = PX.diffuser_halves(split=True, wall=THIN_WALL)
+        # THIN_SLIT (V6P3X2_THIN_SLIT; 0 = none): the ribs stop this far short of each seam wall, behind the face, except the
+        # top and bottom frame. The slicer then sees the wall as one plain strip 96 long and lays it as ONE line end to end;
+        # joined to the ribs it is a row of short stretches between crossings, which is how one-line walls came out broken
+        # (P4 Nov 13, the 0.6 grid Dec 4). Wider than twice the slicer's gap-closing radius (0.049), narrow enough for the
+        # rib ends' lines to squash across. The white face and the frame at both ends hold the wall. Not sliced or printed.
+        # Off by default since Dec 15: the owner printed the 0.45 walls without it (Classic walls) and they came out solid.
+        THIN_SLIT = float(os.environ.get('V6P3X2_THIN_SLIT', '0'))
+        if THIN_SLIT > 0:
+            sc_, yk = PX.DIFF_SCALE, PX._DF.PH / 2 - 1.0
+            for side, x0, x1 in (('A', -THIN_WALL - THIN_SLIT, -THIN_WALL), ('B', THIN_WALL, THIN_WALL + THIN_SLIT)):
+                ht[(side, 'black')] = ht[(side, 'black')] - box(x0 * sc_, x1 * sc_, -yk * sc_, yk * sc_, PX.DIFF_FACE - 0.001, 30)
+        for side in ('A', 'B'):
+            w, k = PX.tm(ht[(side, 'white')], process=True), PX.tm(ht[(side, 'black')], process=True)
+            assert w.is_watertight and k.is_watertight and len(ht[(side, 'black')].decompose()) == 1, f'thin-wall half {side}'
+            lo = np.minimum(w.bounds[0], k.bounds[0])
+            for col, t in (('white', w), ('black', k)):
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-thinwall-{side}-{col}.stl')
+        ta, tb = (ht[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        in_a, in_b = slab(-THIN_WALL + 0.02, -0.02), slab(0.02, THIN_WALL - 0.02)
+        wa, wb = (ta ^ in_a).volume() / in_a.volume(), (tb ^ in_b).volume() / in_b.volume()       # each wall: solid over its width
+        past = slab(-THIN_WALL - THIN_SLIT - 0.25, -THIN_WALL - THIN_SLIT - 0.03)
+        gapv = [(m_ ^ slab(*xs)).volume() for m_, xs in ((ta, (-THIN_WALL - THIN_SLIT + 0.01, -THIN_WALL - 0.01)), (tb, (THIN_WALL + 0.01, THIN_WALL + THIN_SLIT - 0.01)))] if THIN_SLIT > 0.03 else [0.0, 0.0]
+        ends = [(m_ ^ box(x0, x1, *sorted((sy * (PX._DF.PH / 2 - 0.3), sy * (PX._DF.PH / 2 - 0.05))), zs[0], zs[1])).volume() > 1e-4       # ... and joined to the frame at both ends
+                for m_, (x0, x1) in ((ta, (-THIN_WALL - THIN_SLIT, -THIN_WALL)), (tb, (THIN_WALL, THIN_WALL + THIN_SLIT))) for sy in (-1, 1)] if THIN_SLIT > 0.03 else [True] * 4
+        beyond = (ta ^ past).volume() / past.volume()                                              # and no wider: rib ends only
+        tl = [float(np.ptp(PX.tm(ht[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser-thinwall: each half\'s joint wall {THIN_WALL} (default {PX.JOINT_WALL}), {2 * THIN_WALL:.2f} of black at the joint;'
+              f' solid A {wa:.3f} / B {wb:.3f}; a {THIN_SLIT} slit between each wall and the rib ends ({gapv[0]:.4f} / {gapv[1]:.4f} mm3 in it, walls joined to the frame at {sum(ends)} of 4 ends); past the slit {beyond:.2f} solid (rib ends only); halves {tl[0]:.2f} / {tl[1]:.2f} long (default {std[0]:.2f})')
+        assert wa > 0.999 and wb > 0.999 and 0.05 < beyond < 0.5 and (ta ^ tb).volume() < 1e-3, 'thin-wall halves'
+        assert max(gapv) < 1e-4 and all(ends), 'thin-wall halves: the slit is clear and the walls are joined to the frame'
+        assert max(abs(tl[0] - std[0]), abs(tl[1] - std[1])) < 0.01, 'the thin-wall halves are as long as the default ones'
+        # the three-part thin-wall halves (Dec 16, the owner: "I want the size adjustments and wall changes applied to this
+        # too. Also I'd like it to work as a .2 base layer .2 white layer .2 grid layers"): gray 0.2, white T3_WHITE 0.2 (the
+        # default three-part's is 0.08 and needs a height-range modifier), grid 1.4, every layer a plain 0.2 one; the seam
+        # walls THIN_WALL as the thin-wall halves'; the fit as all the halves'. Stack 1.80: 0.10 deeper than the two-colour.
+        # Dec 16, later (the owner: "Let's try layer 1 .16, layer 2 .08, then .2 beyond"): gray T3_GRAY 0.16, white 0.08.
+        T3_GRAY = float(os.environ.get('V6P3X2_T3_GRAY', '0.16'))
+        T3_WHITE = float(os.environ.get('V6P3X2_T3_WHITE', '0.08'))
+        keep3 = (PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN)
+        try:
+            PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN = T3_GRAY, T3_WHITE, T3_GRAY + T3_WHITE
+            h3t = PX.diffuser_halves(split=True, wall=THIN_WALL, tint=True)
+        finally:
+            PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN = keep3
+        skin3 = T3_GRAY + T3_WHITE
+        for side in ('A', 'B'):
+            ts3 = {col: PX.tm(h3t[(side, col)], process=True) for col in ('gray', 'white', 'black')}
+            assert all(t.is_watertight for t in ts3.values()) and len(h3t[(side, 'black')].decompose()) == 1, f'three-part thin-wall half {side}'
+            lo = np.min([t.bounds[0] for t in ts3.values()], axis=0)
+            zz = {col: (round(float(t.bounds[0][2]), 3), round(float(t.bounds[1][2]), 3)) for col, t in ts3.items()}
+            assert zz['gray'] == (0.0, T3_GRAY) and zz['white'] == (T3_GRAY, round(skin3, 3)) and zz['black'][0] == round(skin3, 3), (side, zz)
+            for col, t in ts3.items():
+                t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser3-thinwall-{side}-{col}.stl')
+        z3 = (skin3 + 0.05, skin3 + PX.TINT_GRID - 0.05)
+        slab3 = lambda x0, x1: box(x0, x1, -hy1 + 2.0, hy1 - 2.0, z3[0], z3[1])
+        t3a, t3b = (h3t[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
+        w3 = [(m_ ^ slab3(*xs)).volume() / slab3(*xs).volume() for m_, xs in ((t3a, (-THIN_WALL + 0.02, -0.02)), (t3b, (0.02, THIN_WALL - 0.02)))]
+        p3_ = slab3(-THIN_WALL - 0.25, -THIN_WALL - 0.03)
+        b3 = (t3a ^ p3_).volume() / p3_.volume()
+        tips3 = max(float(PX.tm(h3t[(sd, 'black')] ^ box(-2 * PX.PANEL_CX + 3, -3, -hy1 + 3, hy1 - 3, -1, 30)).bounds[1][2]) for sd in ('A',))
+        l3 = [float(np.ptp(PX.tm(h3t[(sd, 'black')]).vertices[:, 0])) for sd in ('A', 'B')]
+        print(f'p3x2-v6-diffuser3-thinwall: gray {T3_GRAY} + white {T3_WHITE} + grid {PX.TINT_GRID}, tips at {tips3:.2f} (two-colour {PX.DIFF_FACE + PX._DF.GRID_H:.2f});'
+              f' seam walls {THIN_WALL}, solid A {w3[0]:.3f} / B {w3[1]:.3f}, past A\'s {b3:.2f}; halves {l3[0]:.2f} / {l3[1]:.2f} long')
+        assert min(w3) > 0.999 and 0.05 < b3 < 0.5 and (t3a ^ t3b).volume() < 1e-3 and max(abs(l3[0] - std[0]), abs(l3[1] - std[1])) < 0.01, 'three-part thin-wall halves'
+        assert abs(tips3 - (skin3 + PX.TINT_GRID)) < 0.011 and abs(round(PX.TINT_GRID / 0.2) * 0.2 - PX.TINT_GRID) < 1e-6, 'three-part thin-wall: the grid is whole 0.2 layers above the white'
         for top, n in ((True, 'top'), (False, 'bottom')):
             t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())

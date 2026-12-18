@@ -139,7 +139,6 @@ h1,h2{margin:0;text-wrap:balance}
     <h2>Colour</h2>
     <div class="chips" id="pals"></div>
     <label class="tog"><input type="checkbox" id="shift" checked> Shift colours over time</label>
-    <label class="tog"><input type="checkbox" id="palRotate" checked> Change palette every 2 minutes</label>
   </section>
 
   <section>
@@ -213,6 +212,17 @@ const PALS = {
   ocean: { name: 'Ocean', css: ['#0a2f9c', '#0f72d6', '#1fb6d8', '#7fe8d8', '#eafff4'] },
   dusk: { name: 'Dusk', css: ['#3a0f6b', '#b0306a', '#ff6a3d', '#ffc15e', '#fff3c4'] },
   spectrum: { name: 'Spectrum', css: ['#ff2a2a', '#ffb000', '#3dff5a', '#22c8ff', '#7a4dff', '#ff3ad0'] },
+  lava: { name: 'Lava', css: ['#1a0000', '#7a0a00', '#e02a00', '#ff7a00', '#ffe36a'] },
+  gold: { name: 'Gold', css: ['#2a1600', '#8a5a00', '#e0a000', '#ffd24a', '#fff6c8'] },
+  rose: { name: 'Rose', css: ['#3a0a1e', '#9a1f4a', '#e8557a', '#ffa3b5', '#ffe8ea'] },
+  candy: { name: 'Candy', css: ['#ff5fa2', '#ffa1c9', '#ffd36a', '#7fe0ff', '#b08cff'] },
+  violet: { name: 'Violet', css: ['#12063a', '#3f1fa0', '#7a4dff', '#c08cff', '#f0e0ff'] },
+  ice: { name: 'Ice', css: ['#0a1a3a', '#1f5fa8', '#5fb8e8', '#b8ecff', '#ffffff'] },
+  deep: { name: 'Deep sea', css: ['#020a2a', '#0a2f6b', '#0f6b8a', '#1fb6a0', '#a8ffd8'] },
+  mint: { name: 'Mint', css: ['#003b36', '#0a8a78', '#3fe0b0', '#b6ffe0', '#f2fff8'] },
+  forest: { name: 'Forest', css: ['#0b2a14', '#1f6b3a', '#59b35a', '#b8e06a', '#f4f7c0'] },
+  neon: { name: 'Neon', css: ['#ff00a8', '#ff7a00', '#f6ff00', '#00ffa0', '#00b4ff', '#a000ff'] },
+  mono: { name: 'Mono', css: ['#101010', '#555555', '#aaaaaa', '#e6e6e6', '#ffffff'] },
   cover: { name: 'From cover', css: ['#27306e', '#c0447a', '#f29a4a', '#f6dc9c'] },
 };
 for (const k in PALS) PALS[k].lin = PALS[k].css.map(hex);
@@ -294,10 +304,10 @@ VIZ.push({ id: 'warp', name: 'Warp', blurb: 'Flying through a star field',
     for (const s of this.s) {
       s.z -= v * dt;
       if (s.z < 0.035) { s.x = rnd() * 2 - 1; s.y = rnd() * 2 - 1; s.z = 1; s.h = rnd(); }
-      const z0 = s.z + v * 0.17, x1 = 31.5 + s.x / s.z * 19, y1 = 31.5 + s.y / s.z * 19, x0 = 31.5 + s.x / z0 * 19, y0 = 31.5 + s.y / z0 * 19;
+      const x1 = 31.5 + s.x / s.z * 19, y1 = 31.5 + s.y / s.z * 19;
       if (x1 < -4 || y1 < -4 || x1 > W + 4 || y1 > H + 4) { s.z = 0; continue; }
-      col(s.h); const w = Math.pow(1 - s.z, 1.15) * 1.5;
-      for (let k = 0; k <= 8; k++) { const f = k / 8, m = w * (0.25 + 0.75 * f) * 0.5; splat(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (PR * 0.6 + 0.4) * m, (PG * 0.6 + 0.4) * m, (PB * 0.6 + 0.4) * m); }
+      col(s.h); const m = Math.min(1, Math.pow(1 - s.z, 1.15) * 1.95);            // one pixel per star, brighter as it nears
+      put(Math.floor(x1 + 0.5), Math.floor(y1 + 0.5), (PR * 0.6 + 0.4) * m, (PG * 0.6 + 0.4) * m, (PB * 0.6 + 0.4) * m);
     }
   } });
 
@@ -354,7 +364,8 @@ VIZ.push({ id: 'cover', name: 'Cover', blurb: 'Album art at 64 x 64', draw() { f
 // ---------- clocks: faces made for the square
 const CLOCK_COLS = { white: '#e6e6e6', amber: '#ffb000', coral: '#ff5a4e', pink: '#ff4fa8', violet: '#a066ff', blue: '#4a7dff', cyan: '#22c8e6', mint: '#2fe08a', lime: '#a8e23a' };
 let clockStart = Date.now(), clockReal0 = performance.now();
-function clockNow() { return S.fast ? new Date(clockStart + (performance.now() - clockReal0) * 15) : new Date(); }
+let nowFixed = null;                                             // tests pin the clock (window.__viz.setNow)
+function clockNow() { return nowFixed != null ? new Date(nowFixed) : S.fast ? new Date(clockStart + (performance.now() - clockReal0) * 15) : new Date(); }
 function setFast(on) { clockStart = clockNow().getTime(); clockReal0 = performance.now(); S.fast = on; }
 const ccol = () => hex(CLOCK_COLS[S.ccol] || CLOCK_COLS.white);
 const hh = d => String(d.getHours() % 12 || 12), mm = d => String(d.getMinutes()).padStart(2, '0');
@@ -366,11 +377,12 @@ function disc(cx, cy, r, c, k = 1) {
 
 // Digits from pixel fonts, captured once as bitmaps at each font's native size (clean, no anti-aliasing)
 // and scaled up by a whole number here, so every browser shows the same pixels. Per glyph: [ink offset, advance, rows].
-const PIXFONTS = {"jersey20":{"h":20,"g":{"0":[1,15,["000111111000","011111111110","011111111110","111111111111","111110011111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111110011111","111111111111","011111111110","011111111110","000111111000"]],"1":[1,10,["1111111","1111111","1111111","1111111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111"]],"2":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000000111110","0000001111100","0000011111000","0000111110000","0001111100000","0011111000000","0111110000000","1111100000000","1111111111111","1111111111111","1111111111111","1111111111111"]],"3":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000111111110","0000111111100","0000111111110","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"4":[1,15,["000000001111","000000011111","000000111111","000001111111","000011111111","000111111111","001111101111","011111001111","111110001111","111100001111","111100001111","111100001111","111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000001111"]],"5":[1,16,["1111111111111","1111111111111","1111111111111","1111111111111","1111000000000","1111000000000","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"6":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"7":[1,15,["111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000011111","000000011111","000000111110","000000111110","000001111100","000001111100","000011111000","000011111000","000011110000","000011110000","000011110000","000011110000","000011110000"]],"8":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111100011111","0111111111110","0011111111100","0111111111110","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"9":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111111","0111111111111","0001111111111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],":":[1,7,["0000","0000","0000","0000","1111","1111","1111","1111","0000","0000","0000","0000","0000","0000","0000","0000","1111","1111","1111","1111"]]}}};
+const PIXFONTS = {"jersey20":{"h":20,"g":{"0":[1,15,["000111111000","011111111110","011111111110","111111111111","111110011111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111100001111","111110011111","111111111111","011111111110","011111111110","000111111000"]],"1":[1,10,["1111111","1111111","1111111","1111111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111","0001111"]],"2":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000000111110","0000001111100","0000011111000","0000111110000","0001111100000","0011111000000","0111110000000","1111100000000","1111111111111","1111111111111","1111111111111","1111111111111"]],"3":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","0000000001111","0000000011111","0000111111110","0000111111100","0000111111110","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"4":[1,15,["000000001111","000000011111","000000111111","000001111111","000011111111","000111111111","001111101111","011111001111","111110001111","111100001111","111100001111","111100001111","111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000001111"]],"5":[1,16,["1111111111111","1111111111111","1111111111111","1111111111111","1111000000000","1111000000000","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","0000000011111","0000000001111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"6":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000000000","1111111111000","1111111111110","1111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"7":[1,15,["111111111111","111111111111","111111111111","111111111111","000000001111","000000001111","000000001111","000000011111","000000011111","000000111110","000000111110","000001111100","000001111100","000011111000","000011111000","000011110000","000011110000","000011110000","000011110000","000011110000"]],"8":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111100011111","0111111111110","0011111111100","0111111111110","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],"9":[1,16,["0001111111000","0111111111110","0111111111110","1111111111111","1111100011111","1111000001111","1111000001111","1111000001111","1111100011111","1111111111111","0111111111111","0111111111111","0001111111111","0000000001111","1111000001111","1111100011111","1111111111111","0111111111110","0111111111110","0001111111000"]],":":[1,7,["0000","0000","0000","0000","1111","1111","1111","1111","0000","0000","0000","0000","0000","0000","0000","0000","1111","1111","1111","1111"]]}},"jersey10":{"h":10,"g":{"0":[0,7,["011110","111111","110011","110011","110011","110011","110011","110011","111111","011110"]],"1":[0,5,["1111","1111","0011","0011","0011","0011","0011","0011","0011","0011"]],"2":[0,7,["011110","111111","110011","000011","000111","001110","011100","111000","111111","111111"]],"3":[0,7,["011110","111111","110011","000011","001110","001110","000011","110011","111111","011110"]],"4":[0,7,["000011","000111","001111","011011","110011","110011","111111","111111","000011","000011"]],"5":[0,7,["111111","111111","110000","111110","111111","000011","000011","110011","111111","011110"]],"6":[0,7,["011110","111111","110000","111110","111111","110011","110011","110011","111111","011110"]],"7":[0,7,["111111","111111","000011","000111","000110","001110","001100","011100","011000","011000"]],"8":[0,7,["011110","111111","110011","110011","011110","011110","110011","110011","111111","011110"]],"9":[0,7,["011110","111111","110011","110011","111111","011111","000011","000011","111111","011110"]],":":[0,3,["00","00","11","11","00","00","11","11","00","00"]]}}};
 const DIGIT_FONTS = {
   jersey20: { name: 'Jersey 20' },
+  jersey10: { name: 'Jersey, half size' },      // drawn by hand after Jersey 20, for the overlay
 };
-const OVERLAY_FONT = 'jersey20';
+const OVERLAY_FONT = 'jersey10';
 const maskCache = new Map();
 function lineBits(str, key) {
   const P = PIXFONTS[key], parts = []; let pen = 0, x0 = 1e9, x1 = -1e9;
@@ -404,32 +416,33 @@ function capsule(x0, y0, x1, y1, w, c) {
   }
 }
 // Bauhaus: long bars at 12, 3, 6 and 9, short bars between, slim hands, a red seconds hand and red centre.
-const RED = hex('#ff3b2f'), HANDW = { h: 1.8, m: 1.1 };
+const RED = hex('#ff3b2f'), HANDW = { h: 1.1, m: 0.9 };
 VIZ.push({ id: 'analog', clock: true, name: 'Analog', blurb: 'Bauhaus: bar marks, slim hands, red seconds',
   draw() {
     clearFb(); const d = clockNow(), c = ccol(), C = 32;
     const s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = d.getHours() % 12 + m / 60;
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * 6.2832, big = i % 3 === 0, r0 = big ? 23 : 26, r1 = 29.5, k = big ? 0.9 : 0.7;
-      capsule(C + Math.sin(a) * r0, C - Math.cos(a) * r0, C + Math.sin(a) * r1, C - Math.cos(a) * r1, big ? 2.6 : 1.6, c.map(v => v * k));
+      capsule(C + Math.sin(a) * r0, C - Math.cos(a) * r0, C + Math.sin(a) * r1, C - Math.cos(a) * r1, big ? 1.1 : 1.0, c.map(v => v * k));
     }
     const hand = (f, back, len, w, col) => { const a = f * 6.2832, sx = Math.sin(a), cy = -Math.cos(a); capsule(C - sx * back, C - cy * back, C + sx * len, C + cy * len, w, col); };
     hand(h / 12, 3, 15, HANDW.h, c);
     hand(m / 60, 3, 23, HANDW.m, c);
     const acc = S.ccol === 'white' ? RED : hex('#e6e6e6');            // red seconds on white; white seconds on a coloured clock
-    hand(s / 60, 6, 25, 1.0, acc);
-    disc(C, C, 1.8, acc);
+    hand(s / 60, 6, 25, 0.7, acc);
+    disc(C, C, 1.2, acc);
   } });
 
 function timeOverlay() {
-  const d = clockNow(), bh = Math.max(14, PIXFONTS[OVERLAY_FONT].h), m = digitMask([hh(d) + ':' + mm(d)], [2, 61 - bh, 60, bh], 0, OVERLAY_FONT), c = ccol();
+  const d = clockNow(), str = hh(d) + ':' + mm(d), bh = PIXFONTS[OVERLAY_FONT].h, bw = lineBits(str, OVERLAY_FONT).w;   // small, in the bottom right corner, 3 px in
+  const m = digitMask([str], [61 - bw, 61 - bh, bw, bh], 0, OVERLAY_FONT), c = ccol();
   for (let i = 0; i < N; i++) { const x = i % 64, y = (i / 64) | 0;                 // a 1 px shadow down and right
     if (!m[i] && x > 0 && y > 0 && m[i - 65]) { const j = i * 3; fb[j] = fb[j + 1] = fb[j + 2] = 0; } }
   for (let i = 0; i < N; i++) if (m[i]) { const j = i * 3; fb[j] = c[0]; fb[j + 1] = c[1]; fb[j + 2] = c[2]; }
 }
 
 // ---------- state
-const S = { viz: 'nebula', pal: 'nebula', spotify: false, palRotate: true, shift: true, speed: 1, songCols: true, songPace: true, songViz: false, ccol: 'white', overlay: false, fast: false, cap: 2, applyCap: true, soft: false, mat: 'walnut', rotate: false };
+const S = { viz: 'nebula', pal: 'nebula', spotify: false, shift: true, speed: 1, songCols: true, songPace: true, songViz: false, ccol: 'white', overlay: false, fast: false, cap: 2, applyCap: true, soft: false, mat: 'walnut', rotate: false };
 try { Object.assign(S, JSON.parse(localStorage.getItem('square-viz') || '{}')); } catch (e) {}
 S.fast = false;
 const save = () => { try { localStorage.setItem('square-viz', JSON.stringify(S)); } catch (e) {} };
@@ -462,7 +475,7 @@ for (const k in MATS) {
   el.innerHTML = '<i></i><span></span>'; el.firstChild.style.background = MATS[k][1]; el.lastChild.textContent = MATS[k][0];
   el.addEventListener('click', () => { S.mat = k; sync(); }); mats.appendChild(el);
 }
-let cur = VIZ[0], blackout = 0, sinceSwitch = 0, sincePal = 0;
+let cur = VIZ[0], blackout = 0, sinceSwitch = 0;
 function pick(id) { if (id === S.viz) return; S.viz = id; blackout = 0.35; sinceSwitch = 0; sync(); }
 function sync() {
   if (!S.spotify) { if (S.pal === 'cover') S.pal = 'nebula'; if (S.viz === 'cover') S.viz = 'nebula'; }
@@ -470,7 +483,7 @@ function sync() {
   pal = PALS[S.pal] || PALS.nebula;
   for (const el of document.querySelectorAll('.viz')) el.classList.toggle('hide', !S.spotify && el.dataset.id === 'cover');
   for (const el of pals.children) el.classList.toggle('hide', !S.spotify && el.dataset.id === 'cover');
-  $('songBody').classList.toggle('off', !S.spotify); $('soloNote').hidden = S.spotify; $('spotify').checked = S.spotify; $('palRotate').checked = S.palRotate;
+  $('songBody').classList.toggle('off', !S.spotify); $('soloNote').hidden = S.spotify; $('spotify').checked = S.spotify;
   for (const el of document.querySelectorAll('.viz')) el.setAttribute('aria-pressed', el.dataset.id === S.viz);
   for (const el of ccols.children) el.setAttribute('aria-pressed', el.dataset.id === S.ccol);
   $('overlay').checked = S.overlay; $('fast').checked = S.fast;
@@ -484,7 +497,7 @@ function sync() {
   $('cap').value = S.cap; $('capOut').textContent = (+S.cap).toFixed(1) + ' A';
   save();
 }
-for (const [id, key] of [['shift', 'shift'], ['palRotate', 'palRotate'], ['songCols', 'songCols'], ['songPaceOn', 'songPace'], ['songViz', 'songViz'], ['applyCap', 'applyCap'], ['soft', 'soft'], ['rotate', 'rotate']])
+for (const [id, key] of [['shift', 'shift'], ['songCols', 'songCols'], ['songPaceOn', 'songPace'], ['songViz', 'songViz'], ['applyCap', 'applyCap'], ['soft', 'soft'], ['rotate', 'rotate']])
   $(id).addEventListener('change', e => { S[key] = e.target.checked; if (key === 'songCols' && S.songCols) S.pal = 'cover'; sync(); showSong(); });
 $('overlay').addEventListener('change', e => { S.overlay = e.target.checked; sync(); });
 $('spotify').addEventListener('change', e => { S.spotify = e.target.checked; if (S.spotify && S.songCols) S.pal = 'cover'; sync(); showSong(); });
@@ -565,10 +578,6 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(ms) {
   const dtReal = Math.min(0.05, (ms - prev) / 1000 || 0.016); prev = ms;
   const dt = dtReal * S.speed * (S.spotify && S.songPace ? song.pace : 1); t += dt; if (S.shift) drift += dt * 0.012;
-  sincePal += dtReal;
-  if (S.palRotate && !(S.spotify && S.songCols) && sincePal > 120) {   // on its own, the frame moves to the next built-in palette
-    const ks = Object.keys(PALS).filter(k => k !== 'cover'); S.pal = ks[(ks.indexOf(S.pal) + 1) % ks.length]; sincePal = 0; sync();
-  }
   if (blackout > 0) blackout = Math.max(0, blackout - dtReal);
   sinceSwitch += dtReal;
   if (S.rotate && sinceSwitch > 30) { const g = VIZ.filter(v => !!v.clock === !!cur.clock); pick(g[(g.indexOf(cur) + 1) % g.length].id); }
@@ -582,7 +591,16 @@ if (S.spotify && S.songCols) S.pal = 'cover';
 sync(); showSong();
 if (reduce) { for (let i = 0; i < 90; i++) { t += 0.033; cur.draw(t, 0.033); } present(1); }
 else requestAnimationFrame(frame);
-window.__viz = { HANDW, VIZ, fb, S, pick, sync, digitMask, DIGIT_FONTS };
+// For the firmware's parity tests (firmware-frame/tests/sim.js): the engine's pieces, and present()'s
+// cap and gamma without the canvas, with the running average taken as settled.
+function toBytes(capAmps, black = 0) {
+  let sum = 0; for (let i = 0; i < fb.length; i++) { const v = fb[i]; sum += v > 1 ? 1 : v; }
+  const amps = 4 * sum / fb.length, k = (amps > capAmps ? capAmps / amps : 1) * (black > 0 ? 1 - black / 0.35 : 1) * 1024, out = new Uint8Array(fb.length);
+  for (let i = 0; i < fb.length; i++) out[i] = LUT[Math.min(1024, fb[i] * k) | 0];
+  return out;
+}
+window.__viz = { HANDW, VIZ, fb, S, pick, sync, digitMask, DIGIT_FONTS, PIXFONTS, PALS, hash3, noise, fbm, rnd, timeOverlay, toBytes,
+  col: t => { col(t); return [PR, PG, PB]; }, setPal: id => { S.pal = id; sync(); }, setDrift: v => { drift = v; }, setNow: ms => { nowFixed = ms; } };
 })();
 </script>
 </body>
