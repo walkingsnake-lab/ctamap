@@ -236,7 +236,7 @@
     const C = {
       label: '#d8d8d8', clock: '#cccccc', radarTime: '#7a7a7a', radarAmpm: '#8f8f8f', radarSub: '#666666', wxText: '#8f8f8f', amber: '#ffb000', dimAmber: '#664600',
       sch: '#6a6a6a', schDim: '#2e2e2e', grey: '#8f8f8f', divider: '#333333',
-      head: '#808080', dimHead: '#555555', index: '#2d2d2d', white: '#ffffff', red: '#a01414',
+      head: '#808080', dimHead: '#555555', index: '#2d2d2d', white: '#ffffff', red: '#a01414', alertOnBand: '#ff2020',
       watch: '#ffd800', warnSevere: '#ff8000', warnTornado: '#ff2020', noTrains: '#6c6c6c', indicator: '#3a3a3a', perch: '#4a4a4a',
     };
 
@@ -1105,7 +1105,9 @@
       f.text('5x7', it.d, 7, base, C.white);
       if (it.a) {
         const ax = 7 + measure('5x7', it.d) + TICKER_ALERT_GAP;
-        f.text('small', s(G.ALERT_DISC), ax, base, C.red);
+        // On the line-color band, not the dark index column: the status red
+        // is nearly the Red Line's band and the circle vanished on it.
+        f.text('small', s(G.ALERT_DISC), ax, base, C.alertOnBand);
         f.text('small', s(G.ALERT_MARK), ax, base, C.white);
       }
       const min = minutesUntil(it.t, now);

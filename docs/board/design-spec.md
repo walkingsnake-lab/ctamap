@@ -121,7 +121,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | Dividers (header line, weather screens) | `#333333` |
 | Lake fill | `#060e22` (S3, since Dec 6, 2026) |
 | Shoreline | `#10357a` (navy, since Dec 6, 2026; drawn only without the lake fill; `#34485e` before, kept by the frozen M4) |
-| Alert circle (transit and ticker) | the status red `#a01414` with white `#ffffff` "!" |
+| Alert circle (transit and ticker) | the status red `#a01414` with white `#ffffff` "!". On the two-panel ticker, where the circle sits on the line-color band, it stays `#ff2020`: `#a01414` is nearly the Red Line's band and the circle vanished there, leaving only the "!" (found in review, Dec 17, 2026). |
 | Status red | `#a01414`, one red for everything that says something is wrong: the alert circle, the two-panel alert words, the stale-data line, Metra's late times, the knob menu's confirm, and the firmware's own `NO WIFI` / `NO SERVER` screens. Was `#ff2020` until Dec 17, 2026: the alert circle was too bright on the panel (owner), and the others follow it. The shade was picked from a screen mockup (as built: `mockups/rows-review/ticker-m-64.png`), so it is still to judge on the panel; thin red text (late times, alert words) dims with it. Not this red: line colors, the weather warning colors (a tornado warning keeps `#ff2020`), the temperature scale and the clock faces' art. The frozen M4 keeps `#ff2020`. |
 
 - **Global brightness:** 100% sunrise to sunset, ~40% overnight (times from WeatherAPI); the night level is set per board on the phone. An S3 with the optional light sensor (VEML7700) follows the room instead, from full down to the night level (§10). Every dim element has a **minimum floor** so it never drops to black at night.

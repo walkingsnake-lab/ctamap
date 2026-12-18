@@ -1636,7 +1636,8 @@ static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, d
   f.text(FONT_5X7, d, 7, base, white);
   if (it["a"].truthy()) {
     int ax = 7 + measure(FONT_5X7, d) + TICKER_ALERT_GAP;
-    f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ax, base, C::red);
+    // On the line-color band: the status red vanished on the Red Line's.
+    f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ax, base, C::alertOnBand);
     f.text(FONT_SMALL, g(assets::G_ALERT_MARK), ax, base, C::white);
   }
   long long m = minutes_until(it["t"].num(), now);

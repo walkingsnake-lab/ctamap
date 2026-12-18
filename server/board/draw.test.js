@@ -793,3 +793,12 @@ test('the status red is #a01414: the alert circle and the stale line', () => {
   const tk = draw.render(payload([], [{ ln: 'RD', d: 'Howard', t: min(5), s: 0, a: 1 }]), { screen: 'ticker' });
   assert.equal(count(tk, '#a01414', 0, 7, 4, 18), 17, 'the ticker\'s circle in the index column');
 });
+
+test('two-panel ticker: the alert circle on the band keeps #ff2020, which shows on the Red Line', () => {
+  const p = { ...payload([], [{ ln: 'RD', d: 'Howard', t: min(5), s: 0, a: 1 }]), cols: 128 };
+  for (const tickerFill of [55, 80]) {
+    const f = draw.render({ ...p, tickerFill }, { screen: 'ticker' });
+    assert.equal(count(f, '#ff2020', 5, 7, 127, 18), 17, `the circle at ${tickerFill}%`);
+    assert.equal(count(f, '#a01414', 0, 7, 127, 18), 0);
+  }
+});

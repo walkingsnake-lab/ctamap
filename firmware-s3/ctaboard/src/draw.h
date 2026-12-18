@@ -122,7 +122,7 @@ constexpr RGB label = hexc(0xd8d8d8), clock = hexc(0xcccccc), radarTime = hexc(0
               amber = hexc(0xffb000), dimAmber = hexc(0x664600),
               sch = hexc(0x6a6a6a), schDim = hexc(0x2e2e2e), grey = hexc(0x8f8f8f), divider = hexc(0x333333),
               head = hexc(0x808080), dimHead = hexc(0x555555), index = hexc(0x2d2d2d),
-              white = hexc(0xffffff), red = hexc(0xa01414), watch = hexc(0xffd800),
+              white = hexc(0xffffff), red = hexc(0xa01414), alertOnBand = hexc(0xff2020), watch = hexc(0xffd800),
               warnSevere = hexc(0xff8000), warnTornado = hexc(0xff2020), noTrains = hexc(0x6c6c6c),
               indicator = hexc(0x3a3a3a), perch = hexc(0x4a4a4a);
 }
