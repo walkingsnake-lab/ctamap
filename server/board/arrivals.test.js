@@ -831,3 +831,23 @@ test('Train Tracker names map to the new short names; the 64 ticker keeps the ol
   assert.equal(t('Ashl/63'), 'Ashlan');
   assert.equal(t('Cg Grove'), ligatures('Cottage'));
 });
+
+test('64 rows: a row\'s count of times holds as its trains count down, through DUE', () => {
+  const t0 = 1_800_000_000;
+  const trains = (ln, dest, dir) => [12, 24, 36, 48].map((m, i) => ({ ln, dest, known: true, dir, t: t0 + m * 60, s: 0, rn: `${dest}${i}` }));
+  const all = [...trains('BL', "O'Hare", 1), ...trains('BL', 'Forest Pk', 5), ...trains('GR', 'Ashl/63', 5), ...trains('GR', 'Cg Grove', 5)];
+  const want = { "O'HARE": 3, 'FOREST PK': 2, 'ASHL/63': 3, 'CG GROVE': 2 };
+  for (const alerts of [new Set(), new Set(['BL', 'GR'])]) {
+    // Every 20 s until the first train of each has gone and the next is DUE.
+    for (let now = t0; now <= t0 + 24 * 60; now += 20) {
+      const live = all.filter((a) => a.t > now - 30);
+      for (const r of format(live, { ...base, showHeader: false }, { now, alerts }).rows) {
+        const name = (r.al || r.lbl).replace(String.fromCodePoint(G.CUT), '');
+        const full = Object.keys(want).find((n) => n.startsWith(name));
+        // Alerted, the circle takes the third time from ASHL/63 too (O'HARE
+        // and its circle still fit beside three), and nothing goes below two.
+        assert.equal(r.t.length, alerts.size && full !== "O'HARE" ? 2 : want[full], `${full} at +${now - t0}s${alerts.size ? ' (alert)' : ''}`);
+      }
+    }
+  }
+});

@@ -116,7 +116,7 @@ One custom **board font** (BDF), built from bitmap fonts in `hzeller/rpi-rgb-led
 | **Clocks** | 80% white `#cccccc` (overnight, no-games); the transit header clock uses the transit dark grey `#555555`, the ticker's the header grey `#808080` |
 | First arrival time | amber `#ffb000` |
 | Later times | dim amber `#664600` (~40% of the first time; at ~61% it was hard to tell apart on the panel). (An option to dim the third time a step further, to 20%, was removed Dec 17, 2026: owner.) |
-| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber; with time dim steps the third is `#151515`. A schedule-only train can read `DUE`, in grey: reviewed Dec 6, 2026 and kept. At Morse a grey `DUE` is generally followed by a train within a minute (owner), and Train Tracker itself marks such predictions as approaching (`isSch` with `isApp` in the recorded fixtures) |
+| Schedule-based times (`isSch`), first / later | grey `#6a6a6a` / `#2e2e2e` (instead of amber; same width, so digit rolls are unaffected). The first is about half the light of the white labels so it reads as grey on the panel (`#b0b0b0` looked white); later ones are about 40% of the first, the same step as amber to dim amber. A schedule-only train can read `DUE`, in grey: reviewed Dec 6, 2026 and kept. At Morse a grey `DUE` is generally followed by a train within a minute (owner), and Train Tracker itself marks such predictions as approaching (`isSch` with `isApp` in the recorded fixtures) |
 | Secondary text (station name, high/low) | grey `#8f8f8f` |
 | Dividers (header line, weather screens) | `#333333` |
 | Lake fill | `#060e22` (S3, since Dec 6, 2026) |
@@ -501,7 +501,7 @@ Decided Oct 31, 2026.
 
 ## 12. Open questions
 
-- On-panel checks: yellow rows, `Cottage` width, dimming factors, dim-color floors (incl. the 20% third time at night), Tom Thumb `M`/`N` legibility (3px wide; may need widening like `W`), 3x5 bolt legibility.
+- On-panel checks: yellow rows, `CG GROVE` (C and G are close at 3x5) and `ASHL/63` beside three wide times, dimming factors, dim-color floors, Tom Thumb `M`/`N` legibility (3px wide; may need widening like `W`), 3x5 bolt legibility.
 - Whether the work visitor WiFi has a captive portal (check with a phone).
 - Measure the real fetch time on the M4 to set its scheduler's fetch budget (the S3 reports its average request time as `hb`).
 - On-panel check: lowercase `m` legibility (diffuser glow between the humps), and whether `4m` needs a 2px gap.

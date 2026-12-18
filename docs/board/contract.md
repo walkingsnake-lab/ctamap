@@ -152,7 +152,7 @@ Learned from recorded fixtures (`server/board/fixtures/tt-arrivals/`):
 #### Row order and fitting (server)
 - With no `rows` list in the board config, rows are ordered by line (`RD BL BR GR OR PR PK YL`), then Train Tracker direction (`trDr`), then name. With a list, the list is the order and the filter; destinations CTA doesn't normally use are appended after it.
 - When the destinations (after the filter) exceed the cap for the header/weather/key toggles, the server sends the destinations with the soonest next trains, as rows in the same order (*Transit view*). The ticker uses the same filter but not the cap.
-- Times are drawn 3px apart, tightening to 2px when the label would otherwise come within 3px of them. Transit labels are fitted per row against the 2px spacing at the times' widest before the next update (digits only shrink as times count down, but the first time may turn into `DUE`), so 7-letter names like `KIMBALL` and `COTTAGE` always fit.
+- Times are drawn 3px apart, tightening to 2px when the label would otherwise come within 3px of them. A 64 board's transit labels are fitted per row against the 2px spacing at the widest the row's times can get (the first `DUE`, the rest two digits), and a name that doesn't fit beside three times gets two (Row, `lbl` and `t`), so 7-letter names like `KIMBALL` keep three and `CG GROVE` or `FOREST PK` show two. A time of 100 minutes or more is wider still and counts as it is.
 - Ticker destinations are fitted to 32px of 5x7 (`Jeff Pk` is exactly 32).
 
 #### Fitting the header and weather strip (server)
