@@ -508,18 +508,27 @@ test('arrival times survive the DST fall-back (CTA counts on its wall clock)', (
 const { splitTrue, splitAxis, HALVES, SPLIT_LABELS, WIDE_TIMES } = require('./arrivals');
 const wide = (mapid, more = {}) => ({ ...base, cols: 128, station: { mapid }, ...more });
 
-test('wide half row: the name stays whole and the third time drops when DUE would crowd it', () => {
+test('wide half row: the 64 row\'s rule, so the count follows the name and holds as the times count down', () => {
   const { halfRow } = require('./arrivals');
-  const now = 1_700_000_000;
-  const g = { ln: 'BR', dest: 'Kimball', items: [{ t: now + 110, s: 0 }, { t: now + 12 * 60, s: 0 }, { t: now + 27 * 60, s: 0 }] };
-  // 2 min now, DUE within the minute: `DUE 12 27` leaves 25 px, KIMBALL is 27.
-  const r = halfRow(g, 0, now, false);
-  assert.equal(r.lbl, 'KIMBALL');
-  assert.equal(r.t.length, 2);
-  // Plenty of room: all three.
-  const far = halfRow({ ...g, items: [{ t: now + 5 * 60, s: 0 }, ...g.items.slice(1)] }, 0, now, false);
-  assert.equal(far.lbl, 'KIMBALL');
-  assert.equal(far.t.length, 3);
+  const t0 = 1_700_000_000;
+  const g = (ln, dest) => ({ ln, dest, items: [12, 24, 36, 48].map((m) => ({ t: t0 + m * 60, s: 0 })) });
+  // A half leaves a name 25 px beside the widest three times, 34 px beside two.
+  const want = { "O'Hare": ["O'HARE", 3], Howard: ['HOWARD', 3], Kimball: ['KIMBALL', 2], 'Forest Pk': ['FOREST PK', 2], 'Cg Grove': ['CG GROVE', 2] };
+  for (const [dest, [lbl, n]] of Object.entries(want)) {
+    for (let now = t0; now <= t0 + 24 * 60; now += 20) {
+      const live = { ...g('BL', dest), items: g('BL', dest).items.filter((a) => a.t > now - 30) };
+      const r = halfRow(live, 0, now, false);
+      assert.deepEqual([r.lbl, r.t.length], [lbl, n], `${dest} at +${now - t0}s`);
+    }
+  }
+  // Alerted: never below two; a name too long with its circle is cut.
+  const fp = halfRow(g('BL', 'Forest Pk'), 0, t0, true);
+  assert.equal(fp.t.length, 2);
+  assert.equal(fp.al, 'FOREST' + String.fromCodePoint(G.CUT));
+  // Too long even beside two: cut, both times kept.
+  const cu = halfRow(g('BL', 'Cumberland'), 1, t0, false);
+  assert.equal(cu.t.length, 2);
+  assert.ok(cu.lbl !== 'CUMBERLAND' && measure('small', cu.lbl) <= 34, cu.lbl);
 });
 
 test('wide half row with an alert: the circle costs times, not the name (wide-spec §3)', () => {
@@ -529,7 +538,7 @@ test('wide half row with an alert: the circle costs times, not the name (wide-sp
   for (const h of [0, 1]) {
     const r = halfRow(g, h, now, true);
     assert.equal(r.al, 'HOWARD', `half ${h}: whole, not cut`);
-    assert.ok(r.t.length >= 1 && r.t.length < 3, `half ${h}: a time drops instead (${r.t.length})`);
+    assert.equal(r.t.length, 2, `half ${h}: the third time drops instead`);
     const [x0, right] = HALVES[h];
     // Name, 2 px, the 5 px circle, 2 px, then the times (their widest form), inside the half.
     assert.ok(x0 + 5 + measure('small', r.al) + 2 + 5 + 2 + widestTimesWidth(r.t.length) <= right + 1, `half ${h} fits`);
