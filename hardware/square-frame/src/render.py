@@ -96,6 +96,6 @@ sb = R.Scene(parts(wall=False))
 back = cap(sb.render(persp((0.55, 1.25, 0.35), (0, 26, 0), (1040, 900), dist=880), ground=False, flip=True, lit=False), 'Back, off the wall: fence, keyholes, S3')
 se = R.Scene(parts(explode=38, wall=False))
 expl = cap(se.render(persp((-1.25, -0.9, 0.45), (0, -20, 0), (1040, 900), dist=1150), ground=False, lit=False), 'Exploded: mat, diffuser, panel, back frame')
-R.titled(R.row([hero, side, back, expl]), 'Square frame, draft 4',
-         'S3 sized from the Adafruit model; build-review fixes. 46.5 mm off the wall. Fit-checked in CAD; nothing printed or measured.').save(os.path.join(OUT, 'frame.png'))
+R.titled(R.row([hero, side, back, expl]), 'Square frame, draft 5',
+         "Posts at the panel's measured inserts; S3 from the Adafruit model. 46.5 mm off the wall. Fit-checked in CAD.").save(os.path.join(OUT, 'frame.png'))
 print('wrote', os.path.join(OUT, 'frame.png'))

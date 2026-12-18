@@ -18,13 +18,17 @@ ADD = manifold3d.OpType.Add
 PAN = 192.0                  # outline, square (drawing)
 PAN_T = 14.0                 # LED faces to the back rim (drawing; EST to 0.5: the 64x32 measured 14.5)
 PITCH, COLS = 3.0, 64
-# brass M3 inserts on the panel back, front-view (x, z). EST from Waveshare's back photo, +/-1.5 mm; the photo shows the back,
-# so its x is mirrored here. Photo estimates have been 1-3 mm off before (DESIGN-HISTORY, Oct 31): print the check plate first
-INSERTS = {'left': (-86.3, 0.0), 'right': (86.3, 0.0), 'top': (-12.1, 86.7), 'bottom': (12.3, -85.8),
-           'tl': (-86.3, 74.4), 'tr': (86.3, 74.4), 'bl': (-86.3, -74.0), 'br': (86.3, -74.0)}
+# brass M3 inserts on the panel back, front-view (x, z).
+# Corners: the owner's steel-rule measurements on the panel (Dec 13): 173 across (top pair and bottom pair), 158 up (left
+# pair and right pair), the top-left insert's near edge 6 from the back's left edge and 13 from its top edge. Taken as centred.
+# The other four and the headers: the Dec 12 photo's positions, scaled by 173/176.15 in x and 158/159.8 in z. That photo was
+# scaled to a 192 mm outline, but the back of the housing is about 190 x 189 (the LED face is 192), so it read 1.8% wide and
+# 1.1% tall: 176 x 160, and a back frame printed to it did not go on. Good to about 0.5 mm; HOLE's float is sized for that.
+INSERTS = {'left': (-85.6, 0.0), 'right': (85.6, 0.0), 'top': (-7.3, 86.9), 'bottom': (7.3, -86.9),
+           'tl': (-86.5, 79.0), 'tr': (86.5, 79.0), 'bl': (-86.5, -79.0), 'br': (86.5, -79.0)}
 PICKUPS = ('tl', 'tr', 'bl', 'br')          # the back frame bolts to the four outer corners: widest spread, clear of the S3
-HDR_IN = (57.0, 52.0)       # PI IN header centre, front view (photo EST)
-HDR_PWR = (-15.0, 48.0)     # power header centre (photo EST)
+HDR_IN, HDR_IN_SIZE = (55.8, 50.0), (14.0, 36.0)     # data-in header centre, front view, and its window: it stands upright (owner's photo)
+HDR_PWR, HDR_PWR_SIZE = (-13.7, 45.7), (17.0, 25.0)  # 4-pin power header
 
 # ---- diffuser (the bar's proven numbers)
 SKIN, GRID_H = 0.2, 1.5      # one first layer of white; black grid behind it
@@ -67,15 +71,17 @@ BED_T = 8.0
 Y_WALL = Y_BF + BED_T                              # 44.5: the frame's total depth off the wall
 FENCE = 12.0
 MAT_D = Y_WALL - FENCE                             # mat depth: 32.5
-POST_GAP = 1.0                                     # posts stop this short of the panel rim: a 1.5 mm foam washer takes up the
-                                                   # panel-thickness error, so the mat's back edge is the only hard datum (review)
+POST_GAP = 0.5                                     # posts stop this short of the panel rim; the panel screws pull the panel back
+                                                   # onto them. No foam washers: fits panels 13.5-14.5 thick (PAN_T is the number to set)
 
 # ---- back frame
 BF_HALF = MAT_HALF - 1.5                           # fence outline 2 mm inside the mat's: a shadow line, never proud
 RING_IN = 90.0                                     # fence inner edge: the band sits on the mat's back edge and 7.65 inside the bore
 VENT_H = (MAT_D + 3.0, MAT_D + 8.0)               # vent windows through the fence (y): 18 mm bridges (review: 36-48 sagged)
 BAR_W = 14.0
-HOLE = 4.5                                         # under M3 flanged button heads: +/-0.75 mm float (bar)
+HOLE = 5.0                                         # under M3 flanged button heads (flange 6.9): +/-1.0 mm float (bar: 4.5, +/-0.75)
+MAT_HOLE = 4.0                                     # mat screws: +/-0.5, so the back frame can follow the panel's inserts
+TIP_D, TIP_H = 8.5, 2.0                             # the post's last 2 mm: the round boss beside each corner insert may stand proud
 POST_D, CBORE = 13.0, 9.5                          # long posts to the panel: OD, and the bore a driver and flange head go down
 SEAT_T = 3.0                                       # post floor the head sits on
 PILOT_M25, LEAD = 2.4, 0.5                         # M2.5 into PETG with a lead-in (bar)
@@ -87,7 +93,7 @@ XBAR = (52.0, 82.0)                                # the cross bar (z)
 KEY_ENTRY, KEY_SLOT, KEY_TRAVEL = 10.0, 4.8, 12.0
 KEY_SLOT_WIDE = 5.6                                # the right-hand keyhole: +/-1 mm on the 116 screw spacing
 VENTS = ((-54.0, -36.0), (-30.0, -12.0), (12.0, 30.0), (36.0, 54.0))
-LOC_T, LOC_CLR = 3.0, 0.3                          # locating tabs: the back frame drops into the mat's bore before any screw   # bar v2/v3 keyholes (entry 8.0 there), travel doubled (review: 6 was too little)
+LOC_T, LOC_CLR = 3.0, 0.6                          # locating tabs: the back frame drops into the mat's bore before any screw   # bar v2/v3 keyholes (entry 8.0 there), travel doubled (review: 6 was too little)
 KEY_HEAD, KEY_LIP = 10.5, 1.6                      # head pocket (a #8 pan head is up to ~8.4) and the lip in front of the wall
 USB_NOTCH_W = 9.0                                  # cable notch in the mat's bottom wall, open to its back edge
 
@@ -159,6 +165,22 @@ def keyhole(x, slot=None):
     return pocket + slot + cyl_y(x, z0, Y_WALL - KEY_LIP - 1, Y_WALL + 1, KEY_ENTRY)
 
 
+BRIDGE_LH = 0.2                                    # the back frame's layer height: the screw seats below are drawn for it
+
+
+def seat_bridge(x, z, seat, bore_d, hole_d, y_tip):
+    """Everything cut for one screw seat that prints as a bridge (wall face down, the bore opening onto the bed).
+    A floor with a round hole in it sags into strands round the hole, and a skin left over the hole strings across the
+    bore. Sequential bridging, as on the bar's tray posts (drawer.floor_bridge_cuts, Nov 3): the seat's first layer is
+    cut as a slot the hole's width right across the bore, so every strand runs wall to wall; the second as a square the
+    hole's size, bridging the other way over the first; the round hole starts above."""
+    h = hole_d / 2
+    bore = cyl_y(x, z, seat, Y_WALL + 1, bore_d)
+    slot = box(x - h, x + h, seat - BRIDGE_LH, seat + 0.01, z - bore_d, z + bore_d) ^ cyl_y(x, z, seat - BRIDGE_LH, seat + 0.01, bore_d)
+    sq = box(x - h, x + h, seat - 2 * BRIDGE_LH, seat - BRIDGE_LH + 0.01, z - h, z + h)
+    return bore + slot + sq + cyl_y(x, z, y_tip, seat - 2 * BRIDGE_LH + 0.01, hole_d, 32)
+
+
 def back_frame():
     xs = [s3_xz(bx, by)[0] for bx, by in S3_HOLES_B]; zs = [s3_xz(bx, by)[1] for bx, by in S3_HOLES_B]
     ux, _ = s3_xz(0, S3_USB_BY); ix, iz = s3_xz(*S3_IDC_B)
@@ -174,7 +196,8 @@ def back_frame():
               box(b - 3.5, b, MAT_D - LOC_T, MAT_D + 0.01, -12, 12), box(-b, -b + 3.5, MAT_D - LOC_T, MAT_D + 0.01, -12, 12)]
     for k in PICKUPS:                                                                       # posts toward the panel's inserts
         x, z = INSERTS[k]
-        parts.append(cyl_y(x, z, Y_PB + POST_GAP, Y_WALL, POST_D))
+        parts.append(cyl_y(x, z, Y_PB + POST_GAP + TIP_H, Y_WALL, POST_D))
+        parts.append(cyl_y(x, z, Y_PB + POST_GAP, Y_PB + POST_GAP + TIP_H + 0.01, TIP_D))   # necked tip: lands on the insert's own boss only
         parts.append(box(min(x, 0), max(x, 0), Y_BF, Y_WALL, z - 4, z + 4) ^ box(-RING_IN - 1, RING_IN + 1, 0, 99, -99, 99))
     for bx, by in S3_HOLES_B:                                                               # stand-offs under the board's back face
         x, z = s3_xz(bx, by)
@@ -195,13 +218,11 @@ def back_frame():
     seat = Y_PB + POST_GAP + SEAT_T
     for k in PICKUPS:                               # M3 x 8 flanged button heads go down the bore onto a floor at the panel end
         x, z = INSERTS[k]
-        bf -= cyl_y(x, z, seat, Y_WALL + 1, CBORE)
-        bf -= cyl_y(x, z, Y_PB, seat - 0.3, HOLE)   # a 0.3 mm skin stays over the hole so the seat prints as a full bridge: poke it out
+        bf -= seat_bridge(x, z, seat, CBORE, HOLE, Y_PB)
     for sx in (-1, 1):
         bf -= keyhole(sx * KEY_X, KEY_SLOT if sx < 0 else KEY_SLOT_WIDE)
         for sz in (-1, 1):                          # mat screws: M3 x 10 from the wall face, heads in a counterbore
-            bf -= cyl_y(sx * CORNER, sz * CORNER, MAT_D - 1, Y_WALL + 1, 3.4, 32)
-            bf -= cyl_y(sx * CORNER, sz * CORNER, MAT_D + 4.0, Y_WALL + 1, MAT_CBORE, 32)
+            bf -= seat_bridge(sx * CORNER, sz * CORNER, MAT_D + 4.0, MAT_CBORE, MAT_HOLE, MAT_D - 1)
     return bf
 
 

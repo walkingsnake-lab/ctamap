@@ -35,14 +35,14 @@ for L in (25.0, 35.0):
 b = (dif + slab).bounding_box(); tabs = bf ^ F.box(-200, 200, 0, F.MAT_D - 0.01, -200, 200) ^ F.box(-200, 200, F.MAT_D - F.LOC_T - 0.1, 99, -200, 200)
 chk('locating tabs: %.1f mm3 below the fence, clear of mat, panel and diffuser' % tabs.volume(), vol(tabs, mat) + vol(tabs, slab) + vol(tabs, dif) < 0.01 and tabs.volume() > 100, want0=False)
 chk('keyhole spacing %.0f mm' % (2 * F.KEY_X), True, want0=False)
-for (x, z), (w, h), n in ((F.HDR_IN, (30, 14), 'data header'), (F.HDR_PWR, (14, 24), 'power header')):
+for (x, z), (w, h), n in ((F.HDR_IN, F.HDR_IN_SIZE, 'data header'), (F.HDR_PWR, F.HDR_PWR_SIZE, 'power header')):
     win = F.box(x - w / 2, x + w / 2, F.Y_PB, F.Y_PB + 12, z - h / 2, z + h / 2); chk('%s: 12 mm plug space clear' % n, vol(win, bf) + vol(win, s3all))
 for sx in (-1, 1):
     for sz in (-1, 1):
         probe = F.box(sx * F.CORNER - 0.2 + sx * (F.MAT_CBORE / 2 + 0.6), sx * F.CORNER + 0.2 + sx * (F.MAT_CBORE / 2 + 0.6), F.MAT_D + 5, F.Y_WALL - 1, sz * F.CORNER - 0.2, sz * F.CORNER + 0.2)
         chk('fence wall outside mat counterbore (%d,%d) is solid' % (sx, sz), abs(vol(probe, bf) - probe.volume()) < 1e-6, want0=False)
 chk('mat screw M3x10: %.1f into a %.1f hole' % (10 - 4.0, F.INSERT_DEPTH), 10 - 4.0 <= F.INSERT_DEPTH - 1.5, want0=False)
-chk('post tips %.1f, panel rim %.1f: %.1f gap for the foam washer' % (bf.bounding_box()[1], F.Y_PB, bf.bounding_box()[1] - F.Y_PB), abs(bf.bounding_box()[1] - F.Y_PB - F.POST_GAP) < 0.02, want0=False)
+chk('post tips %.1f, panel rim %.1f: %.1f gap (no washer)' % (bf.bounding_box()[1], F.Y_PB, bf.bounding_box()[1] - F.Y_PB), abs(bf.bounding_box()[1] - F.Y_PB - F.POST_GAP) < 0.02, want0=False)
 for name, m, lim in (('diffuser', dif, 256), ('mat', mat, 256), ('back frame', bf, 256), ('check plate', C.check_plate(), 256)):
     b = m.bounding_box(); w = max(b[3] - b[0], b[5] - b[2])
     chk('%s on the 256 bed: %.1f square, %.1f mm margin a side' % (name, w, (lim - w) / 2), (lim - w) / 2 >= 10, want0=False)

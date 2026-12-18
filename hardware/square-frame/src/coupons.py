@@ -8,19 +8,23 @@
                slot holds it
 """
 from frame import *
+from manifold3d import Manifold
 
 
 def check_plate():
     t = 1.2
     s = box(-PAN / 2, PAN / 2, Y_PB, Y_PB + t, -PAN / 2, PAN / 2)
     for k, (x, z) in INSERTS.items():
-        s -= cyl_y(x, z, Y_PB - 1, Y_PB + t + 1, 3.6)       # tighter than the frame's 4.5: a pass here leaves the frame its float
-    for (x, z), (w, h) in ((HDR_IN, (30, 14)), (HDR_PWR, (14, 24))):
+        s -= cyl_y(x, z, Y_PB - 1, Y_PB + t + 1, 4.0)       # tighter than the frame's 5.0: a pass here leaves the frame +/-0.5 to spare
+    for (x, z), (w, h) in ((HDR_IN, HDR_IN_SIZE), (HDR_PWR, HDR_PWR_SIZE)):
         s -= box(x - w / 2, x + w / 2, Y_PB - 1, Y_PB + t + 1, z - h / 2, z + h / 2)
-    # big lightening windows keep it quick; ribs stay over every insert and between them
+    # big lightening windows keep it quick; ribs stay over every insert and a 5 mm border round each header window
+    keep = Manifold()
+    for (x, z), (w, h) in ((HDR_IN, HDR_IN_SIZE), (HDR_PWR, HDR_PWR_SIZE)):
+        keep += box(x - w / 2 - 5, x + w / 2 + 5, 0, 99, z - h / 2 - 5, z + h / 2 + 5) - box(x - w / 2, x + w / 2, 0, 99, z - h / 2, z + h / 2)
     for cx in (-43, 43):
         for cz in (-40, 40):
-            s -= box(cx - 30, cx + 30, Y_PB - 1, Y_PB + t + 1, cz - 30, cz + 30) - box(HDR_IN[0] - 18, HDR_IN[0] + 18, 0, 99, HDR_IN[1] - 10, HDR_IN[1] + 10) - box(HDR_PWR[0] - 10, HDR_PWR[0] + 10, 0, 99, HDR_PWR[1] - 15, HDR_PWR[1] + 15)
+            s -= box(cx - 30, cx + 30, Y_PB - 1, Y_PB + t + 1, cz - 30, cz + 30) - keep
     # a notch marks the top edge (the panel's arrows point up and right)
     s -= box(-4, 4, Y_PB - 1, Y_PB + t + 1, PAN / 2 - 4, PAN / 2 + 1)
     s -= box(76, 84, Y_PB - 1, Y_PB + t + 1, PAN / 2 - 4, PAN / 2 + 1)     # second notch: top-left when you look at the panel's back
