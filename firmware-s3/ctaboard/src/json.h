@@ -1,7 +1,9 @@
 // A small JSON tree for the board's payloads (/board/update, /board/version).
 //
-// The renderer reads payloads the way firmware/boardlib/draw.py reads its
-// dicts, so Value mirrors Python's semantics where draw.py relies on them:
+// The renderer was ported from Python and still reads payloads the way that
+// code read its dicts, so Value keeps Python's semantics where draw.cpp and
+// player.cpp rely on them (draw.js is the reference, but its JS truthiness
+// differs for [] and {}: don't swap one for the other without checking):
 //   v["key"]     - p.get('key'): the value, or null when missing
 //   v.has("key") - 'key' in p
 //   v.truthy()   - Python truthiness: null, false, 0, "", [] and {} are false

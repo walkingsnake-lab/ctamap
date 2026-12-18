@@ -99,7 +99,7 @@ test('offer: an S3 running a committed build gets its channel\'s or pinned build
   assert.equal(fw.offer({ fw: 'stable' }, { ...S3, hv: 'aaaaaaa' }), null); // already running it
   assert.equal(fw.offer({ fw: 'off' }, { ...S3, hv: '1234567' }), null);
   assert.equal(fw.offer({ fw: 'ccccccc' }, { ...S3, hv: '1234567' }), null); // pinned to a build that's gone
-  assert.equal(fw.offer({ fw: 'stable' }, { hv: '1234567' }), null); // the M4 (or no hardware report)
+  assert.equal(fw.offer({ fw: 'stable' }, { hv: '1234567' }), null); // no hardware report
   assert.equal(fw.offer({ fw: 'stable' }, { ...S3, hv: 'dev' }), null); // someone's test build
   assert.equal(fw.offer({ fw: 'stable' }, { ...S3, hv: '1234567_dirty' }), null);
   assert.equal(fw.offer({ fw: 'stable' }, S3), null);

@@ -51,7 +51,7 @@ test('firmware: upload on the control page, offered to an S3 in its version chec
   assert.deepEqual(rest, { v: 'aaaaaaa', size: 4096, sha, n: 0 });
   assert.ok(crypto.verify('sha256', build, FW_KEY.publicKey, Buffer.from(sig, 'hex')), 'the offer carries a signature the board can check');
   assert.equal((await s.req('/board/secret123/api/health')).body.home.ota, 'error:Short');
-  // Running it, a test build, or the M4: no offer.
+  // Running it, a test build, or no hardware report: no offer.
   for (const q of ['hv=aaaaaaa&hd=adafruit_matrixportal_s3', 'hv=dev&hd=adafruit_matrixportal_s3', 'hv=1234567']) {
     r = await s.req(`/board/version?b=home&hu=61&${q}`, h);
     assert.ok(!('fw' in r.body), q);

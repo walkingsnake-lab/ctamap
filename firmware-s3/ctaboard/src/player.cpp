@@ -1,4 +1,4 @@
-// Port of firmware/boardlib/player.py; see player.h.
+// What the board shows at each moment; see player.h.
 
 #include "player.h"
 

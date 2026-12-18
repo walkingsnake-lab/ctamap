@@ -137,7 +137,7 @@ test('score changes between polls are stamped on the live game, only for the tea
   assert.equal(shown(s2, t + 31, new Map(), changes)[0].home.at, t + 15);
 });
 
-test('score change stamps are whole seconds (CircuitPython floats would round them by minutes)', () => {
+test('score change stamps are whole seconds (the board keeps epoch times as integers)', () => {
   const t = START + 7200;
   const s1 = schedule(game(live({ currentInning: 3 })));
   const s2 = schedule(game((g) => { live({ currentInning: 3 })(g); g.teams.home.score = 2; }));

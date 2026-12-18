@@ -44,7 +44,7 @@ const SHORE = 6;
 const STEP = 360;
 const LOOP = 6;                          // frames in the loop
 const KEEP = 8;                          // frames kept per location (a late frame doesn't evict a slot)
-const ON_PX = 30, OFF_PX = 10;           // radar.on hysteresis (colored px); `on` is kept for the frozen M4
+const ON_PX = 30, OFF_PX = 10;           // radar.on hysteresis (colored px); `on` is read only by the retired Rain nearby visit
 
 const RAIN_DBZ = [15, 25, 35, 45, 55];   // -> values 1..5
 const SNOW_DBZ = [10, 15, 20];   // -> values 8..10 (provisional; the Feb 2, 2022 storm averaged 11-18 dBZ)

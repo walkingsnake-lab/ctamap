@@ -344,8 +344,7 @@ test('autoScreen: radar visits on a timer, only while it rains on the auto scree
   assert.equal(autoScreen({ screen: 'transit' }, at(3, 0)), 'transit'); // old payloads
 });
 
-// Same table as firmware/tests/test_player.py (AutoScreenTable), so the
-// board and the simulator agree.
+// autoScreen's cases (draw.js; player.cpp's auto_screen mirrors it).
 const AUTO_CASES = [
   // [payload, seconds into the 240 s cycle, expected]
   [{ screen: 'transit', rot: { screens: ['transit', 'ticker'], every: 60 } }, 0, 'transit'],

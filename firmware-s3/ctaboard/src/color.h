@@ -2,9 +2,9 @@
 //
 // The DMA driver runs every channel through its own CIE 1931 lightness curve
 // (lumConvTab_8bit in its cie_luts.h; cie8() reproduces it exactly). That
-// curve is gentler on dark values than the CircuitPython firmware's gamma
-// 2.2 plus RGB565 truncation, so faint "tint" channels that CircuitPython
-// dropped stay lit and dark colors wash out (CTA brown reads tan). To pick
+// curve is gentler on dark values than gamma 2.2 plus RGB565 truncation
+// (the look of the board's first, CircuitPython firmware), so faint "tint"
+// channels that look dropped stay lit and dark colors wash out (CTA brown reads tan). To pick
 // the look independently of the driver, Pipeline computes the light it wants
 // per channel (a "level", 0-255 on the driver's output scale) and sends the
 // driver input that produces it (the CIE curve inverted).
@@ -12,12 +12,11 @@
 // Curves:
 //   DRIVER     the driver's CIE curve alone
 //   GAMMA22    gamma 2.2
-//   CIRCUITPY  gamma 2.2, then RGB565 + 6-bit truncation, as on the
-//              CircuitPython firmware at MATRIX_GAMMA 2.2 / bit depth 6
+//   CIRCUITPY  gamma 2.2, then RGB565 + 6-bit truncation (the "CircuitPython
+//              look": what that firmware's matrix driver showed at bit depth 6)
 //   GAMMA26    gamma 2.6 (darker, more saturated)
 // Every curve keeps the dim-color floor: a color that would go fully dark
-// has its brightest channel lifted to the curve's floor (firmware/boardlib
-// device.py correct()). A frame can opt out (floor = false: the skyline's
+// has its brightest channel lifted to the curve's floor. A frame can opt out (floor = false: the skyline's
 // dark sky, water and night clouds): such colors go black instead, since
 // lifting a gradient's every pixel to one primary at the floor floods it.
 //

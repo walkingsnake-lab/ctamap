@@ -4,9 +4,6 @@
 // they never pause an animation; jobs simply run when due, one at a time.
 // A job past its deadline goes first, then the one due longest; a caller
 // can ask for overdue jobs only.
-//
-// (The M4's CircuitPython firmware, firmware/boardlib/sched.py, blocks the
-// loop on every request and fits them into animation gaps instead.)
 #pragma once
 
 #include <algorithm>

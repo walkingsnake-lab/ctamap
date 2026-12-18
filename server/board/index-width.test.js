@@ -47,7 +47,7 @@ test('width: w=128 on update and select makes a wide board (cols 128); no w is 6
   // Radar: the wide board asks for the 128-wide crops.
   assert.equal(s.radar.wants[s.radar.wants.length - 1], true);
   assert.equal((await s.req('/board/update?b=home&w=128&s=weather', h)).body.radar.wide, 1);
-  // Back on one panel (an M4, or a board set up again): no w. Its payload
+  // Back on one panel (a board set up again): no w. Its payload
   // is 64 at once; so soon after the last change (two boards on one ID?)
   // the saved width waits, then follows.
   b = (await s.req('/board/update?b=home', h)).body;

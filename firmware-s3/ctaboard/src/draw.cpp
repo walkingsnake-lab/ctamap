@@ -1,5 +1,5 @@
 // The renderer; see draw.h. Pixel parity is with draw.js; most sections
-// and function names still follow the frozen draw.py it was ported from.
+// and function names still follow the Python renderer it was ported from.
 
 #include "draw.h"
 
@@ -4600,7 +4600,7 @@ void fade_frames(const uint8_t *from, Frame &f, double t, int from_w) {
   for (size_t i = 0; i < f.bytes(); i++) f.px[i] = (uint8_t)jsround(src[i] * k);
 }
 
-// ---- status screens (firmware/boardlib/status.py) ----
+// ---- status screens ----
 
 static void center(Frame &f, Font font, const ustr &s, int base, RGB color) {
   f.text(font, s, (int)fdiv(f.w - measure(font, s), 2), base, color);
