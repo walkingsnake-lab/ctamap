@@ -3,7 +3,7 @@
 // Rules: docs/board/design-spec.md §5–6 and docs/board/contract.md.
 
 const { parseCtaTime, wallSeconds } = require('./time');
-const { lineCode, shortDest, legacyTickerDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
+const { lineCode, shortDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
 const { measure, fit, ligatures } = require('./fonts');
 const G = require('./glyphs');
 
@@ -25,10 +25,11 @@ const MIN_TIMES = 2;
 // the 11px "min" glyph are right-aligned to column 62.
 const TICKER_DEST_PX = 32;
 const TICKER_COUNT = 6;
-// A 64 board whose firmware draws the time with a lowercase m (payload
+// A 64 board whose firmware draws the time with a lowercase m (capability
 // `tkm`; draw.js drawTickerItem): the name from x6, 2 px clear of the widest
 // time ("99", 1 px, "m", right-aligned at 63). Room for the short names the
-// rows use (`Forest Pk` is 41 px).
+// rows use (`Forest Pk` is 41 px). Firmware from before draws `min` and gets
+// its names fitted to TICKER_DEST_PX.
 const TICKER_M_X = 6;
 const TICKER_M_DEST_PX = 63 - (measure('5x7', '99') + 1 + measure('5x7', 'm')) - 2 - TICKER_M_X + 1;
 // Wide board (draw.js drawTickerItemWide): the full name from x7, 3 px
@@ -247,7 +248,8 @@ function latchDue(prev, next, now) {
 // prevView: this board's last view state (see chooseView); the new one is
 // returned as viewState for the caller to keep.
 // busRows: a wide board's bus rows (bus.js busHalfRows, the right half).
-// tickerM: a 64 board's ticker is drawn with a lowercase m (payload `tkm`).
+// tickerM: a 64 board's firmware draws the ticker's time with a lowercase m
+// (capability `tkm`), which leaves its names more room.
 function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map(), prevView = null, busRows = null, tickerM = false } = {}) {
   // Lines & destinations: lines turned off here, and (otherLines false)
   // lines that don't serve the station (cfg.lines: the station's lines).
@@ -344,13 +346,13 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
 
 // Ticker: the next individual arrivals among the shown destinations. A
 // wide board shows the full names; a 64 board the short names beside a
-// lowercase m (`m`), or on firmware that draws `min` the older, shorter ones.
+// lowercase m (`m`), or cut to the room beside `min` on firmware from before.
 function tickerOf(shown, alerts, wide = false, m = false) {
   return shown.slice(0, TICKER_COUNT).map((a) => ({
     ln: a.ln,
     d: wide
       ? fit('5x7', ligatures(a.full || a.dest), WIDE_TICKER_DEST_PX - (alerts.has(a.ln) ? WIDE_TICKER_ALERT_GAP + ALERT_ICON_PX : 0))
-      : m ? fit('5x7', ligatures(a.dest), TICKER_M_DEST_PX) : fit('5x7', ligatures(legacyTickerDest(a.dest)), TICKER_DEST_PX),
+      : fit('5x7', ligatures(a.dest), m ? TICKER_M_DEST_PX : TICKER_DEST_PX),
     t: a.t,
     s: a.s,
     a: alerts.has(a.ln) ? 1 : 0,

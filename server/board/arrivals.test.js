@@ -817,19 +817,19 @@ test('64 rows: an alerted Forest Park row is cut and keeps two times', () => {
   assert.equal(row.t.length, 2);
 });
 
-test('Train Tracker names map to the new short names; the 64 ticker keeps the old ones', () => {
-  const { shortDest, legacyTickerDest } = require('./destinations');
+test('Train Tracker names map to the new short names; a 64 ticker beside `min` gets them cut', () => {
+  const { shortDest } = require('./destinations');
   const { ligatures } = require('./fonts');
   assert.equal(shortDest('Forest Park').name, 'Forest Pk');
   assert.equal(shortDest('63rd Street').name, 'Ashl/63');
   assert.equal(shortDest('Ashland/63rd').name, 'Ashl/63');
   assert.equal(shortDest('Cottage Grove').name, 'Cg Grove');
-  assert.equal(legacyTickerDest('Howard'), 'Howard');
   const now = 1_800_000_000;
   const t = (dest) => format([{ ln: 'GR', dest, known: true, dir: 5, t: now + 300, s: 0 }], base, { now }).ticker[0].d;
   assert.equal(t('Forest Pk'), 'Forest');
-  assert.equal(t('Ashl/63'), 'Ashlan');
-  assert.equal(t('Cg Grove'), ligatures('Cottage'));
+  assert.equal(t('Ashl/63'), 'Ashl/6');
+  assert.equal(t('Cg Grove'), 'Cg Grov');
+  for (const n of ['Forest Pk', 'Ashl/63', 'Cg Grove']) assert.ok(measure('5x7', ligatures(t(n))) <= TICKER_DEST_PX);
 });
 
 test('64 ticker with a lowercase m (tickerM): 41 px for the name, the new short names whole', () => {
@@ -845,7 +845,7 @@ test('64 ticker with a lowercase m (tickerM): 41 px for the name, the new short 
   // Still too long: cut, within the room.
   const cumb = d('Cumberland', { tickerM: true });
   assert.ok(cumb !== 'Cumberland' && measure('5x7', cumb) <= 41, cumb);
-  // Without it, as before: the old names in 32 px.
+  // Without it (firmware that draws `min`): cut to 32 px.
   assert.equal(d('Forest Pk'), 'Forest');
   assert.equal(d('Rosemont'), d('Rosemont', { tickerM: false }));
   assert.ok(measure('5x7', d('Rosemont')) <= TICKER_DEST_PX);

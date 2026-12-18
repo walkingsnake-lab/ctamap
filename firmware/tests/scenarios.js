@@ -66,10 +66,13 @@ async function build() {
   // A tornado warning on its blink phase pulses dim on the S3 (Dec 6, 2026);
   // the M4 still hides it, so those scenarios are S3 only too.
   const pulsing = (p, optsList) => p.warn && p.warn.kind === 'tor' && p.warn.lvl === 'warning' && optsList.some((o) => o.blink);
+  // The 64 ticker's layout changed after the freeze as well (a lowercase m
+  // to the last column, Dec 17, 2026; the M4 draws `min`).
+  const ticker64 = (p, optsList) => p.cols !== 128 && optsList.some((o) => (o.screen || p.screen) === 'ticker');
   const add = (name, payload, optsList, frames, logos, extra = {}) => {
     const { clouds, ...rest } = extra;
     S.push({
-      ...(alerted(payload) || pulsing(payload, optsList) ? { s3only: true } : {}),
+      ...(alerted(payload) || pulsing(payload, optsList) || ticker64(payload, optsList) ? { s3only: true } : {}),
       ...rest,
       name, payload,
       frames: arrays(frames),
@@ -139,12 +142,12 @@ async function build() {
     add('bunched chrono', chrono, [{ screen: 'transit' }]);
     const tkr = { ...base, rows: [], ticker: [{ ln: 'RD', d: 'Howard', t: t0 + 20, s: 0, a: 0 }, { ln: 'RD', d: 'Howard', t: t0 + 45, s: 0, a: 0 }, { ln: 'RD', d: '95th', t: t0 + 50, s: 0, a: 0 }, { ln: 'RD', d: '95th', t: t0 + 400, s: 0, a: 0 }] };
     add('bunched ticker', tkr, [{ screen: 'ticker' }]);
-    // A 64 board's ticker with a lowercase m (payload `tkm`, Dec 17, 2026):
-    // the name from x6, the time to column 63. S3 only: the M4 draws `min`.
+    // The 64 ticker's names from x6 and its time, with a lowercase m, to
+    // column 63 (Dec 17, 2026).
     const s3 = { s3only: true };
-    add('ticker m bunched: Due, then 2m', { ...tkr, tkm: true }, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }], undefined, undefined, s3);
+    add('ticker m bunched: Due, then 2m', tkr, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }], undefined, undefined, s3);
     const names = [['BL', 'Forest Pk', 720], ['GR', 'Ashl/63', 540], ['GR', 'Cg Grove', 1380], ['PK', '54/Crmk', 300], ['BL', 'Rosemont', 5940], ['BL', "O'Hare", 130]];
-    const tkm = { ...base, rows: [], tkm: true, ticker: names.map(([ln, d, dt], i) => ({ ln, d, t: t0 + dt, s: i === 3 ? 1 : 0, a: i === 1 ? 1 : 0 })) };
+    const tkm = { ...base, rows: [], ticker: names.map(([ln, d, dt], i) => ({ ln, d, t: t0 + dt, s: i === 3 ? 1 : 0, a: i === 1 ? 1 : 0 })) };
     add('ticker m names, alert, scheduled', tkm, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }, { screen: 'ticker', page: 2 }, { screen: 'ticker', page: 0, slide: 0.5 }, { screen: 'ticker', now: t0 + 700 }], undefined, undefined, s3);
     add('ticker m stale, no header clock', { ...tkm, stale: 1, hclock: false }, [{ screen: 'ticker' }], undefined, undefined, s3);
   }

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // The 64 ticker's lowercase m and the status red (design spec §4, §6;
-// Dec 17, 2026), drawn by the reference renderer: what firmware from before
-// draws (`min`, the older short names) beside what a build with the `tkm`
-// capability draws. Made-up times.
+// Dec 17, 2026), drawn by the reference renderer from what the server sends
+// a build with the `tkm` capability. Made-up times.
 //   node scripts/mock-ticker-m.js   -> docs/board/mockups/rows-review/ticker-m-64.png
 
 const fs = require('fs');
@@ -20,9 +19,9 @@ const GREEN = [train('GR', 'Ashl/63', 5, 12, '1'), train('GR', 'Cg Grove', 5, 22
 const BLUE = [train('BL', 'Forest Pk', 5, 12, '3'), train('BL', 'Rosemont', 1, 24, '4')];
 const SOON = [train('BL', 'Forest Pk', 5, 0.5, '5'), train('PK', '54/Crmk', 5, 9, '6')];
 const cfg = { rows: [], showHeader: true, showWeather: false };
-const ticker = (header, arrivals, tkm, alerts = []) => {
-  const r = format(arrivals, cfg, { now, tickerM: tkm, alerts: new Set(alerts) });
-  return render({ ...base, screen: 'ticker', header, rows: r.rows, ticker: r.ticker, ...(tkm ? { tkm: true } : {}) }, { now });
+const ticker = (header, arrivals, alerts = []) => {
+  const r = format(arrivals, cfg, { now, tickerM: true, alerts: new Set(alerts) });
+  return render({ ...base, screen: 'ticker', header, rows: r.rows, ticker: r.ticker }, { now });
 };
 const rows = (header, arrivals, alerts, extra = {}) => {
   const r = format(arrivals, cfg, { now, alerts: new Set(alerts) });
@@ -30,15 +29,12 @@ const rows = (header, arrivals, alerts, extra = {}) => {
 };
 
 const mocks = [
-  ['BEFORE: min', ticker('INDIANA', GREEN, false)],
-  ['BEFORE: min', ticker('DAMEN', BLUE, false)],
-  ['BEFORE: min', ticker('DAMEN', SOON, false)],
-  ['BUILT: m', ticker('INDIANA', GREEN, true)],
-  ['BUILT: m', ticker('DAMEN', BLUE, true)],
-  ['BUILT: m', ticker('DAMEN', SOON, true)],
+  ['TICKER: GREEN', ticker('INDIANA', GREEN)],
+  ['TICKER: BLUE', ticker('DAMEN', BLUE)],
+  ['TICKER: DUE', ticker('DAMEN', SOON)],
   ['RED: ALERT', rows('DAMEN', [...BLUE, train('BL', "O'Hare", 1, 3, '7')], ['BL'])],
   ['RED: STALE LINE', rows('DAMEN', BLUE, [], { stale: 1 })],
-  ['RED: TICKER ALERT', ticker('DAMEN', BLUE, true, ['BL'])],
+  ['RED: TICKER', ticker('DAMEN', BLUE, ['BL'])],
 ];
 
 const GAP = 6, TH = 8, PW = 64, PH = 32, COLS = 3;

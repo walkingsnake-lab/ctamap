@@ -64,17 +64,19 @@ that `m` leaves).
   saved filters are renamed on load (`BL:Forest` → `BL:Forest Pk`,
   `GR:Ashland` and the older `GR:63rd` → `GR:Ashl/63`, `GR:Cottage` →
   `GR:Cg Grove`).
-- The ticker keeps today's names for a board that draws `min`
-  (`Forest`, `Ashland`, `Cottage`), from a small table of the old names.
 
-**64 ticker and the alert circle (S3 firmware).**
-- A new build reports a capability; for such a 64 board the payload carries a
-  flag and the ticker's names are fitted to 41 px. With the flag the board
-  draws the name from x6 (was x7) and the time right-aligned to column 63
-  (was 62): digits, 1 px, a lowercase `m` (5 px); `Due` at column 63. A
-  two-digit time starts at column 49, so a 41 px name has 2 px clear.
-- Without the flag everything draws as today, so the M4 and older S3 builds
-  are untouched and their parity scenarios stay as they are.
+**64 ticker and the red (S3 firmware).**
+- Simplified the same evening (owner: "new firmware always draws m at 64";
+  the M4 is being dropped, though not in this project). The renderers have
+  one 64 ticker layout: the name from x6 (was x7) and the time
+  right-aligned to column 63 (was 62) as digits, 1 px and a lowercase `m`
+  (5 px); `Due` at column 63. A two-digit time starts at column 49, so a
+  41 px name has 2 px clear. No payload flag and no table of old names.
+- One check stays on the server: a build reports the `tkm` capability and
+  gets its ticker names fitted to 41 px; a build from before still draws
+  `min`, so its names are cut to 32 px (`Ashl/6`) rather than run into the
+  time. It can go once no board runs an older build.
+- The M4's parity run skips every 64 ticker scenario (`s3only`).
 - The status red (`C.red`) becomes `#a01414` everywhere it is used: the alert
   circle, the two-panel alert words, the stale-data line, Metra's late times
   and the knob menu's confirm (the owner: "use that color for the other reds

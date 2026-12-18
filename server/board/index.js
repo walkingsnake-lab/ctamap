@@ -703,7 +703,7 @@ function createBoard({
     const stName = board.cols === 128 && st && st.wide && board.station.name === st.short ? st.wide : board.station.name;
     const busPreds = busData ? busData.preds : [];
     // A 64 board on firmware that draws the ticker's time with a lowercase m
-    // (`hk=...:tkm`): the flag, and names fitted to the room that leaves.
+    // (`hk=...:tkm`) gets its ticker names fitted to the room that leaves.
     const tickerM = !!caps.tkm && board.cols !== 128;
     const { view, viewState, rows, ticker, bars, halves } = format(data ? data.arrivals : [], cfg, {
       now, alerts: alertLines, alertWords, prevView: views.get(viewKey), tickerM,
@@ -779,7 +779,6 @@ function createBoard({
       // Divider lines under the top bar and over the bottom one, every view.
       headerDivider: board.headerDivider === true,
       tickerHeader: stName,
-      ...(tickerM ? { tkm: true } : {}),
       // Header clock (transit and ticker) and line-colored labels.
       hclock: board.headerClock !== false,
       // Clock digits roll at each minute (off: they just change).

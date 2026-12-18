@@ -269,19 +269,19 @@ No longer sent; the renderers still draw it, and the parity scenarios still chec
 - CTA alerts are per line, so **every row of the affected line is marked, both directions**. Marking only one direction would need parsing the alert text; not planned for v1.
 
 ### Destination labels
-Server-side short-name map so labels fit. Shared by the transit screen (rendered uppercase) and the ticker (mixed case), except where noted. **Changed Dec 17, 2026:** `Forest` and `Cottage` read as plain nouns on the rows, not places (owner), so three names got longer and give up a row's third time where they need the room (*Rows*). A 64 board's ticker has no room for them beside `min` and keeps the old ones (`legacyTickerDest` in `destinations.js`).
+Server-side short-name map so labels fit. Shared by the transit screen (rendered uppercase) and the ticker (mixed case), except where noted. **Changed Dec 17, 2026:** `Forest` and `Cottage` read as plain nouns on the rows, not places (owner), so three names got longer and give up a row's third time where they need the room (*Rows*). The 64 ticker shows them too, beside a lowercase `m` (§6); on firmware from before, which draws `min`, they are cut to the room it leaves.
 
 | CTA destination | Shown |
 |---|---|
-| Forest Park | `Forest Pk` (was `Forest` until Dec 17, 2026; the 64 ticker: `Forest`) |
+| Forest Park | `Forest Pk` (was `Forest` until Dec 17, 2026) |
 | 54th/Cermak | `54/Crmk` (the ticker's 5x7 cuts it to `54/Crm`) |
 | 95th/Dan Ryan | `95th` |
-| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashl/63` (was `Ashland` Nov 28 to Dec 17, 2026, and `63rd` before: both Green Line branches end on 63rd Street, so 63rd alone doesn't tell them apart; the 64 ticker: `Ashland`, cut to `Ashlan`) |
+| Ashland/63rd, 63rd Street (what Train Tracker sends) | `Ashl/63` (was `Ashland` Nov 28 to Dec 17, 2026, and `63rd` before: both Green Line branches end on 63rd Street, so 63rd alone doesn't tell them apart) |
 | Harlem/Lake | `Harlem` |
 | Dempster-Skokie | `Skokie` |
 | UIC-Halsted (Blue Line short turn) | `UIC` |
 | Jefferson Park (Blue Line short turn) | `Jeff Pk` |
-| Cottage Grove | `Cg Grove` (was `Cottage` until Dec 17, 2026; the 64 ticker: `Cottage`). C and G are close at 3x5: check on the panel. |
+| Cottage Grove | `Cg Grove` (was `Cottage` until Dec 17, 2026). C and G are close at 3x5: check on the panel. |
 
 - **Two possible destinations** (Train Tracker's `Howard (or Loop)` before a Purple trip starts, local or Express): shown in the first one's row (`Howard`; every such train gets there), or the second one's at the first one's own station (`Loop` at Howard). Any `A (or B)` is handled the same way (`resolveDest` in `destinations.js`).
 - Green Line eastbound at Ashland: separate `ASHL/63` and `CG GROVE` rows.
@@ -299,7 +299,7 @@ Server-side short-name map so labels fit. Shared by the transit screen (rendered
 ## 6. Screen 2: CTA-style ticker (easter egg)
 
 - **Header:** the transit header's: station and clock `#808080`, flush to the edges, no background. (No divider option: the rows start at row 7.)
-- **Two 12px rows** with a 1px gap; dark grey index column `#2d2d2d` (neutral: a tinted dark color collapses to one saturated channel on the panel), **5px wide**, numbered 1–6 in Tom Thumb. The row fill starts right after it (no gap). **The time is digits, 1px and a lowercase `m`, right-aligned to the last column (63), and the destination starts 1px into the fill (x6)** (Dec 17, 2026): that leaves a name 41px, 2px clear of a two-digit time, which is what `Forest Pk` needs; `Ashl/63`, `Cg Grove`, `54/Crmk` and `Rosemont` fit whole too (`Cumberland` is still cut). Lowercase `m` after a number is the board's rule already (§3). Was: the destination 2px into the fill, minutes right-aligned to column 62 with a 2px gap before the `min` glyph, which left a name 32px (`Ashlan`, `54/Crm`); firmware from before, and the M4, still draw that, with the older short names (contract, `tkm`). With `m` alone the room is 39px, 2px short of `Forest Pk`; three ways to find the last 2px were mocked from a scratch copy of `draw.js` (not kept; as built: `mockups/rows-review/ticker-m-64.png`): a closed-up word space (reads `ForestPk`), 1px before the time (`Pk` nearly touches it), and using the row's two edge pixels, which the owner picked. The two-panel ticker keeps `min` and the full names.
+- **Two 12px rows** with a 1px gap; dark grey index column `#2d2d2d` (neutral: a tinted dark color collapses to one saturated channel on the panel), **5px wide**, numbered 1–6 in Tom Thumb. The row fill starts right after it (no gap). **The time is digits, 1px and a lowercase `m`, right-aligned to the last column (63), and the destination starts 1px into the fill (x6)** (Dec 17, 2026): that leaves a name 41px, 2px clear of a two-digit time, which is what `Forest Pk` needs; `Ashl/63`, `Cg Grove`, `54/Crmk` and `Rosemont` fit whole too (`Cumberland` is still cut). Lowercase `m` after a number is the board's rule already (§3). Was: the destination 2px into the fill, minutes right-aligned to column 62 with a 2px gap before the `min` glyph, which left a name 32px (`Ashlan`, `54/Crm`); firmware from before still draws that, and the server cuts its names to the 32px (`Ashl/6`, `Cg Grov`) until it reports the `tkm` capability (contract, ticker `d`); the renderers have the one layout. With `m` alone the room is 39px, 2px short of `Forest Pk`; three ways to find the last 2px were mocked from a scratch copy of `draw.js` (not kept; as built: `mockups/rows-review/ticker-m-64.png`): a closed-up word space (reads `ForestPk`), 1px before the time (`Pk` nearly touches it), and using the row's two edge pixels, which the owner picked. The two-panel ticker keeps `min` and the full names.
 - Row fill = line color at 55% (adjustable per board on the phone, 25–80%); **white** destination (X11 5x7 proportional, mixed case) + minutes (5x7 digits + `m`); `Due` within 60 s (minutes round up, like CTA; see contract countdown rules). Yellow rows also use white text.
 - Destinations use the short-name map, so short-turns appear as `UIC` and `Jeff Pk`.
 - **Schedule-based arrivals:** the **index number is replaced by a 5x5 clock** (`CLOCK` glyph: ring with hands up and right), drawn in the index number's color. If an arrival is both scheduled and on an alerted line, the alert circle wins.

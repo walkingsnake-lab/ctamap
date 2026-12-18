@@ -748,9 +748,9 @@ test('stale data: times become schedule-only; bus rows beside trains keep theirs
 const whiteCols = (f) => { const cols = []; for (let x = 0; x < 64; x++) if (count(f, '#ffffff', x, 7, x, 18) > 0) cols.push(x); return cols; };
 const whiteColsIn = (f, x0, x1) => { const cols = []; for (let x = x0; x <= x1; x++) if (count(f, '#ffffff', x, 7, x, 18) > 0) cols.push(x); return cols; };
 
-test('64 ticker with tkm: the name from x6, digits, 1 px and a lowercase m ending at column 63', () => {
+test('64 ticker: the name from x6, digits, 1 px and a lowercase m ending at column 63', () => {
   const item = (d, t) => ({ ln: 'BL', d, t, s: 0, a: 0 });
-  const m = draw.render({ ...payload([], [item('Forest Pk', min(12))]), tkm: true }, { screen: 'ticker' });
+  const m = draw.render(payload([], [item('Forest Pk', min(12))]), { screen: 'ticker' });
   assert.equal(measure('5x7', 'Forest Pk'), 41);
   // The name: columns 6..46; 2 px clear; "12" on 49..57; 1 px; the m on 59..63.
   assert.equal(whiteColsIn(m, 0, 6).join(), '6');
@@ -759,20 +759,18 @@ test('64 ticker with tkm: the name from x6, digits, 1 px and a lowercase m endin
   assert.ok(whiteColsIn(m, 49, 57).length >= 7);
   assert.deepEqual(whiteColsIn(m, 58, 58), []);
   assert.deepEqual(whiteColsIn(m, 59, 63), [59, 60, 61, 62, 63], 'the m, 5 px');
-  // Without the flag: as before. The name from x7, `min` on 52..62, column 63 band only.
-  const old = draw.render(payload([], [item('Forest', min(12))]), { screen: 'ticker' });
-  assert.equal(whiteColsIn(old, 0, 7).join(), '7');
-  assert.deepEqual(whiteColsIn(old, 63, 63), []);
-  assert.deepEqual(whiteColsIn(old, 50, 51), [], 'the 2 px before min');
-  assert.ok(whiteColsIn(old, 52, 62).includes(52) && whiteColsIn(old, 52, 62).includes(62));
-  // The flag is a 64 board's: two panels draw their own row either way.
+  // Two panels keep their own row: `min`, right-aligned at 116.
   const wide = payload([], [item('Forest Park', min(12))]);
-  assert.deepEqual(draw.render({ ...wide, cols: 128, tkm: true }, { screen: 'ticker' }).px, draw.render({ ...wide, cols: 128 }, { screen: 'ticker' }).px);
+  const w = draw.render({ ...wide, cols: 128 }, { screen: 'ticker' });
+  let last = -1;
+  for (let x = 0; x <= 116; x++) if (count(w, '#ffffff', x, 7, x, 18) > 0) last = x;
+  assert.equal(last, 116);
+  assert.equal(count(w, '#ffffff', 117, 7, 119, 18), 0);
 });
 
-test('64 ticker with tkm: Due ends at column 63; a second train within the minute reads 2m', () => {
+test('64 ticker: Due ends at column 63; a second train within the minute reads 2m', () => {
   const item = (t) => ({ ln: 'RD', d: 'Howard', t, s: 0, a: 0 });
-  const f = draw.render({ ...payload([], [item(NOW + 20), item(NOW + 45)]), tkm: true }, { screen: 'ticker' });
+  const f = draw.render(payload([], [item(NOW + 20), item(NOW + 45)]), { screen: 'ticker' });
   const second = (x0, x1) => { const cols = []; for (let x = x0; x <= x1; x++) if (count(f, '#ffffff', x, 20, x, 31) > 0) cols.push(x); return cols; };
   // Row 1: "Due" (14 px) on 50..63.
   assert.equal(Math.max(...whiteCols(f)), 63);

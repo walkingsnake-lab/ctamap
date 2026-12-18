@@ -565,24 +565,22 @@ test('night mode: a dark panel or a clock overnight asks Train Tracker nothing',
   await s.close();
 });
 
-test('tkm: a 64 board whose firmware draws the ticker\'s lowercase m gets the flag and the longer names', async () => {
+test('tkm: a 64 board whose firmware draws the ticker\'s lowercase m gets the longer names', async () => {
   const now = Math.floor(Date.now() / 1000);
-  const arrivals = [{ ln: 'BL', dest: 'Forest Pk', full: 'Forest Park', known: true, dir: 5, t: now + 300, s: 0, rn: '101' }];
+  const arrivals = [{ ln: 'GR', dest: 'Ashl/63', full: 'Ashland/63rd', known: true, dir: 5, t: now + 300, s: 0, rn: '101' }];
   const s = await serve({ tracker: fakeTracker({ arrivals, fetchedAt: now }) });
   const h = { headers: { 'X-Board-Token': 'tok' } };
-  // Firmware from before (and the M4): no flag, the old name beside `min`.
+  // Firmware from before draws `min`: the name cut to the 32 px beside it.
   let b = (await s.req('/board/update?b=home&s=ticker', h)).body;
-  assert.equal('tkm' in b, false);
-  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest']);
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
   b = (await s.req('/board/update?b=home&s=ticker&hk=skyline:peek', h)).body;
-  assert.equal('tkm' in b, false);
-  // With the capability: the flag, and the name fitted to 41 px.
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/6']);
+  // With the capability: fitted to 41 px. No payload field goes with it.
   b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm', h)).body;
-  assert.equal(b.tkm, true);
-  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest Pk']);
-  // Two panels keep `min` and the full names: no flag.
-  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm&w=128', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashl/63']);
   assert.equal('tkm' in b, false);
-  assert.deepEqual(b.ticker.map((x) => x.d), ['Forest Park']);
+  // Two panels: the full name.
+  b = (await s.req('/board/update?b=home&s=ticker&hk=peek:tkm&w=128', h)).body;
+  assert.deepEqual(b.ticker.map((x) => x.d), ['Ashland/63rd']);
   await s.close();
 });

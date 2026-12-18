@@ -1057,11 +1057,11 @@
       };
     }
 
-    // m (payload `tkm`, firmware with the capability): the time as digits,
-    // 1 px and a lowercase m, right-aligned to the last column, and the name
-    // from x6, which leaves a name 41 px (`Forest Pk`). Without it, as
-    // boards from before draw: the name from x7, the `min` glyph to column 62.
-    function drawTickerItem(f, it, idx, top, now, due, fill, m) {
+    // The time is digits, 1 px and a lowercase m, right-aligned to the last
+    // column, and the name starts at x6, which leaves a name 41 px
+    // (`Forest Pk`; Dec 17, 2026). Firmware from before draws the name from
+    // x7 and a `min` glyph to column 62, and the server fits its names to that.
+    function drawTickerItem(f, it, idx, top, now, due, fill) {
       const base = top + 9;
       f.fill(0, top, 5, 12, C.index);
       f.fill(5, top, 59, 12, scaleColor(LINE[it.ln], fill));
@@ -1073,28 +1073,13 @@
       } else {
         f.text('small', String(idx), 1, base, C.label);
       }
-      f.text('5x7', it.d, m ? 6 : 7, base, C.white);
+      f.text('5x7', it.d, 6, base, C.white);
       const min = minutesUntil(it.t, now);
-      if (m) {
-        // A second train within a minute of the first: 2m, not also Due.
-        if (min <= 1 && due) return rtext(f, '5x7', 'Due', 63, base, C.white);
-        const mw = measure('5x7', 'm');
-        f.text('5x7', 'm', 63 - mw + 1, base, C.white);
-        rtext(f, '5x7', String(min <= 1 ? 2 : min), 63 - mw - 1, base, C.white);
-        return;
-      }
-      if (min <= 1 && due) {
-        rtext(f, '5x7', 'Due', 62, base, C.white);
-      } else if (min <= 1) {
-        // A second train within a minute of the first: not also Due.
-        const mw = measure('5x7', s(G.MIN));
-        f.text('5x7', s(G.MIN), 62 - mw + 1, base, C.white);
-        rtext(f, '5x7', '2', 62 - mw - 2, base, C.white);
-      } else {
-        const mw = measure('5x7', s(G.MIN));
-        f.text('5x7', s(G.MIN), 62 - mw + 1, base, C.white);
-        rtext(f, '5x7', String(min), 62 - mw - 2, base, C.white);
-      }
+      if (min <= 1 && due) return rtext(f, '5x7', 'Due', 63, base, C.white);
+      // A second train within a minute of the first: 2m, not also Due.
+      const mw = measure('5x7', 'm');
+      f.text('5x7', 'm', 63 - mw + 1, base, C.white);
+      rtext(f, '5x7', String(min <= 1 ? 2 : min), 63 - mw - 1, base, C.white);
     }
 
     // Wide board (contract "Width"): the CTA platform sign's row. The row
@@ -1162,7 +1147,7 @@
       const drawPage = (pg, shift) => {
         items.slice(pg * 2, pg * 2 + 2).forEach((it, i) => {
           const n = pg * 2 + i;
-          item(f, it, n + 1, 7 + i * 13 + shift, now, firstOf.get(`${it.ln}:${it.d}`) === n, fill, p.tkm === true);
+          item(f, it, n + 1, 7 + i * 13 + shift, now, firstOf.get(`${it.ln}:${it.d}`) === n, fill);
         });
       };
       f.withClip(0, 7, f.w - 1, 31, () => {

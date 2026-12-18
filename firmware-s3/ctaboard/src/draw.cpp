@@ -1585,11 +1585,10 @@ View TransitAnimator::step(const Value &p, double now, double t) {
 // ---- ticker ----
 
 // sch: schedule-only (the item's `s`, or every item while the data is stale).
-// tkm (payload `tkm`): the time as digits, 1 px and a lowercase m,
-// right-aligned to the last column, and the name from x6, which leaves a
-// name 41 px (`Forest Pk`). Without it, as before: the name from x7, the
-// `min` glyph to column 62 (draw.js drawTickerItem).
-static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch, bool tkm) {
+// The time is digits, 1 px and a lowercase m, right-aligned to the last
+// column, and the name starts at x6, which leaves a name 41 px (`Forest Pk`;
+// draw.js drawTickerItem).
+static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1602,27 +1601,16 @@ static void draw_ticker_item(Frame &f, const Value &it, int idx, int top, double
   } else {
     f.text(FONT_SMALL, num_text(idx), 1, base, C::label);
   }
-  f.text(FONT_5X7, vstr(it["d"]), tkm ? 6 : 7, base, white);
+  f.text(FONT_5X7, vstr(it["d"]), 6, base, white);
   long long m = minutes_until(it["t"].num(), now);
-  if (tkm) {
-    // A second train within a minute of the first: 2m, not also Due.
-    if (m <= 1 && due) {
-      rtext(f, FONT_5X7, U"Due", 63, base, white);
-      return;
-    }
-    int mw = measure(FONT_5X7, U"m");
-    f.text(FONT_5X7, U"m", 63 - mw + 1, base, white);
-    rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 63 - mw - 1, base, white);
+  if (m <= 1 && due) {
+    rtext(f, FONT_5X7, U"Due", 63, base, white);
     return;
   }
-  if (m <= 1 && due) {
-    rtext(f, FONT_5X7, U"Due", 62, base, white);
-  } else {
-    // A second train within a minute of the first shows 2, not Due.
-    int mw = measure(FONT_5X7, g(assets::G_MIN));
-    f.text(FONT_5X7, g(assets::G_MIN), 62 - mw + 1, base, white);
-    rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 62 - mw - 2, base, white);
-  }
+  // A second train within a minute of the first: 2m, not also Due.
+  int mw = measure(FONT_5X7, U"m");
+  f.text(FONT_5X7, U"m", 63 - mw + 1, base, white);
+  rtext(f, FONT_5X7, num_text(m <= 1 ? 2 : m), 63 - mw - 1, base, white);
 }
 
 // Wide board (draw.js drawTickerItemWide): the CTA platform sign's row:
@@ -1638,7 +1626,7 @@ static const TickerIcon TICKER_SCH = {122, 4, 5, {".###.", "#.#.#", "#.###", "#.
 // A major alert: the circle TICKER_ALERT_GAP px after the name, as on the
 // CTA's signs; the row number stays in the index column.
 static const int TICKER_ALERT_GAP = 3;
-static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch, bool) {
+static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, double now, bool due, double fill, bool sch) {
   int base = top + 9;
   RGB white = C::white;
   f.fill(0, top, 5, 12, C::index);
@@ -1678,7 +1666,6 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
   if (th.truthy()) draw_header(f, vstr(th), now, p["tzo"].num(0), false, !p["hclock"].is_false());
   std::vector<const Value *> items = live_ticker(p, now);
   double fill = (p["tickerFill"].truthy() ? p["tickerFill"].num() : 55) / 100;
-  bool tkm = p["tkm"].is_true();  // a 64 board's lowercase m (draw_ticker_item)
   int pages = (int)std::max(1LL, -fdiv(-(long long)items.size(), 2));
   page = (int)fmod_floor(page, pages);
   int offset = (int)jsround(ease_in_out(std::min(1.0, std::max(0.0, slide))) * 26);
@@ -1707,7 +1694,7 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
       if (n >= items.size()) break;
       const Value &it = *items[n];
       bool sch = p["stale"].truthy() || it["s"].truthy();  // draw.js liveTicker
-      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill, sch, tkm);
+      (wide ? draw_ticker_item_wide : draw_ticker_item)(f, it, (int)n + 1, 7 + i * 13 + shift, now, first(key_of(it)) == n, fill, sch);
     }
   };
   f.push_clip(0, 7, f.w - 1, 31);
