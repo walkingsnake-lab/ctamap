@@ -832,15 +832,17 @@ static View build_halves_view(const Value &p, double now) {
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
-  // A line parts the halves, from the first row's top to the last row's
-  // bottom, when both have rows: two columns and the split alike.
-  if (!per[0].empty() && !per[1].empty() && !tops.empty()) {
-    v.gut0 = tops.front();
-    v.gut1 = tops.back() + 4;  // the split's tops stop at three a half
-  }
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
   if (split) v.wx = nullptr;
+  // A line parts the halves (draw.js gutterSpan), the full height between
+  // the bars: in the split from the top (between the labels) to the station
+  // line, in two columns from under the header to the bottom or the weather
+  // strip. Always in the split; in two columns when both have rows.
+  if (split || (!per[0].empty() && !per[1].empty())) {
+    v.gut0 = split || !v.has_header ? 0 : v.hdiv ? 8 : 7;
+    v.gut1 = (split ? v.has_header : v.wx != nullptr) ? (v.hdiv ? 24 : 25) : 31;
+  }
   for (int h = 0; h < 2; h++)
     for (size_t i = 0; i < per[h].size(); i++) {
       const Value &r = *per[h][i].src;

@@ -508,6 +508,15 @@
     const HALVES = [[0, 61], [66, 127]];
     const GUTTER_X = 63; // the line between the halves: 1 px clear of the left times, 2 of the right blocks
     const SPLIT_TOPS = { 1: [14], 2: [10, 18], 3: [8, 14, 20] };
+    // The line's first and last rows: the split's from the top, two columns'
+    // from under the header (rows 7, or 8 under its divider); down to the
+    // bottom, or over the split's station line or the weather strip (25, or
+    // 24 over the divider on 25).
+    function gutterSpan(split, header, hdiv, wx) {
+      const top = split || !header ? 0 : hdiv ? 8 : 7;
+      const bottom = (split ? header : wx) ? (hdiv ? 24 : 25) : 31;
+      return [top, bottom];
+    }
     function buildHalvesView(p, now) {
       const split = p.view === 'split';
       const rows = liveRows(p, now);
@@ -518,11 +527,12 @@
         now,
         mode: split ? 'split' : 'cols2',
         w: WIDE,
-        // A line parts the halves, from the first row's top to the last
-        // row's bottom, when both have rows: two columns and the split
-        // alike (wide-spec §3; the split's since Dec 19, 2026).
-        // (The split's tops stop at three a half: the last of them.)
-        gut: per[0].length && per[1].length ? [tops[0], tops[tops.length - 1] + 4] : null,
+        // A line parts the halves (wide-spec §3), the full height between
+        // the bars: in the split from the top (between the labels) to the
+        // station line, in two columns from under the header to the bottom
+        // or the weather strip; meeting the divider lines. Always in the
+        // split; in two columns when both have rows.
+        gut: split || (per[0].length && per[1].length) ? gutterSpan(split, !!p.header, !!p.headerDivider, !split && !!p.wx) : null,
         halves: split ? p.halves || [] : null,
         header: p.header,
         hdiv: !!p.headerDivider,

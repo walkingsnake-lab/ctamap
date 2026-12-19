@@ -1155,8 +1155,9 @@ async function build() {
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
       add('wide transit split dividers no station line', dn, [{ screen: 'transit' }]);
-      // The line between the split's halves (Dec 19, 2026): one, two and
-      // three rows a half, and none beside an empty half.
+      // The line between the split's halves (Dec 19, 2026), the full height
+      // above the station line: one, two and three rows a half, and beside an
+      // empty half.
       {
         const t1 = 1_800_000_000;
         const sr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 8) * 60, t1 + (m + 15) * 60], s: [0, 0, 1], a: 0, h });
@@ -1164,7 +1165,8 @@ async function build() {
         const sp = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'BELMONT', view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'], rows: all, wx: null, warn: null };
         for (const k of [1, 2, 3]) add(`wide transit split line, ${k} a half`, { ...sp, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
         add('wide transit split line, dividers', { ...sp, headerDivider: true }, [{ screen: 'transit' }]);
-        add('wide transit split line, one half empty: none', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
+        add('wide transit split line, no station line', { ...sp, header: null }, [{ screen: 'transit' }]);
+        add('wide transit split line, one half empty', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
         add('wide transit split line, uneven halves', { ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }, at({ ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }));
       }
       // The two-column list: a line between the columns, first row to last;
