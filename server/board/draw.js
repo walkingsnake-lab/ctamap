@@ -1124,7 +1124,10 @@
 
     const tickerPages = (p, now) => Math.max(1, Math.ceil(liveTicker(p, now).length / 2));
 
-    // opts: now, page, slide (0..1 progress of the slide to the next page)
+    // opts: now, page, slide (0..1 progress of the slide to the next page),
+    // items (a list to draw as it is, in place of the payload's shown one:
+    // the pager's frozen list, so a train that has left keeps its row),
+    // rowFade (0..1, the rows' level: the pager's fade between cycles).
     function renderTicker(p, opts) {
       const o = opts || {};
       const now = o.now != null ? o.now : p.now;
@@ -1134,7 +1137,7 @@
       // The ticker's header stays when the transit header is hidden to fit.
       const th = p.tickerHeader !== undefined ? p.tickerHeader : p.header;
       if (th) drawHeader(f, th, now, false, p.hclock !== false);
-      const items = liveTicker(p, now);
+      const items = o.items ? o.items.map((x) => (p.stale ? { ...x, s: 1 } : x)) : liveTicker(p, now);
       // Row fill: the line color dimmed to the board's tickerFill (percent).
       const fill = (p.tickerFill || 55) / 100;
       const pages = Math.max(1, Math.ceil(items.length / 2));
@@ -1156,8 +1159,67 @@
         drawPage(page, -offset);
         if (offset > 0 && pages > 1) drawPage((page + 1) % pages, 26 - offset);
       });
+      const k = o.rowFade == null ? 1 : Math.min(1, Math.max(0, o.rowFade));
+      if (k < 1) for (let i = 7 * f.w * 3; i < f.px.length; i++) f.px[i] = Math.round(f.px[i] * k);
       drawStale(f, p);
       return f;
+    }
+
+    // The ticker's paging, as the board keeps it. The list is taken when
+    // page 1 starts and holds still while its pages show (CTA's signs do
+    // the same): a new payload can't reorder rows under the reader, and a
+    // train that leaves keeps its row. Pages hold and slide up as before;
+    // after the last page's hold the rows fade out over TICKER_FADE_MS, the
+    // newest list is taken, and page 1 fades in. With one page the newest
+    // list is taken quietly at the end of each hold while its rows (line
+    // and destination, in order) are the same, so a quiet station doesn't
+    // pulse. An empty list takes trains as soon as there are some.
+    // step(p, now, t) returns renderTicker's opts for monotonic ms t.
+    // Mirrored by the S3's draw::TickerPager.
+    const TICKER_FADE_MS = 125;
+    function createTickerPager() {
+      let items = null, page = 0, start = 0, inAt = null, leaving = false;
+      const pagesOf = () => Math.max(1, Math.ceil(items.length / 2));
+      const sameRows = (a, b) => a.length === b.length && a.every((x, i) => x.ln === b[i].ln && x.d === b[i].d);
+      const take = (p, now, t, fade) => {
+        items = (p.ticker || []).filter((x) => isShown(x.t, now, p.now));
+        page = 0; start = t; leaving = false; inAt = fade ? t : null;
+      };
+      const fadingIn = (t) => inAt != null && t >= inAt && t - inAt < TICKER_FADE_MS;
+      return {
+        step(p, now, t) {
+          const tm = timing(p);
+          if (!items) take(p, now, t, false);
+          else if (!items.length && liveTicker(p, now).length) take(p, now, t, true);
+          let pages = pagesOf(), since = t - start;
+          if (page < pages - 1) {
+            if (since >= tm.pageHold + tm.slide) { page++; start = t; since = 0; }
+          } else if (since >= tm.pageHold) {
+            const next = leaving ? null : (p.ticker || []).filter((x) => isShown(x.t, now, p.now));
+            if (next && pages === 1 && sameRows(next, items)) {
+              items = next; start = t; since = 0;
+            } else {
+              leaving = true;
+              if (since >= tm.pageHold + TICKER_FADE_MS) { take(p, now, t, true); pages = pagesOf(); since = 0; }
+            }
+          }
+          const slide = page < pages - 1 && since > tm.pageHold ? (since - tm.pageHold) / tm.slide : 0;
+          const rowFade = leaving ? Math.max(0, 1 - (since - tm.pageHold) / TICKER_FADE_MS) : fadingIn(t) ? (t - inAt) / TICKER_FADE_MS : 1;
+          return { items, page, pages, slide, rowFade };
+        },
+        // An animation is running at t: a slide, or the fade at the end of
+        // the cycle. By time alone, so it ends even if nothing is drawn.
+        busy(p, t) {
+          if (!items) return false;
+          if (fadingIn(t)) return true;
+          const tm = timing(p), since = t - start;
+          if (page < pagesOf() - 1) return tm.pageHold < since && since < tm.pageHold + tm.slide;
+          return tm.pageHold <= since && since < tm.pageHold + TICKER_FADE_MS;
+        },
+        // The last page's hold has ended: a still frame is due a redraw.
+        due(p, t) { return !!items && page === pagesOf() - 1 && t - start >= timing(p).pageHold; },
+        reset() { items = null; page = 0; inAt = null; leaving = false; },
+      };
     }
 
     // ---- radar ----
@@ -3785,7 +3847,7 @@
     return {
       Frame, LINE, C, BB, RADAR, RADAR_LAKE, radarColors, radarLoopIdx, radarOnHand, measure, clockText, rowTops, timeText, chronoText, maxRows, render, renderTransit, renderTicker, renderWeather,
       renderBaseball, renderMetra, renderMenu, MENU, MENU_ICONS, renderPeek, peekOverlay, peekView, PEEK, PEEK_ICONS, PEEK_COLORS, peekDrop, renderSkyline, SKYW, renderSeventies, renderAnalog, renderDayNight, renderGradient, gradientColor, GR, localDate, sinD, S70, AN, DN, renderAnnounce, messageLayout, cleanMessage, messageIntroMs, messageTick, MSG_STYLES, MSG_MAX, SKY, SKY_FADE_MS, createSkylineFader, boatAt, beamAt, strikeLevel, baseballTexts, pickGame, scoreColor, embossText, SCORE_HOLD_S, SCORE_FADE_S, LG,
-      autoScreen, visiting, transitTexts, tickerPages, applyBrightness, buildTransitView, createTransitAnimator,
+      autoScreen, visiting, transitTexts, tickerPages, liveTicker, createTickerPager, TICKER_FADE_MS, applyBrightness, buildTransitView, createTransitAnimator,
       ROLL_MS, FADE_MS, MOVE_MS, BLINK_MS: 1000, WARN_PULSE_MIN, warnPulse, warnPulseStep, timing, createNumRoller, SCREEN_SLIDE_MS, SLIDE_GAP, slideOffset, slideFrames, SCREEN_FADE_OUT_MS, SCREEN_FADE_IN_MS, SCREEN_FADE_MS, fadeFrames,
     };
   }

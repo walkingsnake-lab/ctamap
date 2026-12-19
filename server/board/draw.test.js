@@ -802,3 +802,159 @@ test('two-panel ticker: the alert circle on the band keeps #ff2020, which shows 
     assert.equal(count(f, '#a01414', 0, 7, 127, 18), 0);
   }
 });
+
+// ---- the ticker's frozen cycle (design: docs/superpowers/specs/2026-12-18-ticker-frozen-cycle-design.md) ----
+const tk = (ln, d, m) => ({ ln, d, t: min(m), s: 0, a: 0 });
+const RED55 = '#' + [0xc6, 0x0c, 0x30].map((v) => Math.round(v * 0.55).toString(16).padStart(2, '0')).join('');
+const names = (items) => items.map((x) => x.d);
+
+test('ticker draws a given list in place of the payload\'s, as it is', () => {
+  const given = [tk('RD', 'Howard', 4), tk('BL', 'OHare', 9)];
+  const p = payload([], [tk('BR', 'Kimball', 2), tk('RD', '95th', 3)]);
+  assert.deepEqual(draw.renderTicker(p, { items: given }).px, draw.renderTicker(payload([], given)).px);
+  // A train long gone keeps its row, reading Due: the payload's own list would drop it.
+  const gone = [{ ...tk('RD', 'Howard', 4), t: NOW - 300 }, tk('RD', '95th', 6)];
+  const due = [{ ...tk('RD', 'Howard', 4), t: NOW + 20 }, tk('RD', '95th', 6)];
+  assert.deepEqual(draw.renderTicker(p, { items: gone }).px, draw.renderTicker(payload([], due)).px);
+  // Stale data marks a given list schedule-only too.
+  assert.deepEqual(draw.renderTicker({ ...p, stale: 1 }, { items: given }).px, draw.renderTicker({ ...payload([], given), stale: 1 }).px);
+  assert.deepEqual(names(draw.liveTicker(payload([], [...given, { ...tk('G', 'Gone', 1), t: NOW - 31 }]), NOW)), ['Howard', 'OHare']);
+});
+
+test('ticker rowFade dims the rows and leaves the header lit', () => {
+  const p = payload([], [tk('RD', 'Howard', 4), tk('RD', '95th', 9)]);
+  const full = draw.renderTicker(p);
+  assert.deepEqual(draw.renderTicker(p, { rowFade: 1 }).px, full.px);
+  const off = draw.renderTicker(p, { rowFade: 0 });
+  for (let y = 7; y < 32; y++) for (let x = 0; x < 64; x++) assert.deepEqual(off.get(x, y), [0, 0, 0]);
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 64; x++) assert.deepEqual(off.get(x, y), full.get(x, y));
+  const half = draw.renderTicker(p, { rowFade: 0.5 });
+  assert.deepEqual(half.get(30, 8), full.get(30, 8).map((v) => Math.round(v * 0.5)));
+  assert.ok(count(full, RED55, 5, 7, 63, 31) > 0 && count(half, RED55, 5, 7, 63, 31) === 0);
+});
+
+// Runs a pager from t0 to t1 (ms) in 25 ms steps; `at` may swap the payload.
+function runPager(pg, p, t0, t1, each) {
+  let out = null;
+  for (let t = t0; t <= t1; t += 25) {
+    const q = typeof p === 'function' ? p(t) : p;
+    out = pg.step(q, NOW, t);
+    if (each) each(out, t, q);
+  }
+  return out;
+}
+const SIX = [tk('RD', 'A', 1), tk('RD', 'B', 2), tk('BL', 'C', 3), tk('BL', 'D', 4), tk('BR', 'E', 5), tk('BR', 'F', 6)];
+const HOLD = 8000, SLIDE = 1200, FADE = 125;
+const WRAP = 3 * HOLD + 2 * SLIDE; // the last page's hold ends
+
+test('ticker pager: the list holds still for the cycle, then fades to the newest at page 1', () => {
+  assert.equal(draw.TICKER_FADE_MS, FADE);
+  const a = payload([], SIX), b = payload([], [...SIX].reverse());
+  const pg = draw.createTickerPager();
+  const seen = [];
+  let minFade = 1;
+  runPager(pg, (t) => (t < 3000 ? a : b), 0, WRAP - 25, (o, t) => {
+    assert.deepEqual(names(o.items), names(SIX), `at ${t}`);
+    assert.equal(o.rowFade, 1);
+    assert.equal(o.pages, 3);
+    if (seen[seen.length - 1] !== o.page) seen.push(o.page);
+    if (o.page === 2) assert.equal(o.slide, 0);
+  });
+  assert.deepEqual(seen, [0, 1, 2]);
+  // A slide between pages, as before.
+  const mid = draw.createTickerPager();
+  assert.ok(runPager(mid, a, 0, HOLD + SLIDE / 2).slide > 0.4);
+  assert.ok(mid.busy(a, HOLD + SLIDE / 2) && !mid.busy(a, HOLD / 2));
+  // The wrap: out, the new list at page 1, in.
+  const out = pg.step(b, NOW, WRAP + 100);
+  assert.deepEqual(names(out.items), names(SIX));
+  assert.ok(out.rowFade < 0.25 && out.page === 2 && out.slide === 0);
+  assert.ok(pg.busy(b, WRAP + 100));
+  runPager(pg, b, WRAP + 125, WRAP + 125 + FADE - 25, (o) => {
+    assert.deepEqual(names(o.items), names(SIX).reverse());
+    assert.equal(o.page, 0);
+    minFade = Math.min(minFade, o.rowFade);
+  });
+  assert.equal(minFade, 0);
+  const settled = pg.step(b, NOW, WRAP + 125 + FADE);
+  assert.equal(settled.rowFade, 1);
+  assert.ok(!pg.busy(b, WRAP + 125 + FADE));
+});
+
+test('ticker pager: a payload landing in the fade-out is the one shown after it', () => {
+  const a = payload([], SIX), b = payload([], SIX.slice(2)), c = payload([], [tk('G', 'Z', 3)]);
+  const pg = draw.createTickerPager();
+  runPager(pg, a, 0, WRAP - 25);
+  const o = runPager(pg, (t) => (t < WRAP + 50 ? b : c), WRAP, WRAP + 300, (x, t) => {
+    if (t < WRAP + 125) assert.deepEqual(names(x.items), names(SIX)); // no flicker back mid-fade
+  });
+  // Three pages down to one item: page 1.
+  assert.deepEqual(names(o.items), ['Z']);
+  assert.equal(o.page, 0);
+  assert.equal(o.pages, 1);
+});
+
+test('ticker pager: one page changes quietly unless its rows change', () => {
+  const two = [tk('RD', 'Howard', 4), tk('RD', '95th', 9)];
+  const later = [tk('RD', 'Howard', 5), { ...tk('RD', '95th', 10), s: 1 }];
+  const pg = draw.createTickerPager();
+  let dimmed = false;
+  const o = runPager(pg, (t) => (t < 3000 ? payload([], two) : payload([], later)), 0, 3 * HOLD + 500, (x, t, q) => {
+    dimmed = dimmed || x.rowFade < 1 || pg.busy(q, t);
+    if (t < HOLD) assert.equal(x.items[0].t, min(4)); // frozen for the hold
+  });
+  assert.equal(dimmed, false);
+  assert.equal(o.items[0].t, min(5));
+  assert.equal(o.items[1].s, 1);
+  // A different destination: the fade.
+  const other = payload([], [tk('RD', 'Howard', 5), tk('BR', 'Kimball', 7)]);
+  let low = 1;
+  const end = runPager(pg, other, 3 * HOLD + 525, 5 * HOLD, (x) => { low = Math.min(low, x.rowFade); });
+  assert.ok(low < 0.3);
+  assert.deepEqual(names(end.items), ['Howard', 'Kimball']);
+  assert.equal(end.rowFade, 1);
+});
+
+test('ticker pager: departed trains keep their rows until the wrap', () => {
+  const soon = SIX.map((x, i) => ({ ...x, t: NOW + 5 + i }));
+  const pg = draw.createTickerPager();
+  const p = payload([], soon);
+  // The clock runs on: by the last page every train is long past its drop time.
+  let last = null;
+  for (let t = 0; t < WRAP; t += 25) last = pg.step(p, NOW + t / 1000 + 600, t);
+  // (the first step took the list at NOW + 600: nothing left)
+  assert.equal(last.items.length, 0);
+  const pg2 = draw.createTickerPager();
+  pg2.step(p, NOW, 0);
+  for (let t = 25; t < WRAP; t += 25) last = pg2.step(p, NOW + 600, t);
+  assert.equal(last.items.length, 6);
+  assert.equal(last.page, 2);
+  for (let t = WRAP; t <= WRAP + 400; t += 25) last = pg2.step(p, NOW + 600, t);
+  assert.deepEqual(last, { items: [], page: 0, pages: 1, slide: 0, rowFade: 1 });
+});
+
+test('ticker pager: a long gap, an empty list, and reset', () => {
+  const a = payload([], SIX), b = payload([], [...SIX].reverse());
+  const pg = draw.createTickerPager();
+  runPager(pg, a, 0, WRAP - 25);
+  assert.ok(pg.due(a, WRAP) && !pg.due(a, WRAP - 25));
+  // Not drawn for a minute past the hold: the newest list at page 1, and busy ends by itself.
+  assert.ok(!pg.busy(a, WRAP + 30000));
+  const late = pg.step(b, NOW, WRAP + 60000);
+  assert.deepEqual(names(late.items), names(SIX).reverse());
+  assert.equal(late.page, 0);
+  assert.ok(pg.busy(b, WRAP + 60050) && !pg.busy(b, WRAP + 60000 + FADE));
+  // Nothing showing: trains are taken as soon as there are some.
+  const e = draw.createTickerPager();
+  assert.deepEqual(e.step(payload([], []), NOW, 0).items, []);
+  assert.ok(!e.busy(payload([], []), 9000) && runPager(e, payload([], []), 25, 20000).rowFade === 1);
+  const got = e.step(a, NOW, 20100);
+  assert.equal(got.items.length, 6);
+  assert.equal(got.rowFade, 0);
+  assert.equal(e.step(a, NOW, 20100 + FADE).rowFade, 1);
+  // reset(): the newest list at once, no fade.
+  pg.reset();
+  const fresh = pg.step(a, NOW, 90000);
+  assert.deepEqual(names(fresh.items), names(SIX));
+  assert.deepEqual([fresh.page, fresh.rowFade], [0, 1]);
+});
