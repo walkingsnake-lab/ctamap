@@ -2406,6 +2406,162 @@ static void test_without_a_worker_requests_block_but_still_run() {
   CHECK(max_gap(r.server.times("version")) <= 13000, "%lld", max_gap(r.server.times("version")));
 }
 
+// A ticker payload: one item per name, in order, a few minutes apart.
+static Value ticker_payload(long long now, const std::vector<std::string> &names, const std::string &stn = "40100") {
+  std::string tk;
+  for (size_t i = 0; i < names.size(); i++)
+    tk += (i ? "," : "") + std::string("{\"ln\":\"RD\",\"d\":\"") + names[i] + "\",\"t\":" + jnum(now + 100 + (long long)i * 120) + ",\"s\":0,\"a\":0}";
+  return parse("{\"now\":" + jnum(now) + ",\"screen\":\"ticker\",\"stn\":\"" + stn + "\",\"header\":\"MORSE\",\"ticker\":[" + tk + "]}");
+}
+
+static bool same_px(const draw::Frame &a, const draw::Frame &b) { return a.w == b.w && memcmp(a.px, b.px, a.bytes()) == 0; }
+
+static void test_ticker_holds_its_list_for_the_cycle_then_fades_to_the_newest() {
+  // Three pages of 8 s with two 1.2 s slides: the last hold ends at 26400.
+  const double WRAP = 26400;
+  const std::vector<std::string> abc = {"A", "B", "C", "D", "E", "F"}, rev = {"F", "E", "D", "C", "B", "A"};
+  player::Player pl;
+  pl.set_payload(ticker_payload(T0, abc), 0);
+  pl.set_screen(screen::Screen::Ticker, 0);
+  draw::Frame before, after, f, want;
+  pl.draw(before, 0, T0);  // the list is taken here: the cycle runs from 0
+  // A reordered list lands mid-cycle: the same frame.
+  pl.set_payload(ticker_payload(T0, rev), 2000);
+  pl.draw(after, 3000, T0);
+  CHECK(same_px(before, after), "the rows changed under the page");
+  CHECK(!pl.busy(4000), "busy during a hold");
+  for (double t = 3025; t < WRAP; t += 25) pl.draw(f, t, T0);
+  CHECK(!pl.busy(WRAP - 25) && pl.busy(WRAP + 50), "the fade starts when the last hold ends");
+  // Out: the old rows dimming; the header stays.
+  pl.draw(f, WRAP + 100, T0);
+  int lit = 0, head = 0;
+  for (int y = 7; y < 32; y++)
+    for (int x = 0; x < 64; x++) lit = std::max(lit, (int)f.get(x, y).r);
+  for (int y = 0; y < 7; y++)
+    for (int x = 0; x < 64; x++) head = std::max(head, (int)f.get(x, y).r);
+  CHECK(lit > 0 && lit <= 60 && head >= 0x80, "lit %d head %d", lit, head);
+  // In: the newest list at page 1, as a board starting on it draws it.
+  for (double t = WRAP + 125; t < WRAP + 400; t += 25) pl.draw(f, t, T0);
+  draw::Frame got;  // a frame of its own: draw() doesn't clear one
+  pl.draw(got, WRAP + 400, T0);
+  player::Player fresh;
+  fresh.set_payload(ticker_payload(T0, rev), 0);
+  fresh.set_screen(screen::Screen::Ticker, 0);
+  fresh.draw(want, 100, T0);
+  CHECK(same_px(got, want), "the newest list at page 1 after the wrap");
+  CHECK(!pl.busy(WRAP + 400), "busy after the fade");
+  // Away to another screen and back: the newest list at page 1, no fade.
+  pl.set_screen(screen::Screen::Transit, WRAP + 500);
+  pl.set_payload(ticker_payload(T0, abc), WRAP + 600);
+  pl.set_screen(screen::Screen::Ticker, WRAP + 700);
+  draw::Frame back, want_back;
+  pl.draw(back, WRAP + 700, T0);
+  fresh.set_payload(ticker_payload(T0, abc), 200);
+  fresh.set_screen(screen::Screen::Transit, 200);
+  fresh.set_screen(screen::Screen::Ticker, 200);
+  fresh.draw(want_back, 200, T0);
+  CHECK(same_px(back, want_back) && !pl.busy(WRAP + 700), "switching to the ticker starts fresh");
+  // Nothing drawn for minutes on page 2 (the knob menu, a lost connection),
+  // a new list meanwhile: the newest at page 1, not two more pages of old trains.
+  for (double t = WRAP + 725; t < WRAP + 700 + 9200 + 3000; t += 25) pl.draw(f, t, T0);
+  // (The same clock time: a new minute would roll the header clock.)
+  const std::vector<std::string> other = {"Q", "R", "S", "T"};
+  pl.set_payload(ticker_payload(T0, other), WRAP + 300000);
+  draw::Frame late, want_late;
+  pl.draw(late, WRAP + 400000, T0);
+  fresh.set_payload(ticker_payload(T0, other), 300);
+  fresh.set_screen(screen::Screen::Transit, 300);
+  fresh.set_screen(screen::Screen::Ticker, 300);
+  fresh.draw(want_late, 300, T0);
+  CHECK(same_px(late, want_late) && !pl.busy(WRAP + 400000), "a long gap on an early page starts fresh");
+  // Not drawn through the whole fade window (the chooser, a blocked loop):
+  // busy ends by itself, so an OTA install isn't held off.
+  player::Player idle;
+  idle.set_payload(ticker_payload(T0, {"A", "B"}), 0);
+  idle.set_screen(screen::Screen::Ticker, 0);
+  idle.draw(f, 0, T0);
+  CHECK(idle.busy(8050) && !idle.busy(8125) && !idle.busy(60000), "busy is bounded by time");
+}
+
+static void test_ticker_with_one_page_changes_quietly_and_starts_fresh_at_a_new_station() {
+  player::Player pl;
+  pl.set_payload(ticker_payload(T0, {"A", "B"}), 0);
+  pl.set_screen(screen::Screen::Ticker, 0);
+  draw::Frame f, want;
+  bool busy = false;
+  for (double t = 0; t <= 20000; t += 25) {
+    if (t == 3000) pl.set_payload(ticker_payload(T0 + 60, {"A", "B"}), t);  // new times, the same rows
+    pl.draw(f, t, T0);
+    busy = busy || pl.busy(t);
+  }
+  CHECK(!busy, "one page with the same rows pulsed");
+  player::Player fresh;
+  fresh.set_payload(ticker_payload(T0 + 60, {"A", "B"}), 0);
+  fresh.set_screen(screen::Screen::Ticker, 0);
+  fresh.draw(want, 100, T0);
+  draw::Frame got;  // a frame of its own: draw() doesn't clear one
+  pl.draw(got, 20000, T0);
+  CHECK(same_px(got, want), "the new times showed after the hold");
+  // A different row: the fade.
+  pl.set_payload(ticker_payload(T0 + 60, {"A", "C"}), 20025);
+  for (double t = 20025; t <= 24100; t += 25) pl.draw(f, t, T0);
+  CHECK(pl.busy(24100), "a changed row fades");
+  // A new station: its list at once, no fade.
+  pl.set_payload(ticker_payload(T0, {"X", "Y", "Z"}, "40380"), 24125);
+  draw::Frame moved, want_moved;
+  pl.draw(moved, 24150, T0);
+  fresh.set_payload(ticker_payload(T0, {"X", "Y", "Z"}, "40380"), 0);
+  fresh.draw(want_moved, 100, T0);
+  CHECK(same_px(moved, want_moved) && !pl.busy(24150), "a new station starts fresh");
+}
+
+static void test_the_board_draws_the_tickers_wrap_dim_black_then_full() {
+  // Through the real loop (Board::step): what reaches the panel around the
+  // end of a cycle. The redraw gating has to let every step of the fade
+  // through and finish on a full frame.
+  Rig r;
+  r.server.screen = "ticker";
+  r.board->connect();
+  auto rows_level = [&]() {
+    int m = 0;
+    for (int y = 7; y < 32; y++)
+      for (int x = 0; x < 64; x++) {
+        draw::RGB c = r.display.last.get(x, y);
+        m = std::max(m, (int)std::max(c.r, std::max(c.g, c.b)));
+      }
+    return m;
+  };
+  while (S(r.board) != "ticker" && r.clock.t < 30000) r.run_for(5);
+  CHECK(S(r.board) == "ticker", "%s", S(r.board).c_str());
+  r.run_for(2000);  // past the screen change's own fade
+  int wraps = 0, dim_frames = 0;
+  long long dim_since = -1, longest = 0;
+  bool was_black = false;
+  long seen = r.display.frames;
+  long long end = r.clock.t + 3 * 60 * 1000;
+  while (r.clock.t < end) {
+    r.board->step();
+    r.clock.sleep_ms(5);
+    int lv = rows_level();
+    if (r.display.frames != seen && lv > 0 && lv < 255) dim_frames++;
+    seen = r.display.frames;
+    if (lv < 255) {
+      if (dim_since < 0) dim_since = r.clock.t;
+      if (lv == 0) was_black = true;
+    } else if (dim_since >= 0) {
+      longest = std::max(longest, r.clock.t - dim_since);
+      if (was_black) wraps++;
+      dim_since = -1;
+      was_black = false;
+    }
+  }
+  // A cycle of three pages is 3 x 8 s + 2 x 1.2 s + the fade: six in three
+  // minutes, more while a train has left and the list is two pages.
+  CHECK(wraps >= 5 && wraps <= 10, "%d wraps", wraps);
+  CHECK(dim_frames >= 4 * wraps, "%d dim frames over %d wraps", dim_frames, wraps);
+  CHECK(dim_since < 0 && longest <= 400, "rows below full for %lld ms (still dim: %d)", longest, dim_since >= 0);
+}
+
 static void test_unknown_screen_names_draw_as_transit_without_visits() {
   // A screen this build doesn't know draws as transit, but (as in draw.js)
   // only the screens in VISITED, by name, get weather visits.
@@ -2478,6 +2634,9 @@ int main() {
       T_(test_buttons_beat_the_timer),
       T_(test_no_visits_without_rain_or_when_off),
       T_(test_unknown_screen_names_draw_as_transit_without_visits),
+      T_(test_ticker_holds_its_list_for_the_cycle_then_fades_to_the_newest),
+      T_(test_the_board_draws_the_tickers_wrap_dim_black_then_full),
+      T_(test_ticker_with_one_page_changes_quietly_and_starts_fresh_at_a_new_station),
       T_(test_overdue_jobs_go_before_older_due_ones),
       T_(test_led_blue_during_each_request_and_off_between),
       T_(test_led_connecting_portal_and_offline),

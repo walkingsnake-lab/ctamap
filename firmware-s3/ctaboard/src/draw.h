@@ -290,6 +290,11 @@ struct RenderOpts {
   const View *view = nullptr;
   int page = 0;
   double slide = 0;
+  // Ticker (draw.js opts.items, rowFade): a list to draw as it is in place
+  // of the payload's shown one (the pager's frozen list; a JSON array), and
+  // the rows' level, 0-1 (the pager's fade between cycles).
+  const Value *ticker_items = nullptr;
+  double row_fade = 1;
   std::optional<int> idx;
   const Frames *frames = nullptr;  // null: Python's None
   std::optional<int> game;
@@ -482,7 +487,42 @@ struct Boat {
 std::optional<Boat> boat_at(double ms, int w = 64);
 double strike_level(double ms);
 
-int ticker_pages(const Value &p, double now);
+// The payload's ticker items shown at `now`, copied (draw.js liveTicker,
+// without the stale mark, which is drawn from the payload).
+Value live_ticker_items(const Value &p, double now);
+
+// The ticker's paging (draw.js createTickerPager, the reference): the list
+// is taken when page 1 starts and holds still while its pages show; after
+// the last page's hold the rows fade out over TICKER_FADE_MS, the newest
+// list is taken, and page 1 fades in. One page takes the newest list
+// quietly while its rows are the same. Not stepped for a page and more, or
+// through the whole fade-out: the newest list, with no fade. Six small items: copied, so a new
+// payload can't pull them from under the pages.
+const double TICKER_FADE_MS = 125;
+class TickerPager {
+ public:
+  struct Out {
+    int page = 0, pages = 1;
+    double slide = 0, row_fade = 1;
+  };
+  Out step(const Value &p, double now, double t);
+  // A slide or the fade is running at t. By time alone, so it ends even
+  // if nothing is drawn (an OTA install waits for it).
+  bool busy(const Value &p, double t) const;
+  // The last page's hold has ended: a still frame is due a redraw.
+  bool due(const Value &p, double t) const;
+  void reset();
+  const Value &items() const { return items_; }
+
+ private:
+  Value items_;
+  bool has_ = false, leaving_ = false, fading_ = false;
+  int page_ = 0;
+  double start_ = 0, in_at_ = 0;
+  int pages_of() const;
+  void take(const Value &p, double now, double t, bool fade);
+  bool fading_in(double t) const { return fading_ && t >= in_at_ && t - in_at_ < TICKER_FADE_MS; }
+};
 int radar_on_hand(const Value &ids, const Frames *frames);
 int radar_loop_idx(const Value &ids, const Frames *frames, double t, const Timing &tm);
 

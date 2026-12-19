@@ -117,6 +117,8 @@ int main(int argc, char **argv) {
         ro.visit = o["visit"].truthy();
         ro.page = (int)o["page"].num(0);
         ro.slide = o["slide"].num(0);
+        if (o["items"].is_arr()) ro.ticker_items = &o["items"];
+        ro.row_fade = o["rowFade"].num(1);
         if (!o["idx"].is_null()) ro.idx = (int)o["idx"].num();
         ro.frames = has_frames ? &frames : nullptr;
         if (!o["game"].is_null()) ro.game = (int)o["game"].num();
@@ -179,6 +181,25 @@ int main(int argc, char **argv) {
         count++;
         std::string d = diff(name + " " + json::str(o["screen"]) + (o.size() > 1 ? " +opts" : ""), json::str(r["px"]), f);
         if (!d.empty()) fails.push_back(d);
+      }
+    } else if (s.has("tickerSteps")) {
+      draw::TickerPager pager;
+      int i = 0;
+      for (const Value &st : s["tickerSteps"].a) {
+        draw::TickerPager::Out tk = pager.step(st["payload"], st["now"].num(), st["t"].num());
+        draw::RenderOpts ro;
+        ro.screen = "ticker";
+        ro.now = st["now"].num();
+        ro.page = tk.page;
+        ro.slide = tk.slide;
+        ro.ticker_items = &pager.items();
+        ro.row_fade = tk.row_fade;
+        Frame f;
+        draw::render(st["payload"], f, ro);
+        count++;
+        std::string d = diff(name + " step " + std::to_string(i) + " (t=" + json::str(st["t"]) + ")", json::str(st["px"]), f);
+        if (!d.empty()) fails.push_back(d);
+        i++;
       }
     } else {
       draw::TransitAnimator anim;

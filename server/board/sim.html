@@ -307,7 +307,7 @@
 
   // ---- animation state, as the board keeps it ----
   let transitAnim = D.createTransitAnimator();
-  let page = 0, pageStart = performance.now();
+  const tickerPager = D.createTickerPager();
   let bbShown = null, bbRolls = {};
   // Clock rolls, one roller per screen (all four draw at once).
   const numRollers = {};
@@ -337,15 +337,12 @@
     const pulse = D.warnPulse(t);  // a tornado warning's level (never off)
     paintTransit(rolled('transit', t, { full, o: { now: n, pulse, view, iconT: t } }));
 
-    // Ticker: hold each page, then slide up to the next, looping.
-    const pages = D.tickerPages(p, n);
-    if (page >= pages) page = 0;
-    let since = t - pageStart;
+    // Ticker: the list holds still while its pages hold and slide up, then
+    // the rows fade to the newest list at page 1 (createTickerPager).
+    const tk = tickerPager.step(p, n, t);
     const tm = D.timing(p);
-    if (since >= tm.pageHold + tm.slide) { page = (page + 1) % pages; pageStart = t; since = 0; }
-    const slide = pages > 1 && since > tm.pageHold ? (since - tm.pageHold) / tm.slide : 0;
-    paintTicker(rolled('ticker', t, { full, o: { now: n, page, slide } }));
-    $('pageState').textContent = `page ${page + 1} of ${pages}`;
+    paintTicker(rolled('ticker', t, { full, o: { now: n, ...tk } }));
+    $('pageState').textContent = `page ${tk.page + 1} of ${tk.pages}`;
 
     // Radar: step through the loop, then hold on the newest frame.
     const nf = (p.radar && p.radar.frames.length) || 0;
@@ -409,7 +406,7 @@
 
   function resetAnimation() {
     transitAnim = D.createTransitAnimator();
-    page = 0; pageStart = performance.now();
+    tickerPager.reset();
   }
 
   async function loadStations() {
