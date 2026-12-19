@@ -25,8 +25,7 @@ void Player::set_payload(Value &&payload, double ms) {
   // old station's rows to the new one's overlapped them mid-fade.
   if (has_p && json::str(payload["stn"]) != json::str(p["stn"])) {
     anim = draw::TransitAnimator();
-    page = 0;
-    page_start = ms;
+    ticker.reset();
   }
   // A new message replays its intro (draw.js messageIntroMs): flaps flip in, the typewriter types.
   if (!has_p || !json::equal(payload["msg"]["id"], p["msg"]["id"])) msg_start = ms;
@@ -236,8 +235,7 @@ bool Player::wants_frames() const {
 void Player::set_screen(Screen s, double ms) {
   if (s != screen) {
     screen = s;
-    page = 0;
-    page_start = ms;
+    ticker.reset();
     loop_start = ms;
     msg_start = ms;
     anim = draw::TransitAnimator();
@@ -259,18 +257,14 @@ void Player::draw(draw::Frame &frame, double ms, long long now, bool bright_here
   o.apply_bright = !hw_bright && bright_here;
   o.bright = bright;
   if (screen == Screen::Ticker) {
-    int pages = draw::ticker_pages(p, (double)now);
-    if (page >= pages) page = 0;
-    double since = ms - page_start;
-    draw::Timing tm = draw::timing(p);
-    if (since >= tm.pageHold + tm.slide) {
-      page = (page + 1) % pages;
-      page_start = ms;
-      since = 0;
-    }
+    // The list holds still while its pages show, then fades to the newest
+    // one at page 1 (draw.js createTickerPager).
+    draw::TickerPager::Out tk = ticker.step(p, (double)now, ms);
     o.screen = "ticker";
-    o.page = page;
-    o.slide = pages > 1 && since > tm.pageHold ? (since - tm.pageHold) / tm.slide : 0;
+    o.page = tk.page;
+    o.slide = tk.slide;
+    o.ticker_items = &ticker.items();
+    o.row_fade = tk.row_fade;
     draw::render(p, frame, o);
     return;
   }
@@ -398,9 +392,7 @@ std::optional<screen::FrameKey> Player::frame_key(double ms, long long now) {
   k.v[3] = blinking() ? draw::warn_pulse_step(ms) + 1 : 0;  // the pulse's steps
   switch (screen) {
     case Screen::Ticker: {
-      draw::Timing tm = draw::timing(p);
-      k.v[4] = page;
-      k.v[5] = ms - page_start >= tm.pageHold + tm.slide;
+      k.v[4] = ticker.due(p, ms);
       break;
     }
     case Screen::Weather:
@@ -438,9 +430,7 @@ bool Player::busy(double ms) const {
 
 bool Player::screen_busy(double ms) const {
   if (screen == Screen::Ticker) {
-    double since = ms - page_start;
-    draw::Timing tm = draw::timing(p);
-    return draw::ticker_pages(p, 0) > 1 && tm.pageHold < since && since < tm.pageHold + tm.slide;
+    return ticker.busy(p, ms);
   }
   if (screen == Screen::Baseball) {
     for (const auto &kv : bb_rolls_)

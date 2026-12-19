@@ -35,8 +35,7 @@ class Player {
   bool night = false;  // the last transit frame had no rows: the overnight owl
   draw::Frames radar_frames;  // frame id -> bytes
   draw::Logos logos;          // logo id -> 24 x 12 RGB
-  int page = 0;
-  double page_start = 0;
+  draw::TickerPager ticker;  // the ticker's frozen list, its page, and the fade between cycles
   double loop_start = 0;
   Screen screen = Screen::Transit;
   draw::NumRoller nums;  // header and radar clock rolls

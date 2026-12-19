@@ -117,6 +117,8 @@ int main(int argc, char **argv) {
         ro.visit = o["visit"].truthy();
         ro.page = (int)o["page"].num(0);
         ro.slide = o["slide"].num(0);
+        if (o["items"].is_arr()) ro.ticker_items = &o["items"];
+        ro.row_fade = o["rowFade"].num(1);
         if (!o["idx"].is_null()) ro.idx = (int)o["idx"].num();
         ro.frames = has_frames ? &frames : nullptr;
         if (!o["game"].is_null()) ro.game = (int)o["game"].num();

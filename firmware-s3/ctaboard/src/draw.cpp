@@ -1659,13 +1659,15 @@ int ticker_pages(const Value &p, double now) {
   return (int)std::max(1LL, -fdiv(-n, 2));
 }
 
-static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o, int page, double slide) {
+static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o, int page, double slide, const Value *given = nullptr, double row_fade = 1) {
   double now = now_o ? *now_o : p["now"].num();
   const bool wide = cols_of(p) == WIDE;
   if (wide) f.w = WIDE;
   const Value &th = p.has("tickerHeader") ? p["tickerHeader"] : p["header"];
   if (th.truthy()) draw_header(f, vstr(th), now, p["tzo"].num(0), false, !p["hclock"].is_false());
-  std::vector<const Value *> items = live_ticker(p, now);
+  std::vector<const Value *> items;
+  if (given) for (const Value &it : given->a) items.push_back(&it);
+  else items = live_ticker(p, now);
   double fill = (p["tickerFill"].truthy() ? p["tickerFill"].num() : 55) / 100;
   int pages = (int)std::max(1LL, -fdiv(-(long long)items.size(), 2));
   page = (int)fmod_floor(page, pages);
@@ -1702,7 +1704,97 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
   draw_page(page, -offset);
   if (offset > 0 && pages > 1) draw_page((page + 1) % pages, 26 - offset);
   f.pop_clip();
+  double k = std::min(1.0, std::max(0.0, row_fade));
+  if (k < 1)
+    for (size_t i = (size_t)7 * f.w * 3; i < f.bytes(); i++) f.px[i] = (uint8_t)jsround(f.px[i] * k);
   draw_stale(f, p);
+}
+
+Value live_ticker_items(const Value &p, double now) {
+  Value out;
+  out.type = json::ARR;
+  for (const Value *it : live_ticker(p, now)) out.a.push_back(*it);
+  return out;
+}
+
+// ---- ticker pager (draw.js createTickerPager) ----
+
+int TickerPager::pages_of() const { return (int)std::max(1LL, -fdiv(-(long long)items_.a.size(), 2)); }
+
+void TickerPager::take(const Value &p, double now, double t, bool fade) {
+  items_ = live_ticker_items(p, now);
+  has_ = true;
+  page_ = 0;
+  start_ = t;
+  leaving_ = false;
+  fading_ = fade;
+  in_at_ = t;
+}
+
+void TickerPager::reset() {
+  items_ = Value();
+  has_ = leaving_ = fading_ = false;
+  page_ = 0;
+}
+
+static bool same_ticker_rows(const Value &a, const Value &b) {
+  if (a.a.size() != b.a.size()) return false;
+  for (size_t i = 0; i < a.a.size(); i++)
+    if (!json::equal(a.a[i]["ln"], b.a[i]["ln"]) || !json::equal(a.a[i]["d"], b.a[i]["d"])) return false;
+  return true;
+}
+
+TickerPager::Out TickerPager::step(const Value &p, double now, double t) {
+  Timing tm = timing(p);
+  if (!has_) take(p, now, t, false);
+  else if (items_.a.empty() && !live_ticker(p, now).empty()) take(p, now, t, true);
+  int pages = pages_of();
+  double since = t - start_;
+  if (page_ < pages - 1) {
+    if (since >= tm.pageHold + tm.slide) {
+      page_++;
+      start_ = t;
+      since = 0;
+    }
+  } else if (since >= tm.pageHold) {
+    bool quiet = false;
+    if (!leaving_ && pages == 1) {
+      Value next = live_ticker_items(p, now);
+      if (same_ticker_rows(next, items_)) {
+        items_ = std::move(next);
+        start_ = t;
+        since = 0;
+        quiet = true;
+      }
+    }
+    if (!quiet) {
+      leaving_ = true;
+      if (since >= tm.pageHold + TICKER_FADE_MS) {
+        take(p, now, t, true);
+        pages = pages_of();
+        since = 0;
+      }
+    }
+  }
+  Out o;
+  o.page = page_;
+  o.pages = pages;
+  o.slide = page_ < pages - 1 && since > tm.pageHold ? (since - tm.pageHold) / tm.slide : 0;
+  o.row_fade = leaving_ ? std::max(0.0, 1 - (since - tm.pageHold) / TICKER_FADE_MS) : fading_in(t) ? (t - in_at_) / TICKER_FADE_MS : 1;
+  return o;
+}
+
+bool TickerPager::busy(const Value &p, double t) const {
+  if (!has_) return false;
+  if (fading_in(t)) return true;
+  Timing tm = timing(p);
+  double since = t - start_;
+  if (page_ < pages_of() - 1) return tm.pageHold < since && since < tm.pageHold + tm.slide;
+  return tm.pageHold <= since && since < tm.pageHold + TICKER_FADE_MS;
+}
+
+bool TickerPager::due(const Value &p, double t) const {
+  return has_ && page_ == pages_of() - 1 && t - start_ >= timing(p).pageHold;
 }
 
 // ---- weather screen (design spec §7) ----
@@ -4521,7 +4613,7 @@ static void render_clock(const Value &p, Frame &f, const RenderOpts &o) {
 static void render_screen(const Value &p, Frame &f, const RenderOpts &o, const std::string &screen) {
   if (screen == "menu") render_menu(p, f, o.menu ? o.menu->sel : 0, o.menu && o.menu->confirm, o.menu ? o.menu->bump : RenderOpts::Bump{});
   else if (screen == "peek") render_peek(p, f, o);
-  else if (screen == "ticker") render_ticker(p, f, o.now, o.page, o.slide);
+  else if (screen == "ticker") render_ticker(p, f, o.now, o.page, o.slide, o.ticker_items, o.row_fade);
   else if (screen == "weather") render_weather(p, f, o.now, o.idx, o.frames, false, o.visit);
   else if (screen == "baseball") render_baseball(p, f, o.now, o.game, o.rolls, o.logos);
   else if (screen == "clock") render_clock(p, f, o);

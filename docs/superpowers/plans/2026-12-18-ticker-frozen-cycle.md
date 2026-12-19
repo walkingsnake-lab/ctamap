@@ -39,8 +39,8 @@ Each has a test in Task 2 (pager) or Task 1 (`stale` on `items`).
 **Interfaces:**
 - Produces: `renderTicker(p, { items, rowFade, page, slide, now })`. `items`: an array of ticker items drawn as given (no drop filter; `p.stale` still marks each schedule-only); absent: `liveTicker(p, now)` as today. `rowFade`: 0–1, default 1; below 1 every pixel in rows 7–31 is scaled after the rows are drawn. `draw.liveTicker(p, now)` exported from `create()`'s return.
 
-- [ ] Tests: `items` replaces the payload's list (a payload with other trains draws the given ones, in the given order; an item 5 minutes past still draws, reading `Due`); `items` with `p.stale` draws the clock icon; `rowFade: 0` leaves rows 7–31 black and the header lit; `rowFade: 0.5` halves a row's fill color; `rowFade` absent equals today's frame.
-- [ ] Run, see them fail; implement; run, pass; commit.
+- [x] Tests: `items` replaces the payload's list (a payload with other trains draws the given ones, in the given order; an item 5 minutes past still draws, reading `Due`); `items` with `p.stale` draws the clock icon; `rowFade: 0` leaves rows 7–31 black and the header lit; `rowFade: 0.5` halves a row's fill color; `rowFade` absent equals today's frame.
+- [x] Run, see them fail; implement; run, pass; commit.
 
 ### Task 2: `createTickerPager()` and the simulator
 
@@ -72,10 +72,10 @@ take(t): items = live(p, now); page = 0; start = t; leaving = false
 sameRows: same length and the same `ln` and `d` at every index
 ```
 
-- [ ] Tests (three pages, `pageHold` 8000, `slide` 1200, driving `step` in 25 ms steps): a payload with a new order set mid-cycle doesn't change `items` until the wrap; pages go 0, 1, 2 with slides between and no slide after page 2; at the wrap `rowFade` falls to 0, `items` becomes the new list, `page` is 0, `rowFade` rises to 1; a payload landing mid fade-out is the one taken; one page with the same rows: no `rowFade` below 1 across three holds, and a changed time shows after the hold; one page with a changed destination: a fade; three pages shrinking to one item: page 0; a frozen list whose trains have all left keeps its length until the wrap; `step` not called for 60 s past the hold: the next call returns the new list at page 0 and `busy` is false after `TICKER_FADE_MS`; empty then trains: taken at once; `reset()`: the newest list, `rowFade` 1.
-- [ ] Run, fail; implement; pass.
-- [ ] `sim.html`: replace `page` / `pageStart` with a pager (`reset()` in `resetAnimation`), keep the `page N of M` caption.
-- [ ] Commit.
+- [x] Tests (three pages, `pageHold` 8000, `slide` 1200, driving `step` in 25 ms steps): a payload with a new order set mid-cycle doesn't change `items` until the wrap; pages go 0, 1, 2 with slides between and no slide after page 2; at the wrap `rowFade` falls to 0, `items` becomes the new list, `page` is 0, `rowFade` rises to 1; a payload landing mid fade-out is the one taken; one page with the same rows: no `rowFade` below 1 across three holds, and a changed time shows after the hold; one page with a changed destination: a fade; three pages shrinking to one item: page 0; a frozen list whose trains have all left keeps its length until the wrap; `step` not called for 60 s past the hold: the next call returns the new list at page 0 and `busy` is false after `TICKER_FADE_MS`; empty then trains: taken at once; `reset()`: the newest list, `rowFade` 1.
+- [x] Run, fail; implement; pass.
+- [x] `sim.html`: replace `page` / `pageStart` with a pager (`reset()` in `resetAnimation`), keep the `page N of M` caption.
+- [x] Commit.
 
 ### Task 3: `draw.cpp` mirrors the renderer and the pager
 
@@ -86,8 +86,8 @@ sameRows: same length and the same `ln` and `d` at every index
 - Produces: `RenderOpts::ticker_items` (`const Value *`, a JSON array; null: the payload's), `RenderOpts::row_fade` (`double`, 1); `draw::live_ticker_items(p, now)` → `Value` (array of copies); `draw::TICKER_FADE_MS`; `class draw::TickerPager { struct Out { int page, pages; double slide, row_fade; }; Out step(const Value &p, double now, double t); bool busy(const Value &p, double t) const; bool due(const Value &p, double t) const; void reset(); const Value &items() const; }`.
 - `parity.cpp` reads `items` and `rowFade` from a scenario's frame opts.
 
-- [ ] Scenarios: `ticker frozen list` (64 and wide): `items` given, at `rowFade` 1, 0.5, 0.2, 0; with `stale`; `items` whose first train is past (`Due`); page 1 of `items`.
-- [ ] Run parity, see it fail; implement; pass; commit.
+- [x] Scenarios: `ticker frozen list` (64 and wide): `items` given, at `rowFade` 1, 0.5, 0.2, 0; with `stale`; `items` whose first train is past (`Due`); page 1 of `items`.
+- [x] Run parity, see it fail; implement; pass; commit.
 
 ### Task 4: `player.cpp` uses the pager
 
@@ -98,11 +98,11 @@ sameRows: same length and the same `ln` and `d` at every index
 **Interfaces:**
 - Consumes: Task 3. `Player::ticker` (a `draw::TickerPager`) replaces `page` / `page_start`; reset on a station change and in `set_screen`. `frame_key` uses `ticker.due`; `screen_busy` uses `ticker.busy`.
 
-- [ ] Tests on a `player::Player` (no rig): a reordered payload mid-cycle draws the same frame as before it landed (same `now`); after the wrap the frame equals a fresh player's on the new payload; `busy` is true during the fade and false 300 ms after it; a station change shows the new list at once; one page, same rows: `busy` never true across two holds.
-- [ ] Run, fail; implement; pass; `timeout -k 5 300 npm test`; commit.
+- [x] Tests on a `player::Player` (no rig): a reordered payload mid-cycle draws the same frame as before it landed (same `now`); after the wrap the frame equals a fresh player's on the new payload; `busy` is true during the fade and false 300 ms after it; a station change shows the new list at once; one page, same rows: `busy` never true across two holds.
+- [x] Run, fail; implement; pass; `timeout -k 5 300 npm test`; commit.
 
 ### Task 5: Docs and the PR
 
-- [ ] `docs/board/design-spec.md`: §2 *Minimal animation* (the ticker line) and §6 (the paging bullet). `firmware-s3/README.md` if it describes ticker paging.
-- [ ] Render the wrap (fade steps) to a PNG strip from `draw.js` and look at it.
-- [ ] Push; open the PR; check the firmware CI run.
+- [x] `docs/board/design-spec.md`: §2 *Minimal animation* (the ticker line) and §6 (the paging bullet). `firmware-s3/README.md` if it describes ticker paging.
+- [x] Render the wrap (fade steps) to a PNG strip from `draw.js` and look at it.
+- [x] Push; open the PR; check the firmware CI run.

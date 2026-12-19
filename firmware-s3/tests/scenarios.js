@@ -158,6 +158,13 @@ async function build() {
   add('ticker header kept', { ...tk, header: null, tickerHeader: 'MORSE' }, [{ screen: 'ticker' }]);
   add('ticker fill 30%', { ...tk, tickerFill: 30 }, [{ screen: 'ticker' }, { screen: 'ticker', page: 1, slide: 0.5 }]);
   add('ticker header off', { ...tk, header: 'MORSE', tickerHeader: null }, [{ screen: 'ticker' }]);
+  // The pager's frozen list (opts.items: drawn as it is, a departed train
+  // included) and the fade between cycles (opts.rowFade: rows 7-31 only).
+  const frozen = [...tk.ticker].reverse().map((x, i) => (i === 0 ? { ...x, t: tk.now - 300 } : x));
+  add('ticker frozen list', { ...tk, ticker: tk.ticker.slice(0, 1) }, [{ screen: 'ticker', items: frozen }, { screen: 'ticker', items: frozen, page: 1 }, { screen: 'ticker', items: frozen, page: 0, slide: 0.5 }, { screen: 'ticker', items: [] },
+    ...[0.8, 0.5, 0.2, 0].map((rowFade) => ({ screen: 'ticker', items: frozen, rowFade }))]);
+  add('ticker frozen list stale', { ...tk, stale: 1 }, [{ screen: 'ticker', items: frozen, rowFade: 0.4 }]);
+  add('ticker row fade', tk, [0.7, 0.1].map((rowFade) => ({ screen: 'ticker', rowFade })));
 
   // Radar: frames, split layout, conditions, warnings.
   const rf = await radarFrames();
@@ -1221,7 +1228,7 @@ async function build() {
     // Wide ticker: the platform sign (full names, the status icon right).
     for (const [file, mapid, name] of [['morse-2026-10-03-2316.json', '40100', 'MORSE'], ['clark-lake-2026-10-03-2317.json', '40380', 'CLARK/LAKE']]) {
       const q = { ...wideFrom(file, mapid, name, { alerts: ['BL'] }), screen: 'ticker', tickerHeader: name, tickerFill: 40 };
-      add(`wide ticker ${file}`, q, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }, { screen: 'ticker', page: 1, slide: 0.4 }, { screen: 'ticker', now: q.now + 130 }]);
+      add(`wide ticker ${file}`, q, [{ screen: 'ticker' }, { screen: 'ticker', page: 1 }, { screen: 'ticker', page: 1, slide: 0.4 }, { screen: 'ticker', now: q.now + 130 }, { screen: 'ticker', items: [...q.ticker].reverse(), rowFade: 0.6 }]);
     }
     // Wide animator: a departing train in a half, a row joining, a row moving halves' tops.
     {
