@@ -642,8 +642,10 @@ test('width: wide transit and ticker draw 128 across; overnight once, in the mid
   assert.ok(count(sf, '#808080', 0, 1, 40, 5) > 0 && count(sf, '#808080', 66, 1, 110, 5) > 0, 'both labels');
   assert.ok(count(sf, '#ffb000', 40, 8, 61, 22) > 0 && count(sf, '#ffb000', 100, 8, 127, 22) > 0, 'times in both halves');
   // Divider lines: under the labels (row 7) and over the station line (25),
-  // as the other views; no station line, no bottom line.
-  assert.equal(count(sf, draw.C.divider, 0, 0, 127, 31), 0, 'no lines by default');
+  // as the other views; no station line, no bottom line. By default only
+  // the line between the halves (x63, beside the rows).
+  assert.equal(count(sf, draw.C.divider, 0, 0, 127, 31), count(sf, draw.C.divider, 63, 0, 63, 31), 'no lines across by default');
+  assert.equal(count(sf, draw.C.divider, 63, 0, 63, 31), 5, 'one row a half: a 5 px line');
   const sd = draw.render({ ...split, headerDivider: true });
   assert.deepEqual([7, 25].map((y) => count(sd, draw.C.divider, 0, y, 127, y)), [128, 128]);
   assert.ok(count(sd, draw.C.dimHead, 0, 27, 127, 31) > 0, 'the station line dim');
@@ -665,7 +667,7 @@ test('width: wide transit and ticker draw 128 across; overnight once, in the mid
   assert.deepEqual(night.get(0, 31), night.get(127, 31), 'the line across');
 });
 
-test('wide two-column list: a line between the columns, from the first row to the last; none for pairs or the split', () => {
+test('wide halves: a line between them, from the first row to the last, in two columns and the split alike', () => {
   const row = (ln, lbl, h, extra = {}) => ({ ln, lbl, t: [min(3), min(9)], s: [0, 0], a: 0, h, ...extra });
   const rows = [row('RD', 'HOWARD', 0), row('RD', '95TH', 0), row('GR', 'HARLEM', 0), row('GR', 'COTTAGE', 1), row('OR', 'MIDWAY', 1)];
   const p = { ...payload(rows, []), cols: 128, view: 'cols2', header: 'ROOSEVELT', wx: null };
@@ -682,10 +684,17 @@ test('wide two-column list: a line between the columns, from the first row to th
   assert.deepEqual(line(draw.render(p, { view: anim.step(p, p.now, 0) })), line(f));
   // One column only: no second list to part from.
   assert.deepEqual(line(draw.render({ ...p, rows: rows.filter((r) => !r.h) })), []);
-  // One row per line (pairs read across) and the split: no line.
-  const pairs = [row('RD', 'HOWARD', 0, { y: 0 }), row('RD', '95TH', 1, { y: 0 }), row('OR', 'LOOP', 0, { y: 1 }), row('OR', 'MIDWAY', 1, { y: 1 })];
-  assert.deepEqual(line(draw.render({ ...p, view: 'byline', rows: pairs })), []);
-  assert.deepEqual(line(draw.render({ ...p, view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'], rows: [rows[0], rows[3]] })), []);
+  // The split (Dec 19, 2026): the same line, on its own row tops (one row
+  // a half: 14; three: 8 to 24, between the divider lines' rows 7 and 25).
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const sp = { ...p, view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'] };
+  assert.deepEqual(line(draw.render({ ...sp, rows: [rows[0], rows[3]] })), range(14, 18));
+  assert.deepEqual(line(draw.render({ ...sp, rows: [rows[0], rows[1], rows[3]] })), range(10, 22));
+  const full = draw.render({ ...sp, headerDivider: true, rows });
+  assert.deepEqual(line(full).filter((y) => y !== 7 && y !== 25), range(8, 24));
+  assert.deepEqual(line(draw.render({ ...sp, rows }, { view: draw.createTransitAnimator().step({ ...sp, rows }, p.now, 0) })), range(8, 24), 'the animator\'s frames too');
+  // A half with no trains says so, with no line beside it.
+  assert.deepEqual(line(draw.render({ ...sp, rows: rows.filter((r) => !r.h) })), []);
 });
 
 test('bus rows: the grey block, kept with "--" when nothing is predicted', () => {

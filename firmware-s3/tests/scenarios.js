@@ -1155,8 +1155,20 @@ async function build() {
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
       add('wide transit split dividers no station line', dn, [{ screen: 'transit' }]);
-      // The two-column list (more destinations than a row per line holds):
-      // a line between the columns, first row to last; none with one column.
+      // The line between the split's halves (Dec 19, 2026): one, two and
+      // three rows a half, and none beside an empty half.
+      {
+        const t1 = 1_800_000_000;
+        const sr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 8) * 60, t1 + (m + 15) * 60], s: [0, 0, 1], a: 0, h });
+        const all = [sr('RD', 'HOWARD', 0, 2), sr('PR', 'LINDEN', 0, 5), sr('BR', 'KIMBALL', 0, 9), sr('RD', '95TH', 1, 1), sr('PR', 'LOOP', 1, 6), sr('BR', 'LOOP', 1, 11)];
+        const sp = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'BELMONT', view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'], rows: all, wx: null, warn: null };
+        for (const k of [1, 2, 3]) add(`wide transit split line, ${k} a half`, { ...sp, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
+        add('wide transit split line, dividers', { ...sp, headerDivider: true }, [{ screen: 'transit' }]);
+        add('wide transit split line, one half empty: none', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
+        add('wide transit split line, uneven halves', { ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }, at({ ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }));
+      }
+      // The two-column list: a line between the columns, first row to last;
+      // none with one column.
       {
         const t1 = 1_800_000_000;
         const lr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 7) * 60], s: [0, 0], a: 0, h });
@@ -1173,11 +1185,6 @@ async function build() {
         const r6 = format(six, { rows: [], showHeader: true, showWeather: !!wx, cols: 128, station: { mapid: '40380' } }, { now: t0, alerts: new Set(alertLines) });
         const c = { v: 1, now: t0, tzo: tzOffset(t0), screen: 'transit', bright: 100, cols: 128, header: r6.bars.showHeader ? 'CLARK/LAKE' : null, view: r6.view, rows: r6.rows, ticker: r6.ticker, wx: r6.bars.showWeather ? wx : null, warn: null };
         add(`wide transit ${r6.view} six destinations wx=${!!wx} alerts=${alertLines.length}`, c, at(c));
-        // A row off the lines (a bad y: negative, huge, fractional, a string) is left out.
-        if (!wx) {
-          const bad = { ...c, rows: c.rows.map((row, i) => (i < 4 ? { ...row, y: [-1, 2e8, 1.5, '2'][i] } : row)) };
-          add('wide transit byline rows with bad y', bad, at(bad));
-        }
       }
       const r = wideFrom('clark-lake-2026-10-03-2317.json', '40380', 'CLARK/LAKE', { layout: 'rows', alerts: ['BR'] });
       // The alert's words after the circle (wide-spec §3), where they fit.

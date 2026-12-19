@@ -49,12 +49,12 @@ const CHRONO_EXTRA = 2;
 // Back to destination rows only after they've fit this long. 0 = switch
 // back as soon as they fit; raise it if the view flips too often.
 const CHRONO_HOLD = 0;
-// Wide boards (formatWide): four layouts, so more thresholds to cross as
+// Wide boards (formatWide): several layouts, so more thresholds to cross as
 // destinations come and go; back to a sparser one only after it has fit
 // this long (s). The split and destination rows rank alike.
 const WIDE_VIEW_HOLD = 60;
-const WIDE_RANK = { split: 0, dest: 0, byline: 1, cols2: 2, chrono: 3, soonest: 3 };
-const WIDE_VIEWS = ['split', 'dest', 'byline', 'cols2', 'chrono'];  // wideBuilders' order (`soonest` takes chrono's place)
+const WIDE_RANK = { split: 0, dest: 0, cols2: 2, chrono: 3, soonest: 3 };
+const WIDE_VIEWS = ['split', 'dest', 'cols2', 'chrono'];  // wideBuilders' order (`soonest` takes chrono's place)
 // Chrono labels are fitted against the widest single time ("99m" or "DUE").
 const CHRONO_TIME_PX = Math.max(measure('small', '99m'), measure('small', 'DUE'));
 
@@ -532,9 +532,12 @@ function formatWideBus(ordered, cfg, now, alerts, prevView, busRows, hold = WIDE
   return out(split(), null);
 }
 
-// formatWide's layouts, sparsest first: the split, destination rows, one
-// row per line, two columns, then two columns of the soonest destinations
-// (always fits; with cfg.busyView 'chrono', the old chronological list).
+// formatWide's layouts, sparsest first: the split, destination rows, two
+// columns, then two columns of the soonest destinations (always fits; with
+// cfg.busyView 'chrono', the old chronological list). Every row of a layout
+// is full width or every row is in a half: no layout mixes them (Dec 19,
+// 2026: one row per line, a line's two destinations side by side and the
+// rest full width, was dropped).
 function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [], prevSoon = null) {
   const lines = [...new Set(ordered.map((g) => g.ln))];
   const mapid = cfg.station && cfg.station.mapid;
@@ -574,26 +577,6 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
     if (ordered.length > maxRows(bars.showHeader, bars.showWeather)) return null;
     return { view: 'dest', rows: ordered.map((g) => wideRow(g, now, alerts.has(g.ln), alertWords.get(g.ln))), bars };
   };
-  // One row per line (busy stations, wide-spec §3), when every line has one
-  // or two destinations and the lines fit: a line's first destination on the
-  // left half and its second on the right (short names, three times), a line
-  // with one destination across the whole row (wideRow). Rows carry `y`, the
-  // line's row.
-  const byline = () => {
-    const byLine = [];
-    for (const g of ordered) {
-      const l = byLine.find((x) => x[0].ln === g.ln);
-      if (l) l.push(g); else byLine.push([g]);
-    }
-    if (!byLine.every((l) => l.length <= 2)) return null;
-    const bars3 = fitBars(byLine.length, cfg.showHeader, cfg.showWeather);
-    if (byLine.length > maxRows(bars3.showHeader, bars3.showWeather)) return null;
-    return {
-      view: 'byline',
-      rows: byLine.flatMap((l, y) => (l.length === 1 ? [{ ...wideRow(l[0], now, alerts.has(l[0].ln), alertWords.get(l[0].ln)), y }] : l.map((g, h) => ({ ...halfRow(g, h, now, alerts.has(g.ln)), y })))),
-      bars: bars3,
-    };
-  };
   const cols2 = () => {
     // Two columns under the header.
     const perCol = Math.ceil(ordered.length / 2);
@@ -632,7 +615,7 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
       bars,
     };
   };
-  return [split, dest, byline, cols2, cfg.busyView === 'chrono' ? chrono : soonest2];
+  return [split, dest, cols2, cfg.busyView === 'chrono' ? chrono : soonest2];
 }
 
 module.exports = { soonest, SWAP_MARGIN, halfRow, normalize, latchDue, splitTrue, splitAxis, HALVES, SPLIT_LABELS, WIDE_TIMES, WIDE_TICKER_DEST_PX, WIDE_TICKER_ALERT_GAP, DUE_LATCH_MAX, SLIP_S, format, maxRows, fitBars, chooseView, timeText, worstTimesWidth, widestTimesWidth, alertLabel, TICKER_DEST_PX, TICKER_M_DEST_PX, CHRONO_EXTRA, CHRONO_HOLD, WIDE_VIEW_HOLD };

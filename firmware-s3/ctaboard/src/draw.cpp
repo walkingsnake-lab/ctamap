@@ -785,7 +785,7 @@ static View build_halves_view(const Value &p, double now);
 
 View build_transit_view(const Value &p, double now) {
   if (p["view"].eq("chrono")) return build_chrono_view(p, now);
-  if (cols_of(p) == WIDE && (p["view"].eq("split") || p["view"].eq("cols2") || p["view"].eq("byline"))) return build_halves_view(p, now);
+  if (cols_of(p) == WIDE && (p["view"].eq("split") || p["view"].eq("cols2"))) return build_halves_view(p, now);
   std::vector<LiveRow> rows = live_rows(p, now);
   std::vector<int> tops = row_tops((int)rows.size(), p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
@@ -812,7 +812,7 @@ View build_transit_view(const Value &p, double now) {
 // station line at the bottom) or cols2 (two columns under the header). Rows
 // carry `h`; both halves share row tops, set by the fuller one.
 static const int HALVES[2][2] = {{0, 61}, {66, 127}};
-// The two-column list's line (draw.js GUTTER_X): 1 px clear of the left
+// The line between the halves (draw.js GUTTER_X): 1 px clear of the left
 // times, 2 of the right blocks.
 static const int GUTTER_X = 63;
 static std::vector<int> split_tops(int n) {
@@ -822,52 +822,9 @@ static std::vector<int> split_tops(int n) {
   return {8, 14, 20};
 }
 
-// byline rows: at most 5 lines; a row off them (a bad `y`) is left out
-// (draw.js bylineY).
-static const int BYLINE_ROWS = 5;
-static int byline_y(const Value &r) {
-  const Value &y = r["y"];
-  if (!y.truthy()) return 0;
-  if (!y.is_num()) return -1;
-  double v = y.num();
-  return v == std::floor(v) && v >= 0 && v < BYLINE_ROWS ? (int)v : -1;
-}
-
 static View build_halves_view(const Value &p, double now) {
   bool split = p["view"].eq("split");
   std::vector<LiveRow> rows = live_rows(p, now);
-  if (p["view"].eq("byline")) {
-    // One row per line (draw.js buildHalvesView): each row on its line's
-    // row `y`, in a half, or without `h` across the whole width; drawn as cols2.
-    int n = 0;
-    for (const LiveRow &r : rows) n = std::max(n, byline_y(*r.src) + 1);
-    std::vector<int> tops = row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
-    View v = view_base(p, now);
-    v.mode = "cols2";
-    v.w = WIDE;
-    for (const LiveRow &lr : rows) {
-      const Value &r = *lr.src;
-      int y = byline_y(r);
-      if (y < 0) continue;
-      bool full = r["h"].is_null();
-      int h = r["h"].truthy() ? 1 : 0;
-      ViewRow vr;
-      vr.ln = r["ln"].str_or("");
-      vr.lbl = vstr(r["lbl"]);
-      vr.key = (full ? std::string("f") : std::to_string(h)) + ":" + vr.ln + ":" + utf8(vr.lbl);
-      vr.h = full ? -1 : h;
-      vr.x0 = full ? 0 : HALVES[h][0];
-      vr.right = full ? WIDE - 1 : HALVES[h][1];
-      vr.a = r["a"].truthy();
-      if (!r["al"].is_null()) vr.al = vstr(r["al"]);
-      if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
-      vr.top = y < (int)tops.size() ? tops[y] : 0;
-      vr.alpha = 1;
-      vr.cells = layout_cells(lr, now, vr.x0, vr.right);
-      v.rows.push_back(vr);
-    }
-    return v;
-  }
   std::vector<LiveRow> per[2];
   for (const LiveRow &r : rows) per[(*r.src)["h"].truthy() ? 1 : 0].push_back(r);
   int n = (int)std::max(per[0].size(), per[1].size());
@@ -875,11 +832,11 @@ static View build_halves_view(const Value &p, double now) {
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
-  // Two columns are two lists: a line parts them, from the first row's top
-  // to the last row's bottom. Not in the split or one row per line.
-  if (!split && !per[0].empty() && !per[1].empty()) {
-    v.gut0 = tops[0];
-    v.gut1 = tops[n - 1] + 4;
+  // A line parts the halves, from the first row's top to the last row's
+  // bottom, when both have rows: two columns and the split alike.
+  if (!per[0].empty() && !per[1].empty() && !tops.empty()) {
+    v.gut0 = tops.front();
+    v.gut1 = tops.back() + 4;  // the split's tops stop at three a half
   }
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
@@ -1037,8 +994,8 @@ static void draw_stale(Frame &f, const Value &p) {
 
 // Wide board, northbound | southbound (draw.js drawSplit): each half's label
 // on rows 1-5, its rows, the station line at the bottom, the divider lines
-// (row 7, and row 25 over the station line) with headerDivider; NO TRAINS in
-// a half with none.
+// (row 7, and row 25 over the station line) with headerDivider, the line
+// between the halves as in two columns; NO TRAINS in a half with none.
 static void draw_split(Frame &f, const View &view) {
   for (int h = 0; h < 2; h++) {
     int x0 = HALVES[h][0], x1 = HALVES[h][1];
@@ -1056,6 +1013,7 @@ static void draw_split(Frame &f, const View &view) {
     if (view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
     draw_band(f, view.header, view.now, view.tzo, view.clock);
   }
+  if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
   f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.has_header ? (view.hdiv ? 24 : 25) : 31);
   for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
   f.pop_clip();
