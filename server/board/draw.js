@@ -1173,7 +1173,9 @@
     // newest list is taken, and page 1 fades in. With one page the newest
     // list is taken quietly at the end of each hold while its rows (line
     // and destination, in order) are the same, so a quiet station doesn't
-    // pulse. An empty list takes trains as soon as there are some.
+    // pulse. An empty list takes trains as soon as there are some. A pager
+    // that wasn't stepped for a while (a page and more, or through the
+    // whole fade-out) starts again from the newest list, without a fade.
     // step(p, now, t) returns renderTicker's opts for monotonic ms t.
     // Mirrored by the S3's draw::TickerPager.
     const TICKER_FADE_MS = 125;
@@ -1192,11 +1194,21 @@
           if (!items) take(p, now, t, false);
           else if (!items.length && liveTicker(p, now).length) take(p, now, t, true);
           let pages = pagesOf(), since = t - start;
+          // The hold was made longer mid-fade: back to holding.
+          if (leaving && since < tm.pageHold) leaving = false;
           if (page < pages - 1) {
-            if (since >= tm.pageHold + tm.slide) { page++; start = t; since = 0; }
+            // Not drawn for a whole page more (the menu, a lost connection):
+            // the list on hand is old news, so start again from the newest.
+            // A step that is only late (a slow request) moves on as usual.
+            if (since >= 2 * tm.pageHold + tm.slide) { take(p, now, t, false); pages = pagesOf(); since = 0; }
+            else if (since >= tm.pageHold + tm.slide) { page++; start = t; since = 0; }
           } else if (since >= tm.pageHold) {
             const next = leaving ? null : (p.ticker || []).filter((x) => isShown(x.t, now, p.now));
-            if (next && pages === 1 && sameRows(next, items)) {
+            if (!leaving && since >= tm.pageHold + TICKER_FADE_MS) {
+              // The fade-out was never drawn (nothing drew through it): no
+              // fade in from black either, the newest list as it is.
+              take(p, now, t, false); pages = pagesOf(); since = 0;
+            } else if (next && pages === 1 && sameRows(next, items)) {
               items = next; start = t; since = 0;
             } else {
               leaving = true;

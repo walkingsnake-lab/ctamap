@@ -54,6 +54,15 @@ one handles it").
   trains (fading in), without waiting out a hold.
 - **Fresh starts** (the newest list at page 1, no fade): the first payload,
   a station change, and switching to the ticker screen.
+- **Not drawn for a while** (added after review, Dec 18): the knob menu, a
+  lost connection's status screens or a blocked loop can leave the pager
+  unstepped. A step that arrives a whole page late on an earlier page
+  (the hold, the slide and another hold), or past the whole fade-out on
+  the last page without any of it drawn, starts fresh from the newest
+  list with no fade, so the board never shows minutes-old trains as
+  current or fades in from a black it never faded to. A step that is only
+  late (a slow request on a board without its network task) carries on.
+- **The hold made longer mid-fade:** back to holding at full level.
 - **Where.** `draw.js` first: `renderTicker` takes `items` (the frozen
   list) and `rowFade` (0–1), and `createTickerPager()` is the reference for
   the paging; `sim.html` uses it. `draw.cpp` and `player.cpp` mirror them.
@@ -67,6 +76,14 @@ one handles it").
 - An empty ticker doesn't wait out a hold.
 - `busy` is true only inside the fade windows (bounded by time), so an OTA
   install can't be held off by a ticker that isn't being drawn.
+
+## Known and left (review, Dec 18)
+- A departed train holding its row is still its destination's soonest, so
+  the next train to the same place reads `2m`, not `Due`, until the wrap
+  (bunched trains only; the 30 s drop grace already did this for 30 s).
+  Follows from freezing the list; the owner's call.
+- Without the network task (the fallback), a request can block the loop
+  mid-fade and leave the rows dim for its length.
 
 ## Delivery
 One PR. Needs an S3 build and a look at the panel: the fade's speed, and

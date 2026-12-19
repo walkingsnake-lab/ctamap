@@ -106,3 +106,14 @@ sameRows: same length and the same `ln` and `d` at every index
 - [x] `docs/board/design-spec.md`: §2 *Minimal animation* (the ticker line) and §6 (the paging bullet). `firmware-s3/README.md` if it describes ticker paging.
 - [x] Render the wrap (fade steps) to a PNG strip from `draw.js` and look at it.
 - [x] Push; open the PR; check the firmware CI run.
+
+### After review (Dec 18)
+
+An independent review found one regression and some hardening; all in this PR:
+
+- [x] A long gap on an earlier page showed the old list for one or two more pages. Both pagers now start fresh when a step arrives a whole page late (`since >= 2 * pageHold + slide`), and when the fade-out was never drawn on the last page (no fade in from black). Tests: `draw.test.js`, `app_test.cpp`.
+- [x] `rowFade` left 0–1 when the hold was made longer mid-fade: back to holding.
+- [x] A pager parity scenario (`tickerSteps` in `scenarios.js`, `parity.cpp`): the same script through both pagers.
+- [x] A main-loop test (`Board::step`): the wrap reaches the panel as dim, black, dim, full, and nothing stays dim. A `set_screen` away-and-back test.
+- [x] Tests compare frames of their own (a reused frame hid a mutation).
+- [x] `draw::ticker_pages` removed (no callers); `followups.md` corrected.

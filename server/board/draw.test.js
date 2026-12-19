@@ -940,10 +940,33 @@ test('ticker pager: a long gap, an empty list, and reset', () => {
   assert.ok(pg.due(a, WRAP) && !pg.due(a, WRAP - 25));
   // Not drawn for a minute past the hold: the newest list at page 1, and busy ends by itself.
   assert.ok(!pg.busy(a, WRAP + 30000));
+  // The fade-out was never drawn, so there's no fade in from black either.
   const late = pg.step(b, NOW, WRAP + 60000);
   assert.deepEqual(names(late.items), names(SIX).reverse());
-  assert.equal(late.page, 0);
-  assert.ok(pg.busy(b, WRAP + 60050) && !pg.busy(b, WRAP + 60000 + FADE));
+  assert.deepEqual([late.page, late.rowFade], [0, 1]);
+  assert.ok(!pg.busy(b, WRAP + 60050));
+  // The same on an earlier page (the knob menu, a lost connection): a whole
+  // page late and more, the list on hand is old news.
+  for (const from of [3000, HOLD + SLIDE + 3000]) {
+    const g = draw.createTickerPager();
+    runPager(g, a, 0, from);
+    const back = g.step(b, NOW, from + 600000);
+    assert.deepEqual(names(back.items), names(SIX).reverse(), `from ${from}`);
+    assert.deepEqual([back.page, back.slide, back.rowFade], [0, 0, 1]);
+    assert.ok(!g.busy(b, from + 600025));
+  }
+  // Only late (a slow request on a board without its network task): the
+  // next page of the same list, not a restart.
+  const slow = draw.createTickerPager();
+  runPager(slow, a, 0, 3000);
+  const on = slow.step(b, NOW, HOLD + SLIDE + 4000);
+  assert.deepEqual(names(on.items), names(SIX));
+  assert.equal(on.page, 1);
+  // Late into the fade-out window on the last page after drawing some of it: the fade carries on.
+  const part = draw.createTickerPager();
+  runPager(part, a, 0, WRAP + 50);
+  const rest = part.step(b, NOW, WRAP + 4000);
+  assert.deepEqual([names(rest.items)[0], rest.page, rest.rowFade], ['F', 0, 0]);
   // Nothing showing: trains are taken as soon as there are some.
   const e = draw.createTickerPager();
   assert.deepEqual(e.step(payload([], []), NOW, 0).items, []);
@@ -957,4 +980,15 @@ test('ticker pager: a long gap, an empty list, and reset', () => {
   const fresh = pg.step(a, NOW, 90000);
   assert.deepEqual(names(fresh.items), names(SIX));
   assert.deepEqual([fresh.page, fresh.rowFade], [0, 1]);
+});
+
+test('ticker pager: a longer hold set mid-fade goes back to holding', () => {
+  const a = payload([], SIX);
+  const pg = draw.createTickerPager();
+  runPager(pg, a, 0, WRAP + 50);
+  const longer = { ...a, anim: { pageHold: 15000, slide: SLIDE } };
+  runPager(pg, longer, WRAP + 75, WRAP + 3000, (o) => {
+    assert.equal(o.rowFade, 1);
+    assert.deepEqual(names(o.items), names(SIX));
+  });
 });

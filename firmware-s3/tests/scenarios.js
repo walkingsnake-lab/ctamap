@@ -47,7 +47,8 @@ async function radarFrames() {
 
 // Each scenario: { name, payload, frames?, renders: [{ opts, px }] } for static
 // renders, or { name, steps: [{ payload, now, t, blink, px }] } for the
-// transit animator (one animator across the steps).
+// transit animator (one animator across the steps), or { name, tickerSteps:
+// [{ payload, now, t, px }] } for the ticker's pager (one pager across them).
 async function build() {
   const S = [];
   const arrays = (o) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.from(v)])) : undefined);
@@ -165,6 +166,33 @@ async function build() {
     ...[0.8, 0.5, 0.2, 0].map((rowFade) => ({ screen: 'ticker', items: frozen, rowFade }))]);
   add('ticker frozen list stale', { ...tk, stale: 1 }, [{ screen: 'ticker', items: frozen, rowFade: 0.4 }]);
   add('ticker row fade', tk, [0.7, 0.1].map((rowFade) => ({ screen: 'ticker', rowFade })));
+  // The pager itself, stepped the same way on both sides (draw.js
+  // createTickerPager, draw::TickerPager): each step's frame is drawn from
+  // the pager's own page, slide, list and fade.
+  const pagerSeq = (name, steps) => {
+    const pg = draw.createTickerPager();
+    S.push({ name, tickerSteps: steps.map(({ p, now, t }) => ({ payload: p, now, t, px: hexOf(draw.render(p, { screen: 'ticker', now, ...pg.step(p, now, t) })) })) });
+  };
+  {
+    const a = tk, n0 = tk.now;
+    const b = { ...tk, now: n0 + 20, ticker: [...tk.ticker].reverse() };
+    const one = { ...tk, now: n0 + 40, ticker: tk.ticker.slice(0, 2) };
+    const oneLater = { ...one, now: n0 + 50, ticker: one.ticker.map((x) => ({ ...x, t: x.t + 60 })) };
+    const other = { ...one, now: n0 + 70, ticker: [one.ticker[0], tk.ticker[3]] };
+    const none = { ...tk, now: n0 + 90, ticker: [] };
+    const at = (p, ...ts) => ts.map((t) => ({ p, now: n0 + Math.floor(t / 1000), t }));
+    const W = 26400;  // three pages of 8 s and two 1.2 s slides
+    pagerSeq('ticker pager: a cycle, the wrap, one page, an empty list', [
+      ...at(a, 0, 4000), ...at(b, 6000, 8000, 8400, 9199, 9200, 17300, 17800, 18400, W - 1, W, W + 40, W + 100, W + 124),
+      ...at(b, W + 125, W + 160, W + 225, W + 249, W + 250, W + 5000),
+      // The hold made longer mid-cycle, then a long gap on page 1: the newest list, no fade.
+      ...at({ ...one, anim: { pageHold: 15000, slide: 800 } }, W + 9000, W + 60000),
+      // One page: the same rows quietly, a different row with the fade.
+      ...at(one, W + 60100, W + 68050), ...at(oneLater, W + 68200, W + 76200, W + 76300), ...at(other, W + 84250, W + 84300, W + 84349, W + 84400, W + 84450, W + 84500, W + 84600),
+      // Emptied at the next change, then trains again: taken at once, fading in.
+      ...at(none, W + 92400, W + 92450, W + 92600, W + 93000, W + 110000), ...at(a, W + 110050, W + 110100, W + 110175, W + 110400),
+    ]);
+  }
 
   // Radar: frames, split layout, conditions, warnings.
   const rf = await radarFrames();

@@ -487,7 +487,6 @@ struct Boat {
 std::optional<Boat> boat_at(double ms, int w = 64);
 double strike_level(double ms);
 
-int ticker_pages(const Value &p, double now);
 // The payload's ticker items shown at `now`, copied (draw.js liveTicker,
 // without the stale mark, which is drawn from the payload).
 Value live_ticker_items(const Value &p, double now);
@@ -496,7 +495,8 @@ Value live_ticker_items(const Value &p, double now);
 // is taken when page 1 starts and holds still while its pages show; after
 // the last page's hold the rows fade out over TICKER_FADE_MS, the newest
 // list is taken, and page 1 fades in. One page takes the newest list
-// quietly while its rows are the same. Six small items: copied, so a new
+// quietly while its rows are the same. Not stepped for a page and more, or
+// through the whole fade-out: the newest list, with no fade. Six small items: copied, so a new
 // payload can't pull them from under the pages.
 const double TICKER_FADE_MS = 125;
 class TickerPager {

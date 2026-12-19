@@ -1654,11 +1654,6 @@ static void draw_ticker_item_wide(Frame &f, const Value &it, int idx, int top, d
       if (icon.rows[j][i] == '#') f.fill(icon.x + i, top + icon.y + j, 1, 1, white);
 }
 
-int ticker_pages(const Value &p, double now) {
-  long long n = (long long)live_ticker(p, now).size();
-  return (int)std::max(1LL, -fdiv(-n, 2));
-}
-
 static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o, int page, double slide, const Value *given = nullptr, double row_fade = 1) {
   double now = now_o ? *now_o : p["now"].num();
   const bool wide = cols_of(p) == WIDE;
@@ -1713,7 +1708,9 @@ static void render_ticker(const Value &p, Frame &f, std::optional<double> now_o,
 Value live_ticker_items(const Value &p, double now) {
   Value out;
   out.type = json::ARR;
-  for (const Value *it : live_ticker(p, now)) out.a.push_back(*it);
+  std::vector<const Value *> live = live_ticker(p, now);
+  out.a.reserve(live.size());
+  for (const Value *it : live) out.a.push_back(*it);
   return out;
 }
 
@@ -1750,29 +1747,46 @@ TickerPager::Out TickerPager::step(const Value &p, double now, double t) {
   else if (items_.a.empty() && !live_ticker(p, now).empty()) take(p, now, t, true);
   int pages = pages_of();
   double since = t - start_;
+  // The hold was made longer mid-fade: back to holding.
+  if (leaving_ && since < tm.pageHold) leaving_ = false;
   if (page_ < pages - 1) {
-    if (since >= tm.pageHold + tm.slide) {
+    // Not drawn for a whole page more (the menu, a lost connection): the
+    // list on hand is old news, so start again from the newest. A step that
+    // is only late (a slow request) moves on as usual.
+    if (since >= 2 * tm.pageHold + tm.slide) {
+      take(p, now, t, false);
+      pages = pages_of();
+      since = 0;
+    } else if (since >= tm.pageHold + tm.slide) {
       page_++;
       start_ = t;
       since = 0;
     }
   } else if (since >= tm.pageHold) {
-    bool quiet = false;
-    if (!leaving_ && pages == 1) {
-      Value next = live_ticker_items(p, now);
-      if (same_ticker_rows(next, items_)) {
-        items_ = std::move(next);
-        start_ = t;
-        since = 0;
-        quiet = true;
+    if (!leaving_ && since >= tm.pageHold + TICKER_FADE_MS) {
+      // The fade-out was never drawn (nothing drew through it): no fade in
+      // from black either, the newest list as it is.
+      take(p, now, t, false);
+      pages = pages_of();
+      since = 0;
+    } else {
+      bool quiet = false;
+      if (!leaving_ && pages == 1) {
+        Value next = live_ticker_items(p, now);
+        if (same_ticker_rows(next, items_)) {
+          items_ = std::move(next);
+          start_ = t;
+          since = 0;
+          quiet = true;
+        }
       }
-    }
-    if (!quiet) {
-      leaving_ = true;
-      if (since >= tm.pageHold + TICKER_FADE_MS) {
-        take(p, now, t, true);
-        pages = pages_of();
-        since = 0;
+      if (!quiet) {
+        leaving_ = true;
+        if (since >= tm.pageHold + TICKER_FADE_MS) {
+          take(p, now, t, true);
+          pages = pages_of();
+          since = 0;
+        }
       }
     }
   }
