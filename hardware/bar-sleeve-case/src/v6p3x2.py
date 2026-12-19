@@ -77,9 +77,12 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
 - **Three-part thin-wall halves** (Dec 16, the owner's; not printed): p3x2-v6-diffuser3-thinwall-{A,B}-{gray,white,black}.stl,
-  one object of three parts per half. Gray 0.16 (the first layer; V6P3X2_T3_GRAY), white 0.08 (V6P3X2_T3_WHITE), grid 1.4 in 0.2 layers, tips at 1.64
-  (0.06 shallower than the two-colour stack). Slicing: first layer 0.16, a height-range modifier 0.16-0.24 at 0.08, 0.2
-  above. Its first build the same day was 0.2 / 0.2 / 1.4. Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
+  one object of three parts per half. Gray 0.08 (the first layer; V6P3X2_T3_GRAY), white 0.08 (V6P3X2_T3_WHITE), grid 1.4
+  in 0.2 layers, tips at 1.56 (0.14 shallower than the two-colour stack, so the face sits 0.14 further back from the
+  sheet). Slicing: first layer 0.08, a height-range modifier 0.08-0.16 at 0.08, 0.2 above. Earlier builds: 0.2 / 0.2 and
+  0.16 / 0.08 (both Dec 16). Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
+  coupons/coupon-p3x2-v6-diffuser3-thinwall-{gray,white,black}.stl: a 14 x 13 cell strip of the same stack (three parts,
+  one object; the default seam-free bottom edge of half A), to try first-layer settings on before a half.
 - **One-wall diffuser halves** (Dec 14, the owner's trial; not printed): p3x2-v6-diffuser-onewall-{A,B}-{white,black}.stl, one
   object of two parts per half (p3x2.diffuser_halves(split=False)). Half A carries the whole joint rib (a normal rib, 0.7)
   and half B has no wall at the seam, so the joint is one grid line where the split halves make two (1.4). A is 0.35
@@ -447,12 +450,16 @@ if STAGE == 'skin':
         # default three-part's is 0.08 and needs a height-range modifier), grid 1.4, every layer a plain 0.2 one; the seam
         # walls THIN_WALL as the thin-wall halves'; the fit as all the halves'. Stack 1.80: 0.10 deeper than the two-colour.
         # Dec 16, later (the owner: "Let's try layer 1 .16, layer 2 .08, then .2 beyond"): gray T3_GRAY 0.16, white 0.08.
-        T3_GRAY = float(os.environ.get('V6P3X2_T3_GRAY', '0.16'))
+        # Dec 18 (the owner: "Let's try layer 1 .08, layer 2 .08, then .2 beyond"): gray 0.08, white 0.08. The grid stays 1.4
+        # (seven 0.2 layers), so only the face differs between the trials; the stack is 1.56, 0.14 shallower than the
+        # two-colour one. A 14 x 13 cell strip of the same stack is exported with the coupons, for trying slicer settings on.
+        T3_GRAY = float(os.environ.get('V6P3X2_T3_GRAY', '0.08'))
         T3_WHITE = float(os.environ.get('V6P3X2_T3_WHITE', '0.08'))
         keep3 = (PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN)
         try:
             PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN = T3_GRAY, T3_WHITE, T3_GRAY + T3_WHITE
             h3t = PX.diffuser_halves(split=True, wall=THIN_WALL, tint=True)
+            c3t = PX.tint_coupons()['tint']
         finally:
             PX.TINT_GRAY, PX.TINT_WHITE, PX.TINT_SKIN = keep3
         skin3 = T3_GRAY + T3_WHITE
@@ -464,6 +471,14 @@ if STAGE == 'skin':
             assert zz['gray'] == (0.0, T3_GRAY) and zz['white'] == (T3_GRAY, round(skin3, 3)) and zz['black'][0] == round(skin3, 3), (side, zz)
             for col, t in ts3.items():
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser3-thinwall-{side}-{col}.stl')
+        os.makedirs(f'{out}/coupons', exist_ok=True)
+        cs3 = {col: PX.tm(m, process=True) for col, m in c3t.items()}
+        lo = np.min([t.bounds[0] for t in cs3.values()], axis=0)
+        cz = {col: (round(float(t.bounds[0][2]), 3), round(float(t.bounds[1][2]), 3)) for col, t in cs3.items()}
+        assert all(t.is_watertight for t in cs3.values()) and cz['gray'] == (0.0, T3_GRAY) and cz['white'] == (T3_GRAY, round(skin3, 3)) and cz['black'][0] == round(skin3, 3), cz
+        for col, t in cs3.items():
+            t.apply_translation(-lo); t.export(f'{out}/coupons/coupon-p3x2-v6-diffuser3-thinwall-{col}.stl')
+        print('coupon-p3x2-v6-diffuser3-thinwall', np.round(np.max([t.bounds[1] for t in cs3.values()], axis=0), 2).tolist(), cz)
         z3 = (skin3 + 0.05, skin3 + PX.TINT_GRID - 0.05)
         slab3 = lambda x0, x1: box(x0, x1, -hy1 + 2.0, hy1 - 2.0, z3[0], z3[1])
         t3a, t3b = (h3t[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
