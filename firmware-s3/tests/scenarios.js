@@ -628,6 +628,9 @@ async function build() {
       const knob = { ...p.knob, vars: [['transit', 'ticker', 'bus'], ...vars.slice(1)] };
       add('peek bus variant from trains', { ...p, knob, pv: { ...p.pv, tr: buses } }, [pk(0, 2, c), pk(0, 2), pk(0, 0, c), pk(0, 1, c)], frames, undefined, { clouds });
       add('peek train rows from buses', { ...p, ...buses, knob: { ...knob, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: trains } }, [pk(0, 0, c), pk(0, 0), pk(0, 2, c), pk(0, 1, c)], frames, undefined, { clouds });
+      // The trains' arriving rows (`arr`, nothing departing at an end of the line) peeked from the buses.
+      const arriving = { ...trains, header: 'HOWARD', rows: [], arr: [{ ln: 'RD', lbl: '95TH', t: [p.now + 180, p.now + 660], s: [0, 0], a: 0 }, { ln: 'PR', lbl: 'LINDEN', t: [p.now + 420], s: [1], a: 0 }] };
+      add('peek arriving train rows from buses', { ...p, ...buses, knob: { ...knob, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: arriving } }, [pk(0, 0, c), pk(0, 0)], frames, undefined, { clouds });
       // Metra (design spec §5, "On the knob"): 'L' BUS METRA TICKER. On the
       // trains, Metra in pv.mt; on Metra, the trains in pv.tr, the buses in pv.trb.
       const metra = { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'RAVINIA PK', lines: [{ n: 'UP-N', c: '#008000' }] },

@@ -77,7 +77,7 @@ const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'
 // family's views switch with a press.
 const TRAIN_SCREENS = ['transit', 'ticker', 'bus', 'metra'];
 const SECTIONS = {
-  transit: ['header', 'hidden', 'view', 'halves', 'rows', 'wx', 'tv', 'metra'],
+  transit: ['header', 'hidden', 'view', 'halves', 'rows', 'arr', 'wx', 'tv', 'metra'],
   ticker: ['ticker', 'tickerHeader', 'tickerFill'],
   baseball: ['mlb'],
   weather: [],
@@ -782,7 +782,7 @@ function createBoard({
       // Divider lines under the top bar and over the bottom one, every view.
       headerDivider: board.headerDivider === true,
       tickerHeader: stName,
-      // Header clock (transit and ticker) and line-colored labels.
+      // Header clock (transit and ticker).
       hclock: board.headerClock !== false,
       // Clock digits roll at each minute (off: they just change).
       croll: board.clockRoll !== false,
@@ -792,7 +792,7 @@ function createBoard({
       ...(tv.halves ? { halves: tv.halves } : {}),
       rows: tv.rows,
       // Nothing departing at an end of the line: the trains ending their
-      // runs here, drawn under ARRIVING FROM (contract "Arriving rows").
+      // runs here, drawn under ARRIVING FROM (contract, `arr`).
       ...(tv.arr ? { arr: tv.arr } : {}),
       ticker,
       wx: tv.wx,

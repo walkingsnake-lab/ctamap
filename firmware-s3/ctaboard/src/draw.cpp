@@ -3053,7 +3053,7 @@ PeekView peek_view(const Value &p, int k, int vi) {
     out.own = true;
     out.v = overlay(p);
     member(out.v, "metra") = Value();
-    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "wx"}) member(out.v, key) = other[key];
+    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "arr", "wx"}) member(out.v, key) = other[key];
     return out;
   }
   if (cat == "weather") {

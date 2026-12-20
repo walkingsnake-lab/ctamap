@@ -617,6 +617,10 @@ test('wide: inbound | outbound where every line reaches the Loop and none ends h
   // The compass where inbound means nothing: the subway stops inside the
   // Loop (Monroe on Red, LaSalle on Blue), and Yellow, which never reaches it.
   assert.equal(splitAxis('41090', ['RD']), 'ns', 'Monroe (Red)');
+  // Clark/Lake with only Blue trains (late at night, or a board set to Blue):
+  // its Blue platform is a subway stop inside the Loop too (review).
+  assert.equal(splitAxis('40380', ['BL']), 'ew', 'Clark/Lake (Blue only)');
+  assert.equal(splitAxis('40380', ['BL', 'BR']), null, 'Clark/Lake: the Loop elevated');
   assert.equal(splitAxis('41340', ['BL']), 'ew', 'LaSalle (Blue)');
   assert.equal(splitAxis('41680', ['YL']), 'ns', 'Oakton-Skokie');
   assert.equal(splitTrue('40100', ['RD']), true);
@@ -688,6 +692,29 @@ test('wide: an alerted row\'s words (aw): the board\'s own, beside three times, 
     // 4 px clear: name, 2, circle (5), 3, words, then at least 4 before the times' widest.
     const end = 5 + measure('small', x.lbl) + 2 + 5 + 3 + measure('small', x.aw);
     assert.ok(end + 4 <= 128 - Math.max(widestTimesWidth(x.t.length), worstTimesWidth(x.t, r.now)), `${x.lbl}: 4 px clear`);
+  }
+  // On the panel too, at the board's own time spacing (review: Roosevelt,
+  // MAJOR DELAYS, DUE 11 20 left 2 blank px: the board spaces times 3 px,
+  // and the check assumed 2).
+  const R = require('./render');
+  const t0 = 1_800_000_000;
+  for (const mins of [[0, 10, 19, 25, 31], [0, 4, 11, 20, 30], [0, 9, 18], [5, 15, 25]]) {
+    for (const [full, ln, words] of [['Roosevelt', 'RD', 'Major Delays'], ['Howard', 'RD', 'Major Delays'], ['Harlem/Lake', 'GR', 'Significant Delays'], ['Forest Park', 'BL', 'Major Delays']]) {
+      const as = mins.map((m, i) => ({ ln, dest: full, full, known: true, dir: 5, t: t0 + m * 60 + 30, s: 0, rn: `r${i}` }));
+      const fr = format(as, wide('41320', { wideLayout: 'rows' }), { now: t0, alerts: new Set([ln]), alertWords: new Map([[ln, words]]) });
+      const row = fr.rows[0];
+      if (!row.aw) continue;
+      const p = { cols: 128, now: t0, tzo: -21600, screen: 'transit', bright: 100, view: 'dest', header: 'BELMONT', rows: [row], ticker: [], wx: null, warn: null };
+      const f = R.render(p);
+      const top = R.buildTransitView(p, t0).rows[0].top;
+      let redEnd = -1, timeStart = 999;
+      for (let y = top; y < top + 5; y++) for (let x = 0; x < 128; x++) {
+        const [r, g, b] = f.get(x, y);
+        if (r > 100 && g < 40 && b < 40 && x > 40) redEnd = Math.max(redEnd, x);
+        if (r > 200 && g > 120 && b < 40) timeStart = Math.min(timeStart, x);
+      }
+      assert.ok(timeStart - redEnd - 1 >= 4, `${full} ${row.aw} ${mins}: ${timeStart - redEnd - 1} px`);
+    }
   }
   // No form fits: no words, and the row keeps the times its name allows.
   const now = 1_800_000_000;
@@ -822,13 +849,24 @@ test('an end of the line with nothing departing: the trains arriving, under ARRI
   assert.deepEqual(r.arr.map((x) => `${x.ln}:${x.lbl}:${x.t.length}`), ['PR:LINDEN:2', 'RD:95TH:3', 'YL:SKOKIE:1']);
   assert.deepEqual([r.bars.showHeader, r.view], [true, 'dest']);
   const wx = format(arr, { ...base, showWeather: true, station: { mapid: '40900' } }, { now });
-  // With the weather strip on, it's hidden to fit, as for departures (label and three rows).
-  assert.deepEqual([wx.arr.length, wx.bars.showWeather, wx.bars.hidden], [3, false, ['weather']]);
+  // With the weather strip on, it stays (review: hidden to fit, it was gone
+  // from older builds' no-trains screen too): the label and two rows.
+  assert.deepEqual([wx.arr.length, wx.bars.showWeather, wx.bars.hidden], [2, true, []]);
   // A 128 on the rows layout: full names in `arr`. The split: its arriving half.
   const w = format(arr, wide('40900', { wideLayout: 'rows' }), { now });
   assert.deepEqual([w.view, w.rows, w.arr.map((x) => x.lbl)], ['dest', [], ['LINDEN', '95TH/DAN RYAN', 'DEMPSTER-SKOKIE']]);
   const sp = format(arr, wide('40900'), { now });
   assert.deepEqual([sp.view, sp.arr, sp.rows.map((x) => `${x.h}:${x.lbl}`)], ['split', undefined, ['1:LINDEN', '1:95TH', '1:SKOKIE']]);
+  // A board with a destination list: the arriving trains of its lines only
+  // (review: a Howard board set to Skokie showed Red trains arriving).
+  const yl = format(arr, { ...base, rows: ['YL:Skokie'], station: { mapid: '40900' } }, { now });
+  assert.deepEqual(yl.arr.map((x) => x.ln), ['YL']);
+  const rd = format(arr, { ...base, rows: ['RD:95th'], station: { mapid: '40900' } }, { now });
+  assert.deepEqual(rd.arr.map((x) => x.ln), ['RD']);
+  const sk = format(arr.filter((a) => a.ln !== 'YL'), { ...base, rows: ['YL:Skokie'], station: { mapid: '40900' } }, { now });
+  assert.deepEqual([sk.rows, sk.arr], [[], undefined], 'none of its lines arriving: the no-trains screen');
+  const wsk = format(arr.filter((a) => a.ln !== 'YL'), wide('40900', { rows: ['YL:Skokie'] }), { now });
+  assert.notEqual(wsk.view, 'split', 'the split too');
   // A departure listed: departures only, as before.
   const both = format(normalize(load('howard-2026-10-03-2316.json'), { log: quiet }), { ...base, station: { mapid: '40900' } }, { now });
   assert.deepEqual([both.arr, both.rows.map((x) => x.lbl)], [undefined, ['95TH', 'LINDEN']]);
@@ -839,7 +877,7 @@ test('wide: a half with more than three destinations shows its three soonest, he
   // 2026; it fell to two columns, mixing the directions across the line).
   const now = 1_800_000_000;
   const a = (dest, dir, m, rn) => ({ ln: 'BL', dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
-  const out = (cum) => [a("O'Hare", 1, 4, '1'), a('Rosemont', 1, 9, '2'), a('Jeff Pk', 1, 7, '3'), a('Cumberland', 1, cum, '4')];
+  const out = (cum) => [a("O'Hare", 1, 4, '1'), a('Rosemont', 1, 9, '2'), a('Jeff Pk', 1, 7, '3'), a('Cmbrlnd', 1, cum, '4')];
   const inb = [a('Forest Pk', 5, 3, '5'), a('UIC', 5, 6, '6')];
   let r = format([...out(12), ...inb], wide('41020'), { now });
   assert.equal(r.view, 'split');
@@ -849,10 +887,10 @@ test('wide: a half with more than three destinations shows its three soonest, he
   assert.equal(r.viewState.soon.halves[0], null, 'the inbound half needed no pick');
   // Cumberland comes sooner than Rosemont, but by less than SWAP_MARGIN: Rosemont holds.
   r = format([...out(8.5), ...inb], wide('41020'), { now, prevView: r.viewState });
-  assert.ok(r.rows.some((x) => x.lbl === 'ROSEMONT') && !r.rows.some((x) => /^CUMB/.test(x.lbl)));
+  assert.ok(r.rows.some((x) => x.lbl === 'ROSEMONT') && !r.rows.some((x) => x.lbl === 'CMBRLND'));
   // By more: it takes Rosemont's place.
   r = format([...out(9 - (SWAP_MARGIN + 30) / 60), ...inb], wide('41020'), { now, prevView: r.viewState });
-  assert.ok(!r.rows.some((x) => x.lbl === 'ROSEMONT') && r.rows.some((x) => /^CUMB/.test(x.lbl)));
+  assert.ok(!r.rows.some((x) => x.lbl === 'ROSEMONT') && r.rows.some((x) => x.lbl === 'CMBRLND'));
   // An end of the line with four departures: the three soonest depart.
   const h = (ln, dest, dir, m, rn) => ({ ln, dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
   const howard = format([h('RD', '95th', 5, 3, 'a'), h('PR', 'Linden', 1, 8, 'b'), h('PR', 'Loop', 5, 2, 'c'), h('YL', 'Skokie', 1, 6, 'd')], wide('40900'), { now });

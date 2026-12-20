@@ -86,6 +86,15 @@ test('a saved filter with an old short name (54th, 63rd, Forest, Ashland, Cottag
   assert.ok(!('timeSteps' in home));
 });
 
+test('a saved filter with Cumberland (Dec 19, 2026: Cmbrlnd) loads with the new name, from a file or a post', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '41280', name: 'JEFF PK' }, rows: ["BL:O'Hare", 'BL:Forest Pk', 'BL:Cumberland'], screen: 'transit', bright: 'auto' } } }));
+  const store = createStore({ dir, log: quiet });
+  assert.deepEqual(store.get('home').rows, ["BL:O'Hare", 'BL:Forest Pk', 'BL:Cmbrlnd']);
+  // An open control page still posting the old key.
+  assert.deepEqual(store.update('home', { rows: ['BL:Cumberland', "BL:O'Hare"] }).rows, ['BL:Cmbrlnd', "BL:O'Hare"]);
+});
+
 test('state survives a restart (new store on the same dir)', () => {
   const dir = tmpDir();
   createStore({ dir, log: quiet }).update('home', { showWeather: false });

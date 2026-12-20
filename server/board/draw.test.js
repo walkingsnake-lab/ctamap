@@ -764,6 +764,12 @@ test('peek: the bus variant draws pv.tr over the trains, and the train rows over
   assert.deepEqual([draw.peekView(onBuses, 0, 0).p.header, draw.peekView(onBuses, 0, 0).p.tv, draw.peekView(onBuses, 0, 0).p.rows[0].lbl], ['MORSE', null, 'HOWARD']);
   // Without pv.tr (old payloads): what's on the panel.
   assert.equal(draw.peekView({ ...onTrains, pv: {} }, 0, 2).p.header, 'MORSE');
+  // The trains' arriving rows (`arr`) come along (review: a Howard board on
+  // buses late at night peeked NO TRAINS); a buses view clears them.
+  const arriving = { ...trains, header: 'HOWARD', rows: [], arr: [{ ln: 'RD', lbl: '95TH', t: [now + 180], s: [0], a: 0 }] };
+  const peeked = draw.peekView({ ...onBuses, pv: { tr: arriving } }, 0, 0).p;
+  assert.deepEqual([peeked.rows, peeked.arr[0].lbl, draw.buildTransitView(peeked, now).arrTop != null], [[], '95TH', true]);
+  assert.equal(draw.peekView({ ...onTrains, ...arriving, pv: { tr: buses } }, 0, 2).p.arr, null, 'buses: no arriving rows');
 });
 
 test('stale data: times become schedule-only; bus rows beside trains keep theirs, the buses view greys its own', () => {

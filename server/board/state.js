@@ -96,8 +96,9 @@ const CYCLE_MAX = 6;
 const ALERT_JUMPS = ['off', 'warning', 'all']; // retired alertJump's values (still accepted)
 const BB_TEAMS = ['cubs', 'sox', 'post'];
 const BB_PRIORITIES = ['live', 'favorite', 'all'];
-// Transit on a wide board (128 x 32, `cols`): northbound | southbound halves
-// where that's true at the station, or full-width destination rows.
+// Transit on a wide board (128 x 32, `cols`): direction halves (inbound |
+// outbound, or by compass downtown and on Yellow; departing to | arriving
+// from at an end of the line), or full-width destination rows.
 const WIDE_LAYOUTS = ['split', 'rows'];
 const RADAR_LAKES = ['fill', 'outline']; // the radar's lake: filled very dark blue, or the shoreline on black
 const RADAR_CLOCKS = ['frame', 'now', 'age', 'none']; // the radar corner: frame time, current time, how long ago the frame is, or nothing
@@ -125,7 +126,7 @@ const LINE_CODES = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
 // 2026). Saved filters are renamed on load, and a control page left open
 // across the change still posts the old keys. Two old names for one
 // destination leave one row.
-const RENAMED_ROWS = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove' };
+const RENAMED_ROWS = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove', 'BL:Cumberland': 'BL:Cmbrlnd' };
 const renameRows = (rows) => [...new Set(rows.map((r) => RENAMED_ROWS[r] || r))];
 const ROW_RE = new RegExp(`^(${LINE_CODES.join('|')}):[^:]{1,24}$`);
 const BOARD_ID_RE = /^[a-z0-9-]{1,32}$/;

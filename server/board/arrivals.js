@@ -73,10 +73,10 @@ const CUT = String.fromCodePoint(G.CUT);
 
 // Widest `n` times can be: the first may read DUE (later ones can't: one DUE
 // per destination), the rest two digits, at the tight 2px spacing.
-function widestTimesWidth(n) {
+function widestTimesWidth(n, gap = MIN_TIME_GAP) {
   if (!n) return 0;
   return Math.max(measure('small', 'DUE'), measure('small', '99'))
-    + (n - 1) * (measure('small', '99') + MIN_TIME_GAP);
+    + (n - 1) * (measure('small', '99') + gap);
 }
 
 // name: the full uppercase label. px: room from the label's x to the end of
@@ -260,7 +260,10 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
   const live = arrivals.filter((a) => !a.arr && current(a)).sort((a, b) => a.t - b.t);
   // Trains ending their runs here (normalize's `arr`): a wide board's
   // arriving half at an end of the line, nothing else.
-  const ending = arrivals.filter((a) => a.arr && current(a)).sort((a, b) => a.t - b.t);
+  // With a destination list, only its lines' (review: a Howard board set to
+  // Skokie showed Red trains arriving).
+  const listLines = cfg.rows && cfg.rows.length ? new Set(cfg.rows.map((k) => String(k).split(':')[0])) : null;
+  const ending = arrivals.filter((a) => a.arr && current(a) && (!listLines || listLines.has(a.ln))).sort((a, b) => a.t - b.t);
 
   // Group into rows by line + short destination.
   const groups = new Map();
@@ -334,12 +337,12 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
   // Nothing departing, trains ending their runs here (an end of the line,
   // Howard late at night): those, as rows under an ARRIVING FROM label that
   // takes the first row's place (`arr`, Dec 19, 2026; it was the no-trains
-  // screen). `rows` stays empty, so builds from before still show that.
+  // screen). `rows` stays empty, so builds from before still show that. The
+  // bars stay as set (not hidden to fit: that took the weather strip off
+  // the older builds' no-trains screen too), so one fewer row fits.
   if (!ordered.length && ending.length) {
-    const groups = endingGroups(ending);
-    const arrBars = cfg.autoFit === false ? bars : fitBars(groups.length + 1, cfg.showHeader, cfg.showWeather);
-    const n = maxRows(arrBars.showHeader, arrBars.showWeather) - 1;
-    return { view: 'dest', viewState: { view: 'dest', fitSince: null }, rows: [], arr: groups.slice(0, n).map(row64), ticker: tickerOf([], alerts, false, tickerM), bars: arrBars };
+    const n = maxRows(bars.showHeader, bars.showWeather) - 1;
+    return { view: 'dest', viewState: { view: 'dest', fitSince: null }, rows: [], arr: endingGroups(ending).slice(0, n).map(row64), ticker: tickerOf([], alerts, false, tickerM), bars };
   }
   const rows = viewState.view === 'chrono' ? shown.slice(0, max + CHRONO_EXTRA).map((a) => {
     const alerted = alerts.has(a.ln);
@@ -432,8 +435,10 @@ function endingGroups(ending) {
 // (Yellow at Oakton, the subway stops); null on the Loop's elevated, at an
 // end of the line (see terminalHere), or for a line the table lacks there.
 // Before Dec 19 the compass came first and 'io' only where it gave none.
-// Red: Lake, Monroe, Jackson; Blue: Washington, Monroe, Jackson, LaSalle.
-const DOWNTOWN = new Set(['41660', '41090', '40560', '40370', '40790', '40070', '41340']);
+// Red: Lake, Monroe, Jackson; Blue: Clark/Lake, Washington, Monroe, Jackson,
+// LaSalle. (Clark/Lake splits only with Blue alone: late at night, or a board
+// set to Blue; its other lines are on the Loop's elevated.)
+const DOWNTOWN = new Set(['41660', '41090', '40560', '40380', '40370', '40790', '40070', '41340']);
 function splitAxis(mapid, lines) {
   const dirs = STATION_DIRS[mapid];
   if (!dirs || !lines || !lines.length) return null;
@@ -497,6 +502,11 @@ function halfRow(g, h, now, alerted) {
 // show, and words ran 2 px from the first time).
 const ALERT_WORDS_GAP = 3;
 const WORDS_TIME_GAP = 4;  // blank px between the words and the times
+// The board spaces times 3 px apart when the name and circle leave room
+// (draw.js TIME_GAP; layoutCells doesn't count the words), so the words are
+// fitted against times that wide (review: at the 2 px the rows are fitted
+// with, MAJOR DELAYS ended 2 px from DUE beside ROOSEVELT).
+const BOARD_TIME_GAP = 3;
 const WORDS_TIMES = 3;
 function wideRow(g, now, alerted, words = null) {
   const name = g.full.toUpperCase();
@@ -514,7 +524,9 @@ function wideRow(g, now, alerted, words = null) {
   let aw = null;
   if (alerted && words) {
     const kw = Math.min(k, WORDS_TIMES);
-    const fits = (w) => w && nameW + ALERT_WORDS_GAP + measure('small', w) + (WORDS_TIME_GAP - gap) <= room(kw);
+    const t = g.items.slice(0, kw).map((a) => a.t);
+    const timesPx = Math.max(widestTimesWidth(kw, BOARD_TIME_GAP), worstTimesWidth(t, now, 60, BOARD_TIME_GAP));
+    const fits = (w) => w && nameW + ALERT_WORDS_GAP + measure('small', w) + WORDS_TIME_GAP <= WIDE_RIGHT - timesPx - LABEL_X + 1;
     aw = alertWordChoices(words).find(fits) || null;
     if (aw) k = kw;
   }
@@ -624,12 +636,12 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
   // the split isn't true).
   const dest = () => {
     // Nothing departing, trains ending their runs here (an end of the line
-    // on the rows layout): those, under ARRIVING FROM (`arr`; arrivingRows).
+    // on the rows layout): those, under ARRIVING FROM (`arr`, as on the 64),
+    // with the bars as set.
     if (!ordered.length && ending.length) {
-      const groups = endingGroups(ending);
-      const bars = fitBars(groups.length + 1, cfg.showHeader, cfg.showWeather);
+      const bars = fitBars(0, cfg.showHeader, cfg.showWeather);
       const n = maxRows(bars.showHeader, bars.showWeather) - 1;
-      return { view: 'dest', rows: [], arr: groups.slice(0, n).map((g) => wideRow(g, now, alerts.has(g.ln))), bars };
+      return { view: 'dest', rows: [], arr: endingGroups(ending).slice(0, n).map((g) => wideRow(g, now, alerts.has(g.ln))), bars };
     }
     const bars = fitBars(ordered.length, cfg.showHeader, cfg.showWeather);
     if (ordered.length > maxRows(bars.showHeader, bars.showWeather)) return null;

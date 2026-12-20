@@ -2285,7 +2285,7 @@
     // A variant's payload and screen: the chosen ring entry `k` with variant
     // `vi`, its data taken from `pv` (forecast lists, clock faces).
     // What pv.tr carries: the transit screen's own fields.
-    const PEEK_TR = ['tv', 'stn', 'header', 'view', 'halves', 'rows', 'wx'];
+    const PEEK_TR = ['tv', 'stn', 'header', 'view', 'halves', 'rows', 'arr', 'wx'];
     function peekView(p, k, vi) {
       const kn = p.knob || {}, cat = (kn.ring || [])[k], v = ((kn.vars || [])[k] || [])[vi], pv = p.pv || {};
       if (cat === 'transit') {
