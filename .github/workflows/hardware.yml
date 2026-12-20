@@ -55,6 +55,13 @@ jobs:
         run: |
           diff -rq "$RUNNER_TEMP/p3v6" ../stl/p3-v6 || { echo "::error::stl/p3-v6 is out of date: rebuild with python3 v6p3.py ../stl/p3-v6"; exit 1; }
 
+      - name: DEBUG (temporary) upload the P3 V6 build
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p3v6-build
+          path: ${{ runner.temp }}/p3v6
+
       - name: 128 P3 V6 build and v6p3x2 checks
         run: timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6"
 
