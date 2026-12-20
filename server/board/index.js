@@ -708,7 +708,7 @@ function createBoard({
     // A 64 board on firmware that draws the ticker's time with a lowercase m
     // (`hk=...:tkm`) gets its ticker names fitted to the room that leaves.
     const tickerM = !!caps.tkm && board.cols !== 128;
-    const { view, viewState, rows, ticker, bars, halves } = format(data ? data.arrivals : [], cfg, {
+    const { view, viewState, rows, ticker, bars, halves, arr } = format(data ? data.arrivals : [], cfg, {
       now, alerts: alertLines, alertWords, prevView: views.get(viewKey), tickerM,
       busRows: buses && board.cols === 128 ? busHalfRows(buses, busPreds, now, 1) : null,
     });
@@ -716,7 +716,7 @@ function createBoard({
     // The transit screen's own fields, as trains and (a 64 board) as buses:
     // the chosen one goes in the payload, the other in pv.tr for the peek
     // chooser. `stn` differs so the board starts the other's rows fresh.
-    const trainView = { tv: null, stn: board.station.mapid, header: bars.showHeader ? stName : null, view, halves: halves || null, rows, wx: bars.showWeather ? wx : null };
+    const trainView = { tv: null, stn: board.station.mapid, header: bars.showHeader ? stName : null, view, halves: halves || null, rows, ...(arr ? { arr } : {}), wx: bars.showWeather ? wx : null };
     const busScreen = buses && board.cols !== 128
       ? { tv: 'bus', stn: 'bus', header: board.showHeader ? BUS_HEADER : null, view: 'dest', halves: null, rows: busRows(buses, busPreds, now), wx }
       : null;
@@ -791,6 +791,9 @@ function createBoard({
       // Wide board, split view: the halves' direction labels (contract "Width").
       ...(tv.halves ? { halves: tv.halves } : {}),
       rows: tv.rows,
+      // Nothing departing at an end of the line: the trains ending their
+      // runs here, drawn under ARRIVING FROM (contract "Arriving rows").
+      ...(tv.arr ? { arr: tv.arr } : {}),
       ticker,
       wx: tv.wx,
       warn,

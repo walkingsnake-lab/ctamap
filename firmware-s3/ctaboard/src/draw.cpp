@@ -282,10 +282,10 @@ struct LiveRow {
   std::vector<double> s;
 };
 
-static std::vector<LiveRow> live_rows(const Value &p, double now) {
+// rows: the rows to read (the payload's `rows`, or `arr`; draw.js liveRows).
+static std::vector<LiveRow> live_rows(const Value &p, double now, const Value &rows) {
   std::vector<LiveRow> out;
   const Value &pnow = p["now"];
-  const Value &rows = p["rows"];
   for (size_t ri = 0; ri < rows.size(); ri++) {
     const Value &r = rows[ri];
     LiveRow lr;
@@ -308,6 +308,7 @@ static std::vector<LiveRow> live_rows(const Value &p, double now) {
   }
   return out;
 }
+static std::vector<LiveRow> live_rows(const Value &p, double now) { return live_rows(p, now, p["rows"]); }
 
 static std::vector<const Value *> live_ticker(const Value &p, double now) {
   std::vector<const Value *> out;
@@ -775,20 +776,29 @@ static View build_halves_view(const Value &p, double now);
 View build_transit_view(const Value &p, double now) {
   if (p["view"].eq("chrono")) return build_chrono_view(p, now);
   if (cols_of(p) == WIDE && (p["view"].eq("split") || p["view"].eq("cols2"))) return build_halves_view(p, now);
+  // Nothing departing, trains ending their runs here (`arr`; draw.js): those,
+  // under an ARRIVING FROM label in the first row's place, keyed apart.
   std::vector<LiveRow> rows = live_rows(p, now);
-  std::vector<int> tops = row_tops((int)rows.size(), p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
+  bool arr = false;
+  if (rows.empty()) {
+    rows = live_rows(p, now, p["arr"]);
+    arr = !rows.empty();
+  }
+  int off = arr ? 1 : 0;
+  std::vector<int> tops = row_tops((int)rows.size() + off, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
   v.mode = "dest";
+  if (arr) v.arr_top = tops[0];
   for (size_t i = 0; i < rows.size(); i++) {
     const Value &r = *rows[i].src;
     ViewRow vr;
     vr.ln = r["ln"].str_or("");
     vr.lbl = vstr(r["lbl"]);
-    vr.key = vr.ln + ":" + utf8(vr.lbl);
+    vr.key = std::string(arr ? "arr:" : "") + vr.ln + ":" + utf8(vr.lbl);
     vr.a = r["a"].truthy();
     if (!r["al"].is_null()) vr.al = vstr(r["al"]);
     if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
-    vr.top = tops[i];
+    vr.top = tops[i + off];
     vr.alpha = 1;
     vr.cells = layout_cells(rows[i], now, 0, v.w - 1);
     v.rows.push_back(vr);
@@ -1024,6 +1034,7 @@ static void draw_transit_view(Frame &f, const View &view) {
     int clip_bottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
     if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
     f.push_clip(0, clip_top, f.w - 1, clip_bottom);
+    if (view.arr_top >= 0) f.text(FONT_SMALL, U"ARRIVING FROM", 0, view.arr_top + 5, C::head);
     for (const ViewRow &row : view.rows) draw_view_row(f, row);
     f.pop_clip();
   }

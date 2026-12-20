@@ -489,6 +489,23 @@ async function build() {
     ].filter((r) => r.t.length);
     seq('anim row leaves', [{ p: { rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t, i) => ({ p: { rows: rowsAt(true) }, now: NOW + 60, t, blink: i % 3 === 0 }))]);
   }
+  // Nothing departing at an end of the line (Dec 19, 2026): the trains
+  // arriving, under ARRIVING FROM (`arr`); then a departure comes.
+  {
+    const arrRows = [
+      { ln: 'PR', lbl: 'LINDEN', t: [min(1), min(16)], s: [0, 1], a: 0 },
+      { ln: 'RD', lbl: '95TH', t: [min(4), min(10), min(18)], s: [0, 0, 0], a: 0 },
+      { ln: 'YL', lbl: 'SKOKIE', t: [min(4)], s: [0], a: 1, al: 'SKOKIE' },
+    ];
+    const hw = { v: 1, now: NOW, tzo: tzOffset(NOW), screen: 'transit', bright: 100, header: 'HOWARD', view: 'dest', rows: [], arr: arrRows, wx: null, warn: null };
+    add('arriving rows (64)', hw, [{ screen: 'transit' }]);
+    add('arriving rows (64), dividers', { ...hw, headerDivider: true }, [{ screen: 'transit' }]);
+    add('arriving rows (64), weather strip', { ...hw, arr: arrRows.slice(0, 2), wx: WX }, [{ screen: 'transit' }]);
+    add('arriving rows (64), no header', { ...hw, header: null }, [{ screen: 'transit' }]);
+    add('arriving rows (128 rows layout)', { ...hw, cols: 128, arr: [{ ...arrRows[0] }, { ...arrRows[1], lbl: '95TH/DAN RYAN' }, { ...arrRows[2], lbl: 'DEMPSTER-SKOKIE', al: 'DEMPSTER-SKOKIE' }] }, [{ screen: 'transit' }]);
+    add('arriving rows ignored when rows depart', { ...hw, rows: [{ ln: 'RD', lbl: '95TH', t: [min(6)], s: [1], a: 0 }] }, [{ screen: 'transit' }]);
+    seq('anim arriving rows give way to a departure', [{ p: hw, now: NOW, t: 0 }, ...ts(1000, 1800, 10).map((t) => ({ p: { ...hw, rows: [{ ln: 'RD', lbl: '95TH', t: [min(6)], s: [1], a: 0 }] }, now: NOW, t }))]);
+  }
   // A destination swapped for another in the same slot: the new row waits
   // (alpha 0) while the old one fades out, and must not paint over it.
   {

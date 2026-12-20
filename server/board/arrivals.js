@@ -304,18 +304,8 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
 
   const chronoLabelPx = RIGHT_X - LABEL_GAP - CHRONO_TIME_PX - CHRONO_LABEL_X + 1;
   const chronoAlertPx = RIGHT_X - ALERT_TIME_GAP - CHRONO_TIME_PX - CHRONO_LABEL_X + 1;
-  const rows = viewState.view === 'chrono' ? shown.slice(0, max + CHRONO_EXTRA).map((a) => {
-    const alerted = alerts.has(a.ln);
-    return {
-      ln: a.ln,
-      lbl: fit('small', a.dest.toUpperCase(), chronoLabelPx),
-      t: [a.t],
-      s: [a.s],
-      a: alerted ? 1 : 0,
-      ...(alerted ? { al: alertLabel(a.dest.toUpperCase(), chronoAlertPx) } : {}),
-      rn: a.rn != null ? String(a.rn) : undefined,
-    };
-  }) : pick.groups.map((g) => {
+  // A destination row: the name, up to MAX_TIMES times.
+  const row64 = (g) => {
     const alerted = alerts.has(g.ln);
     const name = g.dest.toUpperCase();
     // Room from the label's x to where the name (and an alerted line's
@@ -340,7 +330,29 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
     };
     if (alerted) row.al = alertLabel(name, room(k));
     return row;
-  });
+  };
+  // Nothing departing, trains ending their runs here (an end of the line,
+  // Howard late at night): those, as rows under an ARRIVING FROM label that
+  // takes the first row's place (`arr`, Dec 19, 2026; it was the no-trains
+  // screen). `rows` stays empty, so builds from before still show that.
+  if (!ordered.length && ending.length) {
+    const groups = endingGroups(ending);
+    const arrBars = cfg.autoFit === false ? bars : fitBars(groups.length + 1, cfg.showHeader, cfg.showWeather);
+    const n = maxRows(arrBars.showHeader, arrBars.showWeather) - 1;
+    return { view: 'dest', viewState: { view: 'dest', fitSince: null }, rows: [], arr: groups.slice(0, n).map(row64), ticker: tickerOf([], alerts, false, tickerM), bars: arrBars };
+  }
+  const rows = viewState.view === 'chrono' ? shown.slice(0, max + CHRONO_EXTRA).map((a) => {
+    const alerted = alerts.has(a.ln);
+    return {
+      ln: a.ln,
+      lbl: fit('small', a.dest.toUpperCase(), chronoLabelPx),
+      t: [a.t],
+      s: [a.s],
+      a: alerted ? 1 : 0,
+      ...(alerted ? { al: alertLabel(a.dest.toUpperCase(), chronoAlertPx) } : {}),
+      rn: a.rn != null ? String(a.rn) : undefined,
+    };
+  }) : pick.groups.map(row64);
 
   return { view: viewState.view, viewState, rows, ticker: tickerOf(shown, alerts, false, tickerM), bars };
 }
@@ -397,6 +409,20 @@ const LEFT = { N: true, W: true, S: false, E: false };
 const dirLines = (dirs) => Object.keys(dirs).filter((k) => k !== 'ends' && k !== 'in');
 const endsFor = (mapid, ln) => ((STATION_DIRS[mapid] || {}).ends || []).includes(ln) || DEST_MAPID[(LINE_DESTS[ln] || [])[0]] === mapid;
 const terminalHere = (mapid) => !!STATION_DIRS[mapid] && dirLines(STATION_DIRS[mapid]).some((ln) => endsFor(mapid, ln));
+
+// Trains ending their runs here (normalize's `arr`), one group a line and
+// where they came from (or the line's name, where that's two branches), in
+// the order of their first train (soonest first).
+function endingGroups(ending) {
+  const from = new Map();
+  for (const a of ending) {
+    const key = `${a.ln}:${a.dest || ''}`;
+    const name = a.dest || LINE_NAMES[a.ln];
+    if (!from.has(key)) from.set(key, { key, ln: a.ln, dest: name, full: a.full || name, items: [] });
+    from.get(key).items.push(a);
+  }
+  return [...from.values()];
+}
 
 // The split's axis at the station (Dec 19, 2026: inbound | outbound first,
 // the way Chicago talks about the 'L'): 'io' where every line there reaches
@@ -580,16 +606,12 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
     };
     // An end of the line: departing to | arriving from, the trains ending their
     // runs here grouped by where they came from (or the line), soonest
-    // first. Needs a departure to show (else the no-trains screen).
+    // first. Shown whenever either half has trains (Dec 19, 2026: it needed
+    // a departure, so Howard late at night, with only trains arriving
+    // listed, showed NO TRAINS); else the no-trains screen.
     if (terminalHere(mapid)) {
-      if (!ordered.length) return null;
-      const from = new Map();
-      for (const a of ending) {
-        const key = `${a.ln}:${a.dest || ''}`;
-        if (!from.has(key)) from.set(key, { key, ln: a.ln, dest: a.dest || LINE_NAMES[a.ln], items: [] });
-        from.get(key).items.push(a);
-      }
-      return out(SPLIT_LABELS.end, [ordered, [...from.values()].slice(0, SPLIT_ROWS)]);
+      if (!ordered.length && !ending.length) return null;
+      return out(SPLIT_LABELS.end, [ordered, endingGroups(ending).slice(0, SPLIT_ROWS)]);
     }
     // Northbound | southbound, westbound | eastbound, or inbound | outbound.
     const axis = splitAxis(mapid, lines);
@@ -601,6 +623,14 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
   // Full-width destination rows while they fit (the rows layout, and where
   // the split isn't true).
   const dest = () => {
+    // Nothing departing, trains ending their runs here (an end of the line
+    // on the rows layout): those, under ARRIVING FROM (`arr`; arrivingRows).
+    if (!ordered.length && ending.length) {
+      const groups = endingGroups(ending);
+      const bars = fitBars(groups.length + 1, cfg.showHeader, cfg.showWeather);
+      const n = maxRows(bars.showHeader, bars.showWeather) - 1;
+      return { view: 'dest', rows: [], arr: groups.slice(0, n).map((g) => wideRow(g, now, alerts.has(g.ln))), bars };
+    }
     const bars = fitBars(ordered.length, cfg.showHeader, cfg.showWeather);
     if (ordered.length > maxRows(bars.showHeader, bars.showWeather)) return null;
     return { view: 'dest', rows: ordered.map((g) => wideRow(g, now, alerts.has(g.ln), alertWords.get(g.ln))), bars };

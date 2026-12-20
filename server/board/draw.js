@@ -168,9 +168,10 @@
   // Metra's do, since nothing is tracking it now. Bus rows (`k`) beside the
   // trains keep theirs: `stale` there is the trains'; on the buses view it is
   // Bus Tracker's (design spec, Stale data).
-  function liveRows(p, now) {
+  // list: the rows to read (the payload's `rows` unless given: `arr`).
+  function liveRows(p, now, list = p.rows) {
     const out = [];
-    for (const r of p.rows || []) {
+    for (const r of list || []) {
       const t = [], s = [];
       const grey = p.stale && (!r.k || p.tv === 'bus');
       r.t.forEach((x, i) => { if (isShown(x, now, p.now)) { t.push(x); s.push(grey ? 1 : r.s ? r.s[i] : 0); } });
@@ -471,8 +472,14 @@
     function buildTransitView(p, now) {
       if (p.view === 'chrono') return buildChronoView(p, now);
       if (colsOf(p) === WIDE && (p.view === 'split' || p.view === 'cols2')) return buildHalvesView(p, now);
-      const rows = liveRows(p, now);
-      const tops = rowTops(rows.length, !!p.header, !!p.wx, !!p.headerDivider);
+      // Nothing departing, trains ending their runs here (`arr`, an end of
+      // the line; Dec 19, 2026): those, under an ARRIVING FROM label in the
+      // first row's place (arrTop). Keyed apart from departures.
+      let rows = liveRows(p, now);
+      const arr = rows.length ? [] : liveRows(p, now, p.arr);
+      if (arr.length) rows = arr;
+      const off = arr.length ? 1 : 0;
+      const tops = rowTops(rows.length + off, !!p.header, !!p.wx, !!p.headerDivider);
       const right = colsOf(p) - 1;
       return {
         now,
@@ -485,8 +492,9 @@
         warn: p.warn,
         stale: p.stale,
         tzo: p.tzo,
+        arrTop: off ? tops[0] : null,
         rows: rows.map((r, i) => ({
-          key: `${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, top: tops[i], alpha: 1,
+          key: `${off ? 'arr:' : ''}${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, top: tops[i + off], alpha: 1,
           cells: layoutCells(r, now, 0, right),
         })),
       };
@@ -685,6 +693,7 @@
         const clipBottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
         if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
         f.withClip(0, clipTop, f.w - 1, clipBottom, () => {
+          if (view.arrTop != null) f.text('small', 'ARRIVING FROM', 0, view.arrTop + 5, C.head);
           for (const row of view.rows) drawViewRow(f, row);
         });
       }
@@ -1007,7 +1016,7 @@
             matchCells(st, r.cells, t, isNewRow);
           }
 
-          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
+          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, arrTop: target.arrTop, rows: [] };
           if (!target.rows.length && ![...rows.values()].some((st) => st.leaving)) { rows.clear(); return view; }
           for (const st of rows.values()) {
             st.shownTop = st.moveStart != null ? tween(st.fromTop, st.top, st.moveStart, MOVE_MS, t) : st.top;

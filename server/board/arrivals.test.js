@@ -798,8 +798,40 @@ test('wide: an end of the line is departing to | arriving from (trains ending th
     { ln: 'GR', arr: 1, dest: null, full: null, dir: 1, t: now + 300, s: 0, rn: '2' },
   ], wide('40020'), { now });
   assert.deepEqual(g.rows.map((x) => `${x.h}:${x.lbl}`), ['0:ASHLAND', '1:GREEN']);
-  // No departures: no split (the no-trains screen), even with trains arriving.
-  assert.notEqual(format([{ ln: 'GR', arr: 1, dest: null, dir: 1, t: now + 300, s: 0, rn: '2' }], wide('40020'), { now }).view, 'split');
+  // No departures, trains arriving (Dec 19, 2026: it was the no-trains
+  // screen): the split, NO TRAINS under DEPARTING TO.
+  const only = format([{ ln: 'GR', arr: 1, dest: null, dir: 1, t: now + 300, s: 0, rn: '2' }], wide('40020'), { now });
+  assert.deepEqual([only.view, only.halves, only.rows.map((x) => `${x.h}:${x.lbl}`)], ['split', ['DEPARTING TO', 'ARRIVING FROM'], ['1:GREEN']]);
+  // Nothing either way: the no-trains screen.
+  assert.notEqual(format([], wide('40020'), { now }).view, 'split');
+});
+
+test('an end of the line with nothing departing: the trains arriving, under ARRIVING FROM (arr), on both widths', () => {
+  // Howard, Oct 3, 11:16 PM, with its departures taken out (late at night
+  // Train Tracker can list only trains ending their runs there). It showed
+  // NO TRAINS beside 11 arriving trains (owner, Dec 19, 2026).
+  const json = load('howard-2026-10-03-2316.json');
+  json.ctatt.eta = json.ctatt.eta.filter((e) => e.destNm === 'Howard');
+  const arr = normalize(json, { log: quiet });
+  const now = nowOf(json);
+  // A 64: no rows (builds from before show the no-trains screen), and the
+  // arriving rows in `arr`, by where they came from, soonest first, one
+  // fewer than the rows that fit (the label takes the first row's place).
+  const r = format(arr, { ...base, station: { mapid: '40900' } }, { now });
+  assert.deepEqual(r.rows, []);
+  assert.deepEqual(r.arr.map((x) => `${x.ln}:${x.lbl}:${x.t.length}`), ['PR:LINDEN:2', 'RD:95TH:3', 'YL:SKOKIE:1']);
+  assert.deepEqual([r.bars.showHeader, r.view], [true, 'dest']);
+  const wx = format(arr, { ...base, showWeather: true, station: { mapid: '40900' } }, { now });
+  // With the weather strip on, it's hidden to fit, as for departures (label and three rows).
+  assert.deepEqual([wx.arr.length, wx.bars.showWeather, wx.bars.hidden], [3, false, ['weather']]);
+  // A 128 on the rows layout: full names in `arr`. The split: its arriving half.
+  const w = format(arr, wide('40900', { wideLayout: 'rows' }), { now });
+  assert.deepEqual([w.view, w.rows, w.arr.map((x) => x.lbl)], ['dest', [], ['LINDEN', '95TH/DAN RYAN', 'DEMPSTER-SKOKIE']]);
+  const sp = format(arr, wide('40900'), { now });
+  assert.deepEqual([sp.view, sp.arr, sp.rows.map((x) => `${x.h}:${x.lbl}`)], ['split', undefined, ['1:LINDEN', '1:95TH', '1:SKOKIE']]);
+  // A departure listed: departures only, as before.
+  const both = format(normalize(load('howard-2026-10-03-2316.json'), { log: quiet }), { ...base, station: { mapid: '40900' } }, { now });
+  assert.deepEqual([both.arr, both.rows.map((x) => x.lbl)], [undefined, ['95TH', 'LINDEN']]);
 });
 
 test('wide: a half with more than three destinations shows its three soonest, held as on the 64 board', () => {
