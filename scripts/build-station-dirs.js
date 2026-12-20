@@ -177,7 +177,9 @@ function build() {
       // track (at a direction-1 terminal, the end is here: trains arrive).
       const e = end1(ln);
       const fwd = trackTo(n, 1, L, e), back = trackTo(n, -1, L, e);
-      const here = dist(p, e) < REACH_M;
+      // This station is that end (by station, not distance: Jarvis is 473 m
+      // from Howard's point and Kedzie 410 m from Kimball's).
+      const here = st.mapid === DEST_MAPID[LINE_DESTS[ln][0]];
       if (here ? dist(a, p) < dist(b, p) : back < fwd) [a, b] = [b, a];
       // Inbound: the way along the track that reaches the Loop first.
       if (!ends.includes(ln) && !here) {

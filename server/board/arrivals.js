@@ -364,16 +364,15 @@ function tickerOf(shown, alerts, wide = false, m = false) {
 //   - destination rows (wideLayout 'rows'): full CTA names (FOREST PARK),
 //     up to WIDE_TIMES times, dropping a time rather than cutting the name
 //     (a time goes when it would come within LABEL_GAP of it);
-//   - halves (wideLayout 'split', the default): northbound | southbound, or
-//     westbound | eastbound, where every line at the station runs along
-//     that axis (station-dirs.json); else inbound | outbound (toward the
-//     Loop or away) where every line there reaches it (diagonal track,
-//     lines on different axes); at an end of the line, departing to |
-//     arriving from (trains ending their runs here, by where they came
-//     from, or the line where that's two branches).
-//     Up to SPLIT_ROWS rows a half, 64-style rows (short names, 3 times)
-//     in columns 0-61 and 66-127, the labels on top and the station line
-//     at the bottom;
+//   - halves (wideLayout 'split', the default): inbound | outbound (toward
+//     the Loop or away) where every line at the station reaches it; else
+//     northbound | southbound or westbound | eastbound where every line
+//     runs along that axis (station-dirs.json; the subway stops inside the
+//     Loop, Yellow); at an end of the line, departing to | arriving from
+//     (trains ending their runs here, by where they came from, or the line
+//     where that's two branches). The soonest SPLIT_ROWS destinations a
+//     half, 64-style rows (short names, 3 times) in columns 0-61 and
+//     66-127, the labels on top; no station line;
 //   - otherwise, and for the rows layout: full-width rows while they fit,
 //     then two columns (`cols2`) of 64-style rows under the header, then
 //     the chronological list, labels full width.
@@ -398,19 +397,24 @@ const dirLines = (dirs) => Object.keys(dirs).filter((k) => k !== 'ends' && k !==
 const endsFor = (mapid, ln) => ((STATION_DIRS[mapid] || {}).ends || []).includes(ln) || DEST_MAPID[(LINE_DESTS[ln] || [])[0]] === mapid;
 const terminalHere = (mapid) => !!STATION_DIRS[mapid] && dirLines(STATION_DIRS[mapid]).some((ln) => endsFor(mapid, ln));
 
-// The split's axis at the station: 'ns' or 'ew' where every line runs along
-// that axis (station-dirs.json: where its trDr 1 trains head), else 'io'
-// (inbound | outbound) where every line reaches the Loop (`in`); null on
-// the Loop, at an end of the line (see terminalHere), or for a line the
-// table lacks there.
+// The split's axis at the station (Dec 19, 2026: inbound | outbound first,
+// the way Chicago talks about the 'L'): 'io' where every line there reaches
+// the Loop (station-dirs.json `in`, the trDr toward it), except at the
+// subway stops inside the Loop (DOWNTOWN), where every train is already
+// downtown; else 'ns' or 'ew' where every line runs along that axis there
+// (Yellow at Oakton, the subway stops); null on the Loop's elevated, at an
+// end of the line (see terminalHere), or for a line the table lacks there.
+// Before Dec 19 the compass came first and 'io' only where it gave none.
+// Red: Lake, Monroe, Jackson; Blue: Washington, Monroe, Jackson, LaSalle.
+const DOWNTOWN = new Set(['41660', '41090', '40560', '40370', '40790', '40070', '41340']);
 function splitAxis(mapid, lines) {
   const dirs = STATION_DIRS[mapid];
   if (!dirs || !lines || !lines.length) return null;
   if (lines.some((ln) => !dirs[ln] || dirs[ln] === 'loop' || endsFor(mapid, ln))) return null;
-  const axes = new Set(lines.map((ln) => AXIS[dirs[ln]] || null));
-  if (axes.size === 1 && !axes.has(null)) return [...axes][0];
   const inb = dirs.in || {};
-  return lines.every((ln) => inb[ln] === 1 || inb[ln] === 5) ? 'io' : null;
+  if (!DOWNTOWN.has(mapid) && lines.every((ln) => inb[ln] === 1 || inb[ln] === 5)) return 'io';
+  const axes = new Set(lines.map((ln) => AXIS[dirs[ln]] || null));
+  return axes.size === 1 && !axes.has(null) ? [...axes][0] : null;
 }
 const splitTrue = (mapid, lines) => !!splitAxis(mapid, lines);
 
@@ -543,17 +547,27 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
   const mapid = cfg.station && cfg.station.mapid;
   const split = () => {
     if (cfg.wideLayout === 'rows') return null;
-    const hidden = cfg.showWeather ? ['weather'] : [];
-    const out = (labels, halves) => ({
-      view: 'split', halves: labels,
-      rows: halves.flatMap((x, h) => x.map((g) => halfRow(g, h, now, alerts.has(g.ln)))),
-      bars: { showHeader: cfg.showHeader, showWeather: false, hidden },
-    });
+    // No station line or weather strip (Dec 19, 2026: the station line
+    // went; the labels on top are the screen's header).
+    const hidden = [...(cfg.showWeather ? ['weather'] : []), ...(cfg.showHeader ? ['header'] : [])];
+    // A half with more destinations than SPLIT_ROWS shows its soonest
+    // (soonest(), held as on the 64 board), so the split keeps reading by
+    // direction (Dec 19, 2026; it fell to two columns).
+    const prevHalves = prevSoon && prevSoon.halves;
+    const out = (labels, halves) => {
+      const picks = halves.map((x, h) => soonest(x, SPLIT_ROWS, prevHalves && prevHalves[h]));
+      return {
+        view: 'split', halves: labels,
+        rows: picks.flatMap((pick, h) => pick.groups.map((g) => halfRow(g, h, now, alerts.has(g.ln)))),
+        bars: { showHeader: false, showWeather: false, hidden },
+        soon: picks.some((pick) => pick.soon) ? { halves: picks.map((pick) => pick.soon) } : null,
+      };
+    };
     // An end of the line: departing to | arriving from, the trains ending their
     // runs here grouped by where they came from (or the line), soonest
     // first. Needs a departure to show (else the no-trains screen).
     if (terminalHere(mapid)) {
-      if (!ordered.length || ordered.length > SPLIT_ROWS) return null;
+      if (!ordered.length) return null;
       const from = new Map();
       for (const a of ending) {
         const key = `${a.ln}:${a.dest || ''}`;
@@ -567,7 +581,6 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
     if (!axis || !ordered.every((g) => halfOf(mapid, g, axis) != null)) return null;
     const halves = [[], []];
     for (const g of ordered) halves[halfOf(mapid, g, axis)].push(g);
-    if (!halves.every((x) => x.length <= SPLIT_ROWS)) return null;
     return out(SPLIT_LABELS[axis], halves);
   };
   // Full-width destination rows while they fit (the rows layout, and where

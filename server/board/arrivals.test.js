@@ -547,17 +547,20 @@ test('wide half row with an alert: the circle costs times, not the name (wide-sp
   assert.equal(halfRow(g, 0, now, false).t.length, 3);
 });
 
-test('wide: northbound | southbound or westbound | eastbound where every line runs that way and none ends here', () => {
-  // Morse (Red), Belmont (Red, Brown, Purple): north-south.
+test('wide: inbound | outbound where every line reaches the Loop and none ends here', () => {
+  // Morse (Red), Belmont (Red, Brown, Purple): inbound (toward the Loop) on
+  // the left (Dec 19, 2026: inbound | outbound first; northbound |
+  // southbound before). No station line or weather strip (`hidden` says
+  // which were on).
   let r = run('morse-2026-10-03-2316.json', wide('40100'));
   assert.equal(r.view, 'split');
-  assert.deepEqual(r.halves, SPLIT_LABELS.ns);
-  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, 'HOWARD'], [1, '95TH']]);
-  assert.deepEqual(r.bars, { showHeader: true, showWeather: false, hidden: [] });
+  assert.deepEqual(r.halves, SPLIT_LABELS.io);
+  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, '95TH'], [1, 'HOWARD']]);
+  assert.deepEqual(r.bars, { showHeader: false, showWeather: false, hidden: ['header'] });
   r = run('belmont-2026-10-03-2316.json', wide('41320', { showWeather: true }));
   assert.equal(r.view, 'split');
-  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:RD:HOWARD', '0:BR:KIMBALL', '1:RD:95TH', '1:BR:LOOP']);
-  assert.deepEqual(r.bars.hidden, ['weather'], 'the split has no weather strip');
+  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:RD:95TH', '0:BR:LOOP', '1:RD:HOWARD', '1:BR:KIMBALL']);
+  assert.deepEqual(r.bars.hidden, ['weather', 'header'], 'the split has no weather strip or station line');
   // Short names and up to 3 times, fitted to the half: the name stays whole
   // and a time drops instead when they'd collide.
   for (const x of r.rows) {
@@ -568,40 +571,46 @@ test('wide: northbound | southbound or westbound | eastbound where every line ru
   }
   // The ticker is formatted for the width too (full names).
   assert.equal(r.ticker.length, 6);
-  // Jefferson Park (Blue, a short-turn end, not a terminal): west | east,
-  // O'Hare-bound on the left.
+  // Jefferson Park (Blue, a short-turn end, not a terminal): Forest
+  // Park-bound is inbound.
   r = run('jefferson-park-2026-10-03-2316.json', wide('41280'));
   assert.equal(r.view, 'split');
-  assert.deepEqual(r.halves, SPLIT_LABELS.ew);
-  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, "O'HARE"], [1, 'FOREST PK']]);
+  assert.deepEqual(r.halves, SPLIT_LABELS.io);
+  assert.deepEqual(r.rows.map((x) => [x.h, x.lbl]), [[0, 'FOREST PK'], [1, "O'HARE"]]);
   // Not a direction split: the Loop (Clark/Lake); an end of the line
   // (Howard) is departing to | arriving from instead (its own test).
   assert.notEqual(run('clark-lake-2026-10-03-2317.json', wide('40380')).view, 'split');
   assert.equal(splitAxis('40900', ['RD', 'PR']), null, 'Howard: an end of the line');
-  assert.equal(splitAxis('40100', ['RD']), 'ns');
   assert.equal(splitAxis('40450', ['RD']), null, "95th: Red's terminal");
   assert.equal(splitAxis('40890', ['BL']), null, "O'Hare: Blue's direction-1 end");
-  assert.equal(splitAxis('41320', ['RD', 'BR', 'PR']), 'ns');
   assert.equal(splitAxis('41320', ['RD', 'BL']), null, 'a line the table lacks there');
-  assert.equal(splitAxis('40170', ['GR', 'PK']), 'ew', 'Ashland (Lake St): Green west, Pink east, one axis');
   assert.equal(splitAxis('nope', ['RD']), null);
-  // Inbound | outbound where the compass doesn't give one: diagonal track
-  // (California, Blue), lines on different axes (Sedgwick: Brown west,
-  // Purple north).
-  assert.equal(splitAxis('40570', ['BL']), 'io');
-  assert.equal(splitAxis('40800', ['BR', 'PR']), 'io');
-  assert.equal(splitAxis('40800', ['BR']), 'ew', 'the compass where it works');
+  // Inbound | outbound wherever every line reaches the Loop: straight track
+  // (Morse, Belmont), diagonal (California, Blue), lines on different axes
+  // (Sedgwick), next to a line's end (Jarvis, Kedzie on Brown).
+  for (const [m, lines] of [['40100', ['RD']], ['41320', ['RD', 'BR', 'PR']], ['40170', ['GR', 'PK']], ['40570', ['BL']], ['40800', ['BR', 'PR']], ['40800', ['BR']], ['41190', ['RD']], ['41180', ['BR']]]) {
+    assert.equal(splitAxis(m, lines), 'io', `${m} ${lines}`);
+  }
+  // The compass where inbound means nothing: the subway stops inside the
+  // Loop (Monroe on Red, LaSalle on Blue), and Yellow, which never reaches it.
+  assert.equal(splitAxis('41090', ['RD']), 'ns', 'Monroe (Red)');
+  assert.equal(splitAxis('41340', ['BL']), 'ew', 'LaSalle (Blue)');
+  assert.equal(splitAxis('41680', ['YL']), 'ns', 'Oakton-Skokie');
   assert.equal(splitTrue('40100', ['RD']), true);
 });
 
-test('wide: an east-west station puts each line by where it heads (trDr and the table)', () => {
-  // Ashland (Lake St): Green trDr 1 (Harlem) heads west, Pink trDr 1 (Loop) east.
+test('wide: a split station puts each line by its trDr toward the Loop (the table\'s `in`)', () => {
+  // Ashland (Lake St): Green trDr 5 (Ashland/63rd) and Pink trDr 1 (Loop)
+  // head toward the Loop.
   const now = 1_800_000_000;
   const a = (ln, dest, dir, m) => ({ ln, dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn: `${ln}${m}` });
   const r = format([a('GR', 'Harlem', 1, 3), a('GR', 'Ashland', 5, 4), a('PK', 'Loop', 1, 5), a('PK', '54/Crmk', 5, 6)], wide('40170'), { now });
   assert.equal(r.view, 'split');
-  assert.deepEqual(r.halves, ['WESTBOUND', 'EASTBOUND']);
-  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:GR:HARLEM', '0:PK:54/CRMK', '1:GR:ASHLAND', '1:PK:LOOP']);
+  assert.deepEqual(r.halves, ['INBOUND', 'OUTBOUND']);
+  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:GR:ASHLAND', '0:PK:LOOP', '1:GR:HARLEM', '1:PK:54/CRMK']);
+  // By compass inside the Loop: Monroe (Red), north on the left.
+  const m = format([a('RD', 'Howard', 1, 3), a('RD', '95th', 5, 4)], wide('41090'), { now });
+  assert.deepEqual([m.view, m.halves, m.rows.map((x) => `${x.h}:${x.lbl}`)], ['split', ['NORTHBOUND', 'SOUTHBOUND'], ['0:HOWARD', '1:95TH']]);
 });
 
 test('wide: where the split isn\'t true, full-width rows while they fit, then two columns', () => {
@@ -744,6 +753,32 @@ test('wide: an end of the line is departing to | arriving from (trains ending th
   assert.notEqual(format([{ ln: 'GR', arr: 1, dest: null, dir: 1, t: now + 300, s: 0, rn: '2' }], wide('40020'), { now }).view, 'split');
 });
 
+test('wide: a half with more than three destinations shows its three soonest, held as on the 64 board', () => {
+  // Logan Square (Blue): four outbound destinations. The split stays (Dec 19,
+  // 2026; it fell to two columns, mixing the directions across the line).
+  const now = 1_800_000_000;
+  const a = (dest, dir, m, rn) => ({ ln: 'BL', dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
+  const out = (cum) => [a("O'Hare", 1, 4, '1'), a('Rosemont', 1, 9, '2'), a('Jeff Pk', 1, 7, '3'), a('Cumberland', 1, cum, '4')];
+  const inb = [a('Forest Pk', 5, 3, '5'), a('UIC', 5, 6, '6')];
+  let r = format([...out(12), ...inb], wide('41020'), { now });
+  assert.equal(r.view, 'split');
+  assert.deepEqual(r.halves, ['INBOUND', 'OUTBOUND']);
+  assert.deepEqual(r.rows.map((x) => `${x.h}:${x.lbl}`), ['0:FOREST PK', '0:UIC', '1:JEFF PK', "1:O'HARE", '1:ROSEMONT']);
+  assert.deepEqual(Object.keys(r.viewState.soon.halves[1]).length, 3);
+  assert.equal(r.viewState.soon.halves[0], null, 'the inbound half needed no pick');
+  // Cumberland comes sooner than Rosemont, but by less than SWAP_MARGIN: Rosemont holds.
+  r = format([...out(8.5), ...inb], wide('41020'), { now, prevView: r.viewState });
+  assert.ok(r.rows.some((x) => x.lbl === 'ROSEMONT') && !r.rows.some((x) => /^CUMB/.test(x.lbl)));
+  // By more: it takes Rosemont's place.
+  r = format([...out(9 - (SWAP_MARGIN + 30) / 60), ...inb], wide('41020'), { now, prevView: r.viewState });
+  assert.ok(!r.rows.some((x) => x.lbl === 'ROSEMONT') && r.rows.some((x) => /^CUMB/.test(x.lbl)));
+  // An end of the line with four departures: the three soonest depart.
+  const h = (ln, dest, dir, m, rn) => ({ ln, dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
+  const howard = format([h('RD', '95th', 5, 3, 'a'), h('PR', 'Linden', 1, 8, 'b'), h('PR', 'Loop', 5, 2, 'c'), h('YL', 'Skokie', 1, 6, 'd')], wide('40900'), { now });
+  assert.deepEqual([howard.view, howard.halves], ['split', ['DEPARTING TO', 'ARRIVING FROM']]);
+  assert.deepEqual(howard.rows.map((x) => `${x.h}:${x.lbl}`), ['0:95TH', '0:LOOP', '0:SKOKIE']);
+});
+
 test('wide: more destinations than two columns hold -> the soonest ones, still two columns', () => {
   const t0 = 1_800_000_000;
   const lines = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR'];
@@ -797,7 +832,7 @@ test('wide with buses: trains | buses, the split up to three destinations, else 
   assert.equal(format(morse, cfg, { now: t0 + 10 + WIDE_VIEW_HOLD, busRows, prevView: held.viewState }).view, 'split');
   // No buses: the usual layouts.
   assert.equal(format(morse, cfg, { now: t0, busRows: [] }).viewState.view, 'split');
-  assert.deepEqual(format(morse, cfg, { now: t0, busRows: [] }).halves, ['NORTHBOUND', 'SOUTHBOUND']);
+  assert.deepEqual(format(morse, cfg, { now: t0, busRows: [] }).halves, ['INBOUND', 'OUTBOUND']);
 });
 
 test('64 rows: a name that fits beside three times keeps them; a longer one stays whole beside two', () => {

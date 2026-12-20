@@ -25,10 +25,12 @@ test('width: w=128 on update and select makes a wide board (cols 128); no w is 6
   assert.equal(b.cols, 128);
   assert.equal(s.store.get('home').cols, 128);
   assert.equal(s.store.get('home').v, v, 'the width is no settings change');
-  // Transit for the width: Morse runs north-south, so the split (the default).
+  // Transit for the width: Morse's Red Line reaches the Loop, so the split
+  // (the default), inbound | outbound, with no station line.
   assert.equal(b.view, 'split');
-  assert.deepEqual(b.halves, ['NORTHBOUND', 'SOUTHBOUND']);
-  assert.deepEqual(b.rows.map((r) => [r.h, r.lbl]), [[0, 'HOWARD'], [1, '95TH']]);
+  assert.deepEqual(b.halves, ['INBOUND', 'OUTBOUND']);
+  assert.deepEqual(b.rows.map((r) => [r.h, r.lbl]), [[0, '95TH'], [1, 'HOWARD']]);
+  assert.equal(b.header, null);
   const J0 = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   await s.req('/board/secret123/api/state?b=home', J0('POST', { wideLayout: 'rows' }));
   b = (await s.req('/board/update?b=home&w=128', h)).body;

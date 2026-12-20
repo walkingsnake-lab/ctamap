@@ -87,7 +87,7 @@ test('buses on two panels: beside the trains on the transit screen, no bus varia
   b = (await s.req('/board/update?b=home&w=128&hk=bus', h)).body;
   assert.deepEqual([b.screen, b.view, 'tv' in b], ['transit', 'split', false]);
   // Without buses, or on firmware that doesn't draw them: the usual split.
-  assert.deepEqual((await s.req('/board/update?b=home&w=128&hk=peek', h)).body.halves, ['NORTHBOUND', 'SOUTHBOUND']);
+  assert.deepEqual((await s.req('/board/update?b=home&w=128&hk=peek', h)).body.halves, ['INBOUND', 'OUTBOUND']);
   await s.close();
 });
 

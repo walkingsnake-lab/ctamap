@@ -660,16 +660,6 @@ static void draw_weather(Frame &f, const Value &wx, const Value *warn, double tz
   }
 }
 
-// The split view's station line: the station and clock on rows 27-31 in the
-// dim header grey. Mirrors drawBand() in draw.js.
-static void draw_band(Frame &f, const ustr &name, double now, double tzo, bool clock) {
-  f.text(FONT_SMALL, name, 0, 32, C::dimHead);
-  if (clock) {
-    ustr ck = clock_text(now, tzo);
-    roll_text(f, FONT_SMALL, ck, f.w - 1, 32, C::dimHead, take_roll("hdr.clock", ck));
-  }
-}
-
 static bool is_num(ustr s) {
   if (s.empty()) return false;
   if (s.back() == U'm') s.pop_back();
@@ -807,20 +797,18 @@ View build_transit_view(const Value &p, double now) {
   return v;
 }
 
-// A wide board's halves (draw.js buildHalvesView, HALVES, SPLIT_TOPS):
-// split (northbound | southbound, the payload's `halves` labels on top, the
-// station line at the bottom) or cols2 (two columns under the header). Rows
-// carry `h`; both halves share row tops, set by the fuller one.
+// A wide board's halves (draw.js buildHalvesView, HALVES, splitTops):
+// split (inbound | outbound or by compass, the payload's `halves` labels on
+// top, rows as under a header, no station line) or cols2 (two columns under
+// the header). Rows carry `h`; both halves share row tops, set by the
+// fuller one.
 static const int HALVES[2][2] = {{0, 61}, {66, 127}};
 // The line between the halves (draw.js GUTTER_X): 1 px clear of the left
 // times, 2 of the right blocks.
 static const int GUTTER_X = 63;
-static std::vector<int> split_tops(int n) {
-  if (n <= 0) return {};
-  if (n == 1) return {14};
-  if (n == 2) return {10, 18};
-  return {8, 14, 20};
-}
+// The split's rows: as under a header (its labels), no weather strip
+// (draw.js splitTops).
+static std::vector<int> split_tops(int n, bool hdiv) { return row_tops(std::min(n, 3), true, false, hdiv); }
 
 static View build_halves_view(const Value &p, double now) {
   bool split = p["view"].eq("split");
@@ -828,20 +816,26 @@ static View build_halves_view(const Value &p, double now) {
   std::vector<LiveRow> per[2];
   for (const LiveRow &r : rows) per[(*r.src)["h"].truthy() ? 1 : 0].push_back(r);
   int n = (int)std::max(per[0].size(), per[1].size());
-  std::vector<int> tops = split ? split_tops(std::min(n, 3)) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
+  std::vector<int> tops = split ? split_tops(n, p["headerDivider"].is_true()) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
-  if (split) v.wx = nullptr;
+  if (split) {
+    v.wx = nullptr;
+    v.has_header = false;  // no station line (draw.js: header null)
+  }
   // A line parts the halves (draw.js gutterSpan), the full height between
-  // the bars: in the split from the top (between the labels) to the station
-  // line, in two columns from under the header to the bottom or the weather
-  // strip. Always in the split; in two columns when both have rows.
-  if (split || (!per[0].empty() && !per[1].empty())) {
-    v.gut0 = split || !v.has_header ? 0 : v.hdiv ? 8 : 7;
-    v.gut1 = (split ? v.has_header : v.wx != nullptr) ? (v.hdiv ? 24 : 25) : 31;
+  // the bars: the split's top to bottom, two columns' from under the header
+  // to the bottom or the weather strip. Always in the split; in two columns
+  // when both have rows.
+  if (split) {
+    v.gut0 = 0;
+    v.gut1 = 31;
+  } else if (!per[0].empty() && !per[1].empty()) {
+    v.gut0 = !v.has_header ? 0 : v.hdiv ? 8 : 7;
+    v.gut1 = v.wx != nullptr ? (v.hdiv ? 24 : 25) : 31;
   }
   for (int h = 0; h < 2; h++)
     for (size_t i = 0; i < per[h].size(); i++) {
@@ -997,10 +991,10 @@ static void draw_stale(Frame &f, const Value &p) {
   if (p["stale"].truthy()) f.fill(0, 0, f.w, 1, C::red);
 }
 
-// Wide board, northbound | southbound (draw.js drawSplit): each half's label
-// on rows 1-5, its rows, the station line at the bottom, the divider lines
-// (row 7, and row 25 over the station line) with headerDivider, the line
-// between the halves as in two columns; NO TRAINS in a half with none.
+// Wide board, inbound | outbound or by compass (draw.js drawSplit): each
+// half's label on rows 1-5, its rows below as under a header, the line
+// between the halves top to bottom; no station line. headerDivider: a line
+// on row 7. NO TRAINS where one row would sit in a half with none.
 static void draw_split(Frame &f, const View &view) {
   for (int h = 0; h < 2; h++) {
     int x0 = HALVES[h][0], x1 = HALVES[h][1];
@@ -1010,16 +1004,12 @@ static void draw_split(Frame &f, const View &view) {
       if ((r.h == 1 ? 1 : 0) == h) any = true;
     if (!any) {
       ustr nt = U"NO TRAINS";
-      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), 19, C::noTrains);
+      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), split_tops(1, view.hdiv)[0] + 5, C::noTrains);
     }
   }
   if (view.hdiv) f.fill(0, 7, f.w, 1, C::divider);
-  if (view.has_header) {
-    if (view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
-    draw_band(f, view.header, view.now, view.tzo, view.clock);
-  }
   if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
-  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.has_header ? (view.hdiv ? 24 : 25) : 31);
+  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, 31);
   for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
   f.pop_clip();
 }

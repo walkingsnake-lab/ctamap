@@ -1159,25 +1159,25 @@ async function build() {
     {
       const q = wideFrom('belmont-2026-10-03-2316.json', '41320', 'BELMONT', { alerts: ['RD'] });
       add('wide transit split alert', q, at(q));
-      // Divider lines: under the split's labels and over its station line;
+      // Divider lines: under the split's labels (no station line since Dec 19, 2026);
       // under the header and over the weather strip.
       for (const [file, mapid, name, layout] of [['belmont-2026-10-03-2316.json', '41320', 'BELMONT', 'split'], ['howard-2026-10-03-2316.json', '40900', 'HOWARD', 'split'], ['morse-2026-10-03-2316.json', '40100', 'MORSE', 'rows']]) {
         const d = wideFrom(file, mapid, name, { layout, wx: layout === 'rows' ? WX : null, extra: { headerDivider: true } });
         add(`wide transit ${d.view} ${name} dividers`, d, at(d));
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
-      add('wide transit split dividers no station line', dn, [{ screen: 'transit' }]);
-      // The line between the split's halves (Dec 19, 2026), the full height
-      // above the station line: one, two and three rows a half, and beside an
-      // empty half.
+      add('wide transit split dividers, header null', dn, [{ screen: 'transit' }]);
+      // The line between the split's halves (Dec 19, 2026), top to bottom (no
+      // station line, even with a header in the payload): one, two and three
+      // rows a half, and beside an empty half.
       {
         const t1 = 1_800_000_000;
         const sr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 8) * 60, t1 + (m + 15) * 60], s: [0, 0, 1], a: 0, h });
         const all = [sr('RD', 'HOWARD', 0, 2), sr('PR', 'LINDEN', 0, 5), sr('BR', 'KIMBALL', 0, 9), sr('RD', '95TH', 1, 1), sr('PR', 'LOOP', 1, 6), sr('BR', 'LOOP', 1, 11)];
-        const sp = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'BELMONT', view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'], rows: all, wx: null, warn: null };
+        const sp = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'BELMONT', view: 'split', halves: ['INBOUND', 'OUTBOUND'], rows: all, wx: null, warn: null };
         for (const k of [1, 2, 3]) add(`wide transit split line, ${k} a half`, { ...sp, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
         add('wide transit split line, dividers', { ...sp, headerDivider: true }, [{ screen: 'transit' }]);
-        add('wide transit split line, no station line', { ...sp, header: null }, [{ screen: 'transit' }]);
+        add('wide transit split line, header null', { ...sp, header: null }, [{ screen: 'transit' }]);
         add('wide transit split line, one half empty', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
         add('wide transit split line, uneven halves', { ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }, at({ ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }));
       }

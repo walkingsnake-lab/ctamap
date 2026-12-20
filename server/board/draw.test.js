@@ -641,19 +641,20 @@ test('width: wide transit and ticker draw 128 across; overnight once, in the mid
   const sf = draw.render(split);
   assert.ok(count(sf, '#808080', 0, 1, 40, 5) > 0 && count(sf, '#808080', 66, 1, 110, 5) > 0, 'both labels');
   assert.ok(count(sf, '#ffb000', 40, 8, 61, 22) > 0 && count(sf, '#ffb000', 100, 8, 127, 22) > 0, 'times in both halves');
-  // Divider lines: under the labels (row 7) and over the station line (25),
-  // as the other views; no station line, no bottom line. By default only
-  // the line between the halves (x63, beside the rows).
-  assert.equal(count(sf, draw.C.divider, 0, 0, 127, 31), count(sf, draw.C.divider, 63, 0, 63, 31), 'no lines across by default');
-  assert.equal(count(sf, draw.C.divider, 63, 0, 63, 31), 26, 'the line between the halves, rows 0-25');
+  // No station line (Dec 19, 2026), even with a header in the payload: by
+  // default only the line between the halves, top to bottom (x63). Divider
+  // lines: under the labels (row 7) only.
+  assert.equal(count(sf, draw.C.dimHead, 0, 24, 127, 31), 0, 'no station line');
+  assert.equal(count(sf, draw.C.divider, 0, 0, 127, 31), 32, 'only the line between the halves');
+  assert.equal(count(sf, draw.C.divider, 63, 0, 63, 31), 32, 'rows 0-31');
   const sd = draw.render({ ...split, headerDivider: true });
-  assert.deepEqual([7, 25].map((y) => count(sd, draw.C.divider, 0, y, 127, y)), [128, 128]);
-  assert.ok(count(sd, draw.C.dimHead, 0, 27, 127, 31) > 0, 'the station line dim');
-  const sn = draw.render({ ...split, header: null, headerDivider: true });
-  assert.deepEqual([7, 25].map((y) => count(sn, draw.C.divider, 0, y, 127, y)), [128, 1], 'row 25: only the line between the halves');
-  // An empty half says so.
+  assert.deepEqual([7, 25].map((y) => count(sd, draw.C.divider, 0, y, 127, y)), [128, 1]);
+  // Rows as under a header: one row a half at 16 (18 under the divider).
+  assert.ok(count(sf, '#ffb000', 40, 16, 61, 20) > 0 && count(sf, '#ffb000', 40, 0, 61, 15) === 0, 'the row at 16');
+  // An empty half says so, where one row would sit.
   const half = draw.render({ ...split, rows: [split.rows[0]] });
-  assert.ok(count(half, '#6c6c6c', 66, 14, 127, 19) > 0, 'NO TRAINS');
+  assert.ok(count(half, '#6c6c6c', 66, 16, 127, 20) > 0, 'NO TRAINS');
+  assert.equal(count(half, '#6c6c6c', 66, 0, 127, 15) + count(half, '#6c6c6c', 66, 21, 127, 31), 0, 'NO TRAINS on rows 16-20');
   // Ticker: the band to the right edge, the status icon at 120-126.
   const t = draw.render(p, { screen: 'ticker' });
   assert.equal(t.w, 128);
@@ -693,17 +694,19 @@ test('wide halves: a line between them, the full height between the bars, in two
   assert.deepEqual(line(draw.render({ ...p, header: null })), range(0, 31));
   // One column only: no second list to part from.
   assert.deepEqual(line(draw.render({ ...p, rows: rows.filter((r) => !r.h) })), []);
-  // The split (Dec 19, 2026): from the top, between the labels, to over the
-  // station line (25; 24 over its divider), or the bottom without it; also
-  // beside a half that says NO TRAINS.
-  const sp = { ...p, view: 'split', halves: ['NORTHBOUND', 'SOUTHBOUND'] };
-  assert.deepEqual(line(draw.render({ ...sp, rows: [rows[0], rows[3]] })), range(0, 25));
-  assert.deepEqual(line(draw.render({ ...sp, rows })), range(0, 25));
-  assert.deepEqual(line(draw.render({ ...sp, headerDivider: true, rows })), range(0, 25));
-  assert.deepEqual(draw.buildTransitView({ ...sp, headerDivider: true, rows }, p.now).gut, [0, 24]);
+  // The split (Dec 19, 2026): top to bottom, between the labels (no
+  // station line), with or without divider lines; also beside a half that
+  // says NO TRAINS.
+  const sp = { ...p, view: 'split', halves: ['INBOUND', 'OUTBOUND'] };
+  assert.deepEqual(line(draw.render({ ...sp, rows: [rows[0], rows[3]] })), range(0, 31));
+  assert.deepEqual(line(draw.render({ ...sp, rows })), range(0, 31));
+  assert.deepEqual(line(draw.render({ ...sp, headerDivider: true, rows })), range(0, 31));
   assert.deepEqual(line(draw.render({ ...sp, header: null, rows })), range(0, 31));
-  assert.deepEqual(line(draw.render({ ...sp, rows }, { view: draw.createTransitAnimator().step({ ...sp, rows }, p.now, 0) })), range(0, 25), 'the animator\'s frames too');
-  assert.deepEqual(line(draw.render({ ...sp, rows: rows.filter((r) => !r.h) })), range(0, 25));
+  assert.deepEqual(line(draw.render({ ...sp, rows }, { view: draw.createTransitAnimator().step({ ...sp, rows }, p.now, 0) })), range(0, 31), 'the animator\'s frames too');
+  assert.deepEqual(line(draw.render({ ...sp, rows: rows.filter((r) => !r.h) })), range(0, 31));
+  // Its rows sit as under a header: three a half at 9, 17, 25 (10, 18, 26 under the divider).
+  assert.deepEqual(draw.buildTransitView({ ...sp, rows }, p.now).rows.filter((r) => r.h === 0).map((r) => r.top), [9, 17, 25]);
+  assert.deepEqual(draw.buildTransitView({ ...sp, headerDivider: true, rows }, p.now).rows.filter((r) => r.h === 0).map((r) => r.top), [10, 18, 26]);
 });
 
 test('bus rows: the grey block, kept with "--" when nothing is predicted', () => {
