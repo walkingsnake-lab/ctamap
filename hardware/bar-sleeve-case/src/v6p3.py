@@ -106,7 +106,8 @@ UB_HEAD_D, UB_HEAD_K, UB_L = 6.9, 1.65, 8.0   # V6.1: the screws from below are 
 UB_CL = 0.3                      # round the head in its counterbore, at every place it can sit
 UB_SINK = 0.2                    # the head this far under the bottom face ...
 UB_DEEPER = 0.0                  # ... and this much deeper again: v6p3x2.py's 5 mm wall (the tip keeps its reach into the insert)
-UB_LOC_D = 3.2                   # a locating hole's width across its slot (on a 3.0 shank): along x the sleeve sits by it
+UB_LOC_D = 3.3                   # a locating hole's width across its slot (on a 3.0 shank): along x the sleeve sits by it (3.3:
+                                 # a hole printed in a wall comes out narrow, and 3.2 would have to be just right; review, Dec 20)
 UB_WALL_MIN = 1.4                # walnut left over a counterbore's floor, at least (the back rebate's seat, moved forward by SEAT_FWD, is the thinnest)
 SLEEVE_SHRINK = float(os.environ.get('V6_SLEEVE_SHRINK', '0'))     # V6.1: how much smaller the sleeve's filament prints across
 CHASSIS_SHRINK = float(os.environ.get('V6_CHASSIS_SHRINK', '0'))   # the bed, and the chassis's: their STLs are written that much
@@ -114,8 +115,14 @@ CHASSIS_SHRINK = float(os.environ.get('V6_CHASSIS_SHRINK', '0'))   # the bed, an
                                  # sleeve and a chassis half calipered across the bed (the owner's Dec 20 list)
 FRONT_CL = 0.3                   # the chassis's front edge stays this far behind the diffuser's flange
 STANDOFF_L, STANDOFF_AF = 30.0, 5.5          # M3 male-female hex standoff in each panel insert
-WASHER_T = 0.5                   # an M3 washer between each standoff and its post
-WASHER_REC = (7.4, 0.3)          # a recess in each post's foot that holds its washer while the panel is lowered in
+# V6.1: no washers (owner, Dec 20: they got skipped, a fiddly step, and a skipped set left the panels 0.5 back with the
+# flanges prying on the chassis's front edge). Each standoff's hex bears on its post's foot round a POST_HOLE hole:
+# 13.6 mm2 of hex on a 4.0 hole (10.3 on V6.0's 4.5), the post's float +/-0.5 (sized against the panel's place in the bore
+# and the chassis's shrink; rows in check()). The floor 0.35 thicker keeps the back screws' seat where V6.0 had it (y 61.55)
+POST_HOLE = 4.0
+POST_FLOOR = 3.35
+DR.POST_HOLE = P3.SO_HOLE = POST_HOLE
+P3.SO_FLOOR = POST_FLOOR
 SKIN_CL_D = 3.4                  # M3 clearance through the walnut
 INS_D, INS_DEPTH, INS_RELIEF = 4.4, 5.0, 3.2   # heat-set insert M3 x D5 x L4: the hole, its depth, room past it
 FASTEN = os.environ.get('V6_FASTEN', 'insert')
@@ -181,8 +188,8 @@ HZ = BORE_HZ - DR.TRAY_CL - DR.TRAY_WT
 ZIN0, ZIN1 = ZC - HZ, ZC + HZ
 ZO0, ZO1 = ZIN0 - DR.TRAY_WT, ZIN1 + DR.TRAY_WT
 PB = PANEL_BACK + RIM_GAP                                   # the panel's back in V6
-BOSS_Y = PB + STANDOFF_L + WASHER_T                         # the posts' feet: a standoff and its washer behind the panel
-FOOT_DY = BOSS_Y - WASHER_REC[1] - P3.FOOT_Y                # how far V5's post feet move back
+BOSS_Y = PB + STANDOFF_L                                    # the posts' feet: a standoff behind the panel (no washer, V6.1)
+FOOT_DY = BOSS_Y - P3.FOOT_Y                                # how far V5's post feet move back
 CENTRE_POSTS = [q for q in DR.INSERTS if q not in DR.CORNERS]
 UNDER_XY = [(sx * x, DR.BOT_Y) for sx in (-1, 1) for x in C.SCREW_XS]      # the two screws from below (V5's x +/-46)
 # louver ties (p4v55.py's scheme): stretches of the rows left solid from the wall to the back plate, so the walls are not
@@ -520,7 +527,6 @@ def chassis():
     t = t ^ prism_y(rr_cs(BORE_HX - DR.TRAY_CL, BORE_HZ - DR.TRAY_CL, BORE_R - DR.TRAY_CL), 0, D)
     t = t - box(-400, 400, 0, DR.YF + RIM_GAP + FRONT_CL, -5, H + 5)
     t = t + at_knob(ledges())                                   # under the encoder board (V5's slot and rails are the tray's)
-    t = t - Manifold.batch_boolean([cyl_y(x, ZC + z, BOSS_Y - WASHER_REC[1] - 1, BOSS_Y, WASHER_REC[0], 48) for x, z in DR.INSERTS], ADD)
     t = t + back_lip()
     t = t + pads(t) + lands()
     return max(t.decompose(), key=lambda m: m.volume())
@@ -582,7 +588,6 @@ def standoffs():
     out = []
     for x, z in DR.INSERTS:
         out.append(Manifold.cylinder(STANDOFF_L, af, af, 6).rotate([-90, 0, 0]).translate([x, PB, ZC + z]))
-        out.append(cyl_y(x, ZC + z, PB + STANDOFF_L, PB + STANDOFF_L + WASHER_T, 7.0, 32))
     return Manifold.batch_boolean(out, ADD)
 
 
@@ -612,7 +617,7 @@ def screws():
     """seated: the screws from below (M3 x 8 flanged button heads, the flange on its counterbore's floor; under_screws()),
     six M3 x 8 flanged into the standoffs from the back"""
     back = []
-    seat = BOSS_Y - WASHER_REC[1] + P3.SO_FLOOR
+    seat = BOSS_Y + P3.SO_FLOOR
     for x, z in DR.INSERTS:
         back.append(cyl_y(x, ZC + z, seat - 8.0, seat, 3.0, 24) + cyl_y(x, ZC + z, seat, seat + 1.65, 6.9, 32))
     u = lambda l: Manifold.batch_boolean(l, ADD)
@@ -669,6 +674,10 @@ def vent_area(t, fall=None):
 SHRINK_MAX = 0.003                 # a sleeve this much smaller or larger than the chassis along x, which the slots take
 
 
+SLOT_WHY = f'a sleeve {SHRINK_MAX * 100:g}% off the chassis about the locator, either way'
+SLOT_NEED = lambda x, dist: (-dist * SHRINK_MAX, dist * SHRINK_MAX)   # where a slot's screw can sit, about its hole (v6p3x2 sets its own)
+
+
 def under_rows(sl, ch, v, face=0.0, holes=None):
     """V6.1: the screws from below. Each one, wherever the chassis can put it (its x range and Y_FWD / Y_BACK), clear of the
     walnut; its flange covering its hole; the slots' x range against a sleeve SHRINK_MAX off the chassis about the locator;
@@ -682,7 +691,7 @@ def under_rows(sl, ch, v, face=0.0, holes=None):
         one = lambda dx, dy: cyl_z(x + dx, y + dy, face + UB_SINK + UB_DEEPER, face + ub_depth(), UB_HEAD_D - 0.02, 32) + \
             cyl_z(x + dx, y + dy, face + ub_depth(), face + ub_depth() + UB_L, 3.0 - 0.02, 24)
         worst = max([worst] + [v(one(px - x, py - y), sl) for px, py in ub_places(x, y, xr)])
-        covers.append(round(ub_cover(x, y, xr, d), 2))
+        covers.append((x, round(ub_cover(x, y, xr, d), 2)))
     t = UB_WALL_MIN
     col = Manifold.batch_boolean([Manifold.batch_hull([cyl_z(px, py, face + ub_depth() + 0.01, face + ub_depth() + t, UB_HEAD_D + 2 * UB_CL - 0.1, 48) for px, py in ub_places(x, y, xr)])
                                   - Manifold.batch_hull([cyl_z(px, py, face - 1, face + WALL + 2, (d or SKIN_CL_D) + 0.1, 32) for px, py in ub_places(x, y, xr)])
@@ -690,12 +699,19 @@ def under_rows(sl, ch, v, face=0.0, holes=None):
     void = (col - sl).volume()
     rows.append((f'walnut over every counterbore\'s floor, {t:g} thick at least (the back rebate, the bottom key\'s rebate)', 0.0 if void < 0.002 else round(1.0 + void, 2)))
     rows.append((f'screws from below at every place the chassis can put them (x ranges, {-Y_FWD:g} to +{Y_BACK:g} along the depth) / walnut', worst))
-    rows.append((f'flanges cover their holes at the worst place, {covers} (0.05 or more)', 0.0 if min(covers) >= 0.05 else round(0.1 - min(covers), 2)))
+    cmin = min(c for x, c in covers)
+    rows.append((f'flanges cover their holes at the worst place, ' + ', '.join(f'x {x:+g}: {c}' for x, c in covers) + ' (0.05 or more)',
+                 0.0 if cmin >= 0.05 else round(0.1 - cmin, 2)))
     loc = [x for x, y, xr, d in holes if xr == (0.0, 0.0)]
-    need = [round(abs(x - min(loc, key=lambda q: abs(q - x))) * SHRINK_MAX, 2) for x, y, xr, d in holes if xr != (0.0, 0.0)]
-    have = [round(min(-xr[0], xr[1]), 2) for x, y, xr, d in holes if xr != (0.0, 0.0)]
-    rows.append((f'slots along x, either way: {have}, for a sleeve {SHRINK_MAX * 100:g}% off about its locator: {need}',
-                 max([0.0] + [round(n - h, 2) for n, h in zip(need, have) if n > h])))
+    short, txt = 0.0, []
+    for x, y, xr, d in holes:
+        if xr == (0.0, 0.0):
+            continue
+        dist = abs(x - min(loc, key=lambda q: abs(q - x)))
+        lo, hi = SLOT_NEED(x, dist)
+        short = max(short, round(xr[0] - lo, 2), round(hi - xr[1], 2))
+        txt.append(f'x {x:+g}: {xr[0]:+.2f} to {xr[1]:+.2f} for {lo:+.2f} to {hi:+.2f}')
+    rows.append((f'slots along x ({SLOT_WHY}): ' + '; '.join(txt), max(0.0, short)))
     tip = face + ub_depth() + UB_L
     eng = min(tip, ZO0 + 4.0) - ZO0                                 # an M3 x 4 insert pressed flush with the boss's face
     rows.append((f'screws from below: the tip at z {tip:.2f}, {eng:.2f} in the insert flush at the boss (4.0 wanted), {ZO0 + INS_DEPTH - tip:.2f} short of its hole\'s end',
@@ -715,6 +731,21 @@ def float_rows(hung, chs, plg, v, steps=None):
     steps = steps or (-Y_FWD, -Y_FWD / 2, Y_BACK / 2, Y_BACK)
     return [(f'chassis and what it carries, {-Y_FWD:g} to +{Y_BACK:g} along the depth / sleeve, collar, encoder', max(v(chs.translate([0, q, 0]), hung) for q in steps)),
             (f'the largest USB-C plug housing (12.85 x 7.0) on the receptacle, {-Y_FWD:g} to +{Y_BACK:g} / sleeve', max(v(plg.translate([0, q, 0]), hung) for q in steps))]
+
+
+POST_OFF = 0.45                  # rows: a post this far off its insert, any way across (of POST_HOLE's 0.5)
+
+
+def post_rows(ch_open, ch, back, so, v):
+    """V6.1, no washers: the back screws POST_OFF off centre every way across / the chassis with the seats' planes cut out
+    (ch_open); the standoffs' ends on the posts' feet (the panel's depth datum at the back) and the hex's bearing there"""
+    d = POST_OFF / math.sqrt(2)
+    offs = [(POST_OFF, 0), (-POST_OFF, 0), (0, POST_OFF), (0, -POST_OFF), (d, d), (d, -d), (-d, d), (-d, -d)]
+    hexa = CrossSection.circle(STANDOFF_AF / math.sqrt(3), 6)
+    bear = min((hexa - CrossSection.circle(POST_HOLE / 2 + 0.02, 64).translate([dx, dz])).area() for dx, dz in offs)
+    return [(f'back screws {POST_OFF:g} off centre, every way across / chassis (the {POST_HOLE:.1f} holes)', max(v(back.translate([dx, 0, dz]), ch_open) for dx, dz in offs)),
+            ('standoffs 0.05 further back / chassis: their ends bear on the posts\' feet (> 0)', 0.0 if v(so.translate([0, 0.05, 0]), ch) > 0.01 else 1.0),
+            (f'a standoff\'s hex on its post\'s foot, {POST_OFF:g} off centre: {bear:.1f} mm2 (12 or more; V6.0\'s bare hex on 4.5: 10.3)', 0.0 if bear >= 12.0 else round(12.0 - bear, 1))]
 
 
 def check(P):
@@ -748,7 +779,9 @@ def check(P):
              v(at_knob(box(-PIX[0] - 0.5, PIX[0] + 0.5, KY + PIX[1] - 0.5, KY + PIX[2] + 0.5, SN.EB_TOP, SN.EB_TOP + PIX[3] + 1.0)), ch + col))]
     # screws
     rows += under_rows(sl, ch, v)
-    rows.append(('back screws / chassis (holes open)', v(S['back'], ch - box(-400, 400, BOSS_Y - WASHER_REC[1] + P3.SO_FLOOR - 0.01, BOSS_Y - WASHER_REC[1] + P3.SO_FLOOR + 0.03, -5, H + 5))))
+    ch_open = ch - box(-400, 400, BOSS_Y + P3.SO_FLOOR - 0.01, BOSS_Y + P3.SO_FLOOR + 0.03, -5, H + 5)
+    rows.append(('back screws / chassis (holes open)', v(S['back'], ch_open)))
+    rows += post_rows(ch_open, ch, S['back'], so, v)
     rows.append(('back screws / panel, S3, sensor, encoder', v(S['back'], pan + s3 + sen + enc)))
     # USB-C (v6.check)
     py, pz = DR.PORT_Y, DR.PORT_Z
@@ -775,7 +808,7 @@ def check(P):
     # the ways in
     steps = (0.3, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60, 70)
     front = pan + so + dif                                         # V5's order: the panel first (its top edge passes where the
-    rows.append(('panel, standoffs and washers, diffuser into the sleeve first (0.3-70 mm out)',   # encoder's board hangs), ...
+    rows.append(('panel, standoffs, diffuser into the sleeve first (0.3-70 mm out)',   # encoder's board hangs), ...
                  round(max(v(front.translate([0, q, 0]), sl) for q in steps), 2)))
     cha = ch + s3 + sen + P['sled']                                # ... then the encoder into its collar, then the chassis
     rows.append(('chassis (S3, sensor, sled) sliding in past the encoder in its collar and the seated panel (0.3-70 mm out)',
@@ -852,7 +885,7 @@ if __name__ == '__main__':
         shutil.copyfile(os.path.join(here, '..', 'stl', a + '.stl'), os.path.join(out, pre + b + '.stl'))
     print('reused:', ', '.join(pre + b for _, b in reused))
     print(dict(case=[round(2 * HW, 1), round(H, 1), D], wall=WALL, rim_gap=RIM_GAP, rebate=(REB_T, round(D - SEAT_Y, 2)), knob_x=KX, sensor_x=V.SENSOR_X,
-               post_seat_from_back=round(DR.Y1 - (BOSS_Y - WASHER_REC[1] + P3.SO_FLOOR), 2), under_tip_past_boss=round(ub_depth() + UB_L - ZO0, 2),
+               post_seat_from_back=round(DR.Y1 - (BOSS_Y + P3.SO_FLOOR), 2), under_tip_past_boss=round(ub_depth() + UB_L - ZO0, 2),
                sleeve_shrink=SLEEVE_SHRINK, chassis_shrink=CHASSIS_SHRINK))
     hits = 0
     for name, val in check(P):
