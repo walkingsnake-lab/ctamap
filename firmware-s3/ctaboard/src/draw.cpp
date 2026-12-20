@@ -917,6 +917,9 @@ static const int CHRONO_BLOCK_X = 4, CHRONO_LABEL_X = 9;
 // lnc: labels in the line's color instead of white. A line with a major
 // alert: the alert label, then the ticker's red alert circle. Static.
 static void draw_view_row(Frame &f, const ViewRow &row, bool lnc) {
+  // A row waiting to fade in (alpha 0) draws nothing (draw.js drawViewRow):
+  // drawn, it would paint black over the row fading out in its place.
+  if (row.alpha <= 0) return;
   int top = (int)jsround(row.top);
   bool chrono = row.num.has_value();
   RGB lc = line_color(row.ln);

@@ -490,6 +490,18 @@ async function build() {
     ].filter((r) => r.t.length);
     seq('anim row leaves', [{ p: { rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t, i) => ({ p: { rows: rowsAt(true) }, now: NOW + 60, t, blink: i % 3 === 0 }))]);
   }
+  // A destination swapped for another in the same slot: the new row waits
+  // (alpha 0) while the old one fades out, and must not paint over it.
+  {
+    const rowsAt = (swapped, h) => [
+      { ln: 'RD', lbl: 'HOWARD', t: [min(4), min(12)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) },
+      swapped ? { ln: 'BR', lbl: 'LOOP', t: [min(6), min(14)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) } : { ln: 'PR', lbl: 'LINDEN', t: [min(2), min(30)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) },
+      { ln: 'RD', lbl: '95TH', t: [min(3), min(11)], s: [0, 0], a: 0, ...(h ? { h: 1 } : {}) },
+    ];
+    seq('anim same-slot swap', [{ p: { rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 12).map((t) => ({ p: { rows: rowsAt(true) }, now: NOW, t }))]);
+    const sp = { cols: 128, view: 'split', halves: ['INBOUND', 'OUTBOUND'] };
+    seq('anim same-slot swap, split', [{ p: { ...sp, rows: rowsAt(false, true) }, now: NOW, t: 0 }, ...ts(1000, 1400, 12).map((t) => ({ p: { ...sp, rows: rowsAt(true, true) }, now: NOW, t }))]);
+  }
   // Divider lines: a row leaves and the others slide between the header's
   // line and the weather strip's.
   {

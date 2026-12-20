@@ -605,6 +605,9 @@
     // lnc: labels in the line's color instead of white. A line with a major
     // alert: the alert label, then the ticker's red alert circle. Static.
     function drawViewRow(f, row, lnc) {
+      // A row waiting to fade in (alpha 0) draws nothing: drawn, its block and
+      // label would paint black over the row fading out in its place.
+      if (row.alpha <= 0) return;
       const top = Math.round(row.top);
       const chrono = row.num != null;
       const line = fade(LINE[row.ln], row.alpha);

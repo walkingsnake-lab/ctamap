@@ -1010,3 +1010,29 @@ test('ticker pager: a longer hold set mid-fade goes back to holding', () => {
     assert.deepEqual(names(o.items), names(SIX));
   });
 });
+
+test('a row waiting to fade in leaves the row fading out where it is untouched', () => {
+  // A destination swapped for another in the same slot: the new row waits
+  // at alpha 0 while the old one fades. Drawn then, its block and label
+  // painted black over the old row (found in review, Dec 19, 2026).
+  const now = 1_800_000_000;
+  const r = (ln, lbl, m) => ({ ln, lbl, t: [now + m * 60, now + (m + 9) * 60], s: [0, 0], a: 0 });
+  for (const [cols, extra] of [[64, {}], [128, { view: 'split', halves: ['INBOUND', 'OUTBOUND'] }]]) {
+    const h = (row, side) => (cols === 128 ? { ...row, h: side } : row);
+    const base = { now, tzo: -21600, screen: 'transit', bright: 100, header: 'BELMONT', view: 'dest', wx: null, warn: null, ...(cols === 128 ? { cols } : {}), ...extra };
+    const p0 = { ...base, rows: [h(r('RD', 'HOWARD', 3), 0), h(r('PR', 'LINDEN', 1), 0), h(r('RD', '95TH', 2), 1)] };
+    const p1 = { ...base, rows: [h(r('RD', 'HOWARD', 3), 0), h(r('BR', 'LOOP', 5), 0), h(r('RD', '95TH', 2), 1)] };
+    const anim = draw.createTransitAnimator();
+    anim.step(p0, now, 0);
+    anim.step(p1, now, 5000);
+    const v = anim.step(p1, now, 5000 + 100);
+    const old = v.rows.find((x) => x.lbl === 'LINDEN'), neu = v.rows.find((x) => x.lbl === 'LOOP');
+    assert.ok(old && old.alpha > 0 && old.alpha < 1, `${cols}: LINDEN fading out`);
+    assert.ok(neu && neu.alpha === 0, `${cols}: LOOP waiting`);
+    assert.equal(Math.round(old.top), Math.round(neu.top), `${cols}: the same slot`);
+    // The frame matches one drawn without the waiting row.
+    const f = draw.render(p1, { now, view: v });
+    const g = draw.render(p1, { now, view: { ...v, rows: v.rows.filter((x) => x !== neu) } });
+    for (let y = 0; y < 32; y++) for (let x = 0; x < f.w; x++) assert.deepEqual(f.get(x, y), g.get(x, y), `${cols}: pixel ${x},${y}`);
+  }
+});
