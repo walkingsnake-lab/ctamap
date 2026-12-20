@@ -24,9 +24,9 @@ const SHORT_DEST = {
   'Jefferson Park': 'Jeff Pk',
   'Cottage Grove': 'Cg Grove',
   // Dec 19, 2026: 'Cumberland' was cut to CUMBERLA (a half) or CUMBERLAN
-  // (a 64) with no cut mark, which read as a typo. 27 px: three times on a
-  // 64, two in a half.
-  'Cumberland': 'Cmbrlnd',
+  // (a 64) with no cut mark, which read as a typo. 31 px: two times, as
+  // Rosemont (the owner's pick over CMBRLND, which kept three on a 64).
+  'Cumberland': 'Cumberld',
 };
 
 // CTA `destNm` -> the full name a wide board shows (wide-spec §3), where

@@ -126,7 +126,7 @@ const LINE_CODES = ['RD', 'BL', 'BR', 'GR', 'OR', 'PR', 'PK', 'YL'];
 // 2026). Saved filters are renamed on load, and a control page left open
 // across the change still posts the old keys. Two old names for one
 // destination leave one row.
-const RENAMED_ROWS = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove', 'BL:Cumberland': 'BL:Cmbrlnd' };
+const RENAMED_ROWS = { 'PK:54th': 'PK:54/Crmk', 'GR:63rd': 'GR:Ashl/63', 'GR:Ashland': 'GR:Ashl/63', 'BL:Forest': 'BL:Forest Pk', 'GR:Cottage': 'GR:Cg Grove', 'BL:Cumberland': 'BL:Cumberld' };
 const renameRows = (rows) => [...new Set(rows.map((r) => RENAMED_ROWS[r] || r))];
 const ROW_RE = new RegExp(`^(${LINE_CODES.join('|')}):[^:]{1,24}$`);
 const BOARD_ID_RE = /^[a-z0-9-]{1,32}$/;

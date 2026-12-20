@@ -314,14 +314,14 @@ test('alerted rows (64): a name short enough keeps its three times; one too long
   assert.ok(5 + measure('small', long.al) + 2 + 5 + 2 + widestTimesWidth(2) <= 64);
 });
 
-test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the two longest', () => {
+test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the three longest', () => {
   const { LINE_DESTS, shortDest } = require('./destinations');
   const t0 = 1_800_000_000;
   for (const [ln, dests] of Object.entries(LINE_DESTS)) for (const d of dests) {
     const name = shortDest(d).name;
     const arr = [180, 600, 1020].map((m, i) => ({ ln, dest: name, known: true, dir: 1, t: t0 + m, s: 0, rn: String(i) }));
     const row = format(arr, base, { now: t0, alerts: new Set([ln]) }).rows[0];
-    const cut = { ROSEMONT: 'ROSEMO', 'FOREST PK': 'FOREST' }[name.toUpperCase()];
+    const cut = { ROSEMONT: 'ROSEMO', CUMBERLD: 'CUMBER', 'FOREST PK': 'FOREST' }[name.toUpperCase()];
     assert.equal(row.al, cut ? cut + String.fromCodePoint(G.CUT) : name.toUpperCase(), `${ln} ${name}`);
     assert.ok(row.t.length >= 2, `${ln} ${name}: ${row.t.length} time(s)`);
   }
@@ -877,7 +877,7 @@ test('wide: a half with more than three destinations shows its three soonest, he
   // 2026; it fell to two columns, mixing the directions across the line).
   const now = 1_800_000_000;
   const a = (dest, dir, m, rn) => ({ ln: 'BL', dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
-  const out = (cum) => [a("O'Hare", 1, 4, '1'), a('Rosemont', 1, 9, '2'), a('Jeff Pk', 1, 7, '3'), a('Cmbrlnd', 1, cum, '4')];
+  const out = (cum) => [a("O'Hare", 1, 4, '1'), a('Rosemont', 1, 9, '2'), a('Jeff Pk', 1, 7, '3'), a('Cumberld', 1, cum, '4')];
   const inb = [a('Forest Pk', 5, 3, '5'), a('UIC', 5, 6, '6')];
   let r = format([...out(12), ...inb], wide('41020'), { now });
   assert.equal(r.view, 'split');
@@ -887,10 +887,10 @@ test('wide: a half with more than three destinations shows its three soonest, he
   assert.equal(r.viewState.soon.halves[0], null, 'the inbound half needed no pick');
   // Cumberland comes sooner than Rosemont, but by less than SWAP_MARGIN: Rosemont holds.
   r = format([...out(8.5), ...inb], wide('41020'), { now, prevView: r.viewState });
-  assert.ok(r.rows.some((x) => x.lbl === 'ROSEMONT') && !r.rows.some((x) => x.lbl === 'CMBRLND'));
+  assert.ok(r.rows.some((x) => x.lbl === 'ROSEMONT') && !r.rows.some((x) => x.lbl === 'CUMBERLD'));
   // By more: it takes Rosemont's place.
   r = format([...out(9 - (SWAP_MARGIN + 30) / 60), ...inb], wide('41020'), { now, prevView: r.viewState });
-  assert.ok(!r.rows.some((x) => x.lbl === 'ROSEMONT') && r.rows.some((x) => x.lbl === 'CMBRLND'));
+  assert.ok(!r.rows.some((x) => x.lbl === 'ROSEMONT') && r.rows.some((x) => x.lbl === 'CUMBERLD'));
   // An end of the line with four departures: the three soonest depart.
   const h = (ln, dest, dir, m, rn) => ({ ln, dest, full: dest, known: true, dir, t: now + m * 60, s: 0, rn });
   const howard = format([h('RD', '95th', 5, 3, 'a'), h('PR', 'Linden', 1, 8, 'b'), h('PR', 'Loop', 5, 2, 'c'), h('YL', 'Skokie', 1, 6, 'd')], wide('40900'), { now });
@@ -967,20 +967,20 @@ test('64 rows: a name that fits beside three times keeps them; a longer one stay
   assert.deepEqual(['ASHL/63', 'CG GROVE', 'FOREST PK'].map((n) => measure('small', n)), [27, 29, 33]);
 });
 
-test('destination names: Cumberland short as CMBRLND; a comma without the space after it', () => {
+test('destination names: Cumberland short as CUMBERLD; a comma without the space after it', () => {
   // Dec 19, 2026 (review: CUMBERLA in a half read as a typo; `LOOP, MIDWAY`
   // left a 6 px gap).
   const { shortDest, fullDest } = require('./destinations');
   const { halfRow } = require('./arrivals');
-  assert.deepEqual(shortDest('Cumberland'), { name: 'Cmbrlnd', known: true });
+  assert.deepEqual(shortDest('Cumberland'), { name: 'Cumberld', known: true });
   assert.equal(fullDest('Cumberland'), 'Cumberland', 'whole on a 128 row');
-  assert.equal(measure('small', 'CMBRLND'), 27, 'three times on a 64 (27 px), two in a half (34)');
+  assert.equal(measure('small', 'CUMBERLD'), 31, 'two times on a 64 (36 px) and in a half (34), as Rosemont');
   assert.equal(shortDest('Loop, Midway').name, 'Loop,Midway');
   assert.equal(fullDest('Loop,  Midway'), 'Loop,Midway');
   const now = 1_800_000_000;
-  const [row] = format([3, 9, 15].map((m, i) => ({ ln: 'BL', dest: 'Cmbrlnd', known: true, dir: 1, t: now + m * 60, s: 0, rn: String(i) })), base, { now }).rows;
-  assert.deepEqual([row.lbl, row.t.length], ['CMBRLND', 3]);
-  assert.equal(halfRow({ ln: 'BL', dest: 'Cmbrlnd', items: [3, 9, 15].map((m) => ({ t: now + m * 60, s: 0 })) }, 1, now, false).t.length, 2);
+  const [row] = format([3, 9, 15].map((m, i) => ({ ln: 'BL', dest: 'Cumberld', known: true, dir: 1, t: now + m * 60, s: 0, rn: String(i) })), base, { now }).rows;
+  assert.deepEqual([row.lbl, row.t.length], ['CUMBERLD', 2]);
+  assert.equal(halfRow({ ln: 'BL', dest: 'Cumberld', items: [3, 9, 15].map((m) => ({ t: now + m * 60, s: 0 })) }, 1, now, false).t.length, 2);
 });
 
 test('64 rows: a name too long beside two times is still cut, and keeps both', () => {
