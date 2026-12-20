@@ -164,23 +164,26 @@ SLOTS = {-142: (-0.60, 0.30), -50: (-0.30, 0.30), 142: (-0.30, 0.30)}   # (V6.1 
 SHRINK_MAX = 0.0023                # 0.23%: chassis B against the sleeve, either way, at +142 (its flange still over the hole)
 SLEEVE_K_MAX, SLEEVE_K_RES = 0.0025, 0.0005   # the walnut's own shrink, unmeasured (0 to this) / left after V6_SLEEVE_SHRINK
 SEAM_GAP_MAX = 0.2                 # a seam left this open at glue-up (the owner has seen about that, Dec 20)
+CHASSIS_K = 0.0021                 # ... and chassis A's own PETG shrink about its panel's centre (0.21%, as the diffuser's): its
+                                   # bosses are 46 from it, so +/-0.10, which the shank's clearance in its slot takes (S.SLOT_SHANK)
 
 
 def slot_need(x, dist):
     """where a slot's screw can sit about its hole: chassis A's (x < 0) against the walnut's shrink and the seam, B's +142
     against SHRINK_MAX either way"""
     if x > 0:
-        return -dist * SHRINK_MAX, dist * SHRINK_MAX
+        return -dist * SHRINK_MAX, dist * SHRINK_MAX, 0.0
+    own = abs(abs(x) - PANEL_CX) * CHASSIS_K
     if S.SLEEVE_SHRINK:
-        return -dist * SLEEVE_K_RES, SEAM_GAP_MAX + dist * SLEEVE_K_RES
-    return -dist * SLEEVE_K_MAX, SEAM_GAP_MAX
+        return -dist * SLEEVE_K_RES - own, SEAM_GAP_MAX + dist * SLEEVE_K_RES + own, S.SLOT_SHANK
+    return -dist * SLEEVE_K_MAX - own, SEAM_GAP_MAX + own, S.SLOT_SHANK
 
 
 def set_slots():
     """v6p3's slot rows: this bar's needs"""
     S.SHRINK_MAX, S.SLOT_NEED = SHRINK_MAX, slot_need
     S.SLOT_WHY = (f'A: the walnut {"compensated, " + format(SLEEVE_K_RES * 100, "g") + "% left" if S.SLEEVE_SHRINK else "0 to " + format(SLEEVE_K_MAX * 100, "g") + "% small"}'
-                  f' and a seam 0 to {SEAM_GAP_MAX:g} open; B: {SHRINK_MAX * 100:g}% off chassis B either way')
+                  f', a seam 0 to {SEAM_GAP_MAX:g} open and chassis A {CHASSIS_K * 100:g}% small about its panel\'s centre; B: {SHRINK_MAX * 100:g}% off chassis B either way')
 
 
 RIM_DEG, RIM_IN = 55.0, 2.0        # V6.1: the rim on a 55 deg seat (0.70 of the 45 deg seat's outward push on the walls, as V7's
@@ -234,6 +237,8 @@ if STAGE == 'skin':
                                    # takes the whole 4 mm insert (plan review, Dec 20)
     PX.V.set_seat(RIM_DEG, RIM_IN, 0.6)   # after v6p3, which sets the 64's (45 deg, 1.8)
     S.RIM_IN = RIM_IN
+    S.END_CL = round((RIM_IN - PX._DF.BEV - S.DIFF_COVER + S.LONG_CL) / 2, 3)   # V6.1: v6p3's end play rule on this rim: 0.75,
+    PX._DF.set_end_cl(S.END_CL)    # so every half's outer end moves 0.45 before it meets its seat (the 64's: 0.65, 0.35)
     set_slots()
     S.UNDER_HOLES = [(sx * x, DR.BOT_Y, (0.0, 0.0) if sx * x == LOCATOR_X else SLOTS[sx * x], S.UB_LOC_D if sx * x == LOCATOR_X else None)
                      for sx in (-1, 1) for x in (50.0, 142.0)]
@@ -581,6 +586,8 @@ if THICK:                          # V6P3X2_WALL: the collar on the thicker slee
     DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
 S.UB_DEEPER = 0.5 * THICK          # as the skin stage: the counterbores and the screws from below
 set_slots()
+CH_LAYER = 0.2                     # V6.1: the chassis halves print at 0.2 mm layers (not the single's 0.24): the inner posts' feet stand
+DR.BRIDGE_LH = CH_LAYER            # SPLICE_T (1.6, 8 layers) behind the others, and at 0.24 a slicer rounds them 0.16 apart (review, Dec 20)
 HOLES = [(sx * x, DR.BOT_Y, (0.0, 0.0) if sx * x == LOCATOR_X else SLOTS[sx * x], S.UB_LOC_D if sx * x == LOCATOR_X else None)
          for sx in (-1, 1) for x in (50.0, 142.0)]
 import panel
@@ -849,16 +856,25 @@ def check(P, sk):
     rows += S.under_rows(sl, ch, v, face=-THICK, holes=HOLES)       # V6.1: the counterbores, their ranges, the flange's cover, the thread
     plg = S.usb_housing().translate([PANEL_CX, 0, 0])
     rows += S.float_rows(sl + P['plain_collar'] + enc + P['keys'], ch + P['s3'] + P['sensor'] + P['sled'] + P['back'], plg, v)
+    k_rel = SLEEVE_K_RES + 0.0005                              # the diffusers' ends: the walnut compensated (V6_SLEEVE_SHRINK) and
+    rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel)   # theirs (DIFF_SCALE)
+    if not S.SLEEVE_SHRINK:
+        print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small takes '
+              f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} of the diffusers\' free travel along x (the rows: {k_rel * 100:g}%): set it '
+              f'from the rim-end coupon (115.3 high as drawn) before printing a sleeve')
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))
     rows.append((f'seam keys: each half holds them ({v(keys, sa.translate([0, 0, 0.3])) > 0} / {v(keys, sb.translate([0, 0, 0.3])) > 0}: a 0.3 step at the seam hits)', 0.0 if v(keys, sa.translate([0, 0, 0.3])) > 0 and v(keys, sb.translate([0, 0, 0.3])) > 0 else 1.0))
-    cg = ca.min_gap(cb, 2.0)                                   # V6.1: unjoined; A can move toward B as far as its -50 slot allows
-    lo = min(SLOTS[-50][1], SLOTS[-142][1])                    # (its -142 slot allows more: the -50 one stops it)
+    cg = ca.min_gap(cb, 2.0)                                   # V6.1: unjoined; A can move toward B as far as its screws from below let it:
+    lo = min(SLOTS[-50][1], SLOTS[-142][1]) + (S.SKIN_CL_D - 3.0) / 2   # a slot's end and the shank's clearance in it
     cg_in = ca.translate([lo, 0, 0]).min_gap(cb, 2.0)
-    rows.append((f'chassis A / B as drawn: {cg:.2f} apart; A {lo:.2f} toward B (the end of its -50 slot): {cg_in:.2f} (0.3 or more)', 0.0 if cg_in >= 0.3 else round(0.35 - cg_in, 2)))
+    rows.append((f'chassis A / B as drawn: {cg:.2f} apart; A {lo:.2f} toward B (its slots\' ends and the shanks\' clearance in them): {cg_in:.2f} (0.3 or more)', 0.0 if cg_in >= 0.3 else round(0.35 - cg_in, 2)))
     ch_open = ch - Manifold.batch_boolean([box(-400, 400, sd - 0.01, sd + 0.03, -5, H + 5) for sd in (S.BOSS_Y + P3.SO_FLOOR, S.BOSS_Y + SPLICE_T + P3.SO_FLOOR)], ADD)
     rows += S.post_rows(ch_open, ch, P['back'], so, v)
+    hs = [DR.Y1 - y for y in (S.BOSS_Y, S.BOSS_Y + SPLICE_T, S.BOSS_Y + P3.SO_FLOOR, S.BOSS_Y + SPLICE_T + P3.SO_FLOOR)]
+    off = max(abs(h / CH_LAYER - round(h / CH_LAYER)) * CH_LAYER for h in hs)
+    rows.append((f'the posts\' feet and seats on {CH_LAYER:g} layer lines (' + ', '.join(f'{h:.2f}' for h in hs) + ' above the bed)', round(off * 10, 2)))
     rows += [('chassis / panels', v(ch, pan)), ('chassis / diffusers', v(ch, dif)), ('sleeve / diffusers', v(sl, dif)),
              (f'the diffusers on the rim as drawn: {sl.min_gap(dif, 1.0):.3f} (under 0.02)', 0.0 if sl.min_gap(dif, 1.0) < 0.02 else 1.0),
              ('sleeve 0.05 further back / diffusers: the rim bears on both flanges (> 0 on each)', 0.0 if min(v(sl.translate([0, 0.05, 0]), d_) for d_ in P['diffuser_ab']) > 0.01 else 1.0),

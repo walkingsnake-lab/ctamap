@@ -76,9 +76,21 @@ from case import box, cyl_y, cyl_z, prism_y, rr_cs, ADD, ZC, H, D, WALL, HW, KY,
 DR.configure_shell()
 V.BACKDOWN = True
 RIM_IN = 1.8                     # V6.1: the rim reaches this far in from the bore (V6.0: 1.2) on its 45 deg seat, so it covers the
-                                 # diffuser's flange ends (now with end play, diffuser.FL_END) at the worst wander; its front face's
+                                 # diffuser's flange ends (now with end play, END_CL) at the worst wander; its front face's
                                  # root stays 0.3 behind the bottom lip's front edge. v6p3x2.py: 2.0 on a 55 deg seat
 V.set_seat(45.0, RIM_IN, 0.6)
+import diffuser as DF
+# V6.1: diffuser end play. The diffuser sits on the rim, which is one seat all round, so the long edges set its depth and an
+# end that reaches further out than they do rides up its seat: at V6.0's ends (0.3 off the bore, as the long edges) it rode
+# as soon as it moved along x at all, which only RIM_GAP's 0.15 hid. Its flange's ends now stand END_CL off the bore, so it
+# moves END_CL - LONG_CL either way before an end touches its seat; as much as the rim, with the diffuser there, still hides
+# its face's front edge at the far end by DIFF_COVER. The panel goes where its posts put it.
+DIFF_COVER = 0.2
+LONG_CL = round(DF.BORE_HZ - DF.FL_HZ, 3)                        # the flange's long edges off the bore (0.3)
+END_CL = round((RIM_IN - DF.BEV - DIFF_COVER + LONG_CL) / 2, 3)  # 0.65 here, 0.75 on the 128's 2.0 rim: the --gray / --three
+DF.set_end_cl(END_CL)                                            # sets are built with DIFF_END_CL at this
+DIFF_K_REL = 0.001               # rows: the sleeve this much shorter than the diffuser (both uncompensated: the 64; v6p3x2: once
+                                 # V6_SLEEVE_SHRINK is set), which the free travel along x takes
 DR.ENC_X = KX
 CO.TIP_BACK = False              # the collar's teardrop to the front, as the back-down sleeve's hole (drawer.py)
 DR.SLED_SCREW = (V.SENSOR_X + 8.0, DR.SLED_SCREW[1])     # the sled's front screw 8 mm from the chip toward the knob (p3x2.py)
@@ -118,9 +130,10 @@ STANDOFF_L, STANDOFF_AF = 30.0, 5.5          # M3 male-female hex standoff in ea
 # V6.1: no washers (owner, Dec 20: they got skipped, a fiddly step, and a skipped set left the panels 0.5 back with the
 # flanges prying on the chassis's front edge). Each standoff's hex bears on its post's foot round a POST_HOLE hole:
 # 13.6 mm2 of hex on a 4.0 hole (10.3 on V6.0's 4.5), the post's float +/-0.5 (sized against the panel's place in the bore
-# and the chassis's shrink; rows in check()). The floor 0.35 thicker keeps the back screws' seat where V6.0 had it (y 61.55)
+# and the chassis's shrink; rows in check()). The floor 0.4 thicker puts the back screws' seat 3.4 from the back (V6.0:
+# 3.45): on a layer line at 0.2 mm layers, as the feet (6.8) are; v6p3x2's chassis prints at 0.2 (review, Dec 20)
 POST_HOLE = 4.0
-POST_FLOOR = 3.35
+POST_FLOOR = 3.4
 DR.POST_HOLE = P3.SO_HOLE = POST_HOLE
 P3.SO_FLOOR = POST_FLOOR
 SKIN_CL_D = 3.4                  # M3 clearance through the walnut
@@ -675,7 +688,9 @@ SHRINK_MAX = 0.003                 # a sleeve this much smaller or larger than t
 
 
 SLOT_WHY = f'a sleeve {SHRINK_MAX * 100:g}% off the chassis about the locator, either way'
-SLOT_NEED = lambda x, dist: (-dist * SHRINK_MAX, dist * SHRINK_MAX)   # where a slot's screw can sit, about its hole (v6p3x2 sets its own)
+SLOT_NEED = lambda x, dist: (-dist * SHRINK_MAX, dist * SHRINK_MAX, 0.0)   # where a slot's screw can sit about its hole, and how
+                                 # far past the slot's end that may go (v6p3x2 sets its own)
+SLOT_SHANK = (SKIN_CL_D - 3.0) / 2 - 0.05   # past a slot's end a screw still fits by its shank's clearance (0.05 for the print)
 
 
 def under_rows(sl, ch, v, face=0.0, holes=None):
@@ -708,9 +723,9 @@ def under_rows(sl, ch, v, face=0.0, holes=None):
         if xr == (0.0, 0.0):
             continue
         dist = abs(x - min(loc, key=lambda q: abs(q - x)))
-        lo, hi = SLOT_NEED(x, dist)
-        short = max(short, round(xr[0] - lo, 2), round(hi - xr[1], 2))
-        txt.append(f'x {x:+g}: {xr[0]:+.2f} to {xr[1]:+.2f} for {lo:+.2f} to {hi:+.2f}')
+        lo, hi, past = SLOT_NEED(x, dist)
+        short = max(short, round(xr[0] - past - lo, 2), round(hi - xr[1] - past, 2))
+        txt.append(f'x {x:+g}: {xr[0]:+.2f} to {xr[1]:+.2f}' + (f' (+/-{past:g} past)' if past else '') + f' for {lo:+.2f} to {hi:+.2f}')
     rows.append((f'slots along x ({SLOT_WHY}): ' + '; '.join(txt), max(0.0, short)))
     tip = face + ub_depth() + UB_L
     eng = min(tip, ZO0 + 4.0) - ZO0                                 # an M3 x 4 insert pressed flush with the boss's face
@@ -746,6 +761,36 @@ def post_rows(ch_open, ch, back, so, v):
     return [(f'back screws {POST_OFF:g} off centre, every way across / chassis (the {POST_HOLE:.1f} holes)', max(v(back.translate([dx, 0, dz]), ch_open) for dx, dz in offs)),
             ('standoffs 0.05 further back / chassis: their ends bear on the posts\' feet (> 0)', 0.0 if v(so.translate([0, 0.05, 0]), ch) > 0.01 else 1.0),
             (f'a standoff\'s hex on its post\'s foot, {POST_OFF:g} off centre: {bear:.1f} mm2 (12 or more; V6.0\'s bare hex on 4.5: 10.3)', 0.0 if bear >= 12.0 else round(12.0 - bear, 1))]
+
+
+def end_rows(sl, difs, v, hx, k_rel=None):
+    """V6.1: the diffuser's end play. sl: the sleeve; difs: {name: diffuser} in the case frame; hx: the bore's half length.
+    How far each diffuser moves along x either way before an end meets its seat (against the sleeve that much shorter than
+    it, k_rel), and the rim's cover over its face's front edge at the far end with it moved that far"""
+    k_rel = DIFF_K_REL if k_rel is None else k_rel
+    rows = []
+
+    def free(d, sgn):
+        lo, hi = 0.0, 1.5
+        for _ in range(14):
+            q = (lo + hi) / 2
+            lo, hi = (q, hi) if (d.translate([sgn * q, 0, 0]) ^ sl).volume() < 0.002 else (lo, q)
+        return lo
+    for name, d in difs.items():
+        bb = d.bounding_box()
+        yf = bb[1]                                                                # its face
+        ap = (sl ^ box(hx - 6, hx + 1, -1, yf - 0.01, ZC - 0.5, ZC + 0.5)).bounding_box()[0]      # the rim's inner edge in front of it
+        play = 2 * hx - (bb[3] - bb[0])
+        fp, fm = free(d, 1), free(d, -1)
+        need = 2 * hx * k_rel
+        fe = (d ^ box(hx - 6, hx + 1, yf - 0.1, yf + 0.05, ZC - 0.5, ZC + 0.5)).bounding_box()[3]   # the face's front edge
+        cover = fe - fm - ap                                                      # moved toward -x as far as it goes
+        rows.append((f'{name}: free along x {fm:.2f} / {fp:.2f} before an end meets its seat (V6.0: 0.15 a way, by RIM_GAP); a sleeve '
+                     f'{k_rel * 100:g}% shorter takes {need:.2f} of the {fm + fp:.2f} (the flange {(play / 2):.2f} off each end of the bore)',
+                     0.0 if fm + fp >= need and min(fm, fp) >= need / 2 else round(need - (fm + fp), 2)))
+        rows.append((f'{name} moved {fm:.2f} toward one end: the rim covers its face\'s front edge at the other by {cover:.2f} ({DIFF_COVER:g} or more)',
+                     0.0 if cover >= DIFF_COVER - 0.01 else round(DIFF_COVER - cover, 2)))
+    return rows
 
 
 def check(P):
@@ -818,6 +863,13 @@ def check(P):
     eg = (ch ^ end_flats(-0.5)).min_gap(sl, 1.0)
     rows.append((f'lip on the end walls\' flats {eg:.2f} off the seat (0.1 or more: the seat bears top and bottom)', 0.0 if eg >= 0.1 else round(0.1 - eg + 0.05, 2)))
     rows += float_rows(sl + plain_collar() + enc, ch + s3 + sen + P['sled'] + S['back'], usb_housing(), v)
+    rows += end_rows(sl, {'diffuser': dif}, v, BORE_HX)
+    here = os.path.dirname(os.path.abspath(__file__))              # the --gray and --three sets, built apart (diffuser.py, CI)
+    for f in ('p3-v6-gray/p3-v6-diffuser-gray-grid-black', 'p3-v6-diffuser3/p3-v6-diffuser3-black'):
+        import trimesh
+        ex = float(trimesh.load(os.path.join(here, '..', 'stl', f + '.stl')).extents[0])
+        rows.append((f'stl/{f}.stl: its flange {ex:.2f} long, END_CL {END_CL:g} off each end of the {2 * BORE_HX:g} bore (DIFF_END_CL)',
+                     round(abs(ex - 2 * (BORE_HX - END_CL)) * 10, 2)))
     # the cleats (cleats(): the P4 V6's design, on V5's bosses on the back plate)
     cc, wc, CLT = cleats()
     rows.append(('case cleat / chassis and back screws', v(cc, ch + S['back'])))
