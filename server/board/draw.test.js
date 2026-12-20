@@ -704,6 +704,17 @@ test('wide halves: a line between them, the full height between the bars, in two
   assert.deepEqual(line(draw.render({ ...sp, header: null, rows })), range(0, 31));
   assert.deepEqual(line(draw.render({ ...sp, rows }, { view: draw.createTransitAnimator().step({ ...sp, rows }, p.now, 0) })), range(0, 31), 'the animator\'s frames too');
   assert.deepEqual(line(draw.render({ ...sp, rows: rows.filter((r) => !r.h) })), range(0, 31));
+  // With the weather strip (Dec 19, 2026): to row 25 over it (24 meeting its
+  // divider), rows as under a header with the strip: 8, 14, 20.
+  const spw = { ...sp, wx: { icon: 'pcloudy_day', temp: 63, word: 'PT CLOUDY', hi: 69, lo: 51 }, rows };
+  assert.deepEqual(line(draw.render(spw)), range(0, 25));
+  assert.deepEqual(draw.buildTransitView({ ...spw, headerDivider: true }, p.now).gut, [0, 24]);
+  assert.deepEqual(draw.buildTransitView(spw, p.now).rows.filter((r) => r.h === 0).map((r) => r.top), [8, 14, 20]);
+  const fw = draw.render({ ...spw, headerDivider: true });
+  assert.equal(count(fw, draw.C.divider, 0, 25, 127, 25), 128, 'the line over the strip');
+  let lit = 0;
+  for (let y = 27; y < 32; y++) for (let x = 0; x < 128; x++) if (fw.get(x, y).some((v) => v)) lit++;
+  assert.ok(lit > 20, 'the strip');
   // Its rows sit as under a header: three a half at 9, 17, 25 (10, 18, 26 under the divider).
   assert.deepEqual(draw.buildTransitView({ ...sp, rows }, p.now).rows.filter((r) => r.h === 0).map((r) => r.top), [9, 17, 25]);
   assert.deepEqual(draw.buildTransitView({ ...sp, headerDivider: true, rows }, p.now).rows.filter((r) => r.h === 0).map((r) => r.top), [10, 18, 26]);

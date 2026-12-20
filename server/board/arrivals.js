@@ -537,7 +537,7 @@ function formatWideBus(ordered, cfg, now, alerts, prevView, busRows, hold = WIDE
   const split = () => ({
     view: 'split', kind: 'bussplit', soon: null, halves: SPLIT_LABELS.bus,
     rows: [...ordered.map((g) => halfRow(g, 0, now, alerts.has(g.ln))), ...busRows],
-    bars: { showHeader: cfg.showHeader, showWeather: false, hidden: cfg.showWeather ? ['weather'] : [] },
+    bars: { showHeader: false, showWeather: !!cfg.showWeather, hidden: cfg.showHeader ? ['header'] : [] },
   });
   const fits = cfg.wideLayout !== 'rows' && ordered.length <= SPLIT_ROWS && busRows.length <= SPLIT_ROWS;
   const out = ({ kind, soon, ...r }, fitSince) => ({ ...r, viewState: { view: kind, fitSince, ...(soon ? { soon } : {}) } });
@@ -560,9 +560,10 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
   const mapid = cfg.station && cfg.station.mapid;
   const split = () => {
     if (cfg.wideLayout === 'rows') return null;
-    // No station line or weather strip (Dec 19, 2026: the station line
-    // went; the labels on top are the screen's header).
-    const hidden = [...(cfg.showWeather ? ['weather'] : []), ...(cfg.showHeader ? ['header'] : [])];
+    // No station line (Dec 19, 2026: the labels on top are the screen's
+    // header); the weather strip when it's on (since then too: it had no
+    // room beside the station line).
+    const hidden = cfg.showHeader ? ['header'] : [];
     // A half with more destinations than SPLIT_ROWS shows its soonest
     // (soonest(), held as on the 64 board), so the split keeps reading by
     // direction (Dec 19, 2026; it fell to two columns).
@@ -572,7 +573,7 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
       return {
         view: 'split', halves: labels,
         rows: picks.flatMap((pick, h) => pick.groups.map((g) => halfRow(g, h, now, alerts.has(g.ln)))),
-        bars: { showHeader: false, showWeather: false, hidden },
+        bars: { showHeader: false, showWeather: !!cfg.showWeather, hidden },
         soon: picks.some((pick) => pick.soon) ? { halves: picks.map((pick) => pick.soon) } : null,
       };
     };

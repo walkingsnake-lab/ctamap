@@ -500,37 +500,37 @@
     // each a 64-style row. Both halves share row tops, set by the fuller one.
     const HALVES = [[0, 61], [66, 127]];
     const GUTTER_X = 63; // the line between the halves: 1 px clear of the left times, 2 of the right blocks
-    // The split's rows: as under a header (its labels), no weather strip.
-    const splitTops = (n, hdiv) => rowTops(Math.min(n, 3), true, false, hdiv);
-    // The line's first and last rows: the split's the whole height, two
-    // columns' from under the header (rows 7, or 8 under its divider) to the
-    // bottom, or over the weather strip (25, or 24 over the divider on 25).
+    // The split's rows: as under a header (its labels), with the weather
+    // strip when it shows.
+    const splitTops = (n, hdiv, wx) => rowTops(Math.min(n, 3), true, !!wx, hdiv);
+    // The line's first and last rows: the split's from the top, two columns'
+    // from under the header (rows 7, or 8 under its divider); to the bottom,
+    // or over the weather strip (25, or 24 over the divider on 25).
     function gutterSpan(split, header, hdiv, wx) {
-      if (split) return [0, 31];
-      return [header ? (hdiv ? 8 : 7) : 0, wx ? (hdiv ? 24 : 25) : 31];
+      return [split || !header ? 0 : hdiv ? 8 : 7, wx ? (hdiv ? 24 : 25) : 31];
     }
     function buildHalvesView(p, now) {
       const split = p.view === 'split';
       const rows = liveRows(p, now);
       const per = [0, 1].map((h) => rows.filter((r) => (r.h ? 1 : 0) === h));
       const n = Math.max(per[0].length, per[1].length);
-      const tops = split ? splitTops(n, !!p.headerDivider) : rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
+      const tops = split ? splitTops(n, !!p.headerDivider, p.wx) : rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
       return {
         now,
         mode: split ? 'split' : 'cols2',
         w: WIDE,
         // A line parts the halves (wide-spec §3), the full height between
-        // the bars: the split's top to bottom (between the labels), two
-        // columns' from under the header to the bottom or the weather strip;
-        // meeting the divider lines. Always in the split; in two columns
-        // when both have rows.
-        gut: split || (per[0].length && per[1].length) ? gutterSpan(split, !!p.header, !!p.headerDivider, !split && !!p.wx) : null,
+        // the bars: the split's from the top (between the labels), two
+        // columns' from under the header; to the bottom or the weather
+        // strip, meeting the divider lines. Always in the split; in two
+        // columns when both have rows.
+        gut: split || (per[0].length && per[1].length) ? gutterSpan(split, !!p.header, !!p.headerDivider, !!p.wx) : null,
         halves: split ? p.halves || [] : null,
         header: split ? null : p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
         lnc: !!p.lnc,
-        wx: split ? null : p.wx,
+        wx: p.wx,
         warn: p.warn,
         stale: p.stale,
         tzo: p.tzo,
@@ -695,17 +695,20 @@
 
     // Wide board, inbound | outbound (or by compass): each half's label on
     // rows 1-5 in the header grey, its rows below as under a header, the
-    // line between the halves top to bottom (view.gut). No station line
-    // (Dec 19, 2026; it was on rows 27-31). headerDivider: a line on row 7.
-    // A half with no trains says so, where one row would sit.
+    // line between the halves (view.gut), and the weather strip when it's on
+    // (drawn after, as in every view; Dec 19, 2026). No station line (Dec 19;
+    // it was on rows 27-31). headerDivider: lines on row 7 and, over the
+    // weather strip, row 25. A half with no trains says so, where one row
+    // would sit.
     function drawSplit(f, view) {
       HALVES.forEach(([x0, x1], h) => {
         f.text('small', (view.halves || [])[h] || '', x0, 6, C.head);
-        if (!view.rows.some((r) => (r.h ? 1 : 0) === h)) f.text('small', 'NO TRAINS', x0 + Math.floor((x1 - x0 + 1 - measure('small', 'NO TRAINS')) / 2), splitTops(1, view.hdiv)[0] + 5, C.noTrains);
+        if (!view.rows.some((r) => (r.h ? 1 : 0) === h)) f.text('small', 'NO TRAINS', x0 + Math.floor((x1 - x0 + 1 - measure('small', 'NO TRAINS')) / 2), splitTops(1, view.hdiv, view.wx)[0] + 5, C.noTrains);
       });
       if (view.hdiv) f.fill(0, 7, f.w, 1, C.divider);
+      if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C.divider);
       if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
-      f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, 31, () => {
+      f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31, () => {
         for (const row of view.rows) drawViewRow(f, row, view.lnc);
       });
     }

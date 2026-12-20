@@ -560,7 +560,7 @@ test('wide: inbound | outbound where every line reaches the Loop and none ends h
   r = run('belmont-2026-10-03-2316.json', wide('41320', { showWeather: true }));
   assert.equal(r.view, 'split');
   assert.deepEqual(r.rows.map((x) => `${x.h}:${x.ln}:${x.lbl}`), ['0:RD:95TH', '0:BR:LOOP', '1:RD:HOWARD', '1:BR:KIMBALL']);
-  assert.deepEqual(r.bars.hidden, ['weather', 'header'], 'the split has no weather strip or station line');
+  assert.deepEqual([r.bars.showWeather, r.bars.hidden], [true, ['header']], 'the split shows the weather strip (Dec 19, 2026), not the station line');
   // Short names and up to 3 times, fitted to the half: the name stays whole
   // and a time drops instead when they'd collide.
   for (const x of r.rows) {
@@ -830,7 +830,7 @@ test('wide with buses: trains | buses, the split up to three destinations, else 
   const cfg = { ...wide('40100'), showWeather: true };
   let r = format(morse, cfg, { now: t0, busRows });
   assert.deepEqual([r.view, r.halves, r.viewState.view], ['split', ['TRAINS', 'BUSES'], 'bussplit']);
-  assert.deepEqual(r.bars, { showHeader: true, showWeather: false, hidden: ['weather'] });
+  assert.deepEqual(r.bars, { showHeader: false, showWeather: true, hidden: ['header'] }, 'no station line; the weather strip (Dec 19, 2026)');
   assert.deepEqual(r.rows.map((x) => [x.ln, x.lbl, x.h]), [['RD', 'HOWARD', 0], ['RD', '95TH', 0], ['BUS', '22 SB', 1], ['BUS', '96 WB', 1]]);
   assert.deepEqual(r.ticker.map((x) => x.ln), ['RD', 'RD']);
   // No trains: the buses alone (the board's left half says so).

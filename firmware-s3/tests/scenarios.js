@@ -1179,6 +1179,10 @@ async function build() {
         add('wide transit split line, dividers', { ...sp, headerDivider: true }, [{ screen: 'transit' }]);
         add('wide transit split line, header null', { ...sp, header: null }, [{ screen: 'transit' }]);
         add('wide transit split line, one half empty', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
+        // The weather strip on the split (Dec 19, 2026): 1-3 a half, dividers, an empty half.
+        for (const k of [1, 2, 3]) add(`wide transit split weather strip, ${k} a half`, { ...sp, wx: WX, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
+        add('wide transit split weather strip, dividers', { ...sp, wx: WX, headerDivider: true }, [{ screen: 'transit' }]);
+        add('wide transit split weather strip, one half empty', { ...sp, wx: WX, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
         add('wide transit split line, uneven halves', { ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }, at({ ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }));
       }
       // The two-column list: a line between the columns, first row to last;

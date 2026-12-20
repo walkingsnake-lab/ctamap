@@ -806,9 +806,9 @@ static const int HALVES[2][2] = {{0, 61}, {66, 127}};
 // The line between the halves (draw.js GUTTER_X): 1 px clear of the left
 // times, 2 of the right blocks.
 static const int GUTTER_X = 63;
-// The split's rows: as under a header (its labels), no weather strip
-// (draw.js splitTops).
-static std::vector<int> split_tops(int n, bool hdiv) { return row_tops(std::min(n, 3), true, false, hdiv); }
+// The split's rows: as under a header (its labels), with the weather strip
+// when it shows (draw.js splitTops).
+static std::vector<int> split_tops(int n, bool hdiv, bool wx) { return row_tops(std::min(n, 3), true, wx, hdiv); }
 
 static View build_halves_view(const Value &p, double now) {
   bool split = p["view"].eq("split");
@@ -816,25 +816,19 @@ static View build_halves_view(const Value &p, double now) {
   std::vector<LiveRow> per[2];
   for (const LiveRow &r : rows) per[(*r.src)["h"].truthy() ? 1 : 0].push_back(r);
   int n = (int)std::max(per[0].size(), per[1].size());
-  std::vector<int> tops = split ? split_tops(n, p["headerDivider"].is_true()) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
+  std::vector<int> tops = split ? split_tops(n, p["headerDivider"].is_true(), p["wx"].truthy()) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
-  if (split) {
-    v.wx = nullptr;
-    v.has_header = false;  // no station line (draw.js: header null)
-  }
+  if (split) v.has_header = false;  // no station line (draw.js: header null)
   // A line parts the halves (draw.js gutterSpan), the full height between
-  // the bars: the split's top to bottom, two columns' from under the header
+  // the bars: the split's from the top, two columns' from under the header;
   // to the bottom or the weather strip. Always in the split; in two columns
   // when both have rows.
-  if (split) {
-    v.gut0 = 0;
-    v.gut1 = 31;
-  } else if (!per[0].empty() && !per[1].empty()) {
-    v.gut0 = !v.has_header ? 0 : v.hdiv ? 8 : 7;
+  if (split || (!per[0].empty() && !per[1].empty())) {
+    v.gut0 = split || !v.has_header ? 0 : v.hdiv ? 8 : 7;
     v.gut1 = v.wx != nullptr ? (v.hdiv ? 24 : 25) : 31;
   }
   for (int h = 0; h < 2; h++)
@@ -993,8 +987,10 @@ static void draw_stale(Frame &f, const Value &p) {
 
 // Wide board, inbound | outbound or by compass (draw.js drawSplit): each
 // half's label on rows 1-5, its rows below as under a header, the line
-// between the halves top to bottom; no station line. headerDivider: a line
-// on row 7. NO TRAINS where one row would sit in a half with none.
+// between the halves, the weather strip when it's on (drawn after, by
+// draw_transit_view); no station line. headerDivider: lines on row 7 and,
+// over the weather strip, row 25. NO TRAINS where one row would sit in a
+// half with none.
 static void draw_split(Frame &f, const View &view) {
   for (int h = 0; h < 2; h++) {
     int x0 = HALVES[h][0], x1 = HALVES[h][1];
@@ -1004,12 +1000,13 @@ static void draw_split(Frame &f, const View &view) {
       if ((r.h == 1 ? 1 : 0) == h) any = true;
     if (!any) {
       ustr nt = U"NO TRAINS";
-      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), split_tops(1, view.hdiv)[0] + 5, C::noTrains);
+      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), split_tops(1, view.hdiv, view.wx != nullptr)[0] + 5, C::noTrains);
     }
   }
   if (view.hdiv) f.fill(0, 7, f.w, 1, C::divider);
+  if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
   if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
-  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, 31);
+  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31);
   for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
   f.pop_clip();
 }

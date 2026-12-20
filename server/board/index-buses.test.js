@@ -80,7 +80,7 @@ test('buses on two panels: beside the trains on the transit screen, no bus varia
   const h = { headers: { 'X-Board-Token': 'tok' } };
   await post(s, { buses: BUSES });
   let b = (await s.req('/board/update?b=home&w=128&hk=peek:bus', h)).body;
-  assert.deepEqual([b.view, b.halves, b.header, 'tv' in b, b.knob.vars[0], 'tr' in b.pv], ['split', ['TRAINS', 'BUSES'], 'MORSE', false, ['transit', 'ticker'], false]);
+  assert.deepEqual([b.view, b.halves, b.header, 'tv' in b, b.knob.vars[0], 'tr' in b.pv], ['split', ['TRAINS', 'BUSES'], null, false, ['transit', 'ticker'], false]);
   assert.deepEqual(b.rows.map((r) => [r.ln, r.lbl, r.h, r.t.length]), [['RD', 'HOWARD', 0, 1], ['RD', '95TH', 0, 1], ['BUS', '22 SB', 1, 2], ['BUS', '96 WB', 1, 0]]);
   // Left on the bus screen (set while it was one panel): the same.
   await post(s, { screen: 'bus' });
