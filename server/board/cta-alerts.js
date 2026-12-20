@@ -86,6 +86,16 @@ function boardAlertWords(alerts) {
   return new Map([...best].map(([ln, a]) => [ln, a.impact.toUpperCase()]));
 }
 
+// A one-word short form of alert words (uppercase Impact), for a 128 row
+// where CTA's own don't fit beside three times (Dec 19, 2026): by what the
+// Impact says, first match; null where nothing applies (ADDED SERVICE,
+// notes). CTA publishes no list of Impact values.
+const SHORT_WORDS = [[/DELAY/, 'DELAYS'], [/CLOSURE|CLOSED/, 'CLOSURE'], [/BYPASS/, 'BYPASS'], [/REROUTE/, 'REROUTE'], [/SERVICE CHANGE/, 'CHANGE'], [/WORK/, 'WORK']];
+function shortAlertWords(words) {
+  const hit = SHORT_WORDS.find(([re]) => re.test(String(words || '').toUpperCase()));
+  return hit ? hit[1] : null;
+}
+
 function fetchText(url, timeout = 10000) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, { timeout }, (res) => {
@@ -135,4 +145,4 @@ function createAlertsPoller({ fetch = () => fetchText(ALERTS_URL), interval = 18
   };
 }
 
-module.exports = { parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords };
+module.exports = { parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords, shortAlertWords };

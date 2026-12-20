@@ -648,13 +648,31 @@ test('wide: where the split isn\'t true, full-width rows while they fit, then tw
   assert.deepEqual(two.rows.map((x) => `${x.h}:${x.lbl}`), ['0:HOWARD', '0:95TH', '0:ROOSEVELT', '0:KIMBALL', '1:LOOP', '1:MIDWAY', '1:LINDEN']);
 });
 
-test('wide: an alerted row\'s words (aw) after its circle when they fit whole; the key layout\'s one row', () => {
+test('wide: an alerted row\'s words (aw): CTA\'s beside three times, else the short form, else none', () => {
+  // Dec 19, 2026: three times is the baseline for a row with words (they
+  // take the fourth and fifth), 4 px clear of the times; CTA's words when
+  // they fit, else the short form (DELAYS...), else no words and the times
+  // the name alone allows.
   const r = run('belmont-2026-10-03-2316.json', wide('41320', { wideLayout: 'rows' }), { alerts: new Set(['BR', 'RD']), alertWords: new Map([['BR', 'MAJOR DELAYS'], ['RD', 'SIGNIFICANT DELAYS']]) });
   const by = Object.fromEntries(r.rows.map((x) => [x.lbl, x]));
   assert.equal(by.KIMBALL.aw, 'MAJOR DELAYS');
   assert.equal(by.LOOP.aw, 'MAJOR DELAYS');
-  assert.equal(by['95TH/DAN RYAN'].aw, undefined, 'no room beside its times');
-  assert.equal(by.KIMBALL.t.length, r.rows.find((x) => x.lbl === 'KIMBALL').t.length);
+  assert.equal(by['95TH/DAN RYAN'].aw, 'DELAYS', 'SIGNIFICANT DELAYS is too long: the short form');
+  assert.equal(by.HOWARD.aw, 'DELAYS');
+  for (const x of r.rows) {
+    assert.ok(x.t.length <= 3, `${x.lbl}: three times with words`);
+    // 4 px clear: name, 2, circle (5), 3, words, then at least 4 before the times' widest.
+    const end = 5 + measure('small', x.lbl) + 2 + 5 + 3 + measure('small', x.aw);
+    assert.ok(end + 4 <= 128 - Math.max(widestTimesWidth(x.t.length), worstTimesWidth(x.t, r.now)), `${x.lbl}: 4 px clear`);
+  }
+  // No form fits: no words, and the row keeps the times its name allows.
+  const now = 1_800_000_000;
+  const ds = [2, 7, 12, 17, 22].map((m, i) => ({ ln: 'YL', dest: 'Skokie', full: 'Dempster-Skokie', known: true, dir: 1, t: now + m * 60, s: 0, rn: String(i) }));
+  const y = format(ds, wide('41680', { wideLayout: 'rows' }), { now, alerts: new Set(['YL']), alertWords: new Map([['YL', 'MAJOR DELAYS']]) });
+  assert.equal(y.rows[0].aw, undefined);
+  const plain = format(ds, wide('41680', { wideLayout: 'rows' }), { now, alerts: new Set(['YL']) });
+  assert.equal(y.rows[0].t.length, plain.rows[0].t.length, 'no times given up for words not shown');
+  assert.ok(plain.rows[0].t.length > 3);
   // Halves and the chronological list never get words.
   const s = run('belmont-2026-10-03-2316.json', wide('41320'), { alerts: new Set(['BR']), alertWords: new Map([['BR', 'MAJOR DELAYS']]) });
   assert.ok(s.rows.every((x) => x.aw === undefined));
