@@ -418,7 +418,7 @@ Redesigned Nov 2026 ("Control Page Redesign Decisions"; mockups: the Board Contr
 - **Destination filter UI:** "All destinations" on by default. Turned off, it lists every destination the station's lines can show (including rush-only ones not running now, so a filter set off-peak doesn't hide Purple at rush), with checkboxes and up/down ordering. Picking a new station resets the filter to all.
 - **Live preview** of what the board is showing at the top of the page (refreshes every 10 s and after each change).
 - **Header and weather strip:** independent on/off toggles per board (see §5 for how many rows each combination fits), and **divider lines** under the top bar and over the bottom one.
-- **Header clock** (transit and ticker) on/off, and **destination names** in white or the line's color (Brown and Purple read dim as text in their true colors).
+- **Header clock** (transit and ticker) on/off. Destination names in the line's color were an option until Dec 19, 2026 (owner: dropped; Brown and Purple read dim as text in their true colors, and an alerted Red or Orange name ran into the red alert words). Names are always the label white.
 - **Board health:** last report, uptime, free memory (and lowest), skipped frames, failed fetches, reconnects, restarts, last error, WiFi signal. Sent by the board with the version check about once a minute, so problems show without a USB serial console.
 
 ### Behavior

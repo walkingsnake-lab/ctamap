@@ -96,7 +96,6 @@ const CYCLE_MAX = 6;
 const ALERT_JUMPS = ['off', 'warning', 'all']; // retired alertJump's values (still accepted)
 const BB_TEAMS = ['cubs', 'sox', 'post'];
 const BB_PRIORITIES = ['live', 'favorite', 'all'];
-const LINE_NAMES = ['white', 'line'];
 // Transit on a wide board (128 x 32, `cols`): northbound | southbound halves
 // where that's true at the station, or full-width destination rows.
 const WIDE_LAYOUTS = ['split', 'rows'];
@@ -108,8 +107,10 @@ const WX_VIEWS = ['now', '5day', 'hourly', 'radar'];
 const TEMP_UNITS = ['F', 'C'];  // temperatures on every weather display
 // Retired settings, dropped from saved state on load: per-layout animated
 // weather icons, the rain bars, the transit key layout, the old weather
-// row's divider, and Rain nearby with its hold.
-const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold', 'timeSteps'];
+// row's divider, Rain nearby with its hold, and line-colored destination
+// names (Dec 19, 2026: Brown and Purple read dim, and a Red or Orange name
+// ran into the red alert words).
+const RETIRED_KEYS = ['iconsNow', 'icons5day', 'iconsHourly', 'iconsRadar', 'wxRain', 'wxRainEvery', 'wxRainLoops', 'transitLayout', 'wxDivider', 'wxVisit', 'radarEvery', 'radarFor', 'rainHold', 'timeSteps', 'lineNames'];
 // Speed settings: the allowed values (defaults in defaultBoard).
 const SPEEDS = {
   tickerHold: [5, 6, 8, 10, 12, 15],         // s each ticker page holds
@@ -211,8 +212,6 @@ function defaultBoard(stations) {
     // whether trains of lines that don't serve it (reroutes) show.
     hideLines: [],
     otherLines: true,
-    // Transit and chrono labels: 'white' or 'line' (the line's color).
-    lineNames: 'white',
     // Transit and ticker header: the clock at the right.
     headerClock: true,
     // Radar screen: show a clock and AM/PM (off: current conditions instead).
@@ -468,7 +467,6 @@ function validatePatch(patch, stations, cols) {
         break;
       case 'alertJump':
       case 'bbPriority':
-      case 'lineNames':
       case 'wideLayout':
       case 'radarClock':
       case 'radarLake':
@@ -481,7 +479,7 @@ function validatePatch(patch, stations, cols) {
       case 'wheelSpeed':
       case 'rippleSpeed':
       case 'rainSpeed': {
-        const allowed = { alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, lineNames: LINE_NAMES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, radarLake: RADAR_LAKES, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
+        const allowed = { alertJump: ALERT_JUMPS, bbPriority: BB_PRIORITIES, wideLayout: WIDE_LAYOUTS, radarClock: RADAR_CLOCKS, radarLake: RADAR_LAKES, wxView: WX_VIEWS, tempUnit: TEMP_UNITS, clockFace: CLOCK_FACES, analogAccent: Object.keys(ANALOG_ACCENTS), digitColor: Object.keys(DIGIT_COLORS), cloudDrift: CLOUD_DRIFTS, wheelSpeed: WHEEL_SPEEDS, rippleSpeed: RIPPLE_SPEEDS, rainSpeed: RAIN_SPEEDS }[key];
         if (!allowed.includes(val)) throw new ValidationError(`${key} must be one of ${allowed.join(', ')}`);
         out[key] = val;
         break;

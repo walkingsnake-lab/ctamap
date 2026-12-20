@@ -303,10 +303,8 @@
   <div class="grp">
     <label class="c sel" id="wideRow" hidden><span>Two panels</span><span class="v"></span><span data-icon="chev"></span>
       <select id="wideLayout"><option value="split">Split by direction</option><option value="rows">Destination rows</option></select></label>
-    <div class="c" id="wxRow"><label for="showWeather" class="grow">Weather at the bottom<span class="s" id="wxSub" hidden>Rows only: Split by direction has none</span></label><input type="checkbox" class="sw" id="showWeather"></div>
+    <div class="c" id="wxRow"><label for="showWeather" class="grow">Weather at the bottom</label><input type="checkbox" class="sw" id="showWeather"></div>
     <div class="c" id="hdivRow"><label for="headerDivider" class="grow">Divider lines<span class="s">Under the top line and over the bottom one</span></label><input type="checkbox" class="sw" id="headerDivider"></div>
-    <label class="c sel"><span>Destination name color</span><span class="v"></span><span data-icon="chev"></span>
-      <select id="lineNames"><option value="white">White</option><option value="line">Line color</option></select></label>
   </div>
   <p class="ft" id="rowsFt"></p>
 
@@ -1228,10 +1226,7 @@
     $('showHeader').checked = board.showHeader;
     $('headerClock').checked = board.headerClock !== false;
     $('showWeather').checked = board.showWeather;
-    // Two panels split by direction: no weather strip by design (wide-spec §3).
-    $('wxSub').hidden = !(board.cols === 128 && (board.wideLayout || 'split') === 'split');
     $('headerDivider').checked = board.headerDivider === true;
-    selVal('lineNames', board.lineNames || 'white');
     // A wide board (two panels): its transit layout.
     $('wideRow').hidden = board.cols !== 128;
     selVal('wideLayout', board.wideLayout || 'split');
@@ -1253,7 +1248,6 @@
     else save({ transitScreen: v });
   });
   for (const k of ['showHeader', 'headerClock', 'showWeather', 'headerDivider', 'tempShadow', 'wxTop', 'showTemp', 'boats', 'twinkle', 'gradInvert', 'colonBlink', 'digitShadow']) $(k).addEventListener('change', (e) => save({ [k]: e.target.checked }));
-  $('lineNames').addEventListener('change', (e) => save({ lineNames: e.target.value }));
   $('wideLayout').addEventListener('change', (e) => save({ wideLayout: e.target.value }));
   for (const k of ['tickerHold', 'tickerSlide', 'autoEvery', 'gameEvery']) $(k).addEventListener('change', (e) => save({ [k]: Number(e.target.value) }));
   $('bbPriority').addEventListener('change', (e) => save({ bbPriority: e.target.value }));

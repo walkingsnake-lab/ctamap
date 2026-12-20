@@ -76,8 +76,7 @@ async function build() {
   add('chrono clark/lake alerts', cl, [{ screen: 'transit' }, { screen: 'transit', blink: true }, { screen: 'transit', now: cl.now + 200 }]);
   // Options: no header clock, line-colored labels (dest and chrono), ticker header.
   const mo = payloadFrom('morse-2026-10-03-2316.json', 'MORSE');
-  add('options: no header clock, line-colored names (dest)', { ...mo, hclock: false, lnc: true }, [{ screen: 'transit' }, { screen: 'ticker' }]);
-  add('options: line-colored names (chrono)', { ...cl, lnc: true }, [{ screen: 'transit' }]);
+  add('options: no header clock (dest)', { ...mo, hclock: false }, [{ screen: 'transit' }, { screen: 'ticker' }]);
   add('options: no header clock (chrono)', { ...cl, hclock: false }, [{ screen: 'transit' }, { screen: 'ticker' }]);
   add('chrono clark/lake weather + warning', payloadFrom('clark-lake-2026-10-03-2317.json', 'CLARK/LAKE', { wx: WX, warn: { kind: 'svr', lvl: 'warning' } }), [{ screen: 'transit' }]);
   // 50%: every odd channel value lands on .5, where JS and Python rounding differ.
@@ -100,7 +99,7 @@ async function build() {
   // with fewer (95TH, LOOP); line-colored names; header hidden.
   const ba = payloadFrom('belmont-2026-10-03-2316.json', 'BELMONT', { alerts: ['RD', 'BR'] });
   add('dest alert labels', ba, [{ screen: 'transit' }, { screen: 'transit', now: ba.now + 75 }]);
-  add('dest alert labels, line-colored names', { ...ba, lnc: true, header: null }, [{ screen: 'transit' }]);
+  add('dest alert labels, no header', { ...ba, header: null }, [{ screen: 'transit' }]);
   for (const warn of [{ kind: 'tor', lvl: 'warning' }, { kind: 'svr', lvl: 'watch' }, { kind: 'tor', lvl: 'watch' }]) {
     add(`weather strip ${warn.kind} ${warn.lvl}`, payloadFrom('morse-2026-10-03-2316.json', 'MORSE', { wx: { ...WX, icon: 'storm', word: 'STORMS', temp: -10 }, warn }), [{ screen: 'transit' }, { screen: 'transit', blink: true }]);
   }
@@ -930,7 +929,7 @@ async function build() {
     const bus = (lbl, t, extra = {}) => ({ ln: 'BUS', lbl, t, s: t.map(() => 0), a: 0, k: 1, ...extra });
     const b = { ...base, now: NOW, header: 'BUSES', tv: 'bus', stn: 'bus', view: 'dest', rows: [bus('22 SB', [min(6), min(14)]), bus('147 SB', [NOW + 20, min(13)]), bus('96 WB', [])] };
     add('bus rows, one with nothing coming', b, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }]);
-    add('bus rows weather strip, line colors, no header', { ...b, header: null, wx: WX, lnc: true }, [{ screen: 'transit' }]);
+    add('bus rows weather strip, no header', { ...b, header: null, wx: WX }, [{ screen: 'transit' }]);
     // Bus Tracker stale on the buses view: the bus times grey too.
     add('bus rows stale', { ...b, stale: 1 }, [{ screen: 'transit' }]);
     add('bus rows all quiet, dimmed', { ...b, bright: 40, rows: b.rows.map((r) => ({ ...r, t: [], s: [] })) }, [{ screen: 'transit' }]);
@@ -1214,7 +1213,6 @@ async function build() {
         const q = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { layout: 'rows', wx: WX, warn });
         add(`wide transit ${name} on the strip`, q, [{ screen: 'transit' }, { screen: 'transit', blink: true }]);
       }
-      add('wide transit rows alert, line colors', { ...r, lnc: true }, at(r));
       const st = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { extra: { stale: 1, hclock: false } });
       add('wide transit split stale, no clock', st, at(st));
       // A half with no trains (one direction's run ended).

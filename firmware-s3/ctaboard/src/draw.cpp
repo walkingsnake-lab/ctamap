@@ -764,7 +764,6 @@ static View view_base(const Value &p, double now) {
   v.warn = p["warn"].truthy() ? &p["warn"] : nullptr;
   v.hdiv = p["headerDivider"].is_true();
   v.clock = !p["hclock"].is_false();
-  v.lnc = p["lnc"].is_true();
   v.stale = p["stale"].truthy();
   v.tzo = p["tzo"].num(0);
   return v;
@@ -902,9 +901,10 @@ static View build_chrono_view(const Value &p, double now) {
 // CHRONO_BLOCK_X (1px gap), the label 2px after it.
 static const int CHRONO_BLOCK_X = 4, CHRONO_LABEL_X = 9;
 
-// lnc: labels in the line's color instead of white. A line with a major
-// alert: the alert label, then the ticker's red alert circle. Static.
-static void draw_view_row(Frame &f, const ViewRow &row, bool lnc) {
+// Labels in the label white (line-colored names retired Dec 19, 2026). A
+// line with a major alert: the alert label, then the ticker's red alert
+// circle. Static.
+static void draw_view_row(Frame &f, const ViewRow &row) {
   // A row waiting to fade in (alpha 0) draws nothing (draw.js drawViewRow):
   // drawn, it would paint black over the row fading out in its place.
   if (row.alpha <= 0) return;
@@ -918,7 +918,7 @@ static void draw_view_row(Frame &f, const ViewRow &row, bool lnc) {
   f.fill(chrono ? CHRONO_BLOCK_X : x0, top, 3, 5, line);
   int lx = chrono ? CHRONO_LABEL_X : x0 + 5;
   const ustr &text = row.a && row.al ? *row.al : row.lbl;
-  f.text(FONT_SMALL, text, lx, top + 5, fade(lnc ? lc : C::label, row.alpha));
+  f.text(FONT_SMALL, text, lx, top + 5, fade(C::label, row.alpha));
   if (row.a) {
     int ix = alert_icon_x(text, lx);
     f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ix, top + 5, fade(C::red, row.alpha));
@@ -1007,7 +1007,7 @@ static void draw_split(Frame &f, const View &view) {
   if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
   if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
   f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31);
-  for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
+  for (const ViewRow &row : view.rows) draw_view_row(f, row);
   f.pop_clip();
 }
 
@@ -1024,7 +1024,7 @@ static void draw_transit_view(Frame &f, const View &view) {
     int clip_bottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
     if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
     f.push_clip(0, clip_top, f.w - 1, clip_bottom);
-    for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
+    for (const ViewRow &row : view.rows) draw_view_row(f, row);
     f.pop_clip();
   }
   if (view.wx) draw_weather(f, *view.wx, view.warn, view.tzo);

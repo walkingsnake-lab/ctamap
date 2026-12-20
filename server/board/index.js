@@ -786,7 +786,6 @@ function createBoard({
       hclock: board.headerClock !== false,
       // Clock digits roll at each minute (off: they just change).
       croll: board.clockRoll !== false,
-      lnc: board.lineNames === 'line',
       hidden: busView ? [] : bars.hidden,
       view: tv.view,
       // Wide board, split view: the halves' direction labels (contract "Width").

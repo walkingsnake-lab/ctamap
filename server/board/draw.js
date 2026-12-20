@@ -481,7 +481,6 @@
         header: p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
         wx: p.wx,
         warn: p.warn,
         stale: p.stale,
@@ -529,7 +528,6 @@
         header: split ? null : p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
         wx: p.wx,
         warn: p.warn,
         stale: p.stale,
@@ -562,7 +560,6 @@
         header: p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
         wx: p.wx,
         warn: p.warn,
         stale: p.stale,
@@ -594,9 +591,10 @@
     // Chronological rows: digit in columns 0-2, the 3px line-color block at
     // CHRONO_BLOCK_X (1px gap), the label 2px after it.
     const CHRONO_BLOCK_X = 4, CHRONO_LABEL_X = 9;
-    // lnc: labels in the line's color instead of white. A line with a major
-    // alert: the alert label, then the ticker's red alert circle. Static.
-    function drawViewRow(f, row, lnc) {
+    // Labels in the label white (line-colored names retired Dec 19, 2026).
+    // A line with a major alert: the alert label, then the ticker's red
+    // alert circle. Static.
+    function drawViewRow(f, row) {
       // A row waiting to fade in (alpha 0) draws nothing: drawn, its block and
       // label would paint black over the row fading out in its place.
       if (row.alpha <= 0) return;
@@ -610,7 +608,7 @@
       if (chrono) drawTimeCell(f, String(row.num), 2, top, line, row.numRoll);
       f.fill(chrono ? CHRONO_BLOCK_X : x0, top, 3, 5, line);
       const lx = chrono ? CHRONO_LABEL_X : x0 + 5;
-      f.text('small', row.a ? alertText(row) : row.lbl, lx, top + 5, fade(lnc ? LINE[row.ln] : C.label, row.alpha));
+      f.text('small', row.a ? alertText(row) : row.lbl, lx, top + 5, fade(C.label, row.alpha));
       if (row.a) {
         const ix = alertIconX(row, lx);
         f.text('small', s(G.ALERT_DISC), ix, top + 5, fade(C.red, row.alpha));
@@ -687,7 +685,7 @@
         const clipBottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
         if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
         f.withClip(0, clipTop, f.w - 1, clipBottom, () => {
-          for (const row of view.rows) drawViewRow(f, row, view.lnc);
+          for (const row of view.rows) drawViewRow(f, row);
         });
       }
       if (view.wx) drawWeather(f, view.wx, view.warn, view.tzo);
@@ -709,7 +707,7 @@
       if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C.divider);
       if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
       f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31, () => {
-        for (const row of view.rows) drawViewRow(f, row, view.lnc);
+        for (const row of view.rows) drawViewRow(f, row);
       });
     }
 
@@ -1009,7 +1007,7 @@
             matchCells(st, r.cells, t, isNewRow);
           }
 
-          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, lnc: target.lnc, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
+          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
           if (!target.rows.length && ![...rows.values()].some((st) => st.leaving)) { rows.clear(); return view; }
           for (const st of rows.values()) {
             st.shownTop = st.moveStart != null ? tween(st.fromTop, st.top, st.moveStart, MOVE_MS, t) : st.top;
