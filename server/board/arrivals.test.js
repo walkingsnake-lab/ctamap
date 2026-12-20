@@ -314,14 +314,14 @@ test('alerted rows (64): a name short enough keeps its three times; one too long
   assert.ok(5 + measure('small', long.al) + 2 + 5 + 2 + widestTimesWidth(2) <= 64);
 });
 
-test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the three longest', () => {
+test('alerted rows (64): every destination CTA normally uses keeps two times, and its whole name but for the two longest', () => {
   const { LINE_DESTS, shortDest } = require('./destinations');
   const t0 = 1_800_000_000;
   for (const [ln, dests] of Object.entries(LINE_DESTS)) for (const d of dests) {
     const name = shortDest(d).name;
     const arr = [180, 600, 1020].map((m, i) => ({ ln, dest: name, known: true, dir: 1, t: t0 + m, s: 0, rn: String(i) }));
     const row = format(arr, base, { now: t0, alerts: new Set([ln]) }).rows[0];
-    const cut = { ROSEMONT: 'ROSEMO', CUMBERLAND: 'CUMBER', 'FOREST PK': 'FOREST' }[name.toUpperCase()];
+    const cut = { ROSEMONT: 'ROSEMO', 'FOREST PK': 'FOREST' }[name.toUpperCase()];
     assert.equal(row.al, cut ? cut + String.fromCodePoint(G.CUT) : name.toUpperCase(), `${ln} ${name}`);
     assert.ok(row.t.length >= 2, `${ln} ${name}: ${row.t.length} time(s)`);
   }
@@ -864,6 +864,22 @@ test('64 rows: a name that fits beside three times keeps them; a longer one stay
   assert.equal(63 - 3 - widestTimesWidth(3) - 5 + 1, 27);
   assert.equal(63 - 3 - widestTimesWidth(2) - 5 + 1, 36);
   assert.deepEqual(['ASHL/63', 'CG GROVE', 'FOREST PK'].map((n) => measure('small', n)), [27, 29, 33]);
+});
+
+test('destination names: Cumberland short as CMBRLND; a comma without the space after it', () => {
+  // Dec 19, 2026 (review: CUMBERLA in a half read as a typo; `LOOP, MIDWAY`
+  // left a 6 px gap).
+  const { shortDest, fullDest } = require('./destinations');
+  const { halfRow } = require('./arrivals');
+  assert.deepEqual(shortDest('Cumberland'), { name: 'Cmbrlnd', known: true });
+  assert.equal(fullDest('Cumberland'), 'Cumberland', 'whole on a 128 row');
+  assert.equal(measure('small', 'CMBRLND'), 27, 'three times on a 64 (27 px), two in a half (34)');
+  assert.equal(shortDest('Loop, Midway').name, 'Loop,Midway');
+  assert.equal(fullDest('Loop,  Midway'), 'Loop,Midway');
+  const now = 1_800_000_000;
+  const [row] = format([3, 9, 15].map((m, i) => ({ ln: 'BL', dest: 'Cmbrlnd', known: true, dir: 1, t: now + m * 60, s: 0, rn: String(i) })), base, { now }).rows;
+  assert.deepEqual([row.lbl, row.t.length], ['CMBRLND', 3]);
+  assert.equal(halfRow({ ln: 'BL', dest: 'Cmbrlnd', items: [3, 9, 15].map((m) => ({ t: now + m * 60, s: 0 })) }, 1, now, false).t.length, 2);
 });
 
 test('64 rows: a name too long beside two times is still cut, and keeps both', () => {
