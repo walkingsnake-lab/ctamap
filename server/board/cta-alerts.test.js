@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { parseAlerts, mapAlerts, boardAlertLines, boardAlertWords, shortAlertWords, createAlertsPoller } = require('./cta-alerts');
+const { parseAlerts, mapAlerts, boardAlertLines, boardAlertWords, alertWordChoices, createAlertsPoller } = require('./cta-alerts');
 
 const XML = fs.readFileSync(path.join(__dirname, 'fixtures', 'cta-alerts', '2026-10-04-1057.xml'), 'utf8');
 const quiet = { warn() {}, error() {} };
@@ -59,13 +59,14 @@ test('poller keeps the last good list when CTA fails', async () => {
   assert.equal(p.get().alerts.length, 7);
 });
 
-test('alert words\' short forms: one word for what CTA\'s Impact says, none for the rest', () => {
+test('the board\'s own alert words for a line\'s Impact: MAJOR DELAYS or DELAYS, nothing else', () => {
+  // Dec 19, 2026 (Jake): CTA's wording is no longer shown. In order of
+  // preference: the first that fits beside three times.
   const cases = {
-    'MAJOR DELAYS': 'DELAYS', 'SIGNIFICANT DELAYS': 'DELAYS', 'MINOR DELAYS': 'DELAYS',
-    'PLANNED WORK W/PART CLOSURE': 'CLOSURE', 'STATION CLOSURE': 'CLOSURE',
-    'PLANNED WORK W/STATION(S) BYPASSED': 'BYPASS', 'PLANNED REROUTE': 'REROUTE', 'REROUTE': 'REROUTE',
-    'SERVICE CHANGE': 'CHANGE', 'PLANNED WORK': 'WORK',
-    'ADDED SERVICE': null, 'SPECIAL NOTE': null, '': null,
+    'MAJOR DELAYS': ['MAJOR DELAYS', 'DELAYS'], 'Major Delays': ['MAJOR DELAYS', 'DELAYS'],
+    'SIGNIFICANT DELAYS': ['DELAYS'], 'MINOR DELAYS': ['DELAYS'],
+    'PLANNED WORK W/PART CLOSURE': [], 'PLANNED WORK W/STATION(S) BYPASSED': [], 'PLANNED REROUTE': [],
+    'SERVICE CHANGE': [], 'ADDED SERVICE': [], 'SPECIAL NOTE': [], '': [], null: [],
   };
-  for (const [w, want] of Object.entries(cases)) assert.equal(shortAlertWords(w), want, w);
+  for (const [w, want] of Object.entries(cases)) assert.deepEqual(alertWordChoices(w === 'null' ? null : w), want, w);
 });

@@ -648,16 +648,17 @@ test('wide: where the split isn\'t true, full-width rows while they fit, then tw
   assert.deepEqual(two.rows.map((x) => `${x.h}:${x.lbl}`), ['0:HOWARD', '0:95TH', '0:ROOSEVELT', '0:KIMBALL', '1:LOOP', '1:MIDWAY', '1:LINDEN']);
 });
 
-test('wide: an alerted row\'s words (aw): CTA\'s beside three times, else the short form, else none', () => {
+test('wide: an alerted row\'s words (aw): the board\'s own, beside three times, 4 px clear', () => {
   // Dec 19, 2026: three times is the baseline for a row with words (they
-  // take the fourth and fifth), 4 px clear of the times; CTA's words when
-  // they fit, else the short form (DELAYS...), else no words and the times
-  // the name alone allows.
+  // take the fourth and fifth), 4 px clear of the times. The words are the
+  // board's own (alertWordChoices), not CTA's: MAJOR DELAYS, else DELAYS
+  // where that doesn't fit; DELAYS for other delays; none for anything
+  // else, and then the times the name alone allows.
   const r = run('belmont-2026-10-03-2316.json', wide('41320', { wideLayout: 'rows' }), { alerts: new Set(['BR', 'RD']), alertWords: new Map([['BR', 'MAJOR DELAYS'], ['RD', 'SIGNIFICANT DELAYS']]) });
   const by = Object.fromEntries(r.rows.map((x) => [x.lbl, x]));
   assert.equal(by.KIMBALL.aw, 'MAJOR DELAYS');
   assert.equal(by.LOOP.aw, 'MAJOR DELAYS');
-  assert.equal(by['95TH/DAN RYAN'].aw, 'DELAYS', 'SIGNIFICANT DELAYS is too long: the short form');
+  assert.equal(by['95TH/DAN RYAN'].aw, 'DELAYS', 'SIGNIFICANT DELAYS: DELAYS');
   assert.equal(by.HOWARD.aw, 'DELAYS');
   for (const x of r.rows) {
     assert.ok(x.t.length <= 3, `${x.lbl}: three times with words`);
@@ -673,6 +674,13 @@ test('wide: an alerted row\'s words (aw): CTA\'s beside three times, else the sh
   const plain = format(ds, wide('41680', { wideLayout: 'rows' }), { now, alerts: new Set(['YL']) });
   assert.equal(y.rows[0].t.length, plain.rows[0].t.length, 'no times given up for words not shown');
   assert.ok(plain.rows[0].t.length > 3);
+  // Not a delay (planned work, a reroute): no words, and no times given up.
+  const pw = format(ds, wide('41680', { wideLayout: 'rows' }), { now, alerts: new Set(['YL']), alertWords: new Map([['YL', 'PLANNED WORK W/PART CLOSURE']]) });
+  assert.deepEqual([pw.rows[0].aw, pw.rows[0].t.length], [undefined, plain.rows[0].t.length]);
+  // MAJOR DELAYS where it fits, DELAYS where it doesn't (95th/Dan Ryan).
+  const rd = run('belmont-2026-10-03-2316.json', wide('41320', { wideLayout: 'rows' }), { alerts: new Set(['RD']), alertWords: new Map([['RD', 'Major Delays']]) });
+  const byRd = Object.fromEntries(rd.rows.map((x) => [x.lbl, x.aw]));
+  assert.deepEqual([byRd.HOWARD, byRd['95TH/DAN RYAN']], ['MAJOR DELAYS', 'DELAYS']);
   // Halves and the chronological list never get words.
   const s = run('belmont-2026-10-03-2316.json', wide('41320'), { alerts: new Set(['BR']), alertWords: new Map([['BR', 'MAJOR DELAYS']]) });
   assert.ok(s.rows.every((x) => x.aw === undefined));

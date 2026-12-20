@@ -86,14 +86,18 @@ function boardAlertWords(alerts) {
   return new Map([...best].map(([ln, a]) => [ln, a.impact.toUpperCase()]));
 }
 
-// A one-word short form of alert words (uppercase Impact), for a 128 row
-// where CTA's own don't fit beside three times (Dec 19, 2026): by what the
-// Impact says, first match; null where nothing applies (ADDED SERVICE,
-// notes). CTA publishes no list of Impact values.
-const SHORT_WORDS = [[/DELAY/, 'DELAYS'], [/CLOSURE|CLOSED/, 'CLOSURE'], [/BYPASS/, 'BYPASS'], [/REROUTE/, 'REROUTE'], [/SERVICE CHANGE/, 'CHANGE'], [/WORK/, 'WORK']];
-function shortAlertWords(words) {
-  const hit = SHORT_WORDS.find(([re]) => re.test(String(words || '').toUpperCase()));
-  return hit ? hit[1] : null;
+// The board's own alert words for a line's major alert, by its Impact, in
+// order of preference (a 128 row shows the first that fits beside three
+// times): MAJOR DELAYS, else DELAYS; DELAYS for any other delay (CTA's
+// Significant and Minor); none for anything else (planned work, reroutes,
+// closures, service changes), which shows the alert circle alone. Dec 19,
+// 2026 (Jake): CTA's own wording is no longer shown; it isn't a fixed list
+// (none is published) and rarely fit.
+function alertWordChoices(impact) {
+  const w = String(impact || '').toUpperCase();
+  if (/\bMAJOR DELAYS?\b/.test(w)) return ['MAJOR DELAYS', 'DELAYS'];
+  if (/DELAY/.test(w)) return ['DELAYS'];
+  return [];
 }
 
 function fetchText(url, timeout = 10000) {
@@ -145,4 +149,4 @@ function createAlertsPoller({ fetch = () => fetchText(ALERTS_URL), interval = 18
   };
 }
 
-module.exports = { parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords, shortAlertWords };
+module.exports = { parseAlerts, mapAlerts, boardAlertLines, createAlertsPoller, boardAlertWords, alertWordChoices };

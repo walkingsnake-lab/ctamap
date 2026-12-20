@@ -6,7 +6,7 @@ const { parseCtaTime, wallSeconds } = require('./time');
 const { lineCode, shortDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
 const { measure, fit, ligatures } = require('./fonts');
 const G = require('./glyphs');
-const { shortAlertWords } = require('./cta-alerts');
+const { alertWordChoices } = require('./cta-alerts');
 
 // Transit row geometry (x positions on the 64px panel).
 const LABEL_X = 5;       // after the 3px color block + 2px gap
@@ -461,13 +461,14 @@ function halfRow(g, h, now, alerted) {
 }
 
 // A full-width row: the full name, as many of WIDE_TIMES times as leave it whole.
-// words: an alerted line's alert words (`MAJOR DELAYS`), sent as `aw` after
-// the circle (ALERT_WORDS_GAP px). Dec 19, 2026: a row with words shows
-// three times at most (the words take the fourth and fifth), the words end
-// WORDS_TIME_GAP px clear of the times, and where CTA's words don't fit the
-// short form does (shortAlertWords: DELAYS...); where neither fits, no
-// words and the times the name alone allows (before, the row gave up times
-// for words it then didn't show, and words ran 2 px from the first time).
+// words: an alerted line's major alert's Impact; the row shows the board's
+// own words for it (alertWordChoices: MAJOR DELAYS, else DELAYS; none but
+// for delays), sent as `aw` after the circle (ALERT_WORDS_GAP px). Dec 19,
+// 2026: a row with words shows three times at most (the words take the
+// fourth and fifth), the words end WORDS_TIME_GAP px clear of the times,
+// and where none fits, no words and the times the name alone allows
+// (before, CTA's own words, a row gave up times for words it then didn't
+// show, and words ran 2 px from the first time).
 const ALERT_WORDS_GAP = 3;
 const WORDS_TIME_GAP = 4;  // blank px between the words and the times
 const WORDS_TIMES = 3;
@@ -482,13 +483,13 @@ function wideRow(g, now, alerted, words = null) {
   };
   let k = Math.min(WIDE_TIMES, g.items.length);
   while (k > 1 && nameW > room(k)) k--;
-  // The words that fit beside three times (or fewer, where the name allows
-  // fewer): CTA's, else the short form.
+  // The first of the board's words that fits beside three times (or fewer,
+  // where the name allows fewer).
   let aw = null;
   if (alerted && words) {
     const kw = Math.min(k, WORDS_TIMES);
     const fits = (w) => w && nameW + ALERT_WORDS_GAP + measure('small', w) + (WORDS_TIME_GAP - gap) <= room(kw);
-    aw = [words, shortAlertWords(words)].find(fits) || null;
+    aw = alertWordChoices(words).find(fits) || null;
     if (aw) k = kw;
   }
   const items = g.items.slice(0, k);
