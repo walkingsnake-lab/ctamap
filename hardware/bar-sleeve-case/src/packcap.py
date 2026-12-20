@@ -47,7 +47,7 @@ DENSITY = 1.27                   # PETG, g/cm3
 SEG = 64
 FRAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl', 'p3x2-v6', 'frames')
 
-THICK = float(os.environ.get('V6P3X2_WALL', '4.0')) - 4.0 if WIDE else 0.0   # the 128's thicker sleeve (v6p3x2.py V6P3X2_WALL): it
+THICK = float(os.environ.get('V6P3X2_WALL', '5.0')) - 4.0 if WIDE else 0.0   # the 128's thicker sleeve (v6p3x2.py V6P3X2_WALL): it
 H, D = C.H + 2 * THICK, C.D                                                  # grows outward, THICK a side; pass that build's frames
 KNOB_IN = 45.0 + THICK                                                       # the knob stays at x 161, so the end moves away
 KNOB_UP = 15.3                                                               # the collar sits on the face as on the 4 mm sleeve
@@ -246,7 +246,7 @@ if __name__ == '__main__':
     b, hx = board(sys.argv[2] if len(sys.argv) > 2 else FRAMES)
     raw, sym = outline(b, hx)
     a0, b0, a1, b1 = envelope()
-    tag = ('p3x2' if WIDE else 'p3') + (f'-wall{4 + THICK:g}' if THICK else '') + ('' if abs(POUCH_T - 3.2) < 1e-6 else f'-pouch{POUCH_T:g}')
+    tag = ('p3x2' if WIDE else 'p3') + (f'-wall{4 + THICK:g}' if WIDE and abs(THICK - 1.0) > 1e-6 else '') + ('' if abs(POUCH_T - 3.2) < 1e-6 else f'-pouch{POUCH_T:g}')
     c = cap(sym, hx)
     r = ring(sym) if WIDE else None
     rows = []

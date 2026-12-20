@@ -237,8 +237,8 @@ if STAGE == 'skin':
                                    # takes the whole 4 mm insert (plan review, Dec 20)
     PX.V.set_seat(RIM_DEG, RIM_IN, 0.6)   # after v6p3, which sets the 64's (45 deg, 1.8)
     S.RIM_IN = RIM_IN
-    S.END_CL = round((RIM_IN - PX._DF.BEV - S.DIFF_COVER + S.LONG_CL) / 2, 3)   # V6.1: v6p3's end play rule on this rim: 0.75,
-    PX._DF.set_end_cl(S.END_CL)    # so every half's outer end moves 0.45 before it meets its seat (the 64's: 0.65, 0.35)
+    S.END_CL = S.end_cl_for(RIM_IN, 0.0)   # V6.1: v6p3's end play rule on this rim, the halves printing true (DIFF_SCALE): 0.75,
+    PX._DF.set_end_cl(S.END_CL)    # so every half's outer end moves 0.45 before it meets its seat (the 64's: 0.48 drawn)
     set_slots()
     S.UNDER_HOLES = [(sx * x, DR.BOT_Y, (0.0, 0.0) if sx * x == LOCATOR_X else SLOTS[sx * x], S.UB_LOC_D if sx * x == LOCATOR_X else None)
                      for sx in (-1, 1) for x in (50.0, 142.0)]
@@ -857,7 +857,7 @@ def check(P, sk):
     plg = S.usb_housing().translate([PANEL_CX, 0, 0])
     rows += S.float_rows(sl + P['plain_collar'] + enc + P['keys'], ch + P['s3'] + P['sensor'] + P['sled'] + P['back'], plg, v)
     k_rel = SLEEVE_K_RES + 0.0005                              # the diffusers' ends: the walnut compensated (V6_SLEEVE_SHRINK) and
-    rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel)   # theirs (DIFF_SCALE)
+    rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel, k_print=0.0)   # theirs (DIFF_SCALE)
     if not S.SLEEVE_SHRINK:
         print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small takes '
               f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} of the diffusers\' free travel along x (the rows: {k_rel * 100:g}%): set it '
