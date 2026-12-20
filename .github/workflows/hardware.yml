@@ -52,15 +52,10 @@ jobs:
         run: timeout -k 5 300 python3 meshcheck.py "$RUNNER_TEMP"/p3v6/p3-v6-sleeve-walnut.stl "$RUNNER_TEMP"/p3v6/p3-v6-chassis-black.stl "$RUNNER_TEMP"/p3v6/p3-v6-encoder-collar-pla.stl "$RUNNER_TEMP"/p3v6/p3-v6-sensor-sled-black.stl "$RUNNER_TEMP"/p3v6/p3-v6-cleat-case-black.stl "$RUNNER_TEMP"/p3v6/p3-v6-cleat-wall-black.stl
 
       - name: Committed P3 V6 print set (stl/p3-v6) matches the code
+        # stlsame.py: byte for byte, or else the same solid to 1e-4 mm (manifold can triangulate a big flat face differently
+        # on another machine: V6.1's sleeves did, Dec 20)
         run: |
-          diff -rq "$RUNNER_TEMP/p3v6" ../stl/p3-v6 || { echo "::error::stl/p3-v6 is out of date: rebuild with python3 v6p3.py ../stl/p3-v6"; exit 1; }
-
-      - name: DEBUG (temporary) upload the P3 V6 build
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: p3v6-build
-          path: ${{ runner.temp }}/p3v6
+          python3 stlsame.py "$RUNNER_TEMP/p3v6" ../stl/p3-v6 || { echo "::error::stl/p3-v6 is out of date: rebuild with python3 v6p3.py ../stl/p3-v6"; exit 1; }
 
       - name: 128 P3 V6 build and v6p3x2 checks
         run: timeout -k 5 900 python3 v6p3x2.py "$RUNNER_TEMP/p3x2v6"
@@ -70,7 +65,7 @@ jobs:
 
       - name: Committed 128 P3 V6 print set (stl/p3x2-v6) matches the code
         run: |
-          diff -rq "$RUNNER_TEMP/p3x2v6" ../stl/p3x2-v6 || { echo "::error::stl/p3x2-v6 is out of date: rebuild with python3 v6p3x2.py ../stl/p3x2-v6"; exit 1; }
+          python3 stlsame.py "$RUNNER_TEMP/p3x2v6" ../stl/p3x2-v6 || { echo "::error::stl/p3x2-v6 is out of date: rebuild with python3 v6p3x2.py ../stl/p3x2-v6"; exit 1; }
 
       - name: 128 P4 V6 build and v6p4x2 checks, with and without the knob
         run: |
