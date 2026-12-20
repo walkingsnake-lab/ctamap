@@ -127,11 +127,12 @@ glued his (Dec 4: "worked great"):
    and the epoxy pushed the seam open. A straightedge across the rim at the seam before it sets.
 Not CA: it grabs in seconds and its fumes can bloom white on dark filament.
 
-Assembly (V6.1), sleeve face down, the diffuser halves on the rim:
+Assembly (V6.1):
 1. Panel pair on the bench: splice plates, twelve standoffs (no washers), diffuser halves, both panels the normal way up;
    ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top or bottom edge), and a
    short one across the seam from B's data-out to A's data-in. Into the sleeve, onto the rim.
-2. Collar and encoder into half B.
+2. Sleeve top down (the panel pair stays forward on the rim): the collar into half B, the encoder up into it from
+   inside, nut on (gravity holds it while the nut goes on). Then the sleeve face down, the diffusers on the rim.
 3. Chassis A in from the back onto its standoffs (it floats until a screw catches: start one of its corner back screws
    first), then chassis B.
 4. Start all twelve M3 x 8 from the back two turns; start the four from below loose, B's +50 first (it sets x while the
@@ -139,7 +140,7 @@ Assembly (V6.1), sleeve face down, the diffuser halves on the rim:
    from below last. Flanged heads only underneath: a plain button head does not cover the slots. Then the knob.
 Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). Chassis B's ribbon
 hooks (drawer.tray's, placed for a turned panel) are on neither ribbon's path: use them for slack or not at all.
-Before printing chassis B (Dec 10): hold the S3 9.3 mm over panel B's back with the plug in its data-in and check the
+Before printing chassis B (Dec 10): hold the S3 9.45 mm over panel B's back (V6.0: 9.3; the panel sits 0.15 further forward) with the plug in its data-in and check the
 plug clears the board and the ribbon gets out (the plug's height, v6p3.PLUG_H, is assumed). Service: the sleeve comes
 off in one piece.
 """

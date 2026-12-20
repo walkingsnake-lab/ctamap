@@ -61,7 +61,7 @@ Assembly in V5's order (the panel's top edge passes where the encoder's board ha
 2. Sleeve on its hood: panel in from the back, standoffs up, forward onto the rim. No washers.
 3. Sleeve top down: the collar in its hole, the encoder up into it from inside, nut on (V5: README "Encoder"); its QT
    cable plugged in and routed down.
-4. Sleeve face down (the diffuser on the rim). Chassis (S3, sensor, sled on it; the cables to the S3 plugged in) slides
+4. Turn the sleeve face down again (the diffuser on the rim). Chassis (S3, sensor, sled on it; the cables to the S3 plugged in) slides
    in from the back, its posts onto the standoffs. Then, in this order (review, Dec 20):
    a. start all six M3 x 8 from the back, two turns each;
    b. start the two from below loose, the right one (the locator) first;
