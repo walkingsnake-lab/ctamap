@@ -334,8 +334,10 @@ def rebate():
     0.1 on past it, so the cut has no face on the bore's). Its outlines are the lip's (rr_odd), so the two cones lie on one
     polyhedral surface and touch exactly"""
     sy = SEAT_Y - SEAT_FWD
-    seat = Manifold.batch_hull([prism_y(rr_odd(REB_T), sy, sy + 0.01), prism_y(rr_odd(-0.1), sy - REB_T - 0.1, sy - REB_T - 0.09)])
-    return prism_y(rr_odd(REB_T), sy, D + 1) + seat
+    # one hull (the rebate and its seat together are convex): V6.0 joined the seat's hull to the rebate's prism over a
+    # 0.01 band of shared side faces, and with V6.1's seat there the union left 1e-8 mm2 slivers at 2e-5 apart, which
+    # another machine merged differently, so CI's sleeve differed from the committed one (Dec 20)
+    return Manifold.batch_hull([prism_y(rr_odd(REB_T), sy, D + 1), prism_y(rr_odd(-0.1), sy - REB_T - 0.1, sy - REB_T - 0.09)])
 
 
 def sleeve():
