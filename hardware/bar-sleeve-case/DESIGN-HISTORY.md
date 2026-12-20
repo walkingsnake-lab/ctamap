@@ -762,3 +762,34 @@ Not printed, nothing measured. `src/v7p3x2.py`, `stl/p3x2-v7/`, `img/p3x2-v7-*.p
   - The no-print test, rewritten: the old 4 mm halves, seam joined rigidly, face down on blocks under the end walls only, so the long edges are free; 0.5 kg steps; calipers across top and bottom at the seam at the front, tapping before each reading; once free, once with a strut cut to the bore's height at the back edge, held with tape or snug clamps at three places. Pass marks, strapped: 0.5 mm per kg or less (top plus bottom spread), twelve springs are fine; 0.5 to 0.8, eight only; over 0.8, or a strapped-to-free ratio over 0.5, a design change. Leave it loaded and lit 24 h and read again (growth over 30% supports the creep figure). The old halves' rim holds only about 0.8, so expect pop-through in the free run.
 - **Reviews.** Six independent reviews of the design before any CAD: a builder's read, mechanics and printing, assembly and the encoder, wiring, the original need, the diffusers' fit (the last sent the halves' sizing back to V6, the previous section). Then each of the build's four steps was reviewed against the design; their findings are the "changed while building" list above.
 - **Not decided by the owner (calls made in the design, to check):** six screws in one line; springs over the existing 30 mm standoffs, not short springs on pins; the doors' face 4.2 inside the back edge; the S3 on a carrier at V6's place and the USB-C slot; stock power leads for the first build; bumpers on the module and end plate A; no joint bars on the diffuser (a dab of CA at the seam); coupons and the owner's no-print tests before a full set.
+
+## V6.1: one datum per dimension (Dec 20)
+
+The owner asked for a critical review of the 128 P3 V6, "focused on simplifying the build, reducing printed pieces, any tight spots, conflict points. Ideally nothing should have to be 'just right'". Done in the model at main `c30acae`, then in four stages, each reviewed by a separate agent that measured the built model and mutated the new check rows. Nothing printed.
+- **What the review found:** each main dimension had more than one datum. Depth was set at the seat, the draw-bore countersinks, the washers and the rim together, and each closed at 0.05 to 0.2. Along the bar it was set by the bore, the diffuser pair and the chassis joint. The knuckle screws' 0.5 of air predicted panel A proud at the seam. Skipped washers left the panels 0.5 back, with the flange prying on the chassis's front edge round the perimeter but not at the seam. The seam keys were as long as their rebates, so they could hold the seam open while the epoxy cured.
+- **Owner, Dec 20:** the knuckles are a likely cause of the seam step; washers get skipped (a fiddly step); the acrylic sheet is dropped for printed dark gray diffusers, so V7's springs would have nothing to press on; V7's other improvements are welcome. The name is V6.1. Sunk button heads underneath are fine. A deeper rim is fine. No seam clamp: the 5 mm wall instead. The glue has sometimes let the seam open as it dried.
+- **Why V6.1, not V7** (review): V7 is drawn round the 3.2 sheet. Without it, its springs' 11 N would stand on two thin PETG flanges on PLA that creeps. It needs a redraw, doors, a carrier, springs and a bore measurement, and has more just-right fits than V6. V7 is parked.
+- **What changed** (README, Other panels, "V6.1"):
+  - The rim is the depth datum, set by gravity face down.
+  - The chassis floats 0.7 along the depth.
+  - No washers; a 4.0 post hole.
+  - Flanged button heads in counterbores underneath; one locator along x.
+  - A deeper rim (64: 1.8 at 45°; 128: 2.0 at 55° all round).
+  - Diffuser end play, sized for each diffuser as it prints.
+  - The encoder ledges 1.0 further back; the USB-C opening 1.4 longer along the depth.
+  - The 128: chassis halves unjoined, the 5 mm wall, seam keys 1 mm short, a 1.2 cleat stop, chassis at 0.2 mm layers, A's -142 slot biased toward -x.
+  - Shrink settings for the sleeve and chassis.
+  - The glue-up without the chassis, back down on glass, with rubber bands.
+- **Tried before, and what's new:** the P4 V6's first build set its halves against the diffuser in slots (Nov 21). That was dropped on Nov 25 for flush countersinks on visible end walls. New here: these screws are underneath, gravity sets the depth rather than a feeler, and the chassis is drawn to float, so nothing else competes.
+- **Considered and not done:**
+  - Dropping the light sensor: a feature loss, so it is the owner's choice.
+  - V7's square collar pocket: 0.15 round an unmeasured encoder body.
+  - Removing chassis B's unused ribbon hooks.
+  - A seam clamp: the 5 mm wall instead.
+  - Lip relief on the chassis (`V6P3_SEAT_AIR`): it would end behind the plate's outer face, so the sleeve's seat moved forward instead.
+- **Costs:**
+  - Contact on the rim is frozen at assembly; nothing keeps pushing.
+  - The depth is held by the four (128) or two (64) screws' clamp.
+  - The 128's rim adds about 1,210 mm² a half of 55° overhang.
+  - The 128 depends on the walnut's shrink being measured before a sleeve is printed (the rim-end coupon).
+  - The renders for the 128 still show V6.0.

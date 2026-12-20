@@ -1,54 +1,70 @@
-"""V6 for the 128 x 32 P3 bar (two Waveshare P3 64x32 side by side, 384 x 96), draft 8 (Nov 27, 2026). Units mm.
+"""V6.1 for the 128 x 32 P3 bar (two Waveshare P3 64x32 side by side, 384 x 96) (Dec 20, 2026; V6 draft 8 was Nov 27).
+Units mm. Not printed.
 
     python3 v6p3x2.py ../stl/p3x2-v6      # the print set (p3x2-v6-*.stl, reused parts and coupons included) and the checks
+    V6_SLEEVE_SHRINK=<k> python3 ...      # the walnut halves written 1 / (1 - k) larger across the bed: set it from the
+                                          # rim-end coupon (115.3 high as drawn) BEFORE printing a sleeve (the build's NOTE)
 
-What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
-- **Walnut**: the P3 V6 sleeve drawn round the 128's bore (404 x 105.3) at the same 4 mm wall (412 x 113.3 x 69), with its
-  rebate and seat, cut at x = 0 into two halves (each 206 wide: the X2D takes one whole), then made one sleeve again by
+V6.1 (Dec 20; the owner: "nothing should have to be just right"; reviewed independently at each stage): v6p3.py's V6.1
+(the rim as the depth datum, the chassis floating 0.7 either way along the depth, no washers, flanged button heads in
+counterbores underneath, diffuser end play), and for the bar:
+- **Chassis halves not joined**: no tongues, no knuckles, no joint screws or inserts (the knuckle screws' 0.5 of air pulled
+  panel A proud at the seam). Each half lands on its own panel's standoffs; A is held by its six back screws and two from
+  below in slots, B also by the locator. CH_GAP 1.0 between them. Print both at 0.2 mm layers (CH_LAYER): the inner posts'
+  feet stand 1.6 (8 layers) behind the others.
+- **5 mm wall by default** (V6P3X2_WALL; 414 x 115.3 x 69): about twice a 4 mm wall's stiffness, with no seam clamp. The
+  counterbores sit 0.5 deeper (2.65 of walnut over them).
+- **The rim 2.0 in from the bore on a 55 deg seat, all round** (V6.0: 45 deg, 1.2): 0.70 of a 45 deg seat's outward push
+  on the walls, as V7's long edges. About 1,210 mm2 a half past 45 deg in the back-down print, none steeper than 56 deg:
+  print the rim-end coupon in PLA Matte first.
+- **Slots underneath**: B's +50 locates along x (3.3); +142 +/-0.30; chassis A's -50 +/-0.30 and -142 -0.60 to +0.30
+  (the walnut's own shrink pulls A's holes toward +x, a seam left open at glue-up pushes them toward -x: SLOTS).
+- **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
+- **Diffuser halves' outer ends 0.75 off the bore**: 0.46 of free travel a way before an end meets its seat (V6.0: 0.155).
+- **Cleat stop 1.2 clear** (0.8): chassis A's case cleat moves with A.
+Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
+walnut's shrink) and coupon-p3x2-v6-underside-B-walnut.stl (a flanged head's counterbore and the locator's 3.3 slot).
+
+What it is (V6, Nov 27): the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
+- **Walnut**: the P3 V6 sleeve drawn round the 128's bore (404 x 105.3), with its
+  rebate and seat, cut at x = 0 into two halves (each 207 wide: the X2D takes one whole), then made one sleeve again by
   two glued seam keys (owner, Nov 27: no glue and no threads in walnut were never hard rules; what matters is how it
   looks, without piling on screws).
   - The seam: butted, p3x2's 0.5 x 45 deg V-groove each side and hollowed faces (0.3 off except a 2 mm land along the
     edges you see). The faces stay dry: no glue in the line.
   - **Seam keys**: p3x2's joint plates, 96 x 1.2, PLA (it bonds to the wood PLA; PETG does not as well), one in a rebate
     across the seam inside the top wall and one inside the bottom, 0.1 under the bore. Glued to both halves with slow
-    (30 minute) two-part epoxy, on the joined chassis as the jig. Not CA: it grabs in seconds and its fumes can bloom
-    white on dark filament.
-  - **One locator**: the sleeve seats on the chassis's lip all round and is drawn back by four flat heads from below
-    (x +/-50, +/-142). Only half B's inner countersink is round; the other three are slots along x (SLOTS), because one
-    412 mm sleeve cannot be pinned at four cones once walnut and PETG shrink differently. The lip stays relieved
-    (END_RELIEF) round both outer ends' flats and corners.
+    (30 minute) two-part epoxy, back down on glass (the glue-up below).
+  - **One locator**: four screws from below (x +/-50, +/-142; V6.1: flanged button heads in counterbores). Only half B's
+    inner hole locates along x; the other three are slots along x (SLOTS), because one 414 mm sleeve cannot be pinned at
+    four places once walnut and PETG shrink differently.
   - **Labels**: marks.py's two recesses (setup sticker 1/2 x 1 3/4 in, regulatory label 1 x 2 5/8 in, 0.5 deep), one
     per half, flanking the seam LABEL_IN either side on one row centred front to back (owner, Nov 27): the regulatory
     label under half B, the setup sticker under half A. They lie over the bottom seam key: label_layout(), label_cuts().
   - **Bumpers**: at x +/-FEET_X (p3x2's: +/-180), so the one-piece desk plinth (plinth_v6.py, PLINTH=p3x2) reaches all four.
-- **Chassis**: two P3 V6 chassis, one per panel, cut at x = 0 (CH_GAP between them). B (right) is the single P3 V6
+- **Chassis**: two P3 V6 chassis, one per panel, cut at x = 0 (CH_GAP between them; V6.1: not joined). B (right) is the single P3 V6
   chassis (S3, USB-C frame and stop, encoder slot, rails and ledges, sensor, status window, Boot). A (left) is the same
   tray with none of that. **Both panels sit the normal way up** (Dec 10): the S3 feeds panel B's data-in behind it, a
   short ribbon crosses the seam from B's data-out to A's data-in, and the firmware turns nothing (it can only turn the
   whole chain, never one panel). Draft 8 had panel B turned 180 deg, as the single P3 V6's is; the owner's first build
   found chassis B's posts 180 deg off. Both halves' posts are now at the un-turned inserts. The S3 keeps its place: it
   still fits the band between the un-turned panel's right-hand posts.
-  - **Tongues**: A's top and bottom walls run on TONGUE mm inside B's as solid lap tongues, two M3 x 10 flat heads each
-    (staggered) through B's wall into inserts in the tongue, flush under the walnut.
-  - **Knuckles**: the P4 V6's, two of them: blocks on A's back plate reach 9 mm past the seam into notches in B's (KN_END
-    past their tips, so the seam faces stop the halves and not the tips), under bridges inside B; one M3 x 10 flat head from the back through each block into an insert in its bridge, flush. The
-    tongues alone were weak against bending in plan (review, Nov 27); the knuckles are the tie at the back. Nothing
-    stands outside the back plates.
+  - V6's tongues and knuckles joined the halves with six M3 x 10 flat heads into inserts (git history, main c30acae).
 - **Cleats**: the P4 V6's design (60 deg bevel, pockets in the wall cleat, a stop against sliding along it), the wall
   cleat 300 mm long with three screws: see cleats(). Wall anchors: self-drilling or molly, not small plastic cones.
 - **USB-C cable**: a right-angle plug (the port's long side is vertical: the usual kind turns the cable back toward the
   wall), then behind the bar and along a channel in the wall cleat's wall face, down through a slot in its floor (four to
   choose from). Lay it in before the cleat goes on the wall; leave ~30 mm of slack at the plug for the 17 mm lift.
-  - Every screw is the builds' black M3 x 10 flat head (DIN 7991) into an M3 x D5 x L4 insert.
+  - V6.1's case screws are all M3 x 8 flanged button heads (ISO 7380-2): twelve from the back into the standoffs, four
+    from below into M3 x D5 x L4 inserts.
 - **Panels**: one splice plate (p3x2.py's, 1.6 thick here) on each pair of inner corner inserts holds the rows level across the seam, under
   the inner standoffs, so those two posts' feet sit SPLICE_T further back. Both panels the same way up, so the inner
   inserts line up and each plate's hole and slot are level (SPLICE_DZ 0; p3x2's plate, for a turned B, steps 2 mm).
 - **Diffuser**: the P3 pair's two halves (p3x2.diffuser_halves), split joint only: each half ends in its own full-height
-  grid wall at the seam (JOINT_WALL, a normal rib), so the seam cell is closed on both sides (owner, Nov 26). The rim and
-  seat are the single P3 V6's (45 deg, v5 rim), not the 128 V5's 55 deg / 1.5: that was for a diffuser held by the rim,
-  which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
-  is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
-  the 45 deg rim.
+  grid wall at the seam (JOINT_WALL, a normal rib), so the seam cell is closed on both sides (owner, Nov 26). V6.1: the
+  halves lie on the rim (55 deg, 2.0 in), which the 128 V5 also had for a diffuser the rim held (it pushed through under a
+  thumb: V6.1's diffuser is backed by the screwed-down panel). Print the halves from this set (BEV 0.6, the outer ends
+  0.75 off the bore): the V5 pair's (BEV 0.2) do not fit.
 - **The halves' fit on the panels** (Dec 11, after two independent reviews; nothing printed): the halves were built 0.45%
   large (p3x2.DIFF_SHRINK, the P2.5 pair's generic black PETG), with two bumps on each outer end 0.05 from the panel. On
   the P4 that allowance made loose halves, the shrink measured 0.21% both ways (Nov 12, on halves with this 1.5 grid and
@@ -60,7 +76,7 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   end on the shrink strip and the one-notch size strip the one that grips) to close the
   opening between the top and bottom skirts once the strips say by how much. **Print the strips first**
   (coupons/coupon-p3x2-v6-diffuser-shrink-black.stl: the bottom 22 mm of half A, flange edge to seam face, built
-  201.7 x DIFF_SCALE long, it should measure 201.7 along its cut edge (the other edge is short by the flange's corner
+  201.25 x DIFF_SCALE long (V6.1's end play; V6.0's was 201.7), it should measure 201.25 along its cut edge (the other edge is short by the flange's corner
   radius), else V6P3X2_DIFF_SHRINK = 1 - measured / built (or press it on a panel: the LEDs must stay centred in
   their cells from the seam end to the outer end; toward the seam at the outer end means the strip is long); and
   coupon-p3x2-v6-diffuser-size-{0..3}-*.stl: a 28 mm slice of half A at a bump, the opening 0, 0.1, 0.2 and 0.3 mm
@@ -70,16 +86,16 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   p3x2-v6-diffuser3-{A,B}-{gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)).
   Front 0.2 translucent gray (one layer: the tint), white 0.08 (one layer, the 0.4 nozzle's smallest, behind it: the
   scatter; as the P3 V6's diffuser3, which worked well without ironing), black grid 1.4 (seven 0.2 layers; tips at 1.68 on
-  a layer line). The stack is 0.02 shallower than the two-colour 1.70, and the diffuser rides on the panel, so the face
-  sits 0.02 further back from the rim. Nothing else in the build changes. Slicing: 0.2 layers and a height-range modifier
+  a layer line). The stack is 0.02 shallower than the two-colour 1.70; on the rim (V6.1), the chassis sits that much
+  further forward, inside its range. Nothing else in the build changes. Slicing: 0.2 layers and a height-range modifier
   0.20-0.28 at 0.08 on each half; ironing optional (the 0.12 white on the P4 coupon gapped until ironed, the 0.08 on the P3
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
 - **Three-part thin-wall halves** (Dec 16, the owner's; not printed): p3x2-v6-diffuser3-thinwall-{A,B}-{gray,white,black}.stl,
   one object of three parts per half. Gray 0.08 (the first layer; V6P3X2_T3_GRAY), white 0.08 (V6P3X2_T3_WHITE), grid 1.4
-  in 0.2 layers, tips at 1.56 (0.14 shallower than the two-colour stack, so the face sits 0.14 further back from the
-  sheet). Slicing: first layer 0.08, a height-range modifier 0.08-0.16 at 0.08, 0.2 above. Earlier builds: 0.2 / 0.2 and
+  in 0.2 layers, tips at 1.56 (0.14 shallower than the two-colour stack: on the rim, the chassis sits 0.14 further
+  forward, inside its range). Slicing: first layer 0.08, a height-range modifier 0.08-0.16 at 0.08, 0.2 above. Earlier builds: 0.2 / 0.2 and
   0.16 / 0.08 (both Dec 16). Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
   coupons/coupon-p3x2-v6-diffuser3-thinwall-{gray,white,black}.stl: a 14 x 13 cell strip of the same stack (three parts,
   one object; the default seam-free bottom edge of half A), to try first-layer settings on before a half.
@@ -100,24 +116,28 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   two-colour halves, so nothing else changes. One filament change, after layer 2.
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
-Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
-(The owner, Dec 4, 2026: glued once, WITHOUT the chassis, for fear of the epoxy holding the sleeve to it, and it "worked
-great". The steps below, on the chassis, are the route as drawn; they have not been tried.)
-1. Join the chassis halves back-down on a flat surface: six inserts first (four in the tongues, 0.2 under the face;
-   two in B's knuckle bridges, pressed in from the back through the notches), slide A's tongues and blocks into B
-   along the bar, then four tongue screws and two knuckle screws.
-2. Packing tape on the chassis's top and bottom walls across the seam (epoxy does not hold on it).
-3. Slide both walnut halves on from the front and start all four screws from below, loose. Push A against B (or against
-   a shim, up to 0.3, if a line looks better than the plain V: the coupon shows), then snug B's inner screw first.
-4. Scuff the keys and their rebates, a thin coat of epoxy on each key, and in through the open front into its rebate
-   (the panels are not in yet); press it home, wipe what squeezes out, tape or a spring clamp until it cures. A bead left
-   to harden inside the bore keeps the chassis from sliding in.
-5. Cured: screws out, sleeve off the chassis, tape off.
-Assembly after that is the single P3 V6's: panel pair (splice plates, twelve standoffs, diffusers) into the sleeve and a
-washer on each standoff; ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top
-or bottom edge), and a short one across the seam from B's data-out to A's data-in; collar and encoder into half B; the
-joined chassis in from the back; twelve M3 x 8 from the back, four flat heads from below (B's inner one first), then the
-knob. Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). Chassis B's ribbon
+Glue-up (V6.1; once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*). Without the chassis, as the owner
+glued his (Dec 4: "worked great"):
+1. Dry: both halves back down on glass (or the bed plate), pushed together along the bar; the keys in their rebates.
+   Look at the seam (a straightedge across the rim). The back faces printed on the bed are flat and square: they, and
+   the glass, set the halves' depth to each other; face down the bar would rest on the slanted hood and rock.
+2. Scuff the keys and their rebates. A thin coat of slow (30 minute) two-part epoxy on each key's face, none on its ends
+   (they stand 0.5 short of the rebates' ends, so only the seam's lands meet), and into its rebate; wipe what squeezes out.
+3. Rubber bands lengthwise round the bar over both end walls: a steady pull that follows the cure, where tape creeps
+   and the epoxy pushed the seam open. A straightedge across the rim at the seam before it sets.
+Not CA: it grabs in seconds and its fumes can bloom white on dark filament.
+
+Assembly (V6.1), sleeve face down, the diffuser halves on the rim:
+1. Panel pair on the bench: splice plates, twelve standoffs (no washers), diffuser halves, both panels the normal way up;
+   ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top or bottom edge), and a
+   short one across the seam from B's data-out to A's data-in. Into the sleeve, onto the rim.
+2. Collar and encoder into half B.
+3. Chassis A in from the back onto its standoffs (it floats until a screw catches: start one of its corner back screws
+   first), then chassis B.
+4. Start all twelve M3 x 8 from the back two turns; start the four from below loose, B's +50 first (it sets x while the
+   posts still float); tighten the twelve back screws (the stack becomes one unit and settles on the rim); snug the four
+   from below last. Flanged heads only underneath: a plain button head does not cover the slots. Then the knob.
+Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). Chassis B's ribbon
 hooks (drawer.tray's, placed for a turned panel) are on neither ribbon's path: use them for slack or not at all.
 Before printing chassis B (Dec 10): hold the S3 9.3 mm over panel B's back with the plug in its data-in and check the
 plug clears the board and the ribbon gets out (the plug's height, v6p3.PLUG_H, is assumed). Service: the sleeve comes
@@ -538,6 +558,11 @@ if STAGE == 'skin':
         rc = max((b ^ box(C.HW + 1.0 - RIM_COUPON_X, C.HW + 5.0, -50, RIM_COUPON_Y, -50, C.H + 50)).decompose(), key=lambda q: q.volume())
         t = PX.tm(rc, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-rim-end-B-walnut.stl')
         print('coupon-p3x2-v6-rim-end-B-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight)
+        # V6.1: the counterbore coupon (review, Dec 20): half B's bottom wall, 20 mm round the locator (x +50), front to back,
+        # printed as the sleeve is: an M3 x 8 flanged button head's seat, its 3.3 slot along the depth and the walnut over it
+        uc = max((b ^ box(LOCATOR_X - 10.0, LOCATOR_X + 10.0, -50, C.D + 50, -50, 10.0)).decompose(), key=lambda q: q.volume())
+        t = PX.tm(uc, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-underside-B-walnut.stl')
+        print('coupon-p3x2-v6-underside-B-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight)
         for name, parts in PX.tint_coupons().items():               # the three-part strip and a two-colour one to hold beside it
             ts = {col: PX.tm(m, process=True) for col, m in parts.items()}
             lo = np.min([t.bounds[0] for t in ts.values()], axis=0)
