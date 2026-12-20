@@ -409,6 +409,29 @@ test('trains ending at the station are dropped even when CTA names the destinati
   assert.deepEqual(other.rows.map((r) => r.lbl).sort(), ['ASHL/63', 'HARLEM']);
 });
 
+test('Yellow Line "Skokie" is Dempster-Skokie: trains ending there are recognized there, shown normally elsewhere', () => {
+  // Train Tracker names the Yellow terminal "Skokie", as CTA's own signs do;
+  // the station is Dempster-Skokie. Before Dec 19, 2026, only a stop
+  // description saying "Terminal arrival" caught a train ending there, and
+  // elsewhere "Skokie" was logged as unknown (seen by the owner).
+  const mk = (o) => ({ staId: '40140', staNm: 'Dempster-Skokie', stpDe: 'Service toward Howard', rt: 'Y', trDr: '5', arrT: '2026-10-04T01:50:00', isSch: '0', destNm: 'Howard', ...o });
+  const json = { ctatt: { tmst: '2026-10-04T01:45:00', errCd: '0', eta: [
+    mk({}),
+    mk({ destNm: 'Skokie', stpDe: 'Service toward Skokie', trDr: '1', arrT: '2026-10-04T01:47:00' }),
+  ] } };
+  const warnings = [];
+  const arr = normalize(json, { log: { warn: (m) => warnings.push(m) } });
+  assert.deepEqual(arr.map((a) => [a.dest, !!a.arr]), [['Howard', false], ['Howard', true]], 'the Skokie train ends here (from Howard)');
+  assert.deepEqual(format(arr, base, { now: nowOf(json) }).rows.map((r) => r.lbl), ['HOWARD']);
+  // Howard and Oakton: a destination like any other, with the station's
+  // full name on a 128's full-width rows.
+  json.ctatt.eta.forEach((e) => { e.staId = '41680'; e.staNm = 'Oakton-Skokie'; });
+  const at = normalize(json, { log: { warn: (m) => warnings.push(m) } });
+  const sk = at.find((a) => a.dest === 'Skokie');
+  assert.deepEqual([sk.arr, sk.known, sk.full], [undefined, true, 'Dempster-Skokie']);
+  assert.deepEqual(warnings, [], 'not an unknown destination');
+});
+
 test('every terminal in the destination map is a real station', () => {
   const { DEST_MAPID } = require('./destinations');
   const stations = new Map(require('./stations.json').map((s) => [s.mapid, s.name]));

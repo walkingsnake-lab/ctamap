@@ -19,6 +19,7 @@ const SHORT_DEST = {
   '63rd Street': 'Ashl/63',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
   'Harlem/Lake': 'Harlem',
   'Dempster-Skokie': 'Skokie',
+  'Skokie': 'Skokie',  // what Train Tracker sends for Yellow Line trains to Dempster-Skokie, as CTA's signs read
   'UIC-Halsted': 'UIC',
   'Jefferson Park': 'Jeff Pk',
   'Cottage Grove': 'Cg Grove',
@@ -30,7 +31,7 @@ const SHORT_DEST = {
 
 // CTA `destNm` -> the full name a wide board shows (wide-spec §3), where
 // Train Tracker's isn't the station's.
-const FULL_DEST = { '63rd Street': 'Ashland/63rd' };
+const FULL_DEST = { '63rd Street': 'Ashland/63rd', 'Skokie': 'Dempster-Skokie' };
 // A comma and the space after it take about 6 px on the board's small
 // font, so a name drops the space (`Loop,Midway`; Dec 19, 2026).
 const tidy = (name) => name.replace(/,\s+/g, ',');
@@ -60,6 +61,7 @@ const DEST_MAPID = {
   '54th/Cermak': '40580',
   'Linden': '41050',
   'Dempster-Skokie': '40140',
+  'Skokie': '40140',
 };
 
 // Every destination each line's trains can show (Train Tracker `destNm`), in
