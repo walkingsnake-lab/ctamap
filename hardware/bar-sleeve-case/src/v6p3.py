@@ -308,8 +308,11 @@ def cbore_under(x, y, xr=(0.0, 0.0), hole_d=None):
     the hole's width (UB_LOC_D for a locator, which then has no range along x)"""
     pts = ub_places(x, y, xr)
     d, hd = ub_depth(), hole_d or SKIN_CL_D
-    bore = Manifold.batch_hull([cyl_z(px, py, -1, d, UB_HEAD_D + 2 * UB_CL, 64) for px, py in pts])
-    hole = Manifold.batch_hull([cyl_z(px, py, -1, WALL + 1, hd, 48) for px, py in pts])
+    # each outline is a 2D hull, extruded: a 3D hull of the cylinders (coplanar rings of points) triangulated differently on
+    # another machine, and CI's STL then differed from the committed one (Dec 20)
+    stad = lambda dia, n: CrossSection.batch_hull([CrossSection.circle(dia / 2, n).translate([px, py]) for px, py in pts])
+    bore = Manifold.extrude(stad(UB_HEAD_D + 2 * UB_CL, 64), d + 1).translate([0, 0, -1])
+    hole = Manifold.extrude(stad(hd, 48), WALL + 2).translate([0, 0, -1])
     return bore + hole
 
 
