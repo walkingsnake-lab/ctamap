@@ -19,15 +19,15 @@ underneath), and for the bar:
   butt. Every post's foot is at one height (V6.0's inner feet stood 1.6 back on the plates).
 - **Underneath**: one locator along x, the right piece's x +50 (3.3 round), as V6.0's; -50 (+/-0.30), -142 (-0.60 to
   +0.30) and +142 (+/-0.30) are slots. The spine has no locator: it hangs on the panels' standoffs, and panel B is also
-  on the right piece, so the panels place it (a second locator at -50 closed a loop through panel B with too little
-  room: review, Dec 20). It may sit 0.85 closer to the right piece or 1.01 further off than drawn (split_shift), which
-  the 1.5 split and the 1.5 cleat stop take.
+  on the right piece, so the panels and its slots place it (a second locator at -50 closed a loop through panel B with
+  too little room: review, Dec 20). It may sit 0.85 closer to the right piece or 1.01 further off than drawn (split_shift), which
+  the 1.5 split and the cleat stop's 1.5 on the spine's side take.
 - **The rim 2.0 in from the bore on a 55 deg seat, all round** (V6.0: 45 deg, 1.2): 0.70 of a 45 deg seat's outward push
   on the walls, as V7's long edges. About 1,210 mm2 a half past 45 deg in the back-down print, none steeper than 56 deg:
   print the rim-end coupon in PLA Matte first.
 - **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
 - **Case cleats 130 long** (V6.0: 150), each centred on its panel's two cleat screws, so cleat B stays on the right
-  piece; the cleat stop 1.5 clear (V6.0: 0.8), for the spine's shift.
+  piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both).
 - **V6_CHASSIS_SHRINK** writes the chassis pieces larger across the bed, as V6_SLEEVE_SHRINK does the walnut.
 - The 4 mm wall stays the default (V6.1's first draft drew 5; V6P3X2_WALL=5.0 still builds stl/p3x2-v6-wall5).
 Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
@@ -143,11 +143,12 @@ Assembly (V6.1):
 2. Sleeve face down: the panels in, onto the rim, butted at the seam. Sleeve top down (the panels stay forward on the
    rim): the collar into half B, the encoder up into it from inside, nut on. Then face down again.
 3. The spine in from the back, its lip onto the seat, its posts over panel A's six standoffs and panel B's two inner
-   ones; then the right piece (S3, sensor, sled on it, the cables plugged in) over panel B's other four. Face down from
-   here on: both pieces rest on the seat by their weight.
+   ones. Push panel B against panel A at the seam (its outer end is still open). Then the right piece (S3, sensor, sled
+   on it, the cables plugged in) over panel B's other four. Nothing tightened yet. Face down from here on: both pieces
+   rest on the seat by their weight.
 4. Start the four from below loose, the locator (x +50) first: they hold each piece where the sleeve puts it.
-5. Push the panels together at the seam; the twelve back screws, tight (each draws its standoff, and the panel, back onto
-   its post's foot, off the rim; the posts' holes take wherever the panels lie).
+5. The twelve back screws, tight (each draws its standoff, and the panel, back onto its post's foot, off the rim; the
+   posts' holes take wherever the panels lie).
 6. The four from below snug, +50 first. Flanged heads only underneath: a plain button head does not cover the slots.
    Turn the bar over once so the diffusers settle on the LEDs. Then the knob.
 Tightening the back screws first would tie both pieces to the panels wherever they lay, and the screws from below would
@@ -188,8 +189,8 @@ os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEV
 # V6.1 (Dec 20): flanged button heads in flat-floored counterbores (v6p3.cbore_under), round along the depth (the seat sets
 # it). One locator along x for the whole bar, the right piece's inner hole (x +50, v6p3.UB_LOC_D round), as V6.0's; the
 # other three are slots along x. The spine has no locator of its own: it hangs on the panels' standoffs, and panel B is
-# also on the right piece, so the panels place it (review, Dec 20: a second locator at -50 closed a loop through panel B
-# with too little room). So the spine's holes see the walnut's own shrink over the distance from the locator (100 and 192
+# also on the right piece, so the panels and its slots place it (review, Dec 20: a second locator at -50 closed a loop
+# through panel B with too little room; a row keeps it to one). So the spine's holes see the walnut's own shrink over the distance from the locator (100 and 192
 # mm), which pulls them toward +x, a seam left open at glue-up, which pushes them toward -x, and the spine's own PETG
 # shrink about panel A's centre; the right piece's +142 sees a sleeve SHRINK_MAX off it. Uncompensated, the walnut takes
 # SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the rim-end coupon's 115.3 height), SLEEVE_K_RES either way.
@@ -237,7 +238,7 @@ RIM_COUPON_X, RIM_COUPON_Y = 70.0, 16.0   # V6.1's rim-end coupon: half B's oute
 KEY_END = 0.5                      # V6.1: each seam key this much shorter than its rebate at each end (V6.0: 0, both PX.JP_L), so a
                                    # key a touch long, its first layer's flare or epoxy in the rebate's end cannot hold the seam open
 FEET_X = 127.0                     # the bumpers (p3x2's: +/-180), inboard so one 274 mm plinth (plinth_v6.py) reaches all four:
-                                   # 4.9 mm from the outer counterbores' slots
+                                   # 4.4 mm from the outer counterbores' slots (a row)
 LABEL_IN = 12.0                    # the label recesses, one per half (regulatory on B, setup on A), their inner edges this far
                                    # from the seam (owner, Nov 27: close to it; before: both under half B about x 110, clear of
                                    # the key). They lie over the bottom seam key: LABEL_WALL of walnut is left between a
@@ -755,8 +756,9 @@ def straight_end(t, sx):
 # for hanging blind. So: 300 mm long (rocks at about 13.6 x the weight; it prints on the bed's diagonal, as the P4's
 # walnut halves do), screws at +/-135 and one at the centre for a stud, at z WALL_SCREW_Z, and 0.8 at the stop.
 CLEAT_BEVEL = 60.0
-CLEAT_STOP = (1.5, 5.0)            # clearance to each case cleat's inner end, lead-in (V6.1: 0.8 -> 1.5: the spine and its cleat
-                                   # sit up to split_shift() closer to or further from the right piece)
+CLEAT_STOP = (1.5, 0.8, 5.0)       # clearance to case cleat A's inner end, to B's, and the lead-in (V6.0: 0.8 both sides). V6.1:
+                                   # cleat A moves with the spine, up to split_shift() closer to or further from the right piece,
+                                   # so 1.5 on its side; cleat B is on the located right piece
 CLEAT_POCKETS = (8.0, 4.0)         # depth (of 12), rib
 WALL_CLEAT_HW, WALL_CLEAT_XS = 150.0, (-135.0, 0.0, 135.0)
 # The USB-C cable (Nov 27): from a right-angle plug at the right end it turns back to the wall, runs behind the bar (12 mm
@@ -779,13 +781,13 @@ def cleats():
     CLT.wall_screws = lambda xs=None: [(x, WALL_SCREW_Z) for x in (WALL_CLEAT_XS if xs is None else xs)]
     assert WALL_SCREW_Z + CLT.WS_D / 2 + 1.5 <= CLT.ZB - CLT.drop(), 'the wall screws come out through the bevel'
     wc = CLT.wall_cleat(hw=WALL_CLEAT_HW, xs=list(WALL_CLEAT_XS))
-    cl, lead = CLEAT_STOP
-    xe = PANEL_CX - CASE_CLEAT_HW - cl                                # the stop's faces, +/- this
+    cla, clb, lead = CLEAT_STOP
+    xa, xb = PANEL_CX - CASE_CLEAT_HW - cla, PANEL_CX - CASE_CLEAT_HW - clb   # the stop's faces, at -xa and +xb
     ztop = CLT.ZB - CLT.tip_z()
     v = CLT.poly([(CLT.YW, CLT.ZB - CLT.drop() - 0.01), (DR.Y1 + CLT.TIP - 0.01, ztop), (CLT.YW, ztop)])   # the V above the bevel
-    blk = CLT.prism_x(v, -xe, xe)
+    blk = CLT.prism_x(v, -xa, xb)
     w = Manifold.extrude(CLT.poly([(0, 0), (lead, 0), (0, -lead)]), 3 * CLT.T).rotate([90, 0, 0]).translate([0, CLT.YW + CLT.T, ztop + 0.01])
-    blk = blk - w.translate([-xe, 0, 0]).mirror([1, 0, 0]) - w.translate([-xe, 0, 0])   # its faces lean away from the cleats toward the top
+    blk = blk - w.translate([-xb, 0, 0]).mirror([1, 0, 0]) - w.translate([-xa, 0, 0])   # its faces lean away from the cleats toward the top
     z0, zh, dp = CABLE_CH
     za = CLT.ZW0 + z0
     assert za + zh + 3.0 <= WALL_SCREW_Z - CLT.WS_D / 2, 'the cable channel reaches the wall screws'
@@ -888,7 +890,7 @@ def split_shift():
     lo, hi = SLOTS[-50]
     dist = LOCATOR_X + 50.0
     k = SLEEVE_K_RES if S.SLEEVE_SHRINK else SLEEVE_K_MAX
-    close = slip + hi + S.SLOT_SHANK + dist * k
+    close = slip + hi + S.SLOT_SHANK + dist * k + (dist * CHASSIS_K_RES if S.CHASSIS_SHRINK else 0.0)   # over-compensated PETG closes it
     open_ = slip - lo + S.SLOT_SHANK + SEAM_GAP_MAX + (dist * SLEEVE_K_RES if S.SLEEVE_SHRINK else 0.0) + chassis_k() * dist
     return round(close, 2), round(open_, 2)
 
@@ -940,6 +942,9 @@ def check(P, sk):
     ft = [cyl_z(fx, fy, 0.05 - THICK, 1.3 - THICK, 12.7, 32) for fx, fy in u['feet']]
     rows.append(('bumper recesses are cut (a 12.7 peg in each, clear of walnut)', v(Manifold.batch_boolean(ft, ADD), sl)))
     rows += S.under_rows(sl, ch, v, face=-THICK, holes=HOLES)       # V6.1: the counterbores, the slots, the flange's cover, the thread
+    locs = [x for x, y, xr, d in HOLES if xr == (0.0, 0.0)]
+    rows.append((f'one locator along x underneath, on the right piece ({", ".join(f"x {x:+g}" for x in locs)}): a second, on the spine, would close a loop '
+                 f'through panel B (review, Dec 20)', 0.0 if len(locs) == 1 and locs[0] > SPLIT_X else 1.0))
     k_rel = SLEEVE_K_RES + 0.0005                              # the diffusers' ends: the walnut compensated (V6_SLEEVE_SHRINK) and
     rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel, k_print=0.0)   # theirs (DIFF_SCALE)
     if not S.SLEEVE_SHRINK:
@@ -1076,7 +1081,7 @@ if __name__ == '__main__':
     # hung on the wall: both case cleats on the one wall cleat
     cca, ccb = cc.translate([-PANEL_CX, 0, 0]), cc.translate([PANEL_CX, 0, 0])
     ccs = cca + ccb
-    hung_s = [P['chassis_s'], cca]                                # V6.1: the spine and its cleat sit on their own locator
+    hung_s = [P['chassis_s'], cca]                                # V6.1: the spine and its cleat move with the panels, in the spine's slots
     hung = [P['back'], P['chassis_r'], P['sleeve_a'], P['sleeve_b'], ccb] + hung_s
     seated = lambda dz=0.0, dx=0.0, da=0.0: round(sum((m.translate([dx + (da if any(m is q for q in hung_s) else 0.0), 0, dz]) ^ wc).volume() for m in hung), 2)
     rows = check(P, sk)
@@ -1087,9 +1092,12 @@ if __name__ == '__main__':
     das = (close, -open_)
     rows.append((f'hung, 0.5 either way along the wall cleat, the spine {close:.2f} closer or {open_:.2f} further off: free',
                  max(seated(dx=dx, da=da) for dx in (-0.5, 0.5) for da in das)))
-    on = round(CLEAT_STOP[0] + max(close, open_) + 0.5, 1)
-    rows.append((f'hung, {on:g} either way along the wall cleat: on the stop (> 0 both ways, the spine either way off)',
-                 0.0 if min(seated(dx=dx, da=da) for dx in (-on, on) for da in das) > 0.5 else 1.0))
+    to_a, to_b = CLEAT_STOP[0] + open_, CLEAT_STOP[1]              # the most the bar slides each way before a case cleat meets the stop
+    on = [(round(to_a + 0.3, 2), da) for da in das] + [(-round(to_b + 0.3, 2), da) for da in das]
+    rows.append((f'hung, on the stop {to_a + 0.3:.2f} toward +x (cleat A, the spine either way off) and {to_b + 0.3:.2f} toward -x (cleat B) (> 0 each)',
+                 0.0 if min(seated(dx=dx, da=da) for dx, da in on) > 0.5 else 1.0))
+    rows.append((f'side play on the wall: at most {to_a:.2f} toward +x, {to_b:.2f} toward -x (3.0 and 1.0 or less; V6.0: 0.8 each)',
+                 0.0 if to_a <= 3.0 and to_b <= 1.0 else 1.0))
     wb = wc.bounding_box()
     rows.append((f'wall cleat {wb[3] - wb[0]:.0f} long, on the back between the louver bands (z {wb[2]:.1f} to {wb[5]:.1f}; {DR.CLEAT_ZBOT:.1f} to {DR.CLEAT_ZTOP:.1f} free)', 0.0 if wb[2] >= DR.CLEAT_ZBOT and wb[5] <= DR.CLEAT_ZTOP else 1.0))
     diag = ((wb[3] - wb[0]) + (wb[5] - wb[2])) / math.sqrt(2)

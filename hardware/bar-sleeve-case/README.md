@@ -259,7 +259,7 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - Nothing joins the two pieces, and nothing mounted crosses the split (9.5 clear). The louver rows are blind 2.5 mm either side of it, so each cut face is solid; panel B's half keeps 2293 mm² of louver (2250 wanted).
     - **No splice plates:** the spine holds both panels' inner corners, and those four posts' holes are slots, 4.4 along the rows and 3.4 across, so the rows stay level across the seam while the panels butt. All twelve post feet are at one height (V6.0's inner ones stood 1.6 back on the plates), so the chassis prints at the usual 0.24 layers.
     - Only the right piece has a locator. The spine hangs on the panels' standoffs, and panel B is also on the right piece, so the panels place it; its holes underneath are slots. (A second locator at -50 closed a loop through panel B with too little room: review, Dec 20.) It may sit 0.85 closer to the right piece or 1.01 further off than drawn, which the 1.5 split takes.
-    - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece; the cleat stop has 1.5 of clearance (V6.0: 0.8).
+    - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece. The cleat stop has 1.5 of clearance on cleat A's side, which moves with the spine, and 0.8 on B's (V6.0: 0.8 both).
     - The seam keys are 1 mm shorter than their rebates, so a key cannot hold the seam open.
     - The wall stays 4 mm (V6.1's first draft made 5 the default; `stl/p3x2-v6-wall5/` is the 5 mm option again).
   - **The 128: measure the walnut's shrink before printing a sleeve.**
@@ -275,9 +275,9 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
   - **Assembly.**
     1. The panel or panels, with standoffs (no washers) and diffusers, into the sleeve face down and onto the rim; on the 128, butted at the seam.
     2. Sleeve top down: the collar, then the encoder up into it from inside, nut on. Then face down again.
-    3. The chassis in from the back, its lip onto the seat, its posts over the standoffs; on the 128 the spine first (panel A's six and panel B's two inner ones), then the right piece (B's other four). From here on face down: the chassis rests on the seat by its weight.
+    3. The chassis in from the back, its lip onto the seat, its posts over the standoffs; on the 128 the spine first (panel A's six and panel B's two inner ones), then push panel B against A at the seam (its outer end is still open), then the right piece (B's other four). Nothing tightened yet. From here on face down: the chassis rests on the seat by its weight.
     4. Start the screws from below loose, the locator first.
-    5. The back screws tight (each draws its standoff, and the panel, back off the rim; the posts' holes take wherever the panel lies). On the 128, push the panels together at the seam first.
+    5. The back screws tight (each draws its standoff, and the panel, back off the rim; the posts' holes take wherever the panel lies).
     6. Snug the screws from below, the locator first. Turn the bar over once so the diffusers settle on the LEDs. Then the knob.
     - Tightening the back screws first would tie the chassis to the panels wherever they lay, and the screws from below would then have to pull it all.
   - **Open:** with a gap at the rim, only the diffuser's grip on its panel keeps it on the LEDs, and the 128's strips did not grip at the seam end (Dec 15). To check: shim a sleeve 0.25 to 0.5 forward on a lit board and look for bleed; if it shows, a grip at the seam or a dab of CA there, or a foam strip on the rim.
