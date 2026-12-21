@@ -477,7 +477,7 @@
     // The animator (createTransitAnimator) adjusts positions, colors, and alphas.
     function buildTransitView(p, now) {
       if (p.view === 'chrono') return buildChronoView(p, now);
-      if (colsOf(p) === WIDE && (p.view === 'split' || p.view === 'cols2' || p.view === 'byline')) return buildHalvesView(p, now);
+      if (colsOf(p) === WIDE && (p.view === 'split' || p.view === 'cols2')) return buildHalvesView(p, now);
       const rows = liveRows(p, now);
       const tops = rowTops(rows.length, !!p.header, !!p.wx, !!p.headerDivider);
       const right = colsOf(p) - 1;
@@ -506,33 +506,20 @@
     // `h`: columns 0-61 (h 0) or 66-127 (h 1), each a 64-style row. Both
     // halves share row tops, set by the fuller one.
     const HALVES = [[0, 61], [66, 127]];
-    const GUTTER_X = 63; // the two-column list's line: 1 px clear of the left times, 2 of the right blocks
+    const GUTTER_X = 63; // the line between the halves: 1 px clear of the left times, 2 of the right blocks
     const SPLIT_TOPS = { 1: [14], 2: [10, 18], 3: [8, 14, 20] };
-    // byline rows: at most 5 lines; a row off them (a bad `y`) is left out.
-    const BYLINE_ROWS = 5;
-    const bylineY = (r) => { const y = r.y || 0; return Number.isInteger(y) && y >= 0 && y < BYLINE_ROWS ? y : -1; };
-    // byline (one row per line): rows sit on their line's row (`y`), in a
-    // half (`h`) or, without `h`, across the whole width; drawn as cols2.
+    // The line's first and last rows: the split's from the top, two columns'
+    // from under the header (rows 7, or 8 under its divider); down to the
+    // bottom, or over the split's station line or the weather strip (25, or
+    // 24 over the divider on 25).
+    function gutterSpan(split, header, hdiv, wx) {
+      const top = split || !header ? 0 : hdiv ? 8 : 7;
+      const bottom = (split ? header : wx) ? (hdiv ? 24 : 25) : 31;
+      return [top, bottom];
+    }
     function buildHalvesView(p, now) {
       const split = p.view === 'split';
       const rows = liveRows(p, now);
-      if (p.view === 'byline') {
-        const on = rows.filter((r) => bylineY(r) >= 0);
-        const n = on.reduce((m, r) => Math.max(m, bylineY(r) + 1), 0);
-        const tops = rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
-        return {
-          now, mode: 'cols2', w: WIDE, halves: null, header: p.header, hdiv: !!p.headerDivider, clock: p.hclock !== false,
-          lnc: !!p.lnc, wx: p.wx, warn: p.warn, stale: p.stale, tzo: p.tzo,
-          rows: on.map((r) => {
-            const full = r.h == null, h = r.h ? 1 : 0;
-            const [x0, right] = full ? [0, WIDE - 1] : HALVES[h];
-            return {
-              key: `${full ? 'f' : h}:${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, h: full ? undefined : h, x0, right, top: tops[bylineY(r)], alpha: 1,
-              cells: layoutCells(r, now, x0, right),
-            };
-          }),
-        };
-      }
       const per = [0, 1].map((h) => rows.filter((r) => (r.h ? 1 : 0) === h));
       const n = Math.max(per[0].length, per[1].length);
       const tops = split ? SPLIT_TOPS[Math.min(n, 3)] || [] : rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
@@ -540,11 +527,12 @@
         now,
         mode: split ? 'split' : 'cols2',
         w: WIDE,
-        // Two columns are two lists (one that runs on, or trains | buses):
-        // a line parts them, from the first row's top to the last row's
-        // bottom. Not in the split (its halves are labelled) or one row
-        // per line, where a pair reads across (wide-spec §3).
-        gut: !split && per[0].length && per[1].length ? [tops[0], tops[n - 1] + 4] : null,
+        // A line parts the halves (wide-spec §3), the full height between
+        // the bars: in the split from the top (between the labels) to the
+        // station line, in two columns from under the header to the bottom
+        // or the weather strip; meeting the divider lines. Always in the
+        // split; in two columns when both have rows.
+        gut: split || (per[0].length && per[1].length) ? gutterSpan(split, !!p.header, !!p.headerDivider, !split && !!p.wx) : null,
         halves: split ? p.halves || [] : null,
         header: p.header,
         hdiv: !!p.headerDivider,
@@ -714,7 +702,8 @@
     // the header grey (a step lighter than the station line), its rows, and
     // (header on) the station and clock on rows 27-31 in the dim header
     // grey. headerDivider: lines on row 7 and, with the station line, row 25,
-    // as the other views. A half with no trains says so.
+    // as the other views. The line between the halves (view.gut) as in two
+    // columns. A half with no trains says so.
     function drawSplit(f, view) {
       HALVES.forEach(([x0, x1], h) => {
         f.text('small', (view.halves || [])[h] || '', x0, 6, C.head);
@@ -725,6 +714,7 @@
         if (view.hdiv) f.fill(0, 25, f.w, 1, C.divider);
         drawBand(f, view.header, view.now, view.clock !== false);
       }
+      if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
       f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, view.header ? (view.hdiv ? 24 : 25) : 31, () => {
         for (const row of view.rows) drawViewRow(f, row, view.lnc);
       });

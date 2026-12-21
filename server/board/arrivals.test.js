@@ -622,15 +622,17 @@ test('wide: where the split isn\'t true, full-width rows while they fit, then tw
   assert.equal(c.view, 'dest');
   assert.deepEqual(c.rows.map((x) => x.lbl), ["O'HARE", 'FOREST PARK', 'KIMBALL', 'HARLEM/LAKE', '54TH/CERMAK']);
   assert.deepEqual(c.bars.hidden, ['weather', 'header']);
-  // Six destinations on four lines, two at most a line: one row per line,
-  // a line's two destinations in the halves, one destination across the row.
+  // Six destinations on four lines: two columns, every row in a half. No
+  // row per line (a line's two destinations side by side, the rest full
+  // width; dropped Dec 19, 2026): a layout is all full width or all halves.
   const now = 1_800_000_000;
   const six = ['Howard', '95th', 'Kimball', 'Loop', 'Linden', 'Midway'].map((d, i) => ({ ln: ['RD', 'RD', 'BR', 'BR', 'PR', 'OR'][i], dest: d, full: d, known: true, dir: 1 + (i % 2) * 4, t: now + (i + 2) * 60, s: 0, rn: String(i) }));
   const by = format(six, wide('40380', { showWeather: true }), { now });
-  assert.equal(by.view, 'byline');
-  assert.deepEqual(by.rows.map((x) => `${x.y}:${x.h ?? '-'}:${x.lbl}`), ['0:0:HOWARD', '0:1:95TH', '1:0:KIMBALL', '1:1:LOOP', '2:-:MIDWAY', '3:-:LINDEN']);
-  assert.deepEqual([by.bars.showHeader, by.bars.showWeather], [true, false], 'four lines: the weather strip makes room');
-  // A line with three destinations, or more lines than rows: two columns.
+  assert.equal(by.view, 'cols2');
+  assert.deepEqual(by.rows.map((x) => `${x.h}:${x.lbl}`), ['0:HOWARD', '0:95TH', '0:KIMBALL', '1:LOOP', '1:MIDWAY', '1:LINDEN']);
+  assert.ok(by.rows.every((x) => x.y === undefined));
+  assert.deepEqual([by.bars.showHeader, by.bars.showWeather], [true, true], 'three a column: room for both bars');
+  // A line with three destinations: two columns as well.
   const three = [...six, { ln: 'RD', dest: 'Roosevelt', full: 'Roosevelt', known: true, dir: 5, t: now + 600, s: 0, rn: '9' }];
   const two = format(three, wide('40380', { showWeather: true }), { now });
   assert.equal(two.view, 'cols2');
@@ -676,24 +678,25 @@ test('wide layouts: denser at once, back to a sparser one only after it has fit 
   const three = six.slice(0, 3);
   const cfg = wide('40380', { showWeather: true });
   let r = format(six, cfg, { now });
-  assert.equal(r.view, 'byline');
-  // Down to three destinations: rows would fit, but byline holds.
+  assert.equal(r.view, 'cols2');
+  // Down to three destinations: rows would fit, but two columns hold.
   let prev = r.viewState;
   r = format(three, cfg, { now: now + 20, prevView: prev });
-  assert.equal(r.view, 'byline', 'held');
+  assert.equal(r.view, 'cols2', 'held');
   assert.equal(r.viewState.fitSince, now + 20);
   prev = r.viewState;
   r = format(three, cfg, { now: now + 20 + WIDE_VIEW_HOLD - 1, prevView: prev });
-  assert.equal(r.view, 'byline');
+  assert.equal(r.view, 'cols2');
   r = format(three, cfg, { now: now + 20 + WIDE_VIEW_HOLD, prevView: r.viewState });
   assert.equal(r.view, 'dest', 'fit long enough');
   assert.equal(r.viewState.fitSince, null);
-  // Denser right away; a held view that no longer applies (byline needs two
-  // destinations a line at most) gives way at once.
-  const tri = arr([['RD', 'Howard'], ['RD', '95th'], ['RD', 'Roosevelt']]);
-  r = format(tri, cfg, { now, prevView: { view: 'byline', fitSince: null } });
+  // Denser right away.
+  assert.equal(format(six, cfg, { now, prevView: { view: 'dest', fitSince: null } }).view, 'cols2');
+  // A board's held view from before Dec 19, 2026 (one row per line, no
+  // longer built) gives way at once.
+  r = format(three, cfg, { now, prevView: { view: 'byline', fitSince: null } });
   assert.equal(r.view, 'dest');
-  assert.equal(format(six, cfg, { now, prevView: { view: 'dest', fitSince: null } }).view, 'byline');
+  assert.equal(format(six, cfg, { now, prevView: { view: 'byline', fitSince: now } }).view, 'cols2');
 });
 
 test('wide ticker: full names; a line with a major alert gives up room for the circle after its name', () => {
@@ -756,12 +759,12 @@ test('wide: more destinations than two columns hold -> the soonest ones, still t
   assert.deepEqual([...new Set(r.rows.map((x) => x.ln))], ['BR', 'GR', 'OR', 'PR']);
   assert.ok(r.rows.every((x) => !('rn' in x)));
   assert.equal(Object.keys(r.viewState.soon).length, 8);
-  // Ten (five lines) fit one row per line again: held as the soonest layout for the hold first.
+  // Ten fit two columns again (five a column, the header making room): held as the soonest layout for the hold first.
   const ten = arr.slice(2);
   const held = format(ten, cfg, { now: t0 + 10, prevView: r.viewState });
   assert.deepEqual([held.view, held.viewState.view, held.rows.length], ['cols2', 'soonest', 8]);
   const back = format(ten, cfg, { now: t0 + 10 + WIDE_VIEW_HOLD, prevView: held.viewState });
-  assert.deepEqual([back.view, back.viewState.view, back.rows.length], ['byline', 'byline', 10]);
+  assert.deepEqual([back.view, back.viewState.view, back.rows.length], ['cols2', 'cols2', 10]);
   assert.equal(format(arr, { ...cfg, busyView: 'chrono' }, { now: t0 }).view, 'chrono');
 });
 
