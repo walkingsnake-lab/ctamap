@@ -1,54 +1,80 @@
-"""V6 for the 128 x 32 P3 bar (two Waveshare P3 64x32 side by side, 384 x 96), draft 8 (Nov 27, 2026). Units mm.
+"""V6.1 for the 128 x 32 P3 bar (two Waveshare P3 64x32 side by side, 384 x 96) (Dec 20, 2026; V6 draft 8 was Nov 27).
+Units mm. Not printed.
 
     python3 v6p3x2.py ../stl/p3x2-v6      # the print set (p3x2-v6-*.stl, reused parts and coupons included) and the checks
+    V6_SLEEVE_SHRINK=<k> python3 ...      # the walnut halves written 1 / (1 - k) larger across the bed: set it from the
+                                          # rim-end coupon (115.3 high as drawn) BEFORE printing a sleeve (the build's NOTE)
 
-What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
-- **Walnut**: the P3 V6 sleeve drawn round the 128's bore (404 x 105.3) at the same 4 mm wall (412 x 113.3 x 69), with its
-  rebate and seat, cut at x = 0 into two halves (each 206 wide: the X2D takes one whole), then made one sleeve again by
+V6.1 (Dec 20; the owner: "nothing should have to be just right"; reviewed independently at each stage): v6p3.py's V6.1
+(the seat the one depth datum, the diffusers RIM_GAP 0.4 behind the rim, no washers, flanged button heads in counterbores
+underneath), and for the bar:
+- **A chassis spine, split off the seam.** The two P3 V6 chassis are drawn as one and split at x +26 (SPLIT_X), not at
+  the panel seam: the spine (x -201 to +25.25, 228 long on the bed) carries panel A and panel B's inner column; the right
+  piece (+26.75 to +201, 176) the rest of panel B, the S3 and USB-C, the encoder and the sensor. V6.0 put the walnut's
+  seam, the panels' seam and the chassis's joint on one line at x 0 and joined the halves with knuckles and six screws
+  (their 0.5 of air pulled panel A proud at the seam). Now nothing joins the pieces: both sit on the seat. Nothing mounted
+  crosses the split (9.5 clear); the louver rows are blind 2.5 either side of it, so each cut face is one solid section.
+- **No splice plates.** The spine holds both panels' inner corners: those four posts' holes are 4.4 along the rows and
+  3.4 across (SEAM_HOLE), so the rows stay level across the seam (as the plates' 3.45 holes held them) while the panels
+  butt. Every post's foot is at one height (V6.0's inner feet stood 1.6 back on the plates).
+- **Underneath**: one locator along x, the right piece's x +50 (3.3 round), as V6.0's; -50 (+/-0.30), -142 (-0.60 to
+  +0.30) and +142 (+/-0.30) are slots. The spine has no locator: it hangs on the panels' standoffs, and panel B is also
+  on the right piece, so the panels and its slots place it (a second locator at -50 closed a loop through panel B with
+  too little room: review, Dec 20). It may sit 0.85 closer to the right piece or 1.01 further off than drawn (split_shift), which
+  the 1.5 split and the cleat stop's 1.5 on the spine's side take.
+- **The rim 2.0 in from the bore on a 55 deg seat, all round** (V6.0: 45 deg, 1.2): 0.70 of a 45 deg seat's outward push
+  on the walls, as V7's long edges. About 1,210 mm2 a half past 45 deg in the back-down print, none steeper than 56 deg:
+  print the rim-end coupon in PLA Matte first.
+- **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
+- **Case cleats 130 long** (V6.0: 150), each centred on its panel's two cleat screws, so cleat B stays on the right
+  piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both).
+- **V6_CHASSIS_SHRINK** writes the chassis pieces larger across the bed, as V6_SLEEVE_SHRINK does the walnut.
+- The 4 mm wall stays the default (V6.1's first draft drew 5; V6P3X2_WALL=5.0 still builds stl/p3x2-v6-wall5).
+Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
+walnut's shrink), coupon-p3x2-v6-underside-B-walnut.stl (a flanged head's counterbore and the 3.3 locator; 60 tall on a
+6 mm footprint: print it with a brim) and
+coupon-p3x2-v6-seam-posts-black.stl (the spine's middle 28 mm: screw both panels' inner corners to it and look at the rows
+across the seam).
+
+What it is (V6, Nov 27): the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
+- **Walnut**: the P3 V6 sleeve drawn round the 128's bore (404 x 105.3), with its
+  rebate and seat, cut at x = 0 into two halves (each 207 wide: the X2D takes one whole), then made one sleeve again by
   two glued seam keys (owner, Nov 27: no glue and no threads in walnut were never hard rules; what matters is how it
   looks, without piling on screws).
   - The seam: butted, p3x2's 0.5 x 45 deg V-groove each side and hollowed faces (0.3 off except a 2 mm land along the
     edges you see). The faces stay dry: no glue in the line.
   - **Seam keys**: p3x2's joint plates, 96 x 1.2, PLA (it bonds to the wood PLA; PETG does not as well), one in a rebate
     across the seam inside the top wall and one inside the bottom, 0.1 under the bore. Glued to both halves with slow
-    (30 minute) two-part epoxy, on the joined chassis as the jig. Not CA: it grabs in seconds and its fumes can bloom
-    white on dark filament.
-  - **One locator**: the sleeve seats on the chassis's lip all round and is drawn back by four flat heads from below
-    (x +/-50, +/-142). Only half B's inner countersink is round; the other three are slots along x (SLOTS), because one
-    412 mm sleeve cannot be pinned at four cones once walnut and PETG shrink differently. The lip stays relieved
-    (END_RELIEF) round both outer ends' flats and corners.
+    (30 minute) two-part epoxy, back down on glass (the glue-up below).
+  - **Locators**: four screws from below (x +/-50, +/-142; V6.1: flanged button heads in counterbores). V6.0 located the
+    sleeve at half B's inner hole alone, the other three slots along x, because one 414 mm sleeve cannot be pinned at
+    four places once walnut and PETG shrink differently; V6.1 locates each chassis piece at its own inner hole (above).
   - **Labels**: marks.py's two recesses (setup sticker 1/2 x 1 3/4 in, regulatory label 1 x 2 5/8 in, 0.5 deep), one
     per half, flanking the seam LABEL_IN either side on one row centred front to back (owner, Nov 27): the regulatory
     label under half B, the setup sticker under half A. They lie over the bottom seam key: label_layout(), label_cuts().
   - **Bumpers**: at x +/-FEET_X (p3x2's: +/-180), so the one-piece desk plinth (plinth_v6.py, PLINTH=p3x2) reaches all four.
-- **Chassis**: two P3 V6 chassis, one per panel, cut at x = 0 (CH_GAP between them). B (right) is the single P3 V6
-  chassis (S3, USB-C frame and stop, encoder slot, rails and ledges, sensor, status window, Boot). A (left) is the same
-  tray with none of that. **Both panels sit the normal way up** (Dec 10): the S3 feeds panel B's data-in behind it, a
+- **Chassis**: two P3 V6 chassis, one per panel, side by side (V6.1: drawn as one and split at SPLIT_X, above). B's
+  (right) is the single P3 V6 chassis (S3, USB-C frame and stop, encoder slot, rails and ledges, sensor, status window,
+  Boot). A's (left) is the same tray with none of that. **Both panels sit the normal way up** (Dec 10): the S3 feeds panel B's data-in behind it, a
   short ribbon crosses the seam from B's data-out to A's data-in, and the firmware turns nothing (it can only turn the
   whole chain, never one panel). Draft 8 had panel B turned 180 deg, as the single P3 V6's is; the owner's first build
   found chassis B's posts 180 deg off. Both halves' posts are now at the un-turned inserts. The S3 keeps its place: it
   still fits the band between the un-turned panel's right-hand posts.
-  - **Tongues**: A's top and bottom walls run on TONGUE mm inside B's as solid lap tongues, two M3 x 10 flat heads each
-    (staggered) through B's wall into inserts in the tongue, flush under the walnut.
-  - **Knuckles**: the P4 V6's, two of them: blocks on A's back plate reach 9 mm past the seam into notches in B's (KN_END
-    past their tips, so the seam faces stop the halves and not the tips), under bridges inside B; one M3 x 10 flat head from the back through each block into an insert in its bridge, flush. The
-    tongues alone were weak against bending in plan (review, Nov 27); the knuckles are the tie at the back. Nothing
-    stands outside the back plates.
+  - V6.0's tongues and knuckles joined the halves at x 0 with six M3 x 10 flat heads into inserts (git history, main c30acae).
 - **Cleats**: the P4 V6's design (60 deg bevel, pockets in the wall cleat, a stop against sliding along it), the wall
   cleat 300 mm long with three screws: see cleats(). Wall anchors: self-drilling or molly, not small plastic cones.
 - **USB-C cable**: a right-angle plug (the port's long side is vertical: the usual kind turns the cable back toward the
   wall), then behind the bar and along a channel in the wall cleat's wall face, down through a slot in its floor (four to
   choose from). Lay it in before the cleat goes on the wall; leave ~30 mm of slack at the plug for the 17 mm lift.
-  - Every screw is the builds' black M3 x 10 flat head (DIN 7991) into an M3 x D5 x L4 insert.
-- **Panels**: one splice plate (p3x2.py's, 1.6 thick here) on each pair of inner corner inserts holds the rows level across the seam, under
-  the inner standoffs, so those two posts' feet sit SPLICE_T further back. Both panels the same way up, so the inner
-  inserts line up and each plate's hole and slot are level (SPLICE_DZ 0; p3x2's plate, for a turned B, steps 2 mm).
+  - V6.1's case screws are all M3 x 8 flanged button heads (ISO 7380-2): twelve from the back into the standoffs, four
+    from below into M3 x D5 x L4 inserts.
+- **Panels**: both the same way up, so their inner inserts line up across the seam, on the spine's four seam posts
+  (V6.0: a splice plate on each pair of inner inserts, 1.6 thick, under the inner standoffs).
 - **Diffuser**: the P3 pair's two halves (p3x2.diffuser_halves), split joint only: each half ends in its own full-height
-  grid wall at the seam (JOINT_WALL, a normal rib), so the seam cell is closed on both sides (owner, Nov 26). The rim and
-  seat are the single P3 V6's (45 deg, v5 rim), not the 128 V5's 55 deg / 1.5: that was for a diffuser held by the rim,
-  which pushed through under a thumb; in V6 it sits on the screwed-down panel RIM_GAP behind the rim, and the 55 deg seat
-  is a 900 mm2 overhang in the back-down print. Print the halves from this set (BEV 0.6): the V5 pair's (BEV 0.2) meet
-  the 45 deg rim.
+  grid wall at the seam (JOINT_WALL, a normal rib), so the seam cell is closed on both sides (owner, Nov 26). They ride on
+  the panels RIM_GAP (0.4) behind the rim (55 deg, 2.0 in). Print the halves from this set (BEV 0.6): the V5 pair's
+  (BEV 0.2) do not fit. Open (review, Dec 20): with a gap at the rim, only the halves' grip on the panels keeps them on
+  the LEDs, and the Dec 15 strips did not grip at the seam end; the fit strips below decide it.
 - **The halves' fit on the panels** (Dec 11, after two independent reviews; nothing printed): the halves were built 0.45%
   large (p3x2.DIFF_SHRINK, the P2.5 pair's generic black PETG), with two bumps on each outer end 0.05 from the panel. On
   the P4 that allowance made loose halves, the shrink measured 0.21% both ways (Nov 12, on halves with this 1.5 grid and
@@ -70,16 +96,15 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   p3x2-v6-diffuser3-{A,B}-{gray,white,black}.stl, one object of three parts per half (p3x2.diffuser_halves(tint=True)).
   Front 0.2 translucent gray (one layer: the tint), white 0.08 (one layer, the 0.4 nozzle's smallest, behind it: the
   scatter; as the P3 V6's diffuser3, which worked well without ironing), black grid 1.4 (seven 0.2 layers; tips at 1.68 on
-  a layer line). The stack is 0.02 shallower than the two-colour 1.70, and the diffuser rides on the panel, so the face
-  sits 0.02 further back from the rim. Nothing else in the build changes. Slicing: 0.2 layers and a height-range modifier
+  a layer line). The stack is 0.02 shallower than the two-colour 1.70, so its face sits 0.42 behind the rim. Nothing else
+  in the build changes. Slicing: 0.2 layers and a height-range modifier
   0.20-0.28 at 0.08 on each half; ironing optional (the 0.12 white on the P4 coupon gapped until ironed, the 0.08 on the P3
   did not need it; see
   DESIGN-HISTORY.md). coupons/coupon-p3x2-v6-diffuser-tint-* and -plain-* are two 14 x 13 cell strips off half A's bottom
   edge, the three-part stack and the two-colour one, to hang side by side on a lit P3 panel before printing full halves.
 - **Three-part thin-wall halves** (Dec 16, the owner's; not printed): p3x2-v6-diffuser3-thinwall-{A,B}-{gray,white,black}.stl,
   one object of three parts per half. Gray 0.08 (the first layer; V6P3X2_T3_GRAY), white 0.08 (V6P3X2_T3_WHITE), grid 1.4
-  in 0.2 layers, tips at 1.56 (0.14 shallower than the two-colour stack, so the face sits 0.14 further back from the
-  sheet). Slicing: first layer 0.08, a height-range modifier 0.08-0.16 at 0.08, 0.2 above. Earlier builds: 0.2 / 0.2 and
+  in 0.2 layers, tips at 1.56 (0.14 shallower than the two-colour stack: its face sits 0.54 behind the rim). Slicing: first layer 0.08, a height-range modifier 0.08-0.16 at 0.08, 0.2 above. Earlier builds: 0.2 / 0.2 and
   0.16 / 0.08 (both Dec 16). Seam walls 0.45 as the thin-wall halves'; the fit as all the halves'.
   coupons/coupon-p3x2-v6-diffuser3-thinwall-{gray,white,black}.stl: a 14 x 13 cell strip of the same stack (three parts,
   one object; the default seam-free bottom edge of half A), to try first-layer settings on before a half.
@@ -100,71 +125,126 @@ What it is: the single P3 V6 (v6p3.py) twice, joined at the panel seam (x = 0).
   two-colour halves, so nothing else changes. One filament change, after layer 2.
 - Knob 45 mm from the right end (x +161), sensor 40 inboard; V5's 30 mm knob and collar, as the P3 V6 (PLA Matte, README: Fixed decisions).
 
-Glue-up (once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*):
-(The owner, Dec 4, 2026: glued once, WITHOUT the chassis, for fear of the epoxy holding the sleeve to it, and it "worked
-great". The steps below, on the chassis, are the route as drawn; they have not been tried.)
-1. Join the chassis halves back-down on a flat surface: six inserts first (four in the tongues, 0.2 under the face;
-   two in B's knuckle bridges, pressed in from the back through the notches), slide A's tongues and blocks into B
-   along the bar, then four tongue screws and two knuckle screws.
-2. Packing tape on the chassis's top and bottom walls across the seam (epoxy does not hold on it).
-3. Slide both walnut halves on from the front and start all four screws from below, loose. Push A against B (or against
-   a shim, up to 0.3, if a line looks better than the plain V: the coupon shows), then snug B's inner screw first.
-4. Scuff the keys and their rebates, a thin coat of epoxy on each key, and in through the open front into its rebate
-   (the panels are not in yet); press it home, wipe what squeezes out, tape or a spring clamp until it cures. A bead left
-   to harden inside the bore keeps the chassis from sliding in.
-5. Cured: screws out, sleeve off the chassis, tape off.
-Assembly after that is the single P3 V6's: panel pair (splice plates, twelve standoffs, diffusers) into the sleeve and a
-washer on each standoff; ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top
-or bottom edge), and a short one across the seam from B's data-out to A's data-in; collar and encoder into half B; the
-joined chassis in from the back; twelve M3 x 8 from the back, four flat heads from below (B's inner one first), then the
-knob. Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). Chassis B's ribbon
+Glue-up (V6.1; once; try it on the seam coupon first: coupons/coupon-p3x2-v6-seam-*). Without the chassis, as the owner
+glued his (Dec 4: "worked great"):
+1. Dry: both halves back down on glass (or the bed plate), pushed together along the bar; the keys in their rebates.
+   Look at the seam (a straightedge across the rim). The back faces printed on the bed are flat and square: they, and
+   the glass, set the halves' depth to each other; face down the bar would rest on the slanted hood and rock.
+2. Scuff the keys and their rebates. A thin coat of slow (30 minute) two-part epoxy on each key's face, none on its ends
+   (they stand 0.5 short of the rebates' ends, so only the seam's lands meet), and into its rebate; wipe what squeezes out.
+3. Rubber bands lengthwise round the bar over both end walls: a steady pull that follows the cure, where tape creeps
+   and the epoxy pushed the seam open. A straightedge across the rim at the seam before it sets.
+Not CA: it grabs in seconds and its fumes can bloom white on dark filament.
+
+Assembly (V6.1):
+1. On the bench: twelve standoffs (no washers) in the two panels' inserts, the diffuser halves on, both panels the normal
+   way up; ribbons: the S3's to panel B's data-in (right, under the S3: fold it out past the board's top or bottom edge),
+   and a short one across the seam from B's data-out to A's data-in.
+2. Sleeve face down: the panels in, onto the rim, butted at the seam. Sleeve top down (the panels stay forward on the
+   rim): the collar into half B, the encoder up into it from inside, nut on. Then face down again.
+3. The spine in from the back, its lip onto the seat, its posts over panel A's six standoffs and panel B's two inner
+   ones. Push panel B against panel A at the seam (its outer end is still open). Then the right piece (S3, sensor, sled
+   on it, the cables plugged in) over panel B's other four. Nothing tightened yet. Face down from here on: both pieces
+   rest on the seat by their weight.
+4. Start the four from below loose, the locator (x +50) first: they hold each piece where the sleeve puts it.
+5. The twelve back screws, tight (each draws its standoff, and the panel, back onto its post's foot, off the rim; the
+   posts' holes take wherever the panels lie).
+6. The four from below snug, +50 first. Flanged heads only underneath: a plain button head does not cover the slots.
+   Turn the bar over once so the diffusers settle on the LEDs. Then the knob.
+Tightening the back screws first would tie both pieces to the panels wherever they lay, and the screws from below would
+then have to pull the lot.
+Route the S3's STEMMA QT wires outboard of the lower right standoff (0.5 mm from it otherwise). The right piece's ribbon
 hooks (drawer.tray's, placed for a turned panel) are on neither ribbon's path: use them for slack or not at all.
-Before printing chassis B (Dec 10): hold the S3 9.3 mm over panel B's back with the plug in its data-in and check the
-plug clears the board and the ribbon gets out (the plug's height, v6p3.PLUG_H, is assumed). Service: the sleeve comes
-off in one piece.
+Before printing the right piece (Dec 10): hold the S3 9.1 mm over panel B's back (V6.0: 9.3; the panel sits 0.25 further
+back) with the plug in its data-in and check the plug clears the board and the ribbon gets out (the plug's height,
+v6p3.PLUG_H, is assumed). Service: the sleeve comes off in one piece.
 """
 import json, math, os, subprocess, sys
 STAGE = 'chassis' if '--chassis' in sys.argv else 'skin'
 HERE = os.path.dirname(os.path.abspath(__file__))
 # V6P3X2_WALL (Dec 1): the sleeve's wall, 4.0 unless set. The owner found the printed 4 mm halves too flexible off the
 # chassis and asked for 5 to try. A thicker wall grows OUTWARD only: the bore, the seat, the key rebates and everything
-# inside stay where they are, and the chassis stage below runs at 4.0, so chassis A, the collar, knob, keys, diffusers
-# and cleats are the 4 mm set's, byte for byte. What follows the outside:
+# inside stay where they are, and the chassis stage below runs at 4.0, so the spine, the collar, knob, keys, diffusers
+# and cleats are the 4 mm set's. What follows the outside:
 #   - the knob and sensor holes stay at x 161 / 121 (they were 45 mm from the END, which moves);
-#   - the countersinks underneath sink by THICK (v6p3.CSK_SINK): the screw heads stay where they were, THICK under the
-#     face, and the M3 x 10s reach as far into the inserts;
+#   - the counterbores underneath sink by 0.5 x THICK (v6p3.UB_DEEPER): 2.65 of walnut over their floors, and the M3 x 8s
+#     still take the whole inserts (V6.0's countersinks sank by THICK);
 #   - the collar sits on the face as before, so it, the encoder hung from it and the knob are THICK higher against the
-#     chassis: chassis B's encoder slot, rails and ledges move up with them (v6p3.ENC_UP, sensor.EB_TOP / EB_BOT). Only
-#     chassis B changes, with the V5 pair's 1.2 pocket over the board in its top wall (p3x2.py: DR.ENC_RECESS). (Tried
-#     first: the flange let into a recess in the face, chassis B unchanged. Owner: no.)
+#     chassis: the right piece's encoder slot, rails and ledges move up with them (v6p3.ENC_UP, sensor.EB_TOP / EB_BOT).
+#     Only the right piece changes, with the V5 pair's 1.2 pocket over the board in its top wall (p3x2.py: DR.ENC_RECESS).
+#     (Tried first: the flange let into a recess in the face, chassis B unchanged. Owner: no.)
 #   - the relief behind the S3's buttons keeps its depth from the bore (0.8 + THICK of wall left behind it).
 #   - the light sensor's printed pinhole grows with the wall (2.0 x wall / 4: Ø2.5 drawn, 2.6 printed at 5 mm), so its view
 #     cone stays as wide (owner, Dec 1: the pinhole slightly bigger).
 # The skin stage works in its own frame (z = 0 at the sleeve's new bottom face) and writes its frames THICK lower, in
 # the 4 mm case's frame, where the chassis stage's checks run.
-SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))
+SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))   # 4.0 (V6.1's first draft drew 5.0 by default; review, Dec 20: 4.0)
 THICK = round(SLEEVE_WALL - 4.0, 4)
 assert 0.0 <= THICK <= 1.0, 'V6P3X2_WALL: 4.0 to 5.0 (only 5.0 has been checked)'
 os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEVE_WALL:g}'
-# The walnut is one sleeve once its seam keys are glued (Nov 27), so it cannot be pinned at four cones: wood PLA and PETG
-# shrink differently over the 284 mm between the outer screws. One round countersink locates it along the bar, half B's
-# inner one (x +50: B has the knob, the sensor and the USB-C opening); the other three are slots along x, (toward -x,
-# toward +x) of room each, sized for a walnut print 0 to SHRINK_MAX small and a seam shimmed 0 to SHIM_MAX at glue-up.
-# All four still draw the sleeve back onto its seat (the bias is along y).
+# The walnut is one sleeve once its seam keys are glued (Nov 27), so it cannot be pinned at four places: wood PLA and PETG
+# shrink differently over the 284 mm between the outer screws. V6.0: one round countersink located it along the bar, half
+# B's inner one (x +50: B has the knob, the sensor and the USB-C opening); the other three were slots along x, and all four
+# drew the sleeve back onto its seat.
+# V6.1 (Dec 20): flanged button heads in flat-floored counterbores (v6p3.cbore_under), round along the depth (the seat sets
+# it). One locator along x for the whole bar, the right piece's inner hole (x +50, v6p3.UB_LOC_D round), as V6.0's; the
+# other three are slots along x. The spine has no locator of its own: it hangs on the panels' standoffs, and panel B is
+# also on the right piece, so the panels and its slots place it (review, Dec 20: a second locator at -50 closed a loop
+# through panel B with too little room; a row keeps it to one). So the spine's holes see the walnut's own shrink over the distance from the locator (100 and 192
+# mm), which pulls them toward +x, a seam left open at glue-up, which pushes them toward -x, and the spine's own PETG
+# shrink about panel A's centre; the right piece's +142 sees a sleeve SHRINK_MAX off it. Uncompensated, the walnut takes
+# SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the rim-end coupon's 115.3 height), SLEEVE_K_RES either way.
 LOCATOR_X = 50.0
-SLOTS = {-142: (-0.60, 0.35), -50: (-0.35, 0.35), 142: (-0.05, 0.30)}   # a small print's holes sit toward the locator: the slots reach away from it
-SHRINK_MAX, SHIM_MAX = 0.003, 0.3
+SLOTS = {-142: (-0.60, 0.30), -50: (-0.30, 0.30), 142: (-0.30, 0.30)}
+SHRINK_MAX = 0.0023                # 0.23%: the right piece against the sleeve, either way, at +142 (its flange still over the hole)
+SLEEVE_K_MAX, SLEEVE_K_RES = 0.0025, 0.0005   # the walnut's own shrink, unmeasured (0 to this) / left after V6_SLEEVE_SHRINK
+SEAM_GAP_MAX = 0.2                 # a seam left this open at glue-up (the owner has seen about that, Dec 20)
+CHASSIS_K, CHASSIS_K_RES = 0.0021, 0.0005    # the chassis's own PETG shrink (0.21%, as the diffuser's) / left after V6_CHASSIS_SHRINK:
+                                   # the spine's bosses are 46 from panel A's centre, so +/-0.10, which the shank's clearance in its
+                                   # slot takes (S.SLOT_SHANK)
+
+
+def chassis_k():
+    return CHASSIS_K_RES if S.CHASSIS_SHRINK else CHASSIS_K
+
+
+def slot_need(x, dist):
+    """where a slot's screw can sit about its hole: the spine's (x < 0) against the walnut's shrink and the seam, the right
+    piece's +142 against SHRINK_MAX either way"""
+    if x > 0:
+        return -dist * SHRINK_MAX, dist * SHRINK_MAX, 0.0
+    own = abs(abs(x) - PANEL_CX) * chassis_k()
+    if S.SLEEVE_SHRINK:
+        return -dist * SLEEVE_K_RES - own, SEAM_GAP_MAX + dist * SLEEVE_K_RES + own, S.SLOT_SHANK
+    return -dist * SLEEVE_K_MAX - own, SEAM_GAP_MAX + own, S.SLOT_SHANK
+
+
+def under_holes():
+    """(x, y, x range, hole width) of the four screws from below: the locator round, the others slots along x"""
+    return [(sx * x, DR.BOT_Y, (0.0, 0.0) if sx * x == LOCATOR_X else SLOTS[sx * x], S.UB_LOC_D if sx * x == LOCATOR_X else None)
+            for sx in (-1, 1) for x in (50.0, 142.0)]
+
+
+def set_slots():
+    """v6p3's slot rows: this bar's needs"""
+    S.SHRINK_MAX, S.SLOT_NEED = SHRINK_MAX, slot_need
+    S.SLOT_WHY = (f'the spine: the walnut {"compensated, " + format(SLEEVE_K_RES * 100, "g") + "% left" if S.SLEEVE_SHRINK else "0 to " + format(SLEEVE_K_MAX * 100, "g") + "% small"}'
+                  f', a seam 0 to {SEAM_GAP_MAX:g} open and the spine {chassis_k() * 100:g}% small about panel A\'s centre; the right piece: {SHRINK_MAX * 100:g}% off the sleeve either way')
+
+
+RIM_DEG, RIM_IN = 55.0, 2.0        # V6.1: the rim on a 55 deg seat (0.70 of the 45 deg seat's outward push on the walls, as V7's
+                                   # long edges; here all round) reaching 2.0 in from the bore (V6.0: 45 deg, 1.2)
+RIM_COUPON_X, RIM_COUPON_Y = 70.0, 16.0   # V6.1's rim-end coupon: half B's outer 70 mm, its front 16 (V7's size)
+KEY_END = 0.5                      # V6.1: each seam key this much shorter than its rebate at each end (V6.0: 0, both PX.JP_L), so a
+                                   # key a touch long, its first layer's flare or epoxy in the rebate's end cannot hold the seam open
 FEET_X = 127.0                     # the bumpers (p3x2's: +/-180), inboard so one 274 mm plinth (plinth_v6.py) reaches all four:
-                                   # 4.9 mm from the outer countersinks' slots
+                                   # 4.4 mm from the outer counterbores' slots (a row)
 LABEL_IN = 12.0                    # the label recesses, one per half (regulatory on B, setup on A), their inner edges this far
                                    # from the seam (owner, Nov 27: close to it; before: both under half B about x 110, clear of
                                    # the key). They lie over the bottom seam key: LABEL_WALL of walnut is left between a
                                    # recess and the key's rebate, and the glued key backs it
 LABEL_WALL = 2.0                   # at least this much walnut under a label recess
-CH_GAP = 0.3                       # between the chassis halves
 PANEL_CX = 96.0
-SPLICE_T = 1.6                     # the splice plates (p3x2's are 2.0): at 2.0 the inner posts' back-screw heads stood 0.2 proud of
-                                   # the back plate, under the wall cleat's face (review, Nov 27); at 1.6 they end 0.2 inside it
 
 if STAGE == 'skin':
     os.environ['PANEL'] = 'p3x2'
@@ -192,27 +272,17 @@ if STAGE == 'skin':
     import case as C
     import drawer as DR
 
-    PX.SPLICE_T = SPLICE_T
-    PX.PANEL_TURNED = {'A': False, 'B': False}   # both panels the normal way up (Dec 10; see the chassis): the inner inserts
-    PX.SPLICE_DZ = 0.0             # line up, so each splice plate's hole and slot are level
-    S.CSK_SINK = THICK
+    PX.PANEL_TURNED = {'A': False, 'B': False}   # both panels the normal way up (Dec 10; see the chassis)
+    S.UB_DEEPER = 0.5 * THICK      # the counterbores 0.5 deeper at the 5 mm wall: 2.65 of walnut left, and the M3 x 8's tip still
+                                   # takes the whole 4 mm insert (plan review, Dec 20)
+    PX.V.set_seat(RIM_DEG, RIM_IN, 0.6)   # after v6p3, which sets the 64's (45 deg, 1.8)
+    S.RIM_IN = RIM_IN
+    set_slots()
+    S.UNDER_HOLES = under_holes()
     S.LABELS = False                # the single's centred label recesses would cross the seam: label_cuts() below
-    PX.JP_L = 96.0                  # 48 into each half (100 put the ends' edges on the countersinks' x, 50: a bad weld)
+    PX.JP_L = 96.0                  # 48 into each half (100 put the ends' edges on the screws' x, 50: a bad weld)
     PX.JP_Y1 = DR.Y1 - 5.0          # the keys' rebates end 3 mm in front of the back rebate's seat (p3x2's ran to 63)
 
-    _csk_round = S.csk_under
-
-    def csk_under(x, y):
-        """v6p3.csk_under, or its slot along x for the three screws in SLOTS (cone and hole each hulled over the slot)"""
-        if round(x) not in SLOTS:
-            return _csk_round(x, y)
-        e, bb = 0.02, S.UNDER_BIAS + S.CSK_SINK
-        cone = lambda dx: (Manifold.cylinder(S.CSK_K + e, S.CSK_D / 2 + e, S.SKIN_CL_D / 2, 64).translate([0, 0, bb - e])
-                           + Manifold.cylinder(bb + e, S.CSK_D / 2 + e, S.CSK_D / 2 + e, 64).translate([0, 0, -e])).translate([x + dx, y - S.UNDER_BIAS, 0])
-        hole = lambda dx: C.cyl_z(x + dx, y, -1, C.WALL + 1, S.SKIN_CL_D, 48)
-        lo, hi = SLOTS[round(x)]
-        return Manifold.batch_hull([cone(lo), cone(hi)]) + Manifold.batch_hull([hole(lo), hole(hi)])
-    S.csk_under = csk_under
 
     def label_layout():
         """marks.layout()'s two results for this bar: the regulatory label under half B and the setup sticker under half A,
@@ -232,14 +302,15 @@ if STAGE == 'skin':
         return [(math.copysign(FEET_X, fx), fy) for fx, fy in S.V.FEET]
 
     def underside():
-        """nearest gaps on the bottom face, for the check: bumper recesses to label recesses and to the countersinks (slots
-        included); label recesses to the countersinks, the seam and the bottom face's front edge"""
+        """nearest gaps on the bottom face, for the check: bumper recesses to label recesses and to the counterbores (slots
+        included); label recesses to the counterbores, the seam and the bottom face's front edge"""
         fr = C.FOOT_D / 2
         bs = [(n, cs.bounds()) for n, cs, *_ in label_layout()[0]]
         slot = lambda x: SLOTS.get(round(x), (0.0, 0.0))
+        rb = S.UB_HEAD_D / 2 + S.UB_CL                                  # V6.1: the counterbore, over its whole range
         gl = [math.hypot(max(b[0] - fx, fx - b[2], 0.0), max(b[1] - fy, fy - b[3], 0.0)) - fr for fx, fy in feet() for _, b in bs]
-        gs = [math.hypot(max(x + slot(x)[0] - fx, fx - x - slot(x)[1], 0.0), y - fy) - fr - S.CSK_D / 2 for fx, fy in feet() for x, y in S.UNDER_XY]
-        gc = [math.hypot(max(b[0] - x - slot(x)[1], x + slot(x)[0] - b[2], 0.0), max(b[1] - y, y - b[3], 0.0)) - S.CSK_D / 2 for _, b in bs for x, y in S.UNDER_XY]
+        gs = [math.hypot(max(x + slot(x)[0] - fx, fx - x - slot(x)[1], 0.0), abs(fy - y)) - fr - rb for fx, fy in feet() for x, y in S.UNDER_XY]
+        gc = [math.hypot(max(b[0] - x - slot(x)[1], x + slot(x)[0] - b[2], 0.0), max(b[1] - y, y - b[3], 0.0)) - rb for _, b in bs for x, y in S.UNDER_XY]
         return dict(feet=feet(), labels=[[n] + [round(q, 2) for q in b] for n, b in bs], key_hx=PX.JP_L / 2,
                     foot_label=round(min(gl), 2), foot_csk=round(min(gs), 2), label_csk=round(min(gc), 2),
                     label_seam=round(min(min(abs(b[0]), abs(b[2])) for _, b in bs), 2),
@@ -353,13 +424,12 @@ if STAGE == 'skin':
         for n, m in (('sleeve-A', a), ('sleeve-B', b), ('diffuser-A', dif[('A', 'white')] + dif[('A', 'black')]),
                      ('diffuser-B', dif[('B', 'white')] + dif[('B', 'black')]),
                      ('diffuser3-A', whole3('A')), ('diffuser3-B', whole3('B')),
-                     ('keys', PX.joint_plate(True, PX.JP_L) + PX.joint_plate(False, PX.JP_L)),
-                     ('splice-top', PX.splice_in_case(True).translate([0, S.RIM_GAP, 0])),
-                     ('splice-bot', PX.splice_in_case(False).translate([0, S.RIM_GAP, 0]))):
+                     ('keys', PX.joint_plate(True, PX.JP_L - 2 * KEY_END) + PX.joint_plate(False, PX.JP_L - 2 * KEY_END))):
             PX.tm(m.translate([0, 0, -THICK]) if THICK else m).export(f'{fr}/{n}.stl')   # in the 4 mm case's frame
         down = trimesh.transformations.rotation_matrix(-math.pi / 2, [1, 0, 0])
+        k_sl = 1.0 / (1.0 - S.SLEEVE_SHRINK)                           # V6.1: written larger across the bed for its measured shrink
         for m, n in ((a, 'A'), (b, 'B')):
-            t = PX.tm(m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sleeve-{n}-walnut.stl')
+            t = PX.tm(m.scale([k_sl, 1.0, k_sl]) if S.SLEEVE_SHRINK else m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sleeve-{n}-walnut.stl')
             print(f'p3x2-v6-sleeve-{n}-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight, f'{t.volume / 1000:.1f} cm3')
         for side in ('A', 'B'):
             w, k = PX.tm(h[(side, 'white')], process=True), PX.tm(h[(side, 'black')], process=True)
@@ -492,12 +562,22 @@ if STAGE == 'skin':
         assert min(w3) > 0.999 and 0.05 < b3 < 0.5 and (t3a ^ t3b).volume() < 1e-3 and max(abs(l3[0] - std[0]), abs(l3[1] - std[1])) < 0.01, 'three-part thin-wall halves'
         assert abs(tips3 - (skin3 + PX.TINT_GRID)) < 0.011 and abs(round(PX.TINT_GRID / 0.2) * 0.2 - PX.TINT_GRID) < 1e-6, 'three-part thin-wall: the grid is whole 0.2 layers above the white'
         for top, n in ((True, 'top'), (False, 'bottom')):
-            t = PX.tm(PX.joint_plate(top, PX.JP_L)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
+            t = PX.tm(PX.joint_plate(top, PX.JP_L - 2 * KEY_END)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-seam-key-{n}-pla.stl')
             print(f'p3x2-v6-seam-key-{n}', np.round(t.extents, 2).tolist())
         os.makedirs(f'{out}/coupons', exist_ok=True)                 # the seam coupon: both halves' top wall, 60 wide, and a 56 mm key
         for m, n in zip(PX.coupon(a, b), ('A', 'B')):
             t = PX.tm(m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-{n}-walnut.stl')
         t = PX.tm(PX.joint_plate(True, 56.0)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-key-pla.stl')
+        # V6.1: the rim-end coupon (as V7's): half B's outer RIM_COUPON_X, its front RIM_COUPON_Y, full height, printed as the
+        # sleeve is (the cut face on the bed): the 55 deg seat at both corners, the end and the long edges, and the USB-C opening
+        rc = max((b ^ box(C.HW + 1.0 - RIM_COUPON_X, C.HW + 5.0, -50, RIM_COUPON_Y, -50, C.H + 50)).decompose(), key=lambda q: q.volume())
+        t = PX.tm(rc, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-rim-end-B-walnut.stl')
+        print('coupon-p3x2-v6-rim-end-B-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight)
+        # V6.1: the counterbore coupon (review, Dec 20): half B's bottom wall, 20 mm round its locator (x +50), front to back,
+        # printed as the sleeve is: an M3 x 8 flanged button head's seat, the 3.3 hole and the walnut over it
+        uc = max((b ^ box(LOCATOR_X - 10.0, LOCATOR_X + 10.0, -50, C.D + 50, -50, 10.0)).decompose(), key=lambda q: q.volume())
+        t = PX.tm(uc, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-underside-B-walnut.stl')
+        print('coupon-p3x2-v6-underside-B-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight)
         for name, parts in PX.tint_coupons().items():               # the three-part strip and a two-colour one to hold beside it
             ts = {col: PX.tm(m, process=True) for col, m in parts.items()}
             lo = np.min([t.bounds[0] for t in ts.values()], axis=0)
@@ -510,9 +590,6 @@ if STAGE == 'skin':
             print(f'coupon-p3x2-v6-diffuser-{name}', np.round(t.extents, 2).tolist(), 'watertight', t.is_watertight, 'bodies', len(m.decompose()))
         print(f'diffuser halves: built {PX.DIFF_SHRINK * 100:.2f} % large; the shrink strip is built {built} long and should measure {want};'
               f' end skirts {PX._DF.END_CLR} clear, no end bumps; top-to-bottom opening {SKIRT_TIGHT} tighter than drawn')
-        sp = [PX.tm(PX.splice_plate(PX.SPLICE_HOLE)) for _ in range(2)]
-        PX.layout([sp], gap=6.0)
-        trimesh.util.concatenate(sp).export(f'{out}/p3x2-v6-splice-plates-black.stl')
         if os.environ.get('V6P3X2_PREVIEW'):                        # the underside as marks.py draws it (render_v6p3x2.py's 8th image)
             import marks as MK
             MK.preview(a + b, os.environ['V6P3X2_PREVIEW'], px=0.12, stickers=True, title='128 P3 V6, underneath (front edge at the top)')
@@ -521,6 +598,8 @@ if STAGE == 'skin':
                        seam_walls3=seam_walls(h3, PX.TINT_SKIN, PX.TINT_GRID),
                        seam_walls2=seam_walls(h2, PX.GRAY2_FACE, PX.GRAY2_GRID), gray2=g2,
                        tint=dict(gray=PX.TINT_GRAY, white=PX.TINT_WHITE, grid=PX.TINT_GRID, deeper=round(tint_deeper(), 4)),
+                       stacks={'three-part': round(tint_deeper(), 4), 'three-part thin-wall': round(skin3 + PX.TINT_GRID - (PX.DIFF_FACE + PX._DF.GRID_H), 4),
+                               'gray-only': g2['deeper']},
                        split=True, underside=underside()), open(f'{fr}/skin.json', 'w'), indent=1)
         print('diffuser seam walls (solid fraction, A / B):', seam_walls(h))
         env = dict(os.environ); env.pop('PANEL', None); env.pop('KNOB_X', None)
@@ -532,7 +611,7 @@ if STAGE == 'skin':
 os.environ['PANEL'] = 'p3'
 import numpy as np
 import trimesh
-from manifold3d import Manifold, Mesh
+from manifold3d import CrossSection, Manifold, Mesh
 import v6p3 as S                   # the P3 V6, knob at x 65 in panel B's frame = 161 in the case
 from v6p3 import DR, P3, CO, SN, box, cyl_y, cyl_z, ADD, ZC, H, D, KY, BORE_HX, BORE_HZ, BORE_R, along_x, along_y, along_z
 if THICK:                          # V6P3X2_WALL: the collar on the thicker sleeve's face, the encoder and knob THICK higher;
@@ -542,6 +621,26 @@ if THICK:                          # V6P3X2_WALL: the collar on the thicker slee
     DR.ENC_RECESS = 1.2             # ... and the board's top face would sit 0.05 into chassis B's top wall: the V5 pair's pocket over
                                     # the board (p3x2.py, same 5 mm wall, same 0.05), 1.3 of wall left over it
     DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
+S.UB_DEEPER = 0.5 * THICK          # as the skin stage: the counterbores and the screws from below
+set_slots()
+HOLES = under_holes()
+# V6.1: the chassis spine (review, Dec 20). The two P3 V6 chassis are drawn as one, continuous across the panel seam, and
+# split at SPLIT_X instead: the spine (panel A, the seam and panel B's inner column) and the right piece (the rest of panel
+# B, the S3 and USB-C, the encoder, the sensor). So the walnut's seam, the panels' seam and the chassis's split no longer
+# lie on one line, and nothing joins the two pieces: both sit on the seat; the right piece is placed along x by the
+# locator underneath, the spine by the panels (LOCATOR_X).
+# Nothing mounted crosses the split (rows). The spine also holds both panels' inner corners, so the splice plates went: the
+# four seam posts' holes are SEAM_HOLE slots, tight across the rows and long along them, so the rows stay level across the
+# seam while the panels butt; every post's foot is at one height.
+SPLIT_X = 26.0                     # the split's centre (case frame), SPLIT_GAP wide: B's inner posts end at 9, the +50 boss starts
+SPLIT_GAP = 1.5                    # at 40 (the window the review gave: 17 to 40), and case cleat B starts at 31 (CASE_CLEAT_HW).
+                                   # 1.5: the spine sits where the panels put it, within its slots (split_shift)
+SPLIT_TIE = 2.5                    # the louver rows blind (drawer.tray's blind: slots from behind, the band's inner 2.5 left) this
+                                   # far either side of the split, so each cut face is one solid section, not loose slats
+SEAM_HOLE = (4.4, 3.4)             # the seam posts' holes, along x and across (z): +/-0.7 and +/-0.2 for an M3 (a splice plate's
+                                   # 3.45 hole held the rows as closely)
+CASE_CLEAT_HW = 65.0               # the case cleats 130 long (V6.0: 150), each centred on its panel's two cleat screws: cleat B
+                                   # (x 31 to 161) stays on the right piece
 import panel
 
 INS = panel.P['inserts']           # un-turned (the P3's own list), both panels since Dec 10; the single's (turned) are DR.INSERTS
@@ -558,18 +657,8 @@ assert S3_BAND[0] + 1.0 <= S3_SPAN[0] and S3_SPAN[1] <= S3_BAND[1], ('S3 outside
 A_TIES = dict(top=[(min(x for x, z in A_CENTRE if z > 0) - 8.0, min(x for x, z in A_CENTRE if z > 0) + 8.0)],
               bottom=[(min(x for x, z in A_CENTRE if z < 0) - 8.0, min(x for x, z in A_CENTRE if z < 0) + 8.0)])
 
-# the joint (v6.tongue_legs' numbers)
-TONGUE, TONGUE_T, TONGUE_CL = 16.0, 7.5, 0.15   # into B; thick (inner face 4 mm above the splice plates and inner posts); clear
-_BACK = S.C.TINT + (S.C.GRID_H - 1.5)   # how far the panel's back and the case's stand behind the plain build's (a tint sheet, another grid)
-TONGUE_SCREWS = ((12.0, 33.5 + _BACK), (4.5, 47.0 + _BACK))   # (x into B, y) of each tongue's two screws: staggered in x and y (review, Nov 27:
-                                 # both at one x left a 10 mm couple against bending in plan), inside the 45 deg back edge
-TONGUE_YS = tuple(y for _, y in TONGUE_SCREWS)
-INS_RECESS = 0.2                   # the inserts set this far under the tongue's face: one left proud cannot hold the joint open
-CSK_HEAD_K = 1.5                   # DIN 7991 M3: 6.0 head, 90 deg
-TONGUE_ROOT = 10.0                 # how far back into A the tongues are rooted
-SEAM_PAD_FREE = 14.0               # B has no pad strip within this of the seam (the joint screws' heads)
-LEG_Y0, LEG_Y1 = None, None        # set below: behind the panel, in front of the louver band
-STRAIGHT_X = 93.0                  # panel frame: the slab 92-93 lies past the inner posts (91.75), short of the corner (94.5)
+STRAIGHT_X = 93.8                  # panel frame: the slab 92.8-93.8 lies past the inner posts' rings (to 92.75), short of the corner (94.5)
+                                   # (V6.1: 93.0 put the rings' edge in the slab, a ridge stretched to the seam: the spine is one piece there)
 INS_D, INS_DEPTH, INS_RELIEF = S.INS_D, S.INS_DEPTH, S.INS_RELIEF
 
 
@@ -578,16 +667,30 @@ def inner(c, side):
 
 
 def end_relief(grow=0.0):
-    """the outer end's flats and corners (v6p3.end_flats covers the flats only): the halves are placed sideways by their
-    countersinks"""
+    """the outer end's flats and corners (v6p3.end_flats covers the flats only): the chassis is placed sideways by the
+    screws from below and the panels, not by the end walls"""
     x0 = BORE_HX - BORE_R - 0.5 - grow
     return Manifold.batch_boolean([box(x0, BORE_HX + 5, 0, D + 1, -5, H + 5), box(-BORE_HX - 5, -x0, 0, D + 1, -5, H + 5)], ADD)
 
 
+def post_hole(x, z, seam):
+    """a post's hole through its floor and the floor's two bridge layers (drawer.floor_bridge_cuts), at P3.FOOT_Y as it
+    stands: POST_HOLE round, or (seam) the SEAM_HOLE slot along x"""
+    zc, ys, lh = ZC + z, P3.FOOT_Y + P3.SO_FLOOR, DR.BRIDGE_LH
+    if seam:
+        hx, hz = SEAM_HOLE[0] / 2 + 0.02, SEAM_HOLE[1] / 2 + 0.02
+        cs = CrossSection.batch_hull([CrossSection.circle(hz, 32).translate([x + q, zc]) for q in (hz - hx, hx - hz)])
+    else:
+        hx = hz = P3.SO_HOLE / 2 + 0.02
+        cs = CrossSection.circle(hz, 32).translate([x, zc])
+    first = box(x - hx, x + hx, ys - lh, ys + 0.01, zc - P3.SO_BORE, zc + P3.SO_BORE) ^ cyl_y(x, zc, ys - 2 * lh, ys + 0.02, P3.SO_BORE - 0.06, 48)
+    return [S.prism_y(cs, P3.FOOT_Y - 1.01, ys + 0.1), first, box(x - hx, x + hx, ys - 2 * lh, ys - lh + 0.01, zc - hz, zc + hz)]
+
+
 def chassis_half(side):
-    """v6p3.chassis() in the panel's own frame, for B (everything) or A (no S3 or controls), both at the un-turned posts, the two inner
-    posts' feet SPLICE_T further back, the lip relieved round the outer end"""
-    saved = DR.CORNERS, DR.FASTEN, DR.INSERT_D, DR.INSERT_L, S.KX, S.end_flats
+    """v6p3.chassis() in the panel's own frame, for B (everything) or A (no S3 or controls), both at the un-turned posts, the
+    inner corners' posts with SEAM_HOLE slots, the lip relieved round the outer end, B's louvers blind round the split"""
+    saved = DR.CORNERS, DR.FASTEN, DR.INSERT_D, DR.INSERT_L, S.KX, S.end_flats, P3.SO_HOLE, DR.POST_HOLE
     corners = A_CORNERS            # both panels un-turned (Dec 10)
     centre = A_CENTRE
     allins = corners + centre
@@ -596,19 +699,21 @@ def chassis_half(side):
     S.end_flats = end_relief
     if side == 'A':
         S.KX = 1e3                 # no knob: pads() keeps off nothing there
+    blind = {k: list(q) for k, q in S.BLIND.items()}
+    if side == 'B':
+        g = SPLIT_X - PANEL_CX     # the split in B's frame
+        for k in ('top', 'bottom'):
+            blind[k] = blind.get(k, []) + [(g - SPLIT_TIE, g + SPLIT_TIE)]
     try:
-        dy = {c: S.FOOT_DY + (SPLICE_T if inner(c, side) else 0.0) for c in corners}
         kw = {} if side == 'B' else dict(s3=False, controls=False)
-        t = DR.tray(post_dy=dy, ties=A_TIES, blind=S.BLIND, boss_blind=True, **kw)
+        P3.SO_HOLE = DR.POST_HOLE = SEAM_HOLE[1]   # the tray's corner posts with the smallest hole: each is cut again below
+        t = DR.tray(post_dy={c: S.FOOT_DY for c in corners}, ties=A_TIES, blind=blind, boss_blind=True, **kw)
+        P3.SO_HOLE, DR.POST_HOLE = saved[6], saved[7]
         with DR._foot(S.FOOT_DY):
             adds = [P3.standoff(x, z, DR.Y0) for x, z in centre]
             cuts = [cyl_y(x, ZC + z, P3.FOOT_Y + P3.SO_FLOOR + 0.02, DR.Y1 + 1, P3.SO_BORE + 0.04, 64) for x, z in centre]
-        for x, z in allins:        # every post's hole again, with its bridge layers (v6p3.base_tray)
-            with DR._foot(dy.get((x, z), S.FOOT_DY)):
-                cuts.append(cyl_y(x, ZC + z, P3.FOOT_Y - 1.01, P3.FOOT_Y + P3.SO_FLOOR + 0.1, P3.SO_HOLE + 0.04, 32))
-                ys, hh, lh, zc = P3.FOOT_Y + P3.SO_FLOOR, P3.SO_HOLE / 2 + 0.02, DR.BRIDGE_LH, ZC + z
-                cuts.append(box(x - hh, x + hh, ys - lh, ys + 0.01, zc - P3.SO_BORE, zc + P3.SO_BORE) ^ cyl_y(x, zc, ys - 2 * lh, ys + 0.02, P3.SO_BORE - 0.06, 48))
-                cuts.append(box(x - hh, x + hh, ys - 2 * lh, ys - lh + 0.01, zc - hh, zc + hh))
+            for x, z in allins:    # every post's hole again, with its bridge layers (v6p3.base_tray)
+                cuts += post_hole(x, z, (x, z) in corners and inner((x, z), side))
         t = (t + Manifold.batch_boolean(adds, ADD)) - Manifold.batch_boolean(cuts, ADD)
         if side == 'B':
             pf_add, pf_cut = S.port_frame()
@@ -617,16 +722,10 @@ def chassis_half(side):
         t = t - box(-400, 400, 0, DR.YF + S.RIM_GAP + S.FRONT_CL, -5, H + 5)
         if side == 'B':
             t = t + S.at_knob(S.ledges())
-        rec = S.WASHER_REC
-        t = t - Manifold.batch_boolean([cyl_y(x, ZC + z, S.BOSS_Y + (SPLICE_T if (x, z) in dy and inner((x, z), side) else 0) - rec[1] - 1,
-                                              S.BOSS_Y + (SPLICE_T if (x, z) in dy and inner((x, z), side) else 0), rec[0], 48) for x, z in allins], ADD)
         t = t + S.back_lip()
-        pd = S.pads(t)
-        if side == 'B':
-            pd = pd - box(-200, -PANEL_CX + SEAM_PAD_FREE, -5, D + 5, -5, H + 5)
-        t = t + pd + S.lands()
+        t = t + S.pads(t) + S.lands()
     finally:
-        DR.CORNERS, DR.FASTEN, DR.INSERT_D, DR.INSERT_L, S.KX, S.end_flats = saved
+        DR.CORNERS, DR.FASTEN, DR.INSERT_D, DR.INSERT_L, S.KX, S.end_flats, P3.SO_HOLE, DR.POST_HOLE = saved
     t = straight_end(t, -1 if side == 'B' else 1)
     return max(t.decompose(), key=lambda m: m.volume())
 
@@ -634,129 +733,22 @@ def chassis_half(side):
 def straight_end(t, sx):
     """the seam end made straight: the single P3's tray turns its corner from |x| 94.5 (panel frame), 1.35 mm before the
     seam (96), which dipped the walls, the lip and the back plate by up to 0.08 outside and more inside. Everything past
-    STRAIGHT_X toward the seam is replaced by a 1 mm slab inboard of it (walls, back plate, lip; no louver or pad reaches
-    it, but B's top inner post foot grazes it: a 1.4 mm2 ridge along the back plate's inside, harmless), run on past the cut"""
+    STRAIGHT_X toward the seam is replaced by a 1 mm slab inboard of it (walls, back plate, lip; no louver, pad or post
+    reaches it), run on past the cut. The spine joins the two halves' runs at the seam, in the same section"""
     xs = sx * STRAIGHT_X
     c = xs - sx * 1.0                                          # a 1 mm slab inboard of xs, stretched outward about its inner face:
     slab = t ^ (box(c, xs, -50, 200, -50, 200) if sx > 0 else box(xs, c, -50, 200, -50, 200))   # its face there is
     k = (PANEL_CX + 2.0 - abs(c))                              # the kept part's cut face, vertex for vertex
     run = slab.translate([-c, 0, 0]).scale([k, 1, 1]).translate([c, 0, 0])
-    keep = box(-400, c, -50, 200, -50, 200) if sx > 0 else box(c, 400, -50, 200, -50, 200)
-    return (t ^ keep) + run
-
-
-def joint():
-    """(adds to A, cuts in A, cuts in B, screw ys), case frame: A's top and bottom walls run on inside B's as solid tongues,
-    TONGUE_T thick, TONGUE_CL clear of B's wall, behind the panel and in front of the louver band. Their back edge (the
-    print's underside: both halves print back-down) climbs 45 deg from A's end, so a tongue builds on itself with nothing
-    under it. Two M3 x 10 flat heads each, through B's wall from outside, flush (under the walnut), into inserts set in
-    the tongue's outer face. No bosses: the tongue is thick enough for the insert and the screw's tip"""
-    global LEG_Y0, LEG_Y1
-    cl, g = TONGUE_CL, CH_GAP / 2
-    LEG_Y0 = S.PB + 1.0
-    LEG_Y1 = DR.Y1 - DR.LV_DEPTH - 1.5 - 0.5
-    x0, x1 = -g - TONGUE_ROOT, g + TONGUE
-    adds, cut_a, cut_b = [], [], []
-    ys = TONGUE_YS
-    for sx_, y in TONGUE_SCREWS:
-        xm = g + sx_
-        assert y - INS_D / 2 - 1.5 >= LEG_Y0 and y + INS_D / 2 + 1.5 <= LEG_Y1 - (xm + INS_D / 2 + g), (sx_, y)
-    for sz in (1, -1):
-        zw = S.ZIN1 if sz > 0 else S.ZIN0                       # the wall's inner face
-        za, zb = zw - sz * cl, zw - sz * (cl + TONGUE_T)       # the tongue's outer and inner face
-        lap = [(x0, LEG_Y0), (x1, LEG_Y0), (x1, LEG_Y1 - (x1 + g)), (-g, LEG_Y1), (x0, LEG_Y1)]
-        adds.append(along_z(lap, *sorted((za, zb))))
-        adds.append(along_z([(x0, LEG_Y0), (-g, LEG_Y0), (-g, DR.Y1 - DR.LV_DEPTH + 0.5), (x0, DR.Y1 - DR.LV_DEPTH + 0.5)], *sorted((zw + sz * 0.01, zb))))
-        # the root, in A, runs back into the louver band (solid there): it stands on it in the print
-        for sx_, y in TONGUE_SCREWS:
-            xm = g + sx_
-            cut_a.append(cyl_z(xm, y, *sorted((za - sz * INS_DEPTH, za + sz * 0.01)), INS_D, 32))
-            cut_a.append(cyl_z(xm, y, *sorted((zb - sz * 1.0, za + sz * 0.01)), INS_RELIEF, 32))
-            zo = zw + sz * DR.TRAY_WT
-            cut_b.append(cyl_z(xm, y, *sorted((zw - sz * 1.0, zo + sz * 1.0)), S.SKIN_CL_D, 32))
-            cs = Manifold.cylinder(S.CSK_K + 0.01, S.SKIN_CL_D / 2, S.CSK_D / 2 + 0.01, 48)
-            cut_b.append(cs.translate([xm, y, zo - S.CSK_K]) if sz > 0 else cs.mirror([0, 0, 1]).translate([xm, y, zo + S.CSK_K]))
-    u = lambda l: Manifold.batch_boolean(l, ADD)
-    return u(adds), u(cut_a), u(cut_b), ys
-
-
-def joint_screws(ys=None):
-    """the four M3 x 10 flat heads (DIN 7991), seated flush in B's countersinks"""
-    g = CH_GAP / 2
-    out = []
-    for sx_, y in TONGUE_SCREWS:
-        xm = g + sx_
-        for zo, sz in ((S.ZO1, 1), (S.ZO0, -1)):
-            m = Manifold.cylinder(CSK_HEAD_K, 1.5, 3.0 - 0.02, 32).translate([0, 0, -CSK_HEAD_K]) + Manifold.cylinder(10.0, 1.5, 1.5, 24).translate([0, 0, -10.0])
-            out.append((m if sz > 0 else m.mirror([0, 0, 1])).translate([xm, y, zo]))
-    return Manifold.batch_boolean(out, ADD)
-
-
-def insert_bodies():
-    """the four inserts as set (INS_RECESS under the tongue's outer face, 4 long, 5.0 round)"""
-    g = CH_GAP / 2
-    out = []
-    for sx_, y in TONGUE_SCREWS:
-        for zw, sz in ((S.ZIN1, 1), (S.ZIN0, -1)):
-            za = zw - sz * TONGUE_CL
-            out.append(cyl_z(g + sx_, y, *sorted((za - sz * INS_RECESS, za - sz * (INS_RECESS + 4.0))), 4.4, 32))
-    return Manifold.batch_boolean(out, ADD)
-
-
-# The knuckles on the back plate (Nov 27: the P4 V6's, p4v55.knuckles, on this chassis; they replace a strap screwed on
-# outside). A's plate carries blocks that reach KN_BLOCK past the seam, on the print bed; B's plate is notched for each
-# and bridges over it between two piers. One M3 x 10 flat head from the back through each block into an insert pressed
-# into the bridge's underside (through the notch, before the halves are joined), its head flush. They tie the halves at
-# the back, 15-30 mm behind the tongues' screws: the couple against bending in plan the tongues alone lacked.
-# (z, block half height, pier). Two, not the P4's three: the P3's back is 96 tall, and between the inner posts (to z 32.2
-# and from 81) and the ribbons crossing the seam at mid height (z ~49 to 69, in front of the bridges) there is room for two
-KNUCKLES = ((40.5, 4.5, 2.5), (72.7, 4.5, 2.5))
-KN_BLOCK, KN_CL, KN_GAP = 9.0, 0.2, 0.5      # reach past the seam; clearance beside a block; block to bridge (v6.KN_GAP)
-KN_END = 0.8                                 # the notch's end, past a block's tip (Nov 29: was KN_CL. The first print's halves sat
-                                             # ~1 mm apart, wider at the back: the tips bottomed. Tip and notch end both print on the
-                                             # bed and flare, and 0.2 closed 0.1 before the seam faces did even as drawn)
-KN_Y1 = DR.Y1 - 4.0                          # the blocks' inner face: 4 mm blocks (the 2 mm plate and 2 more)
-KN_ROOF = KN_Y1 - KN_GAP                     # the bridges' underside
-KN_Y0 = KN_ROOF - INS_DEPTH                  # ... and their front face: the insert's hole runs through
-KN_SCREW_X = KN_BLOCK / 2 + 0.3
-KN_FLARE = 0.4                               # check: with the seam faces shut, the tips still have this much room
-
-
-def knuckles():
-    """(A adds, A cuts, B adds, B cuts), case frame: p4v55.knuckles() with inserts, about the seam at x = 0"""
-    la, lc, ra, rc = [], [], [], []
-    xs, lh, g = KN_SCREW_X, DR.BRIDGE_LH, CH_GAP / 2
-    for zc, hz, pier in KNUCKLES:
-        la.append(box(-8.0, KN_BLOCK, KN_Y1, DR.Y1, zc - hz, zc + hz))
-        lc.append(cyl_y(xs, zc, KN_Y1 - 1, DR.Y1 + 1, S.SKIN_CL_D, 32))
-        lc.append(Manifold.cylinder(S.CSK_K + 0.01, S.SKIN_CL_D / 2, S.CSK_D / 2 + 0.01, 48).rotate([-90, 0, 0]).translate([xs, DR.Y1 - S.CSK_K, zc]))
-        z0, z1 = zc - hz - KN_CL, zc + hz + KN_CL
-        cav = box(-0.01, KN_BLOCK + KN_END, KN_ROOF, DR.Y1 + 0.01, z0, z1)
-        ra.append(box(g, KN_BLOCK + KN_END + 2.0, KN_Y0, DR.Y0 + 0.01, z0 - pier, z1 + pier) - cav)
-        rc.append(cav)
-        r = INS_D / 2
-        rc.append(cyl_y(xs, zc, KN_Y0 - 1, KN_ROOF - INS_DEPTH + 0.01, INS_RELIEF, 32))       # room for the screw's tip
-        rc.append(cyl_y(xs, zc, KN_ROOF - INS_DEPTH, KN_ROOF - 2 * lh + 0.01, INS_D, 32))     # the insert
-        rc.append(box(xs - r, xs + r, KN_ROOF - lh, KN_ROOF + 0.01, z0 - 0.01, z1 + 0.01))    # layer 1: strands pier to pier
-        rc.append(box(xs - r, xs + r, KN_ROOF - 2 * lh, KN_ROOF - lh + 0.01, zc - r, zc + r)) # layer 2: across them
-    u = lambda l: Manifold.batch_boolean(l, ADD)
-    return u(la), u(lc), u(ra), u(rc)
-
-
-def knuckle_screws():
-    return Manifold.batch_boolean([Manifold.cylinder(CSK_HEAD_K, 1.5, 3.0 - 0.02, 32).rotate([-90, 0, 0]).translate([KN_SCREW_X, DR.Y1 - CSK_HEAD_K, zc])
-                                   + cyl_y(KN_SCREW_X, zc, DR.Y1 - 10.0, DR.Y1, 3.0, 24) for zc, _, _ in KNUCKLES], ADD)
-
-
-def knuckle_inserts():
-    """as set: INS_RECESS above the bridge's underside, 4 long"""
-    return Manifold.batch_boolean([cyl_y(KN_SCREW_X, zc, KN_ROOF - INS_RECESS - 4.0, KN_ROOF - INS_RECESS, 4.4, 32) for zc, _, _ in KNUCKLES], ADD)
+    e = 0.01 * sx                                              # the kept part runs 0.01 into the run (the slab's own section there):
+    keep = box(-400, c + e, -50, 200, -50, 200) if sx > 0 else box(c + e, 400, -50, 200, -50, 200)   # touching faces alone did not
+    return (t ^ keep) + run                                    # always fuse (B's, at STRAIGHT_X 93.8: two bodies)
 
 
 # The cleats (Nov 27): the P4 V6's (p4.py, Nov 17) on this back. A 60 deg bevel (about 17 mm of lift to unhook, V5's 45
 # deg: 10), pockets in the wall cleat's wall face, a flat counterbore wide enough for a flanged head, two wall screws.
 # The stop: the P4's wall cleat has one outside each end of its single case cleat. Here the two case cleats (x 21 to 171
-# each side) run past the wall cleat's ends, so the stop is one block between their inner ends: plugging in the USB-C at
+# each side; V6.1: 31 to 161, CASE_CLEAT_HW) run past the wall cleat's ends, so the stop is one block between their inner ends: plugging in the USB-C at
 # the right end pushes the bar toward -x and the right case cleat's inner end lands on it; pulling the plug, the left one's.
 # Review, Nov 27 (independent, of the 220 mm cleat with screws at +/-95, z 42): the mechanism is right and safe (about 1 kg
 # hung), but the cleat ended 51 mm short of the knob, so a firm press there (about 2.2 x the weight) rocked the bar on the
@@ -764,7 +756,9 @@ def knuckle_inserts():
 # for hanging blind. So: 300 mm long (rocks at about 13.6 x the weight; it prints on the bed's diagonal, as the P4's
 # walnut halves do), screws at +/-135 and one at the centre for a stud, at z WALL_SCREW_Z, and 0.8 at the stop.
 CLEAT_BEVEL = 60.0
-CLEAT_STOP = (0.8, 5.0)            # clearance to each case cleat's inner end, lead-in
+CLEAT_STOP = (1.5, 0.8, 5.0)       # clearance to case cleat A's inner end, to B's, and the lead-in (V6.0: 0.8 both sides). V6.1:
+                                   # cleat A moves with the spine, up to split_shift() closer to or further from the right piece,
+                                   # so 1.5 on its side; cleat B is on the located right piece
 CLEAT_POCKETS = (8.0, 4.0)         # depth (of 12), rib
 WALL_CLEAT_HW, WALL_CLEAT_XS = 150.0, (-135.0, 0.0, 135.0)
 # The USB-C cable (Nov 27): from a right-angle plug at the right end it turns back to the wall, runs behind the bar (12 mm
@@ -783,16 +777,17 @@ def cleats():
     """(case cleat in its panel's frame, wall cleat in the case frame)"""
     import cleat as CLT
     CLT.BEVEL_DEG, CLT.WALL_STOPS, CLT.WALL_POCKETS, CLT.CBORE_D = CLEAT_BEVEL, None, CLEAT_POCKETS, 7.4
+    CLT.CLEAT_HW = CASE_CLEAT_HW
     CLT.wall_screws = lambda xs=None: [(x, WALL_SCREW_Z) for x in (WALL_CLEAT_XS if xs is None else xs)]
     assert WALL_SCREW_Z + CLT.WS_D / 2 + 1.5 <= CLT.ZB - CLT.drop(), 'the wall screws come out through the bevel'
     wc = CLT.wall_cleat(hw=WALL_CLEAT_HW, xs=list(WALL_CLEAT_XS))
-    cl, lead = CLEAT_STOP
-    xe = PANEL_CX - DR.CLEAT_HW - cl                                  # the stop's faces, +/- this
+    cla, clb, lead = CLEAT_STOP
+    xa, xb = PANEL_CX - CASE_CLEAT_HW - cla, PANEL_CX - CASE_CLEAT_HW - clb   # the stop's faces, at -xa and +xb
     ztop = CLT.ZB - CLT.tip_z()
     v = CLT.poly([(CLT.YW, CLT.ZB - CLT.drop() - 0.01), (DR.Y1 + CLT.TIP - 0.01, ztop), (CLT.YW, ztop)])   # the V above the bevel
-    blk = CLT.prism_x(v, -xe, xe)
+    blk = CLT.prism_x(v, -xa, xb)
     w = Manifold.extrude(CLT.poly([(0, 0), (lead, 0), (0, -lead)]), 3 * CLT.T).rotate([90, 0, 0]).translate([0, CLT.YW + CLT.T, ztop + 0.01])
-    blk = blk - w.translate([-xe, 0, 0]).mirror([1, 0, 0]) - w.translate([-xe, 0, 0])   # its faces lean away from the cleats toward the top
+    blk = blk - w.translate([-xb, 0, 0]).mirror([1, 0, 0]) - w.translate([-xa, 0, 0])   # its faces lean away from the cleats toward the top
     z0, zh, dp = CABLE_CH
     za = CLT.ZW0 + z0
     assert za + zh + 3.0 <= WALL_SCREW_Z - CLT.WS_D / 2, 'the cable channel reaches the wall screws'
@@ -820,28 +815,25 @@ def load(path):
     return Manifold(Mesh(vert_properties=np.asarray(t.vertices, np.float32), tri_verts=np.asarray(t.faces, np.uint32)))
 
 
-def standoffs_side(side):
-    """the six standoffs and washers for a panel, the inner corners' SPLICE_T further back (on the plate)"""
+def seam_post(c, side):
+    return c in A_CORNERS and inner(c, side)
+
+
+def standoff_list(side):
+    """the six standoffs for a panel, one by one"""
     af = S.STANDOFF_AF / math.sqrt(3)
-    corners = A_CORNERS
-    ins = list(INS)
-    out = []
-    for x, z in ins:
-        dy = SPLICE_T if ((x, z) in corners and inner((x, z), side)) else 0.0
-        out.append(Manifold.cylinder(S.STANDOFF_L, af, af, 6).rotate([-90, 0, 0]).translate([x, S.PB + dy, ZC + z]))
-        out.append(cyl_y(x, ZC + z, S.PB + dy + S.STANDOFF_L, S.PB + dy + S.STANDOFF_L + S.WASHER_T, 7.0, 32))
-    return Manifold.batch_boolean(out, ADD)
+    return [Manifold.cylinder(S.STANDOFF_L, af, af, 6).rotate([-90, 0, 0]).translate([x, S.PB, ZC + z]) for x, z in INS]
 
 
-def back_screws_side(side):
-    corners = A_CORNERS
-    ins = list(INS)
-    out = []
-    for x, z in ins:
-        dy = SPLICE_T if ((x, z) in corners and inner((x, z), side)) else 0.0
-        seat = S.BOSS_Y + dy - S.WASHER_REC[1] + P3.SO_FLOOR
-        out.append(cyl_y(x, ZC + z, seat - 8.0, seat, 3.0, 24) + cyl_y(x, ZC + z, seat, seat + 1.65, 6.9, 32))
-    return Manifold.batch_boolean(out, ADD)
+def standoffs_side(side):
+    return Manifold.batch_boolean(standoff_list(side), ADD)
+
+
+def back_screws_side(side, seam=None):
+    """the panel's six M3 x 8 from the back, seated; seam True / False: only the seam posts' / only the others"""
+    seat = S.BOSS_Y + P3.SO_FLOOR
+    return Manifold.batch_boolean([cyl_y(x, ZC + z, seat - 8.0, seat, 3.0, 24) + cyl_y(x, ZC + z, seat, seat + 1.65, 6.9, 32)
+                                   for x, z in INS if seam is None or seam_post((x, z), side) == seam], ADD)
 
 
 PANEL_TURNED = {'A': False, 'B': False}    # how each panel sits (Dec 10: both the normal way up)
@@ -860,42 +852,56 @@ def panel_inserts(side):
 
 
 def build(fr):
-    a = chassis_half('A').translate([-PANEL_CX, 0, 0]) ^ box(-500, -CH_GAP / 2, -50, 200, -50, 200)
-    b = chassis_half('B').translate([PANEL_CX, 0, 0]) ^ box(CH_GAP / 2, 500, -50, 200, -50, 200)
     big = lambda m: max(m.decompose(), key=lambda q: q.volume())
-    a, b = big(a), big(b)
-    j_add, j_cut_a, j_cut_b, ys = joint()
-    pre_b = b
-    kl_add, kl_cut, kr_add, kr_cut = knuckles()
-    inside_plate = box(-400, 400, -50, DR.Y0 - 0.02, -50, 200)        # what the knuckles add in front of the back plates
-    kn_hit = ((kl_add ^ inside_plate) ^ a).volume() + ((kr_add ^ inside_plate) ^ (b + j_add)).volume()
-    a = big((a + j_add + kl_add) - j_cut_a - kl_cut)
-    b = big(((b - kr_cut) + kr_add) - j_cut_b - kr_cut)
+    ha, hb = chassis_half('A').translate([-PANEL_CX, 0, 0]), chassis_half('B').translate([PANEL_CX, 0, 0])
+    a = ha ^ box(-500, 0.5, -50, 200, -50, 200)                # each half's straight end runs 2 past the seam (straight_end), so
+    b = hb ^ box(-0.5, 500, -50, 200, -50, 200)                # they overlap 1 mm there, in the same section (a row)
+    band = box(-0.5, 0.5, -50, 200, -50, 200)
+    whole = big(a + b)                                         # V6.1: one chassis across the panel seam, split at SPLIT_X
+    spine = big(whole ^ box(-500, SPLIT_X - SPLIT_GAP / 2, -50, 200, -50, 200))
+    right = big(whole ^ box(SPLIT_X + SPLIT_GAP / 2, 500, -50, 200, -50, 200))
     B = lambda m: m.translate([PANEL_CX, 0, 0])
-    A = lambda m: turn(m).translate([-PANEL_CX, 0, 0])
+    A_ = lambda m: m.translate([-PANEL_CX, 0, 0])
     sa, sb = load(f'{fr}/sleeve-A.stl'), load(f'{fr}/sleeve-B.stl')
-    P = dict(chassis_a=a, chassis_b=b, sleeve_a=sa, sleeve_b=sb, joint_add=j_add, joint_in_b=(j_add ^ pre_b).volume(), ys=ys,
+    P = dict(chassis_s=spine, chassis_r=right, sleeve_a=sa, sleeve_b=sb, whole_bodies=len((a + b).decompose()),
+             seam_mismatch=round(((a ^ band) - (b ^ band)).volume() + ((b ^ band) - (a ^ band)).volume(), 3),
              panel=place_panel(S.panel_p3(), 'A') + place_panel(S.panel_p3(), 'B'), plug_b=place_panel(S.data_plug(), 'B'),
-             diffuser=load(f'{fr}/diffuser-A.stl') + load(f'{fr}/diffuser-B.stl'),
-             diffuser3=load(f'{fr}/diffuser3-A.stl') + load(f'{fr}/diffuser3-B.stl'),
-             splice=load(f'{fr}/splice-top.stl') + load(f'{fr}/splice-bot.stl'), keys=load(f'{fr}/keys.stl'),
-             standoffs=standoffs_side('A').translate([-PANEL_CX, 0, 0]) + B(standoffs_side('B')),
+             diffuser=load(f'{fr}/diffuser-A.stl') + load(f'{fr}/diffuser-B.stl'), diffuser_ab=(load(f'{fr}/diffuser-A.stl'), load(f'{fr}/diffuser-B.stl')),
+             diffuser3=load(f'{fr}/diffuser3-A.stl') + load(f'{fr}/diffuser3-B.stl'), keys=load(f'{fr}/keys.stl'),
+             standoffs=A_(standoffs_side('A')) + B(standoffs_side('B')),
+             standoff_list=[A_(m) for m in standoff_list('A')] + [B(m) for m in standoff_list('B')],
              encoder=B(S.encoder()), collar=B(S.collar()), plain_collar=B(S.plain_collar()),
              s3=B(DR.s3_envelope()), sensor=B(DR.sensor_envelope() + DR.sensor_plugs()), sled=B(DR.sled()),
-             back=back_screws_side('A').translate([-PANEL_CX, 0, 0]) + B(back_screws_side('B')),
-             jscrews=joint_screws(), kn_screws=knuckle_screws(), kn_adds=(kl_add + kr_add) ^ inside_plate, kn_hit=kn_hit)
-    u = S.screws()['under']                                    # the two from below, per half
-    P['under'] = u.translate([-PANEL_CX, 0, 0]) + B(u)
+             back=A_(back_screws_side('A')) + B(back_screws_side('B')),
+             back_seam=A_(back_screws_side('A', True)) + B(back_screws_side('B', True)),
+             back_round=A_(back_screws_side('A', False)) + B(back_screws_side('B', False)),
+             posts=Manifold.batch_boolean([cyl_y(cx + x, ZC + z, S.BOSS_Y - 0.5, DR.Y1, P3.SO_OD + 1.0, 32) for cx in (-PANEL_CX, PANEL_CX) for x, z in INS], ADD))
+    u = S.under_screws(face=-THICK)                            # the two from below, per half (the sleeve's face THICK lower)
+    P['under'] = A_(u) + B(u)
     return P
+
+
+def split_shift():
+    """how far the spine and the right piece can sit closer together or further apart than drawn: the right piece on its
+    locator (its shank across the hole); the spine anywhere its -50 screw lets it in its slot (the panels place it there),
+    and that hole moved by the walnut's shrink toward the locator or a seam left open away from it; the pieces' own PETG
+    shrink (only opens the split). The panels' 4.0 holes bound it further (+/-0.5 at each piece), which the rows ignore"""
+    slip = (S.UB_LOC_D - 3.0) / 2
+    lo, hi = SLOTS[-50]
+    dist = LOCATOR_X + 50.0
+    k = SLEEVE_K_RES if S.SLEEVE_SHRINK else SLEEVE_K_MAX
+    close = slip + hi + S.SLOT_SHANK + dist * k + (dist * CHASSIS_K_RES if S.CHASSIS_SHRINK else 0.0)   # over-compensated PETG closes it
+    open_ = slip - lo + S.SLOT_SHANK + SEAM_GAP_MAX + (dist * SLEEVE_K_RES if S.SLEEVE_SHRINK else 0.0) + chassis_k() * dist
+    return round(close, 2), round(open_, 2)
 
 
 def check(P, sk):
     v = lambda a, b: round((a ^ b).volume(), 2)
-    ca, cb, sa, sb = P['chassis_a'], P['chassis_b'], P['sleeve_a'], P['sleeve_b']
-    ch, sl = ca + cb, sa + sb
-    pan, dif, so, spl, enc = P['panel'], P['diffuser'], P['standoffs'], P['splice'], P['encoder']
+    cs, cr, sa, sb = P['chassis_s'], P['chassis_r'], P['sleeve_a'], P['sleeve_b']
+    ch, sl = cs + cr, sa + sb
+    pan, dif, so, enc = P['panel'], P['diffuser'], P['standoffs'], P['encoder']
     s3, sen, sled = P['s3'], P['sensor'], P['sled']
-    inside = pan + dif + so + spl
+    inside = pan + dif + so
     rows = []
     # Dec 10: the posts and standoffs are drawn from one list, so no other row could see them off the panel's inserts (the
     # first build's chassis B was 180 deg off). This one compares them with the panel as it sits, worked out on its own.
@@ -908,22 +914,20 @@ def check(P, sk):
     gap = s3.min_gap(P['plug_b'], 5.0)
     rows.append((f'S3 seated / the ribbon plug on panel B\'s data-in under it: {gap:.2f} clear (1.0 or more; the plug {S.PLUG_H:g} tall is ASSUMED)', 0.0 if gap >= 1.0 else round(1.0 - gap, 2)))
     rows.append(('S3 seated / panels', v(s3, pan)))
-    for n, m, want in (('chassis A', ca, DR.Y1), ('chassis B', cb, DR.Y1), ('sleeve A', sa, D), ('sleeve B', sb, D)):
+    for n, m, want in (('chassis spine', cs, DR.Y1), ('chassis right piece', cr, DR.Y1), ('sleeve A', sa, D), ('sleeve B', sb, D)):
         bb = m.bounding_box()
         rows.append((f'{n} on the bed (its back at {bb[4]:.3f}) and on the X2D ({bb[3] - bb[0]:.1f} x {bb[5] - bb[2]:.1f})',
                      round(abs(bb[4] - want) * 100, 2) + (0 if max(bb[3] - bb[0], bb[5] - bb[2]) <= 250 else 1)))
-    for n, s_, c_ in (('A', sa, ca), ('B', sb, cb)):
-        rows.append((f'sleeve {n} / chassis, seated', v(s_, ch)))
-        rows.append((f'chassis {n} 0.1 further forward / sleeve {n} (its lip meets the seat: > 0)', 0.0 if v(c_.translate([0, -0.1, 0]), s_) > 0.2 else 1.0))
+    rows.append((f'the chassis halves at the panel seam: one body ({P["whole_bodies"]}), the same section where they meet ({P["seam_mismatch"]} mm3 apart in 1 mm)',
+                 0.0 if P['whole_bodies'] == 1 and P['seam_mismatch'] < 0.05 else 1.0))
+    rows.append(('sleeve / chassis, seated (the lips on the seat)', v(sl, ch)))
+    for n, s_ in (('A', sa), ('B', sb)):
+        rows.append((f'chassis 0.1 further forward / sleeve {n} (the lip meets the seat: > 0)', 0.0 if v(ch.translate([0, -0.1, 0]), s_) > 0.2 else 1.0))
     rows.append(('walnut halves, butted at the seam', v(sa, sb)))
-    if S.C.TINT:                                                # the tint sheet: one piece across both panels (tint_sheet.py)
-        TS, thx = S.tint_sheet(), PANEL_CX + BORE_HX - S.C.TINT_C
-        rows += TS.rows(sl, dif, S.RIM_GAP, hx=thx)
-        rows.append(('tint sheet / panels, splice plates, standoffs, chassis', v(TS.sheet(hx=thx), inside + ch)))
     u = sk['underside']
-    rows.append((f'bumper recesses at x +/-{abs(u["feet"][0][0]):g}: {u["foot_label"]} from a label recess (1.0 or more), {u["foot_csk"]} from a countersink or its slot (2.0 or more)',
+    rows.append((f'bumper recesses at x +/-{abs(u["feet"][0][0]):g}: {u["foot_label"]} from a label recess (1.0 or more), {u["foot_csk"]} from a counterbore or its slot (2.0 or more)',
                  0.0 if u['foot_label'] >= 1.0 and u['foot_csk'] >= 2.0 else 1.0))
-    rows.append((f'label recesses, one per half: {u["label_seam"]} from the seam (5 or more: clear of its groove and land), {u["label_front"]} behind the bottom face\'s front edge (1.5 or more), {u["label_csk"]} from a countersink (2.0 or more)',
+    rows.append((f'label recesses, one per half: {u["label_seam"]} from the seam (5 or more: clear of its groove and land), {u["label_front"]} behind the bottom face\'s front edge (1.5 or more), {u["label_csk"]} from a counterbore (2.0 or more)',
                  0.0 if u['label_seam'] >= 5.0 and u['label_front'] >= 1.5 and u['label_csk'] >= 2.0 else 1.0))
     thin = None
     for q in u['labels']:                                              # walnut left under each recess, over the seam key and beside it
@@ -937,83 +941,92 @@ def check(P, sk):
     rows.append(('label recesses are cut (a 0.3 slab in each, clear of walnut)', v(Manifold.batch_boolean(lab, ADD), sl)))
     ft = [cyl_z(fx, fy, 0.05 - THICK, 1.3 - THICK, 12.7, 32) for fx, fy in u['feet']]
     rows.append(('bumper recesses are cut (a 12.7 peg in each, clear of walnut)', v(Manifold.batch_boolean(ft, ADD), sl)))
-    under_sh = Manifold.batch_boolean([cyl_z(sx * x, DR.BOT_Y, -1 - THICK, S.WALL + 1, 3.0, 32) for sx in (-1, 1) for x in (50.0, 142.0)], ADD)
-    worst = 0.0
-    for shrink in (0.0, SHRINK_MAX):
-        for shim in (0.0, SHIM_MAX):                                # B about its locator; A about its seam face, against B's less the shim
-            b_ = sb.translate([-LOCATOR_X, 0, 0]).scale([1 - shrink, 1, 1]).translate([LOCATOR_X, 0, 0])
-            a_ = sa.scale([1 - shrink, 1, 1]).translate([LOCATOR_X * shrink - shim, 0, 0])
-            worst = max(worst, v(under_sh, a_ + b_))
-    rows.append((f'screws from below / walnut printed 0 to {SHRINK_MAX * 100:g} % small, seam shimmed 0 to {SHIM_MAX}: the slots take it', worst))
-    ks, ki, kn = P['kn_screws'], knuckle_inserts(), P['kn_adds']
-    rows.append(('knuckles (inside the back plates) / chassis before they were added, panels, standoffs, splice plates, S3, sensor, sled, encoder',
-                 round(P['kn_hit'] + (kn ^ (pan + so + spl + s3 + sen + sled + enc)).volume(), 2)))
-    rows.append(('knuckle screws (DIN 7991 heads) / chassis outside the inserts, back screws', v(ks - ki, ch + P['back'])))
-    rows.append(('knuckle inserts, set 0.2 in / chassis (their holes)', v(ki, ch)))
-    eng = (ks ^ ki).volume() / (math.pi * 1.5 ** 2) / len(KNUCKLES)
-    rows.append((f'knuckle screws: {eng:.2f} mm in each insert (3.5 or more)', 0.0 if eng >= 3.5 else round(3.5 - eng, 2)))
-    bk = ca.bounding_box()[4]
-    rows.append((f'knuckle blocks on the bed with the plate (A\'s back {bk:.3f})', round(abs(bk - DR.Y1) * 100, 2)))
-    rows.append(('chassis A slid out along the bar (0.5-30 mm) / chassis B: tongues and knuckles go together that way',
-                 round(max(v(ca.translate([-q, 0, 0]), cb) for q in (0.5, 1, 2, 4, 6, 8, 10, 14, 18, 24, 30)), 2)))
-    blocks = ca ^ box(CH_GAP / 2 + 0.01, 400, KN_Y1 - 0.01, 200, -50, 200)      # A past B's seam face, behind the tongues: the blocks
-    rows.append((f'knuckle blocks pushed {CH_GAP + KN_FLARE:.1f} into B (seam faces shut, {KN_FLARE} of first-layer flare at the tips) / chassis B: '
-                 'the seam faces stop the halves, not the blocks\' tips', 1.0 if blocks.volume() < 1.0 else v(blocks.translate([CH_GAP + KN_FLARE, 0, 0]), cb)))
+    rows += S.under_rows(sl, ch, v, face=-THICK, holes=HOLES)       # V6.1: the counterbores, the slots, the flange's cover, the thread
+    locs = [x for x, y, xr, d in HOLES if xr == (0.0, 0.0)]
+    rows.append((f'one locator along x underneath, on the right piece ({", ".join(f"x {x:+g}" for x in locs)}): a second, on the spine, would close a loop '
+                 f'through panel B (review, Dec 20)', 0.0 if len(locs) == 1 and locs[0] > SPLIT_X else 1.0))
+    k_rel = SLEEVE_K_RES + 0.0005                              # the diffusers' ends: the walnut compensated (V6_SLEEVE_SHRINK) and
+    rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel, k_print=0.0)   # theirs (DIFF_SCALE)
+    if not S.SLEEVE_SHRINK:
+        print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small is '
+              f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} shorter in the bore, more than the diffusers\' room along x (the rows: {k_rel * 100:g}%): '
+              f'set it from the rim-end coupon (115.3 high as drawn) before printing a sleeve')
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))
     rows.append((f'seam keys: each half holds them ({v(keys, sa.translate([0, 0, 0.3])) > 0} / {v(keys, sb.translate([0, 0, 0.3])) > 0}: a 0.3 step at the seam hits)', 0.0 if v(keys, sa.translate([0, 0, 0.3])) > 0 and v(keys, sb.translate([0, 0, 0.3])) > 0 else 1.0))
-    cg = ca.min_gap(cb, 2.0)
-    rows.append((f'chassis A / B, joined: nearest {cg:.2f} (0.1 or more)', 0.0 if cg >= 0.1 else round(0.15 - cg, 2)))
-    rows.append(('the joint\'s tongues and lap / chassis B before its cuts (they sit in clear space)', round(P['joint_in_b'], 2)))
-    js, ins = P['jscrews'], insert_bodies()
-    rows.append(('joint screws (DIN 7991 heads) / chassis B (holes and countersinks open)', v(js, cb)))
-    rows.append(('joint screws / chassis A, outside the inserts (insert holes and reliefs open)', v(js - ins.translate([0, 0, 0]), ca)))
-    rows.append(('inserts, set 0.2 under / chassis A, B (their holes)', v(ins, ca + cb)))
-    rows.append(('joint screws / walnut, panels, splice plates, S3, sensor', v(js, sl + pan + spl + s3 + sen)))
-    eng = (js ^ ins).volume() / (math.pi * 1.5 ** 2) / 4                 # mm of thread per screw inside its insert
-    rows.append((f'joint screws: {eng:.2f} mm in each insert (3.5 or more of its 4)', 0.0 if eng >= 3.5 else round(3.5 - eng, 2)))
-    tip = min(abs(S.ZO1 - 10.0 - (S.ZIN1 - TONGUE_CL - TONGUE_T)), abs(S.ZO0 + 10.0 - (S.ZIN0 + TONGUE_CL + TONGUE_T)))
-    rows.append((f'joint screws\' tips {tip:.2f} inside the tongue\'s inner face', 0.0 if S.ZO1 - 10.0 > S.ZIN1 - TONGUE_CL - TONGUE_T else 1.0))
+    # V6.1: the split (SPLIT_X) between the spine and the right piece
+    close, open_ = split_shift()
+    g0 = cs.min_gap(cr, 3.0)
+    gc = cs.min_gap(cr.translate([-close, 0, 0]), 3.0)
+    rows.append((f'chassis split at x {SPLIT_X:+g}: {g0:.2f} wide as drawn; the pieces {close:.2f} closer (split_shift): {gc:.2f} (0.3 or more)', 0.0 if gc >= 0.3 else round(0.35 - gc, 2)))
+    cut = box(SPLIT_X - SPLIT_GAP / 2 - 1.0, SPLIT_X + SPLIT_GAP / 2 + 1.0, -50, 200, -50, 200)
+    near = min(m.min_gap(cut, 10.0) for m in (s3, sen, sled, enc, so, P['back'], P['under'], P['posts']))
+    rows.append((f'nothing mounted crosses the split: S3, sensor, sled, encoder, standoffs, posts, screws {near:.1f} clear of it (2 or more)', 0.0 if near >= 2.0 else round(2.05 - near, 2)))
+    cc_ = cleats()[0].translate([PANEL_CX, 0, 0])
+    gcl = cc_.bounding_box()[0] - (SPLIT_X + SPLIT_GAP / 2)
+    rows.append((f'case cleat B on the right piece: its inner end {gcl:.1f} past the split (2 or more)', 0.0 if gcl >= 2.0 else round(2.05 - gcl, 2)))
+    faces = []
+    for n, m, x0, x1 in (('spine', cs, SPLIT_X - SPLIT_GAP / 2 - 0.3, SPLIT_X), ('right piece', cr, SPLIT_X, SPLIT_X + SPLIT_GAP / 2 + 0.3)):
+        faces.append(len((m ^ box(x0, x1, -50, 200, -50, 200)).decompose()))
+    rows.append((f'the split\'s faces solid (the louvers blind {SPLIT_TIE:g} either side): the last 0.3 of each piece is one body (spine {faces[0]}, right {faces[1]})',
+                 0.0 if faces == [1, 1] else 1.0))
+    # the posts: no washers; the seam posts' slots
+    ch_open = ch - box(-400, 400, S.BOSS_Y + P3.SO_FLOOR - 0.01, S.BOSS_Y + P3.SO_FLOOR + 0.03, -5, H + 5)
+    rows += S.post_rows(ch_open, ch, P['back_round'], P['standoff_list'], v)
+    rows.append((f'seam slots {SEAM_HOLE[1]:g} across, {SEAM_HOLE[0]:g} along (3.3 or more across: an M3 through a printed hole; no wider than '
+                 f'the {S.POST_HOLE:g} holes, so they hold the rows)', 0.0 if 3.3 <= SEAM_HOLE[1] < S.POST_HOLE and SEAM_HOLE[0] >= S.POST_HOLE else 1.0))
+    hx, hz = (SEAM_HOLE[0] - 3.0) / 2 - 0.02, (SEAM_HOLE[1] - 3.0) / 2 - 0.02
+    d_ = (SEAM_HOLE[0] - SEAM_HOLE[1]) / 2                     # the slot's straight run, either way: across, the full hz only there
+    offs = [(-hx, 0.0), (hx, 0.0)] + [(dx, dz) for dx in (-d_, 0.0, d_) for dz in (-hz, hz)]
+    rows.append((f'seam posts\' back screws anywhere in their {SEAM_HOLE[0]:g} x {SEAM_HOLE[1]:g} slots (+/-{hx:.2f} along, +/-{hz:.2f} across) / chassis',
+                 max(v(P['back_seam'].translate([dx, 0, dz]), ch_open) for dx, dz in offs)))
+    rows.append(('seam posts\' back screws 0.3 across the rows / chassis: the slots hold the rows level (> 0)', 0.0 if v(P['back_seam'].translate([0, 0, 0.3]), ch_open) > 0.01 else 1.0))
+    hexa = CrossSection.circle(S.STANDOFF_AF / math.sqrt(3), 6)
+    stad = CrossSection.batch_hull([CrossSection.circle(SEAM_HOLE[1] / 2 + 0.02, 64).translate([q, 0]) for q in (-d_, d_)])
+    bear = min((hexa.translate([dx, dz]) - stad).area() for dx, dz in offs)
+    rows.append((f'a seam post\'s standoff hex on its foot, anywhere in its slot: {bear:.1f} mm2 (12 or more)', 0.0 if bear >= 12.0 else round(12.0 - bear, 1)))
     rows += [('chassis / panels', v(ch, pan)), ('chassis / diffusers', v(ch, dif)), ('sleeve / diffusers', v(sl, dif)),
-             ('sleeve 0.1 further back / diffusers (the rim keeps at least that)', v(sl.translate([0, 0.1, 0]), dif)),
+             (f'sleeve {S.RIM_GAP - 0.1:g} further back / diffusers: free (a stack that much long still clears the rim)', v(sl.translate([0, S.RIM_GAP - 0.1, 0]), dif)),
+             (f'sleeve {S.RIM_GAP + 0.1:g} further back / diffusers: the rim meets both flanges (> 0 on each: the gap is RIM_GAP)',
+              0.0 if min(v(sl.translate([0, S.RIM_GAP + 0.1, 0]), d_) for d_ in P['diffuser_ab']) > 0.01 else 1.0),
+             S.rim_gap_row(),
              ('diffusers 0.25 further back / chassis', v(dif.translate([0, 0.25, 0]), ch)),
-             ('chassis / standoffs', v(ch, so)), ('chassis / splice plates', v(ch, spl)),
-             ('splice plates / standoffs', v(spl, so)), ('splice plates / panels', v(spl, pan)),
+             ('chassis / standoffs', v(ch, so)),
              ('chassis / sensor and plugs', v(ch, sen)), ('chassis / sled', v(ch, sled)),
              ('chassis / encoder and its plug, seated', v(ch, enc)),
              ('collar, less its crush ribs / sleeve, chassis, encoder', v(P['plain_collar'], sl + ch + enc)),
-             ('encoder / panels, S3, sensor, sled, splice plates', v(enc, pan + s3 + sen + sled + spl)),
-             ('screws from below / sleeve and chassis', v(P['under'], ch + sl)),
-             ('back screws / chassis (holes open; the posts\' bridge layers at both seat depths aside)',
-              v(P['back'], ch - Manifold.batch_boolean([box(-400, 400, sd - 0.01, sd + 0.03, -5, H + 5) for sd in
-                                                         (S.BOSS_Y - S.WASHER_REC[1] + P3.SO_FLOOR, S.BOSS_Y + SPLICE_T - S.WASHER_REC[1] + P3.SO_FLOOR)], ADD))),
+             ('encoder / panels, S3, sensor, sled', v(enc, pan + s3 + sen + sled)),
+             ('screws from below / sleeve and chassis, as drawn', v(P['under'], ch + sl)),
+             ('back screws / chassis (holes open)', v(P['back'], ch_open)),
              ('back screws / panels, S3, sensor, encoder', v(P['back'], pan + s3 + sen + enc))]
-    # the ways in: the panel pair (spliced) into both halves, then the joined chassis past the hung encoder
+    # the ways in: the two panels into both halves, then the spine, then the right piece past the hung encoder
     steps = (0.3, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60, 70)
-    rows.append(('panel pair, standoffs, splice plates, diffusers into the walnut first (0.3-70 out)', round(max(v(inside.translate([0, q, 0]), sl) for q in steps), 2)))
-    cha = ch + s3 + sen + sled
-    rows.append(('joined chassis sliding in past the encoder and the seated panels (0.3-70 out)', round(max(v(cha.translate([0, q, 0]), sl + P['collar'] + enc + inside) for q in steps), 2)))
+    rows.append(('panels, standoffs, diffusers into the walnut first (0.3-70 out)', round(max(v(inside.translate([0, q, 0]), sl) for q in steps), 2)))
+    rows.append(('the spine, then the right piece (S3, sensor, sled), sliding in past the encoder and the seated panels (0.3-70 out)',
+                 round(max(max(v(cs.translate([0, q, 0]), sl + P['collar'] + enc + inside), v((cr + s3 + sen + sled).translate([0, q, 0]), sl + P['collar'] + enc + inside + cs)) for q in steps), 2)))
     rows.append((f'encoder {S.LEDGE_GAP + 0.1:.1f} lower (a knob press) / chassis: the ledges take it (> 0)', 0.0 if v(enc.translate([0, 0, -S.LEDGE_GAP - 0.1]), ch) > 0.05 else 1.0))
-    for n, s_, c_, sx in (('A', sa, ca, -1), ('B', sb, cb, 1)):
+    for n, s_, c_, sx in (('A', sa, cs, -1), ('B', sb, cr, 1)):
         xr = PANEL_CX + BORE_HX - BORE_R + 0.5               # the relieved outer end (end_relief)
         reg = box(xr, 400, -5, D + 5, -5, H + 5) if sx > 0 else box(-400, -xr, -5, D + 5, -5, H + 5)
         eg = (c_ ^ reg).min_gap(s_, 1.0)
         rows.append((f'half {n}: lip round the outer end {eg:.2f} off the seat (0.1 or more: placed by its screws)', 0.0 if eg >= 0.1 else round(0.15 - eg, 2)))
-    for n, m in (('A', ca), ('B', cb)):
+    for n, m in (('A', cs ^ box(-400, 0, -50, 200, -50, 200)), ('B', (cs ^ box(0, 400, -50, 200, -50, 200)) + cr)):
         va = S.vent_area(m.translate([PANEL_CX if n == 'A' else -PANEL_CX, 0, 0]))
-        rows.append((f'louvers, half {n}: {va:.0f} mm2 (the single P3 V6: 2376; at least {S.VENT_MIN:.0f} less the cut ends)', 0.0 if va >= S.VENT_MIN - 150 else round(S.VENT_MIN - va, 1)))
+        rows.append((f'louvers, panel {n}\'s half: {va:.0f} mm2 (the single P3 V6: 2374; at least {S.VENT_MIN:.0f})',
+                     0.0 if va >= S.VENT_MIN else round(S.VENT_MIN - va, 1)))
     w = sk['seam_walls']
     rows.append((f'diffuser seam: a full grid wall on each half (solid A {w["A"]}, B {w["B"]})', 0.0 if min(w.values()) >= 0.98 and sk['split'] else 1.0))
     # the three-part diffuser halves (p3x2-v6-diffuser3-*): the same fit rows as the two-colour halves above
-    d3, t3 = P['diffuser3'], sk['tint']
+    d3 = P['diffuser3']
+    gaps = {'two-colour': S.RIM_GAP, **{n: round(S.RIM_GAP - q, 2) for n, q in sk['stacks'].items()}}
     rows += [('chassis / three-part diffusers', v(ch, d3)), ('sleeve / three-part diffusers', v(sl, d3)),
-             (f'sleeve 0.1 further back / three-part diffusers (their stack is {t3["deeper"]:+.2f}, so their face is that much nearer '
-              f'the rim: {d3.min_gap(sl, 1.0):.3f} from it at the closest, the two-colour halves {dif.min_gap(sl, 1.0):.3f})',
-              v(sl.translate([0, 0.1, 0]), d3)),
+             ('the diffusers\' faces behind the rim, each stack on its panel (' + ', '.join(f'{n} {q:.2f}' for n, q in gaps.items()) +
+              f'; the three-part drawn {d3.min_gap(sl, 1.0):.2f} from it): 0.2 to 0.6',
+              0.0 if all(0.2 <= q <= 0.6 for q in gaps.values()) else 1.0),
              ('three-part diffusers 0.25 further back / chassis', v(d3.translate([0, 0.25, 0]), ch)),
-             ('panel pair, standoffs, splice plates, three-part diffusers into the walnut first (0.3-70 out)',
-              round(max(v((pan + d3 + so + spl).translate([0, q, 0]), sl) for q in steps), 2))]
+             ('panels, standoffs, three-part diffusers into the walnut first (0.3-70 out)',
+              round(max(v((pan + d3 + so).translate([0, q, 0]), sl) for q in steps), 2))]
     w3 = sk['seam_walls3']
     rows.append((f'three-part diffuser seam: a full grid wall on each half (solid A {w3["A"]}, B {w3["B"]})', 0.0 if min(w3.values()) >= 0.98 else 1.0))
     # the gray-only diffuser halves (p3x2-v6-diffuser-gray2-*): the two-colour halves with the cells' face 0.2 thicker and no
@@ -1036,19 +1049,24 @@ if __name__ == '__main__':
     assert abs(sk['kx'] - (S.KX + PANEL_CX)) < 1e-6, (sk['kx'], S.KX)
     P = build(fr)
 
-    def save(m, name, frame=None):
+    def save(m, name, frame=None, shrink=0.0):
+        """back-down on the bed; shrink: written 1 / (1 - shrink) larger across the bed (x and z), as v6p3.save"""
+        if shrink:
+            k = 1.0 / (1.0 - shrink)
+            m, frame = m.scale([k, 1.0, k]), (frame.scale([k, 1.0, k]) if frame is not None else None)
         mm = m.rotate([-90, 0, 0]); ref = (frame if frame is not None else m).rotate([-90, 0, 0])
         me = mm.to_mesh()
         t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         b = ref.bounding_box()
         t.apply_translation([-(b[0] + b[3]) / 2, -(b[1] + b[4]) / 2, -b[2]]); t.export(f'{out}/{name}.stl')
         print(f'{name}: {np.round(t.extents, 1).tolist()}, {m.volume() / 1000:.1f} cm3, {len(t.split(only_watertight=False))} body')
-    save(P['chassis_a'], 'p3x2-v6-chassis-A-black')
-    save(P['chassis_b'], 'p3x2-v6-chassis-B-black')
-    reg = box(-30, 30, -50, 200, S.ZO1 - 14.0, H + 5)                # the seam coupon's chassis: both top walls, the tongue and its two screws
-    save(P['chassis_a'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-A-black')
-    save(P['chassis_b'] ^ reg, 'coupons/coupon-p3x2-v6-seam-chassis-B-black')
-    save(DR.status_window().translate([PANEL_CX, 0, 0]), 'p3x2-v6-chassis-B-window-translucent', frame=P['chassis_b'])
+    ks = S.CHASSIS_SHRINK                                        # V6_CHASSIS_SHRINK: the PETG parts written larger across the bed
+    save(P['chassis_s'], 'p3x2-v6-chassis-spine-black', shrink=ks)
+    save(P['chassis_r'], 'p3x2-v6-chassis-right-black', shrink=ks)
+    save(DR.status_window().translate([PANEL_CX, 0, 0]), 'p3x2-v6-chassis-right-window-translucent', frame=P['chassis_r'], shrink=ks)
+    os.makedirs(f'{out}/coupons', exist_ok=True)                 # V6.1: the seam posts (review, Dec 20): the spine's middle 28 mm,
+    sp = max((P['chassis_s'] ^ box(-14.0, 14.0, -50, 200, -50, 200)).decompose(), key=lambda q: q.volume())   # both panels'
+    save(sp, 'coupons/coupon-p3x2-v6-seam-posts-black', shrink=ks)   # inner corners: screw both panels to it and check the rows level
     t = CO.export(CO.collar(), f'{out}/p3x2-v6-encoder-collar-pla.stl'); print('collar', np.round(t.extents, 1).tolist())
     me = DR.sled().to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sensor-sled-black.stl')
     import shutil
@@ -1061,25 +1079,34 @@ if __name__ == '__main__':
     for a, b in (('bar-knob', 'knob-pla'), ('bar-boot-key', 'boot-key')):
         shutil.copyfile(os.path.join(HERE, '..', 'stl', a + '.stl'), os.path.join(out, f'p3x2-v6-{b}.stl'))
     # hung on the wall: both case cleats on the one wall cleat
-    ccs = cc.translate([-PANEL_CX, 0, 0]) + cc.translate([PANEL_CX, 0, 0])
-    hung = [P['kn_screws'], P['back'], P['chassis_a'], P['chassis_b'], P['sleeve_a'], P['sleeve_b'], ccs]
-    seated = lambda dz=0.0, dx=0.0: round(sum((m.translate([dx, 0, dz]) ^ wc).volume() for m in hung), 2)
+    cca, ccb = cc.translate([-PANEL_CX, 0, 0]), cc.translate([PANEL_CX, 0, 0])
+    ccs = cca + ccb
+    hung_s = [P['chassis_s'], cca]                                # V6.1: the spine and its cleat move with the panels, in the spine's slots
+    hung = [P['back'], P['chassis_r'], P['sleeve_a'], P['sleeve_b'], ccb] + hung_s
+    seated = lambda dz=0.0, dx=0.0, da=0.0: round(sum((m.translate([dx + (da if any(m is q for q in hung_s) else 0.0), 0, dz]) ^ wc).volume() for m in hung), 2)
     rows = check(P, sk)
-    rows.append(('case cleats / chassis, back and knuckle screws', round((ccs ^ (P['chassis_a'] + P['chassis_b'] + P['back'] + P['kn_screws'])).volume(), 2)))
-    worst = max(round((cable(x) ^ (wc + ccs + P['chassis_a'] + P['chassis_b'] + P['sleeve_a'] + P['sleeve_b'] + P['back'])).volume(), 2) for x in CABLE_EXITS)
+    rows.append(('case cleats / chassis, back screws', round((ccs ^ (P['chassis_s'] + P['chassis_r'] + P['back'])).volume(), 2)))
+    worst = max(round((cable(x) ^ (wc + ccs + P['chassis_s'] + P['chassis_r'] + P['sleeve_a'] + P['sleeve_b'] + P['back'])).volume(), 2) for x in CABLE_EXITS)
     rows.append((f'a {CABLE_D} mm cable from the right end, behind the bar, along the wall cleat\'s channel and down each slot / cleats, chassis, walnut', worst))
-    rows.append((f'hung, 0.5 either way along the wall cleat: free', max(seated(dx=-0.5), seated(dx=0.5))))
-    rows.append((f'hung, 1.5 either way along the wall cleat: on the stop (> 0 both ways)', 0.0 if min(seated(dx=-1.5), seated(dx=1.5)) > 1.0 else 1.0))
+    close, open_ = split_shift()                                   # the spine (and cleat A) closer to or further from the right piece
+    das = (close, -open_)
+    rows.append((f'hung, 0.5 either way along the wall cleat, the spine {close:.2f} closer or {open_:.2f} further off: free',
+                 max(seated(dx=dx, da=da) for dx in (-0.5, 0.5) for da in das)))
+    to_a, to_b = CLEAT_STOP[0] + open_, CLEAT_STOP[1]              # the most the bar slides each way before a case cleat meets the stop
+    on = [(round(to_a + 0.3, 2), da) for da in das] + [(-round(to_b + 0.3, 2), da) for da in das]
+    rows.append((f'hung, on the stop {to_a + 0.3:.2f} toward +x (cleat A, the spine either way off) and {to_b + 0.3:.2f} toward -x (cleat B) (> 0 each)',
+                 0.0 if min(seated(dx=dx, da=da) for dx, da in on) > 0.5 else 1.0))
+    rows.append((f'side play on the wall: at most {to_a:.2f} toward +x, {to_b:.2f} toward -x (3.0 and 1.0 or less; V6.0: 0.8 each)',
+                 0.0 if to_a <= 3.0 and to_b <= 1.0 else 1.0))
     wb = wc.bounding_box()
     rows.append((f'wall cleat {wb[3] - wb[0]:.0f} long, on the back between the louver bands (z {wb[2]:.1f} to {wb[5]:.1f}; {DR.CLEAT_ZBOT:.1f} to {DR.CLEAT_ZTOP:.1f} free)', 0.0 if wb[2] >= DR.CLEAT_ZBOT and wb[5] <= DR.CLEAT_ZTOP else 1.0))
     diag = ((wb[3] - wb[0]) + (wb[5] - wb[2])) / math.sqrt(2)
     rows.append((f'wall cleat on the bed\'s diagonal: needs a {diag:.0f} mm square (250 or less)', 0.0 if diag <= 250 else round(diag - 250, 1)))
-    bh = max(P['back'].bounding_box()[4], P['kn_screws'].bounding_box()[4])
-    rows.append((f'back and knuckle screw heads at or under the back plate\'s face ({bh - DR.Y1:+.2f})', 0.0 if bh <= DR.Y1 + 0.001 else round(bh - DR.Y1, 2)))
+    bh = P['back'].bounding_box()[4]
+    rows.append((f'back screw heads at or under the back plate\'s face ({bh - DR.Y1:+.2f})', 0.0 if bh <= DR.Y1 + 0.001 else round(bh - DR.Y1, 2)))
     rows.append(('wall cleat / everything hung', seated()))
     rows.append((f'lifted straight off the wall cleat (0.5 to {CLT.hook() + 6:.0f})', max(seated(q) for q in np.arange(0.5, CLT.hook() + 6.01, 0.5))))
-    print(dict(case=[round(2 * sk['hw'], 1), round(sk['h'], 1), sk['d']], knob_x=sk['kx'], sensor_x=sk['sensor_x'], 
-               tongue_y=(round(LEG_Y0, 2), round(LEG_Y1, 2)), joint_screws_y=[round(y, 1) for y in P['ys']]))
+    print(dict(case=[round(2 * sk['hw'], 1), round(sk['h'], 1), sk['d']], knob_x=sk['kx'], sensor_x=sk['sensor_x'], split=(SPLIT_X, SPLIT_GAP), split_shift=split_shift()))
     hits = 0
     for name, val in rows:
         print(f'  {"ok  " if val < 0.05 else "HIT "} {name}: {val}')

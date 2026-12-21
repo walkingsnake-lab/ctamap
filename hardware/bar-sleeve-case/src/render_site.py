@@ -158,7 +158,7 @@ def wide():
         b = P['panel'].bounding_box()
         feet = [(math.copysign(FEET_X_128, fx), fy) for fx, fy in C.FEET]
         items = [(k, P[k], mat, k) for k, mat in (('sleeve_a', 'shell'), ('sleeve_b', 'shell'), ('keys', 'shell'),
-                                                   ('chassis_a', 'petg'), ('chassis_b', 'petg'), ('panel', 'panel'),
+                                                   ('chassis_s', 'petg'), ('chassis_r', 'petg'), ('panel', 'panel'),
                                                    ('diffuser', 'diffuser'), ('collar', 'ring')) if not P[k].is_empty()]
         items += [('knob', knob_at(W.S.KX + W.PANEL_CX, W.KY, W.H), 'knob', 'knob'), ('feet', bumpers(feet, C.FOOT_DEPTH), 'rubber', 'feet')]
         _M['p3x2'] = dict(items=items, x0=(b[0] + b[3]) / 2 - 64 * PITCH, hx=(b[3] - b[0]) / 2 + 14, centre=np.array([0, W.D / 2, W.H / 2]))

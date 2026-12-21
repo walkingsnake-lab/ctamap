@@ -1,4 +1,6 @@
 """Renders of the 128 P3 V6 (v6p3x2.py):  python3 render_v6p3x2.py <stl dir from v6p3x2.py> <out dir>
+NOT YET REDRAWN FOR V6.1 (Dec 20): it draws V6.0's tongues and knuckles, which V6.1 removed, so it runs at main c30acae
+only; img/p3x2-v6-*.png are V6.0's.
 Writes p3x2v6-1-closed.png, -2-apart.png, -3-joint.png, -4-diffuser-seam.png (img/p3x2-v6-*.png are these)."""
 import os, sys, math
 STL, OUT = sys.argv[1], sys.argv[2]

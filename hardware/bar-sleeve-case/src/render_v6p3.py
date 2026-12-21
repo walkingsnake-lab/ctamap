@@ -1,4 +1,6 @@
 """Renders of the P3 V6 (v6p3.py):  python3 render_v6p3.py <out dir> [which ...]
+NOT YET REDRAWN FOR V6.1 (Dec 20): its captions and screws are V6.0's (UNDER_BIAS, the countersinks), so it runs at main
+c30acae only; img/p3-v6-*.png are V6.0's.
 which: closed apart back knob encoder (default: all). Needs pyrender on EGL (headless) and rend.py.
 Writes p3v6-1-closed.png ... (img/p3-v6-*.png are these)."""
 import os, sys, math

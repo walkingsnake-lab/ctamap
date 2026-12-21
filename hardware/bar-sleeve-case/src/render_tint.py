@@ -1,4 +1,5 @@
 """Section through the front of the P3 V6 at x = 20, top and bottom edges, without and with the tint sheet (tint_sheet.py):
+PARKED (Dec 20): the sheet is dropped and V6.1 (v6p3.py) asserts no sheet, so this runs at main c30acae only.
     python3 render_tint.py ../img/p3-v6-tint-section.png [TINT_T, default 1.6]
 Each half is drawn by a run of this file with TINT_T set (case.py reads it at import)."""
 import json, os, subprocess, sys

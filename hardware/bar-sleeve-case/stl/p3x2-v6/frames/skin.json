@@ -60,6 +60,11 @@
   "grid": 1.4,
   "deeper": -0.02
  },
+ "stacks": {
+  "three-part": -0.02,
+  "three-part thin-wall": -0.14,
+  "gray-only": 0.0
+ },
  "split": true,
  "underside": {
   "feet": [
@@ -98,8 +103,8 @@
   ],
   "key_hx": 48.0,
   "foot_label": 41.08,
-  "foot_csk": 4.9,
-  "label_csk": 3.9,
+  "foot_csk": 4.4,
+  "label_csk": 3.35,
   "label_seam": 12.0,
   "label_front": 16.9
  }
