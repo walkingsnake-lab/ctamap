@@ -168,9 +168,10 @@
   // Metra's do, since nothing is tracking it now. Bus rows (`k`) beside the
   // trains keep theirs: `stale` there is the trains'; on the buses view it is
   // Bus Tracker's (design spec, Stale data).
-  function liveRows(p, now) {
+  // list: the rows to read (the payload's `rows` unless given: `arr`).
+  function liveRows(p, now, list = p.rows) {
     const out = [];
-    for (const r of p.rows || []) {
+    for (const r of list || []) {
       const t = [], s = [];
       const grey = p.stale && (!r.k || p.tv === 'bus');
       r.t.forEach((x, i) => { if (isShown(x, now, p.now)) { t.push(x); s.push(grey ? 1 : r.s ? r.s[i] : 0); } });
@@ -413,13 +414,6 @@
       }
     }
 
-    // The split view's station line: the station and clock on rows 27-31,
-    // in the dim header grey.
-    function drawBand(f, name, now, clock) {
-      f.text('small', name, 0, 32, C.dimHead);
-      if (clock) rollText(f, 'small', 'hdr.clock', clockText(now), rightAt('small', f.w - 1), 32, C.dimHead);
-    }
-
     // One time cell, right-aligned at `right`, optionally mid-roll from
     // `roll.from`. Same-length numbers roll only the digits that changed;
     // anything else (length change, to/from DUE) rolls the whole cell.
@@ -477,9 +471,15 @@
     // The animator (createTransitAnimator) adjusts positions, colors, and alphas.
     function buildTransitView(p, now) {
       if (p.view === 'chrono') return buildChronoView(p, now);
-      if (colsOf(p) === WIDE && (p.view === 'split' || p.view === 'cols2' || p.view === 'byline')) return buildHalvesView(p, now);
-      const rows = liveRows(p, now);
-      const tops = rowTops(rows.length, !!p.header, !!p.wx, !!p.headerDivider);
+      if (colsOf(p) === WIDE && (p.view === 'split' || p.view === 'cols2')) return buildHalvesView(p, now);
+      // Nothing departing, trains ending their runs here (`arr`, an end of
+      // the line; Dec 19, 2026): those, under an ARRIVING FROM label in the
+      // first row's place (arrTop). Keyed apart from departures.
+      let rows = liveRows(p, now);
+      const arr = rows.length ? [] : liveRows(p, now, p.arr);
+      if (arr.length) rows = arr;
+      const off = arr.length ? 1 : 0;
+      const tops = rowTops(rows.length + off, !!p.header, !!p.wx, !!p.headerDivider);
       const right = colsOf(p) - 1;
       return {
         now,
@@ -488,69 +488,55 @@
         header: p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
         wx: p.wx,
         warn: p.warn,
         stale: p.stale,
         tzo: p.tzo,
+        arrTop: off ? tops[0] : null,
         rows: rows.map((r, i) => ({
-          key: `${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, top: tops[i], alpha: 1,
+          key: `${off ? 'arr:' : ''}${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, top: tops[i + off], alpha: 1,
           cells: layoutCells(r, now, 0, right),
         })),
       };
     }
 
-    // A wide board's halves (contract "Width"): `split`, northbound |
-    // southbound with the payload's `halves` labels on top and the station
-    // line at the bottom; `cols2`, two columns under the header. Rows carry
-    // `h`: columns 0-61 (h 0) or 66-127 (h 1), each a 64-style row. Both
-    // halves share row tops, set by the fuller one.
+    // A wide board's halves (contract "Width"): `split`, inbound | outbound
+    // (or by compass) with the payload's `halves` labels on top, rows set as
+    // under a header, no station line (Dec 19, 2026); `cols2`, two columns
+    // under the header. Rows carry `h`: columns 0-61 (h 0) or 66-127 (h 1),
+    // each a 64-style row. Both halves share row tops, set by the fuller one.
     const HALVES = [[0, 61], [66, 127]];
-    const GUTTER_X = 63; // the two-column list's line: 1 px clear of the left times, 2 of the right blocks
-    const SPLIT_TOPS = { 1: [14], 2: [10, 18], 3: [8, 14, 20] };
-    // byline rows: at most 5 lines; a row off them (a bad `y`) is left out.
-    const BYLINE_ROWS = 5;
-    const bylineY = (r) => { const y = r.y || 0; return Number.isInteger(y) && y >= 0 && y < BYLINE_ROWS ? y : -1; };
-    // byline (one row per line): rows sit on their line's row (`y`), in a
-    // half (`h`) or, without `h`, across the whole width; drawn as cols2.
+    const GUTTER_X = 63; // the line between the halves: 1 px clear of the left times, 2 of the right blocks
+    // The split's rows: as under a header (its labels), with the weather
+    // strip when it shows.
+    const splitTops = (n, hdiv, wx) => rowTops(Math.min(n, 3), true, !!wx, hdiv);
+    // The line's first and last rows: the split's from the top, two columns'
+    // from under the header (rows 7, or 8 under its divider); to the bottom,
+    // or over the weather strip (25, or 24 over the divider on 25).
+    function gutterSpan(split, header, hdiv, wx) {
+      return [split || !header ? 0 : hdiv ? 8 : 7, wx ? (hdiv ? 24 : 25) : 31];
+    }
     function buildHalvesView(p, now) {
       const split = p.view === 'split';
       const rows = liveRows(p, now);
-      if (p.view === 'byline') {
-        const on = rows.filter((r) => bylineY(r) >= 0);
-        const n = on.reduce((m, r) => Math.max(m, bylineY(r) + 1), 0);
-        const tops = rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
-        return {
-          now, mode: 'cols2', w: WIDE, halves: null, header: p.header, hdiv: !!p.headerDivider, clock: p.hclock !== false,
-          lnc: !!p.lnc, wx: p.wx, warn: p.warn, stale: p.stale, tzo: p.tzo,
-          rows: on.map((r) => {
-            const full = r.h == null, h = r.h ? 1 : 0;
-            const [x0, right] = full ? [0, WIDE - 1] : HALVES[h];
-            return {
-              key: `${full ? 'f' : h}:${r.ln}:${r.lbl}`, ln: r.ln, lbl: r.lbl, a: r.a, al: r.al, aw: r.aw, h: full ? undefined : h, x0, right, top: tops[bylineY(r)], alpha: 1,
-              cells: layoutCells(r, now, x0, right),
-            };
-          }),
-        };
-      }
       const per = [0, 1].map((h) => rows.filter((r) => (r.h ? 1 : 0) === h));
       const n = Math.max(per[0].length, per[1].length);
-      const tops = split ? SPLIT_TOPS[Math.min(n, 3)] || [] : rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
+      const tops = split ? splitTops(n, !!p.headerDivider, p.wx) : rowTops(n, !!p.header, !!p.wx, !!p.headerDivider);
       return {
         now,
         mode: split ? 'split' : 'cols2',
         w: WIDE,
-        // Two columns are two lists (one that runs on, or trains | buses):
-        // a line parts them, from the first row's top to the last row's
-        // bottom. Not in the split (its halves are labelled) or one row
-        // per line, where a pair reads across (wide-spec §3).
-        gut: !split && per[0].length && per[1].length ? [tops[0], tops[n - 1] + 4] : null,
+        // A line parts the halves (wide-spec §3), the full height between
+        // the bars: the split's from the top (between the labels), two
+        // columns' from under the header; to the bottom or the weather
+        // strip, meeting the divider lines. Always in the split; in two
+        // columns when both have rows.
+        gut: split || (per[0].length && per[1].length) ? gutterSpan(split, !!p.header, !!p.headerDivider, !!p.wx) : null,
         halves: split ? p.halves || [] : null,
-        header: p.header,
+        header: split ? null : p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
-        wx: split ? null : p.wx,
+        wx: p.wx,
         warn: p.warn,
         stale: p.stale,
         tzo: p.tzo,
@@ -582,7 +568,6 @@
         header: p.header,
         hdiv: !!p.headerDivider,
         clock: p.hclock !== false,
-        lnc: !!p.lnc,
         wx: p.wx,
         warn: p.warn,
         stale: p.stale,
@@ -614,9 +599,13 @@
     // Chronological rows: digit in columns 0-2, the 3px line-color block at
     // CHRONO_BLOCK_X (1px gap), the label 2px after it.
     const CHRONO_BLOCK_X = 4, CHRONO_LABEL_X = 9;
-    // lnc: labels in the line's color instead of white. A line with a major
-    // alert: the alert label, then the ticker's red alert circle. Static.
-    function drawViewRow(f, row, lnc) {
+    // Labels in the label white (line-colored names retired Dec 19, 2026).
+    // A line with a major alert: the alert label, then the ticker's red
+    // alert circle. Static.
+    function drawViewRow(f, row) {
+      // A row waiting to fade in (alpha 0) draws nothing: drawn, its block and
+      // label would paint black over the row fading out in its place.
+      if (row.alpha <= 0) return;
       const top = Math.round(row.top);
       const chrono = row.num != null;
       const line = fade(LINE[row.ln], row.alpha);
@@ -627,7 +616,7 @@
       if (chrono) drawTimeCell(f, String(row.num), 2, top, line, row.numRoll);
       f.fill(chrono ? CHRONO_BLOCK_X : x0, top, 3, 5, line);
       const lx = chrono ? CHRONO_LABEL_X : x0 + 5;
-      f.text('small', row.a ? alertText(row) : row.lbl, lx, top + 5, fade(lnc ? LINE[row.ln] : C.label, row.alpha));
+      f.text('small', row.a ? alertText(row) : row.lbl, lx, top + 5, fade(C.label, row.alpha));
       if (row.a) {
         const ix = alertIconX(row, lx);
         f.text('small', s(G.ALERT_DISC), ix, top + 5, fade(C.red, row.alpha));
@@ -704,29 +693,30 @@
         const clipBottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
         if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
         f.withClip(0, clipTop, f.w - 1, clipBottom, () => {
-          for (const row of view.rows) drawViewRow(f, row, view.lnc);
+          if (view.arrTop != null) f.text('small', 'ARRIVING FROM', 0, view.arrTop + 5, C.head);
+          for (const row of view.rows) drawViewRow(f, row);
         });
       }
       if (view.wx) drawWeather(f, view.wx, view.warn, view.tzo);
     }
 
-    // Wide board, northbound | southbound: each half's label on rows 1-5 in
-    // the header grey (a step lighter than the station line), its rows, and
-    // (header on) the station and clock on rows 27-31 in the dim header
-    // grey. headerDivider: lines on row 7 and, with the station line, row 25,
-    // as the other views. A half with no trains says so.
+    // Wide board, inbound | outbound (or by compass): each half's label on
+    // rows 1-5 in the header grey, its rows below as under a header, the
+    // line between the halves (view.gut), and the weather strip when it's on
+    // (drawn after, as in every view; Dec 19, 2026). No station line (Dec 19;
+    // it was on rows 27-31). headerDivider: lines on row 7 and, over the
+    // weather strip, row 25. A half with no trains says so, where one row
+    // would sit.
     function drawSplit(f, view) {
       HALVES.forEach(([x0, x1], h) => {
         f.text('small', (view.halves || [])[h] || '', x0, 6, C.head);
-        if (!view.rows.some((r) => (r.h ? 1 : 0) === h)) f.text('small', 'NO TRAINS', x0 + Math.floor((x1 - x0 + 1 - measure('small', 'NO TRAINS')) / 2), 19, C.noTrains);
+        if (!view.rows.some((r) => (r.h ? 1 : 0) === h)) f.text('small', 'NO TRAINS', x0 + Math.floor((x1 - x0 + 1 - measure('small', 'NO TRAINS')) / 2), splitTops(1, view.hdiv, view.wx)[0] + 5, C.noTrains);
       });
       if (view.hdiv) f.fill(0, 7, f.w, 1, C.divider);
-      if (view.header) {
-        if (view.hdiv) f.fill(0, 25, f.w, 1, C.divider);
-        drawBand(f, view.header, view.now, view.clock !== false);
-      }
-      f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, view.header ? (view.hdiv ? 24 : 25) : 31, () => {
-        for (const row of view.rows) drawViewRow(f, row, view.lnc);
+      if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C.divider);
+      if (view.gut) f.fill(GUTTER_X, view.gut[0], 1, view.gut[1] - view.gut[0] + 1, C.divider);
+      f.withClip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31, () => {
+        for (const row of view.rows) drawViewRow(f, row);
       });
     }
 
@@ -1026,7 +1016,7 @@
             matchCells(st, r.cells, t, isNewRow);
           }
 
-          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, lnc: target.lnc, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, rows: [] };
+          const view = { now, mode: target.mode, w: target.w, gut: target.gut, halves: target.halves, header: target.header, hdiv: target.hdiv, clock: target.clock, wx: target.wx, warn: target.warn, stale: target.stale, tzo: target.tzo, arrTop: target.arrTop, rows: [] };
           if (!target.rows.length && ![...rows.values()].some((st) => st.leaving)) { rows.clear(); return view; }
           for (const st of rows.values()) {
             st.shownTop = st.moveStart != null ? tween(st.fromTop, st.top, st.moveStart, MOVE_MS, t) : st.top;
@@ -2295,7 +2285,7 @@
     // A variant's payload and screen: the chosen ring entry `k` with variant
     // `vi`, its data taken from `pv` (forecast lists, clock faces).
     // What pv.tr carries: the transit screen's own fields.
-    const PEEK_TR = ['tv', 'stn', 'header', 'view', 'halves', 'rows', 'wx'];
+    const PEEK_TR = ['tv', 'stn', 'header', 'view', 'halves', 'rows', 'arr', 'wx'];
     function peekView(p, k, vi) {
       const kn = p.knob || {}, cat = (kn.ring || [])[k], v = ((kn.vars || [])[k] || [])[vi], pv = p.pv || {};
       if (cat === 'transit') {

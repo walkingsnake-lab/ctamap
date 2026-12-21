@@ -19,18 +19,26 @@ const SHORT_DEST = {
   '63rd Street': 'Ashl/63',  // what Train Tracker actually sends for Green Line trains to Ashland/63rd
   'Harlem/Lake': 'Harlem',
   'Dempster-Skokie': 'Skokie',
+  'Skokie': 'Skokie',  // what Train Tracker sends for Yellow Line trains to Dempster-Skokie, as CTA's signs read
   'UIC-Halsted': 'UIC',
   'Jefferson Park': 'Jeff Pk',
   'Cottage Grove': 'Cg Grove',
+  // Dec 19, 2026: 'Cumberland' was cut to CUMBERLA (a half) or CUMBERLAN
+  // (a 64) with no cut mark, which read as a typo. 31 px: two times, as
+  // Rosemont (the owner's pick over CMBRLND, which kept three on a 64).
+  'Cumberland': 'Cumberld',
 };
 
 // CTA `destNm` -> the full name a wide board shows (wide-spec §3), where
 // Train Tracker's isn't the station's.
-const FULL_DEST = { '63rd Street': 'Ashland/63rd' };
-const fullDest = (destNm) => FULL_DEST[String(destNm || '').trim()] || String(destNm || '').trim();
+const FULL_DEST = { '63rd Street': 'Ashland/63rd', 'Skokie': 'Dempster-Skokie' };
+// A comma and the space after it take about 6 px on the board's small
+// font, so a name drops the space (`Loop,Midway`; Dec 19, 2026).
+const tidy = (name) => name.replace(/,\s+/g, ',');
+const fullDest = (destNm) => tidy(FULL_DEST[String(destNm || '').trim()] || String(destNm || '').trim());
 
 // Destinations CTA normally uses, shown as-is.
-const PASS_THROUGH = new Set(['Howard', "O'Hare", 'Kimball', 'Loop', 'Linden', 'Midway', 'Rosemont', 'Cumberland']);
+const PASS_THROUGH = new Set(['Howard', "O'Hare", 'Kimball', 'Loop', 'Linden', 'Midway', 'Rosemont']);
 
 // CTA `destNm` -> the station (mapid) the train ends at. Train Tracker's
 // destination names don't always match station names ("63rd Street" for
@@ -53,6 +61,7 @@ const DEST_MAPID = {
   '54th/Cermak': '40580',
   'Linden': '41050',
   'Dempster-Skokie': '40140',
+  'Skokie': '40140',
 };
 
 // Every destination each line's trains can show (Train Tracker `destNm`), in
@@ -109,7 +118,7 @@ function resolveDest(destNm, staId) {
 function shortDest(destNm) {
   const d = String(destNm || '').trim();
   if (SHORT_DEST[d]) return { name: SHORT_DEST[d], known: true };
-  return { name: d, known: PASS_THROUGH.has(d) };
+  return { name: tidy(d), known: PASS_THROUGH.has(d) };
 }
 
 // Purple trains only run to Howard from Evanston (north of Howard).

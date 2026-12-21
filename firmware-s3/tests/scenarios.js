@@ -76,8 +76,7 @@ async function build() {
   add('chrono clark/lake alerts', cl, [{ screen: 'transit' }, { screen: 'transit', blink: true }, { screen: 'transit', now: cl.now + 200 }]);
   // Options: no header clock, line-colored labels (dest and chrono), ticker header.
   const mo = payloadFrom('morse-2026-10-03-2316.json', 'MORSE');
-  add('options: no header clock, line-colored names (dest)', { ...mo, hclock: false, lnc: true }, [{ screen: 'transit' }, { screen: 'ticker' }]);
-  add('options: line-colored names (chrono)', { ...cl, lnc: true }, [{ screen: 'transit' }]);
+  add('options: no header clock (dest)', { ...mo, hclock: false }, [{ screen: 'transit' }, { screen: 'ticker' }]);
   add('options: no header clock (chrono)', { ...cl, hclock: false }, [{ screen: 'transit' }, { screen: 'ticker' }]);
   add('chrono clark/lake weather + warning', payloadFrom('clark-lake-2026-10-03-2317.json', 'CLARK/LAKE', { wx: WX, warn: { kind: 'svr', lvl: 'warning' } }), [{ screen: 'transit' }]);
   // 50%: every odd channel value lands on .5, where JS and Python rounding differ.
@@ -100,7 +99,7 @@ async function build() {
   // with fewer (95TH, LOOP); line-colored names; header hidden.
   const ba = payloadFrom('belmont-2026-10-03-2316.json', 'BELMONT', { alerts: ['RD', 'BR'] });
   add('dest alert labels', ba, [{ screen: 'transit' }, { screen: 'transit', now: ba.now + 75 }]);
-  add('dest alert labels, line-colored names', { ...ba, lnc: true, header: null }, [{ screen: 'transit' }]);
+  add('dest alert labels, no header', { ...ba, header: null }, [{ screen: 'transit' }]);
   for (const warn of [{ kind: 'tor', lvl: 'warning' }, { kind: 'svr', lvl: 'watch' }, { kind: 'tor', lvl: 'watch' }]) {
     add(`weather strip ${warn.kind} ${warn.lvl}`, payloadFrom('morse-2026-10-03-2316.json', 'MORSE', { wx: { ...WX, icon: 'storm', word: 'STORMS', temp: -10 }, warn }), [{ screen: 'transit' }, { screen: 'transit', blink: true }]);
   }
@@ -490,6 +489,35 @@ async function build() {
     ].filter((r) => r.t.length);
     seq('anim row leaves', [{ p: { rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 14).map((t, i) => ({ p: { rows: rowsAt(true) }, now: NOW + 60, t, blink: i % 3 === 0 }))]);
   }
+  // Nothing departing at an end of the line (Dec 19, 2026): the trains
+  // arriving, under ARRIVING FROM (`arr`); then a departure comes.
+  {
+    const arrRows = [
+      { ln: 'PR', lbl: 'LINDEN', t: [min(1), min(16)], s: [0, 1], a: 0 },
+      { ln: 'RD', lbl: '95TH', t: [min(4), min(10), min(18)], s: [0, 0, 0], a: 0 },
+      { ln: 'YL', lbl: 'SKOKIE', t: [min(4)], s: [0], a: 1, al: 'SKOKIE' },
+    ];
+    const hw = { v: 1, now: NOW, tzo: tzOffset(NOW), screen: 'transit', bright: 100, header: 'HOWARD', view: 'dest', rows: [], arr: arrRows, wx: null, warn: null };
+    add('arriving rows (64)', hw, [{ screen: 'transit' }]);
+    add('arriving rows (64), dividers', { ...hw, headerDivider: true }, [{ screen: 'transit' }]);
+    add('arriving rows (64), weather strip', { ...hw, arr: arrRows.slice(0, 2), wx: WX }, [{ screen: 'transit' }]);
+    add('arriving rows (64), no header', { ...hw, header: null }, [{ screen: 'transit' }]);
+    add('arriving rows (128 rows layout)', { ...hw, cols: 128, arr: [{ ...arrRows[0] }, { ...arrRows[1], lbl: '95TH/DAN RYAN' }, { ...arrRows[2], lbl: 'DEMPSTER-SKOKIE', al: 'DEMPSTER-SKOKIE' }] }, [{ screen: 'transit' }]);
+    add('arriving rows ignored when rows depart', { ...hw, rows: [{ ln: 'RD', lbl: '95TH', t: [min(6)], s: [1], a: 0 }] }, [{ screen: 'transit' }]);
+    seq('anim arriving rows give way to a departure', [{ p: hw, now: NOW, t: 0 }, ...ts(1000, 1800, 10).map((t) => ({ p: { ...hw, rows: [{ ln: 'RD', lbl: '95TH', t: [min(6)], s: [1], a: 0 }] }, now: NOW, t }))]);
+  }
+  // A destination swapped for another in the same slot: the new row waits
+  // (alpha 0) while the old one fades out, and must not paint over it.
+  {
+    const rowsAt = (swapped, h) => [
+      { ln: 'RD', lbl: 'HOWARD', t: [min(4), min(12)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) },
+      swapped ? { ln: 'BR', lbl: 'LOOP', t: [min(6), min(14)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) } : { ln: 'PR', lbl: 'LINDEN', t: [min(2), min(30)], s: [0, 0], a: 0, ...(h ? { h: 0 } : {}) },
+      { ln: 'RD', lbl: '95TH', t: [min(3), min(11)], s: [0, 0], a: 0, ...(h ? { h: 1 } : {}) },
+    ];
+    seq('anim same-slot swap', [{ p: { rows: rowsAt(false) }, now: NOW, t: 0 }, ...ts(1000, 1400, 12).map((t) => ({ p: { rows: rowsAt(true) }, now: NOW, t }))]);
+    const sp = { cols: 128, view: 'split', halves: ['INBOUND', 'OUTBOUND'] };
+    seq('anim same-slot swap, split', [{ p: { ...sp, rows: rowsAt(false, true) }, now: NOW, t: 0 }, ...ts(1000, 1400, 12).map((t) => ({ p: { ...sp, rows: rowsAt(true, true) }, now: NOW, t }))]);
+  }
   // Divider lines: a row leaves and the others slide between the header's
   // line and the weather strip's.
   {
@@ -600,6 +628,9 @@ async function build() {
       const knob = { ...p.knob, vars: [['transit', 'ticker', 'bus'], ...vars.slice(1)] };
       add('peek bus variant from trains', { ...p, knob, pv: { ...p.pv, tr: buses } }, [pk(0, 2, c), pk(0, 2), pk(0, 0, c), pk(0, 1, c)], frames, undefined, { clouds });
       add('peek train rows from buses', { ...p, ...buses, knob: { ...knob, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: trains } }, [pk(0, 0, c), pk(0, 0), pk(0, 2, c), pk(0, 1, c)], frames, undefined, { clouds });
+      // The trains' arriving rows (`arr`, nothing departing at an end of the line) peeked from the buses.
+      const arriving = { ...trains, header: 'HOWARD', rows: [], arr: [{ ln: 'RD', lbl: '95TH', t: [p.now + 180, p.now + 660], s: [0, 0], a: 0 }, { ln: 'PR', lbl: 'LINDEN', t: [p.now + 420], s: [1], a: 0 }] };
+      add('peek arriving train rows from buses', { ...p, ...buses, knob: { ...knob, sel: [2, 0, 0, 0, 0] }, pv: { ...p.pv, tr: arriving } }, [pk(0, 0, c), pk(0, 0)], frames, undefined, { clouds });
       // Metra (design spec §5, "On the knob"): 'L' BUS METRA TICKER. On the
       // trains, Metra in pv.mt; on Metra, the trains in pv.tr, the buses in pv.trb.
       const metra = { rt: 'nokey', mode: 'one', label: 'OUTBOUND', blk: 0, stn: { name: 'RAVINIA PK', lines: [{ n: 'UP-N', c: '#008000' }] },
@@ -918,7 +949,7 @@ async function build() {
     const bus = (lbl, t, extra = {}) => ({ ln: 'BUS', lbl, t, s: t.map(() => 0), a: 0, k: 1, ...extra });
     const b = { ...base, now: NOW, header: 'BUSES', tv: 'bus', stn: 'bus', view: 'dest', rows: [bus('22 SB', [min(6), min(14)]), bus('147 SB', [NOW + 20, min(13)]), bus('96 WB', [])] };
     add('bus rows, one with nothing coming', b, [{ screen: 'transit' }, { screen: 'transit', now: NOW + 75 }]);
-    add('bus rows weather strip, line colors, no header', { ...b, header: null, wx: WX, lnc: true }, [{ screen: 'transit' }]);
+    add('bus rows weather strip, no header', { ...b, header: null, wx: WX }, [{ screen: 'transit' }]);
     // Bus Tracker stale on the buses view: the bus times grey too.
     add('bus rows stale', { ...b, stale: 1 }, [{ screen: 'transit' }]);
     add('bus rows all quiet, dimmed', { ...b, bright: 40, rows: b.rows.map((r) => ({ ...r, t: [], s: [] })) }, [{ screen: 'transit' }]);
@@ -1147,16 +1178,34 @@ async function build() {
     {
       const q = wideFrom('belmont-2026-10-03-2316.json', '41320', 'BELMONT', { alerts: ['RD'] });
       add('wide transit split alert', q, at(q));
-      // Divider lines: under the split's labels and over its station line;
+      // Divider lines: under the split's labels (no station line since Dec 19, 2026);
       // under the header and over the weather strip.
       for (const [file, mapid, name, layout] of [['belmont-2026-10-03-2316.json', '41320', 'BELMONT', 'split'], ['howard-2026-10-03-2316.json', '40900', 'HOWARD', 'split'], ['morse-2026-10-03-2316.json', '40100', 'MORSE', 'rows']]) {
         const d = wideFrom(file, mapid, name, { layout, wx: layout === 'rows' ? WX : null, extra: { headerDivider: true } });
         add(`wide transit ${d.view} ${name} dividers`, d, at(d));
       }
       const dn = wideFrom('belmont-2026-10-03-2316.json', '41320', null, { extra: { headerDivider: true } });
-      add('wide transit split dividers no station line', dn, [{ screen: 'transit' }]);
-      // The two-column list (more destinations than a row per line holds):
-      // a line between the columns, first row to last; none with one column.
+      add('wide transit split dividers, header null', dn, [{ screen: 'transit' }]);
+      // The line between the split's halves (Dec 19, 2026), top to bottom (no
+      // station line, even with a header in the payload): one, two and three
+      // rows a half, and beside an empty half.
+      {
+        const t1 = 1_800_000_000;
+        const sr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 8) * 60, t1 + (m + 15) * 60], s: [0, 0, 1], a: 0, h });
+        const all = [sr('RD', 'HOWARD', 0, 2), sr('PR', 'LINDEN', 0, 5), sr('BR', 'KIMBALL', 0, 9), sr('RD', '95TH', 1, 1), sr('PR', 'LOOP', 1, 6), sr('BR', 'LOOP', 1, 11)];
+        const sp = { v: 1, now: t1, tzo: tzOffset(t1), screen: 'transit', bright: 100, cols: 128, header: 'BELMONT', view: 'split', halves: ['INBOUND', 'OUTBOUND'], rows: all, wx: null, warn: null };
+        for (const k of [1, 2, 3]) add(`wide transit split line, ${k} a half`, { ...sp, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
+        add('wide transit split line, dividers', { ...sp, headerDivider: true }, [{ screen: 'transit' }]);
+        add('wide transit split line, header null', { ...sp, header: null }, [{ screen: 'transit' }]);
+        add('wide transit split line, one half empty', { ...sp, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
+        // The weather strip on the split (Dec 19, 2026): 1-3 a half, dividers, an empty half.
+        for (const k of [1, 2, 3]) add(`wide transit split weather strip, ${k} a half`, { ...sp, wx: WX, rows: all.filter((r, i) => i % 3 < k) }, [{ screen: 'transit' }]);
+        add('wide transit split weather strip, dividers', { ...sp, wx: WX, headerDivider: true }, [{ screen: 'transit' }]);
+        add('wide transit split weather strip, one half empty', { ...sp, wx: WX, rows: all.filter((r) => !r.h) }, [{ screen: 'transit' }]);
+        add('wide transit split line, uneven halves', { ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }, at({ ...sp, rows: all.filter((r, i) => i !== 4 && i !== 5) }));
+      }
+      // The two-column list: a line between the columns, first row to last;
+      // none with one column.
       {
         const t1 = 1_800_000_000;
         const lr = (ln, lbl, h, m) => ({ ln, lbl, t: [t1 + m * 60, t1 + (m + 7) * 60], s: [0, 0], a: 0, h });
@@ -1173,11 +1222,6 @@ async function build() {
         const r6 = format(six, { rows: [], showHeader: true, showWeather: !!wx, cols: 128, station: { mapid: '40380' } }, { now: t0, alerts: new Set(alertLines) });
         const c = { v: 1, now: t0, tzo: tzOffset(t0), screen: 'transit', bright: 100, cols: 128, header: r6.bars.showHeader ? 'CLARK/LAKE' : null, view: r6.view, rows: r6.rows, ticker: r6.ticker, wx: r6.bars.showWeather ? wx : null, warn: null };
         add(`wide transit ${r6.view} six destinations wx=${!!wx} alerts=${alertLines.length}`, c, at(c));
-        // A row off the lines (a bad y: negative, huge, fractional, a string) is left out.
-        if (!wx) {
-          const bad = { ...c, rows: c.rows.map((row, i) => (i < 4 ? { ...row, y: [-1, 2e8, 1.5, '2'][i] } : row)) };
-          add('wide transit byline rows with bad y', bad, at(bad));
-        }
       }
       const r = wideFrom('clark-lake-2026-10-03-2317.json', '40380', 'CLARK/LAKE', { layout: 'rows', alerts: ['BR'] });
       // The alert's words after the circle (wide-spec §3), where they fit.
@@ -1189,7 +1233,6 @@ async function build() {
         const q = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { layout: 'rows', wx: WX, warn });
         add(`wide transit ${name} on the strip`, q, [{ screen: 'transit' }, { screen: 'transit', blink: true }]);
       }
-      add('wide transit rows alert, line colors', { ...r, lnc: true }, at(r));
       const st = wideFrom('morse-2026-10-03-2316.json', '40100', 'MORSE', { extra: { stale: 1, hclock: false } });
       add('wide transit split stale, no clock', st, at(st));
       // A half with no trains (one direction's run ended).

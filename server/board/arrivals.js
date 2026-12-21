@@ -6,6 +6,7 @@ const { parseCtaTime, wallSeconds } = require('./time');
 const { lineCode, shortDest, fullDest, resolveDest, endsHere, originOf, LINE_ORDER, LINE_DESTS, DEST_MAPID } = require('./destinations');
 const { measure, fit, ligatures } = require('./fonts');
 const G = require('./glyphs');
+const { alertWordChoices } = require('./cta-alerts');
 
 // Transit row geometry (x positions on the 64px panel).
 const LABEL_X = 5;       // after the 3px color block + 2px gap
@@ -49,12 +50,12 @@ const CHRONO_EXTRA = 2;
 // Back to destination rows only after they've fit this long. 0 = switch
 // back as soon as they fit; raise it if the view flips too often.
 const CHRONO_HOLD = 0;
-// Wide boards (formatWide): four layouts, so more thresholds to cross as
+// Wide boards (formatWide): several layouts, so more thresholds to cross as
 // destinations come and go; back to a sparser one only after it has fit
 // this long (s). The split and destination rows rank alike.
 const WIDE_VIEW_HOLD = 60;
-const WIDE_RANK = { split: 0, dest: 0, byline: 1, cols2: 2, chrono: 3, soonest: 3 };
-const WIDE_VIEWS = ['split', 'dest', 'byline', 'cols2', 'chrono'];  // wideBuilders' order (`soonest` takes chrono's place)
+const WIDE_RANK = { split: 0, dest: 0, cols2: 2, chrono: 3, soonest: 3 };
+const WIDE_VIEWS = ['split', 'dest', 'cols2', 'chrono'];  // wideBuilders' order (`soonest` takes chrono's place)
 // Chrono labels are fitted against the widest single time ("99m" or "DUE").
 const CHRONO_TIME_PX = Math.max(measure('small', '99m'), measure('small', 'DUE'));
 
@@ -72,10 +73,10 @@ const CUT = String.fromCodePoint(G.CUT);
 
 // Widest `n` times can be: the first may read DUE (later ones can't: one DUE
 // per destination), the rest two digits, at the tight 2px spacing.
-function widestTimesWidth(n) {
+function widestTimesWidth(n, gap = MIN_TIME_GAP) {
   if (!n) return 0;
   return Math.max(measure('small', 'DUE'), measure('small', '99'))
-    + (n - 1) * (measure('small', '99') + MIN_TIME_GAP);
+    + (n - 1) * (measure('small', '99') + gap);
 }
 
 // name: the full uppercase label. px: room from the label's x to the end of
@@ -259,7 +260,10 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
   const live = arrivals.filter((a) => !a.arr && current(a)).sort((a, b) => a.t - b.t);
   // Trains ending their runs here (normalize's `arr`): a wide board's
   // arriving half at an end of the line, nothing else.
-  const ending = arrivals.filter((a) => a.arr && current(a)).sort((a, b) => a.t - b.t);
+  // With a destination list, only its lines' (review: a Howard board set to
+  // Skokie showed Red trains arriving).
+  const listLines = cfg.rows && cfg.rows.length ? new Set(cfg.rows.map((k) => String(k).split(':')[0])) : null;
+  const ending = arrivals.filter((a) => a.arr && current(a) && (!listLines || listLines.has(a.ln))).sort((a, b) => a.t - b.t);
 
   // Group into rows by line + short destination.
   const groups = new Map();
@@ -303,18 +307,8 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
 
   const chronoLabelPx = RIGHT_X - LABEL_GAP - CHRONO_TIME_PX - CHRONO_LABEL_X + 1;
   const chronoAlertPx = RIGHT_X - ALERT_TIME_GAP - CHRONO_TIME_PX - CHRONO_LABEL_X + 1;
-  const rows = viewState.view === 'chrono' ? shown.slice(0, max + CHRONO_EXTRA).map((a) => {
-    const alerted = alerts.has(a.ln);
-    return {
-      ln: a.ln,
-      lbl: fit('small', a.dest.toUpperCase(), chronoLabelPx),
-      t: [a.t],
-      s: [a.s],
-      a: alerted ? 1 : 0,
-      ...(alerted ? { al: alertLabel(a.dest.toUpperCase(), chronoAlertPx) } : {}),
-      rn: a.rn != null ? String(a.rn) : undefined,
-    };
-  }) : pick.groups.map((g) => {
+  // A destination row: the name, up to MAX_TIMES times.
+  const row64 = (g) => {
     const alerted = alerts.has(g.ln);
     const name = g.dest.toUpperCase();
     // Room from the label's x to where the name (and an alerted line's
@@ -339,7 +333,29 @@ function format(arrivals, cfg, { now, alerts = new Set(), alertWords = new Map()
     };
     if (alerted) row.al = alertLabel(name, room(k));
     return row;
-  });
+  };
+  // Nothing departing, trains ending their runs here (an end of the line,
+  // Howard late at night): those, as rows under an ARRIVING FROM label that
+  // takes the first row's place (`arr`, Dec 19, 2026; it was the no-trains
+  // screen). `rows` stays empty, so builds from before still show that. The
+  // bars stay as set (not hidden to fit: that took the weather strip off
+  // the older builds' no-trains screen too), so one fewer row fits.
+  if (!ordered.length && ending.length) {
+    const n = maxRows(bars.showHeader, bars.showWeather) - 1;
+    return { view: 'dest', viewState: { view: 'dest', fitSince: null }, rows: [], arr: endingGroups(ending).slice(0, n).map(row64), ticker: tickerOf([], alerts, false, tickerM), bars };
+  }
+  const rows = viewState.view === 'chrono' ? shown.slice(0, max + CHRONO_EXTRA).map((a) => {
+    const alerted = alerts.has(a.ln);
+    return {
+      ln: a.ln,
+      lbl: fit('small', a.dest.toUpperCase(), chronoLabelPx),
+      t: [a.t],
+      s: [a.s],
+      a: alerted ? 1 : 0,
+      ...(alerted ? { al: alertLabel(a.dest.toUpperCase(), chronoAlertPx) } : {}),
+      rn: a.rn != null ? String(a.rn) : undefined,
+    };
+  }) : pick.groups.map(row64);
 
   return { view: viewState.view, viewState, rows, ticker: tickerOf(shown, alerts, false, tickerM), bars };
 }
@@ -364,16 +380,15 @@ function tickerOf(shown, alerts, wide = false, m = false) {
 //   - destination rows (wideLayout 'rows'): full CTA names (FOREST PARK),
 //     up to WIDE_TIMES times, dropping a time rather than cutting the name
 //     (a time goes when it would come within LABEL_GAP of it);
-//   - halves (wideLayout 'split', the default): northbound | southbound, or
-//     westbound | eastbound, where every line at the station runs along
-//     that axis (station-dirs.json); else inbound | outbound (toward the
-//     Loop or away) where every line there reaches it (diagonal track,
-//     lines on different axes); at an end of the line, departing to |
-//     arriving from (trains ending their runs here, by where they came
-//     from, or the line where that's two branches).
-//     Up to SPLIT_ROWS rows a half, 64-style rows (short names, 3 times)
-//     in columns 0-61 and 66-127, the labels on top and the station line
-//     at the bottom;
+//   - halves (wideLayout 'split', the default): inbound | outbound (toward
+//     the Loop or away) where every line at the station reaches it; else
+//     northbound | southbound or westbound | eastbound where every line
+//     runs along that axis (station-dirs.json; the subway stops inside the
+//     Loop, Yellow); at an end of the line, departing to | arriving from
+//     (trains ending their runs here, by where they came from, or the line
+//     where that's two branches). The soonest SPLIT_ROWS destinations a
+//     half, 64-style rows (short names, 3 times) in columns 0-61 and
+//     66-127, the labels on top; no station line;
 //   - otherwise, and for the rows layout: full-width rows while they fit,
 //     then two columns (`cols2`) of 64-style rows under the header, then
 //     the chronological list, labels full width.
@@ -398,19 +413,40 @@ const dirLines = (dirs) => Object.keys(dirs).filter((k) => k !== 'ends' && k !==
 const endsFor = (mapid, ln) => ((STATION_DIRS[mapid] || {}).ends || []).includes(ln) || DEST_MAPID[(LINE_DESTS[ln] || [])[0]] === mapid;
 const terminalHere = (mapid) => !!STATION_DIRS[mapid] && dirLines(STATION_DIRS[mapid]).some((ln) => endsFor(mapid, ln));
 
-// The split's axis at the station: 'ns' or 'ew' where every line runs along
-// that axis (station-dirs.json: where its trDr 1 trains head), else 'io'
-// (inbound | outbound) where every line reaches the Loop (`in`); null on
-// the Loop, at an end of the line (see terminalHere), or for a line the
-// table lacks there.
+// Trains ending their runs here (normalize's `arr`), one group a line and
+// where they came from (or the line's name, where that's two branches), in
+// the order of their first train (soonest first).
+function endingGroups(ending) {
+  const from = new Map();
+  for (const a of ending) {
+    const key = `${a.ln}:${a.dest || ''}`;
+    const name = a.dest || LINE_NAMES[a.ln];
+    if (!from.has(key)) from.set(key, { key, ln: a.ln, dest: name, full: a.full || name, items: [] });
+    from.get(key).items.push(a);
+  }
+  return [...from.values()];
+}
+
+// The split's axis at the station (Dec 19, 2026: inbound | outbound first,
+// the way Chicago talks about the 'L'): 'io' where every line there reaches
+// the Loop (station-dirs.json `in`, the trDr toward it), except at the
+// subway stops inside the Loop (DOWNTOWN), where every train is already
+// downtown; else 'ns' or 'ew' where every line runs along that axis there
+// (Yellow at Oakton, the subway stops); null on the Loop's elevated, at an
+// end of the line (see terminalHere), or for a line the table lacks there.
+// Before Dec 19 the compass came first and 'io' only where it gave none.
+// Red: Lake, Monroe, Jackson; Blue: Clark/Lake, Washington, Monroe, Jackson,
+// LaSalle. (Clark/Lake splits only with Blue alone: late at night, or a board
+// set to Blue; its other lines are on the Loop's elevated.)
+const DOWNTOWN = new Set(['41660', '41090', '40560', '40380', '40370', '40790', '40070', '41340']);
 function splitAxis(mapid, lines) {
   const dirs = STATION_DIRS[mapid];
   if (!dirs || !lines || !lines.length) return null;
   if (lines.some((ln) => !dirs[ln] || dirs[ln] === 'loop' || endsFor(mapid, ln))) return null;
-  const axes = new Set(lines.map((ln) => AXIS[dirs[ln]] || null));
-  if (axes.size === 1 && !axes.has(null)) return [...axes][0];
   const inb = dirs.in || {};
-  return lines.every((ln) => inb[ln] === 1 || inb[ln] === 5) ? 'io' : null;
+  if (!DOWNTOWN.has(mapid) && lines.every((ln) => inb[ln] === 1 || inb[ln] === 5)) return 'io';
+  const axes = new Set(lines.map((ln) => AXIS[dirs[ln]] || null));
+  return axes.size === 1 && !axes.has(null) ? [...axes][0] : null;
 }
 const splitTrue = (mapid, lines) => !!splitAxis(mapid, lines);
 
@@ -456,10 +492,22 @@ function halfRow(g, h, now, alerted) {
 }
 
 // A full-width row: the full name, as many of WIDE_TIMES times as leave it whole.
-// words: an alerted line's alert words (`MAJOR DELAYS`), sent as `aw` when
-// they fit whole after the circle (ALERT_WORDS_GAP px), at the cost of the
-// fourth and fifth times if need be.
+// words: an alerted line's major alert's Impact; the row shows the board's
+// own words for it (alertWordChoices: MAJOR DELAYS, else DELAYS; none but
+// for delays), sent as `aw` after the circle (ALERT_WORDS_GAP px). Dec 19,
+// 2026: a row with words shows three times at most (the words take the
+// fourth and fifth), the words end WORDS_TIME_GAP px clear of the times,
+// and where none fits, no words and the times the name alone allows
+// (before, CTA's own words, a row gave up times for words it then didn't
+// show, and words ran 2 px from the first time).
 const ALERT_WORDS_GAP = 3;
+const WORDS_TIME_GAP = 4;  // blank px between the words and the times
+// The board spaces times 3 px apart when the name and circle leave room
+// (draw.js TIME_GAP; layoutCells doesn't count the words), so the words are
+// fitted against times that wide (review: at the 2 px the rows are fitted
+// with, MAJOR DELAYS ended 2 px from DUE beside ROOSEVELT).
+const BOARD_TIME_GAP = 3;
+const WORDS_TIMES = 3;
 function wideRow(g, now, alerted, words = null) {
   const name = g.full.toUpperCase();
   const nameW = alerted ? measure('small', fit('small', name, Infinity)) + ALERT_ICON_GAP + ALERT_ICON_PX : measure('small', fit('small', name, Infinity));
@@ -471,14 +519,22 @@ function wideRow(g, now, alerted, words = null) {
   };
   let k = Math.min(WIDE_TIMES, g.items.length);
   while (k > 1 && nameW > room(k)) k--;
-  // An alert's words are worth the fourth and fifth times (not the first three).
-  const wordsW = alerted && words ? ALERT_WORDS_GAP + measure('small', words) : 0;
-  while (wordsW && k > 3 && nameW + wordsW > room(k)) k--;
+  // The first of the board's words that fits beside three times (or fewer,
+  // where the name allows fewer).
+  let aw = null;
+  if (alerted && words) {
+    const kw = Math.min(k, WORDS_TIMES);
+    const t = g.items.slice(0, kw).map((a) => a.t);
+    const timesPx = Math.max(widestTimesWidth(kw, BOARD_TIME_GAP), worstTimesWidth(t, now, 60, BOARD_TIME_GAP));
+    const fits = (w) => w && nameW + ALERT_WORDS_GAP + measure('small', w) + WORDS_TIME_GAP <= WIDE_RIGHT - timesPx - LABEL_X + 1;
+    aw = alertWordChoices(words).find(fits) || null;
+    if (aw) k = kw;
+  }
   const items = g.items.slice(0, k);
   const row = { ln: g.ln, lbl: fit('small', name, room(k)), t: items.map((a) => a.t), s: items.map((a) => a.s), a: alerted ? 1 : 0 };
   if (alerted) {
     row.al = alertLabel(name, room(k));
-    if (words && row.al === fit('small', name, Infinity) && nameW + ALERT_WORDS_GAP + measure('small', words) <= room(k)) row.aw = words;
+    if (aw && row.al === fit('small', name, Infinity)) row.aw = aw;
   }
   return row;
 }
@@ -520,7 +576,7 @@ function formatWideBus(ordered, cfg, now, alerts, prevView, busRows, hold = WIDE
   const split = () => ({
     view: 'split', kind: 'bussplit', soon: null, halves: SPLIT_LABELS.bus,
     rows: [...ordered.map((g) => halfRow(g, 0, now, alerts.has(g.ln))), ...busRows],
-    bars: { showHeader: cfg.showHeader, showWeather: false, hidden: cfg.showWeather ? ['weather'] : [] },
+    bars: { showHeader: false, showWeather: !!cfg.showWeather, hidden: cfg.showHeader ? ['header'] : [] },
   });
   const fits = cfg.wideLayout !== 'rows' && ordered.length <= SPLIT_ROWS && busRows.length <= SPLIT_ROWS;
   const out = ({ kind, soon, ...r }, fitSince) => ({ ...r, viewState: { view: kind, fitSince, ...(soon ? { soon } : {}) } });
@@ -532,67 +588,64 @@ function formatWideBus(ordered, cfg, now, alerts, prevView, busRows, hold = WIDE
   return out(split(), null);
 }
 
-// formatWide's layouts, sparsest first: the split, destination rows, one
-// row per line, two columns, then two columns of the soonest destinations
-// (always fits; with cfg.busyView 'chrono', the old chronological list).
+// formatWide's layouts, sparsest first: the split, destination rows, two
+// columns, then two columns of the soonest destinations (always fits; with
+// cfg.busyView 'chrono', the old chronological list). Every row of a layout
+// is full width or every row is in a half: no layout mixes them (Dec 19,
+// 2026: one row per line, a line's two destinations side by side and the
+// rest full width, was dropped).
 function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [], prevSoon = null) {
   const lines = [...new Set(ordered.map((g) => g.ln))];
   const mapid = cfg.station && cfg.station.mapid;
   const split = () => {
     if (cfg.wideLayout === 'rows') return null;
-    const hidden = cfg.showWeather ? ['weather'] : [];
-    const out = (labels, halves) => ({
-      view: 'split', halves: labels,
-      rows: halves.flatMap((x, h) => x.map((g) => halfRow(g, h, now, alerts.has(g.ln)))),
-      bars: { showHeader: cfg.showHeader, showWeather: false, hidden },
-    });
+    // No station line (Dec 19, 2026: the labels on top are the screen's
+    // header); the weather strip when it's on (since then too: it had no
+    // room beside the station line).
+    const hidden = cfg.showHeader ? ['header'] : [];
+    // A half with more destinations than SPLIT_ROWS shows its soonest
+    // (soonest(), held as on the 64 board), so the split keeps reading by
+    // direction (Dec 19, 2026; it fell to two columns).
+    const prevHalves = prevSoon && prevSoon.halves;
+    const out = (labels, halves) => {
+      const picks = halves.map((x, h) => soonest(x, SPLIT_ROWS, prevHalves && prevHalves[h]));
+      return {
+        view: 'split', halves: labels,
+        rows: picks.flatMap((pick, h) => pick.groups.map((g) => halfRow(g, h, now, alerts.has(g.ln)))),
+        bars: { showHeader: false, showWeather: !!cfg.showWeather, hidden },
+        soon: picks.some((pick) => pick.soon) ? { halves: picks.map((pick) => pick.soon) } : null,
+      };
+    };
     // An end of the line: departing to | arriving from, the trains ending their
     // runs here grouped by where they came from (or the line), soonest
-    // first. Needs a departure to show (else the no-trains screen).
+    // first. Shown whenever either half has trains (Dec 19, 2026: it needed
+    // a departure, so Howard late at night, with only trains arriving
+    // listed, showed NO TRAINS); else the no-trains screen.
     if (terminalHere(mapid)) {
-      if (!ordered.length || ordered.length > SPLIT_ROWS) return null;
-      const from = new Map();
-      for (const a of ending) {
-        const key = `${a.ln}:${a.dest || ''}`;
-        if (!from.has(key)) from.set(key, { key, ln: a.ln, dest: a.dest || LINE_NAMES[a.ln], items: [] });
-        from.get(key).items.push(a);
-      }
-      return out(SPLIT_LABELS.end, [ordered, [...from.values()].slice(0, SPLIT_ROWS)]);
+      if (!ordered.length && !ending.length) return null;
+      return out(SPLIT_LABELS.end, [ordered, endingGroups(ending).slice(0, SPLIT_ROWS)]);
     }
     // Northbound | southbound, westbound | eastbound, or inbound | outbound.
     const axis = splitAxis(mapid, lines);
     if (!axis || !ordered.every((g) => halfOf(mapid, g, axis) != null)) return null;
     const halves = [[], []];
     for (const g of ordered) halves[halfOf(mapid, g, axis)].push(g);
-    if (!halves.every((x) => x.length <= SPLIT_ROWS)) return null;
     return out(SPLIT_LABELS[axis], halves);
   };
   // Full-width destination rows while they fit (the rows layout, and where
   // the split isn't true).
   const dest = () => {
+    // Nothing departing, trains ending their runs here (an end of the line
+    // on the rows layout): those, under ARRIVING FROM (`arr`, as on the 64),
+    // with the bars as set.
+    if (!ordered.length && ending.length) {
+      const bars = fitBars(0, cfg.showHeader, cfg.showWeather);
+      const n = maxRows(bars.showHeader, bars.showWeather) - 1;
+      return { view: 'dest', rows: [], arr: endingGroups(ending).slice(0, n).map((g) => wideRow(g, now, alerts.has(g.ln))), bars };
+    }
     const bars = fitBars(ordered.length, cfg.showHeader, cfg.showWeather);
     if (ordered.length > maxRows(bars.showHeader, bars.showWeather)) return null;
     return { view: 'dest', rows: ordered.map((g) => wideRow(g, now, alerts.has(g.ln), alertWords.get(g.ln))), bars };
-  };
-  // One row per line (busy stations, wide-spec §3), when every line has one
-  // or two destinations and the lines fit: a line's first destination on the
-  // left half and its second on the right (short names, three times), a line
-  // with one destination across the whole row (wideRow). Rows carry `y`, the
-  // line's row.
-  const byline = () => {
-    const byLine = [];
-    for (const g of ordered) {
-      const l = byLine.find((x) => x[0].ln === g.ln);
-      if (l) l.push(g); else byLine.push([g]);
-    }
-    if (!byLine.every((l) => l.length <= 2)) return null;
-    const bars3 = fitBars(byLine.length, cfg.showHeader, cfg.showWeather);
-    if (byLine.length > maxRows(bars3.showHeader, bars3.showWeather)) return null;
-    return {
-      view: 'byline',
-      rows: byLine.flatMap((l, y) => (l.length === 1 ? [{ ...wideRow(l[0], now, alerts.has(l[0].ln), alertWords.get(l[0].ln)), y }] : l.map((g, h) => ({ ...halfRow(g, h, now, alerts.has(g.ln)), y })))),
-      bars: bars3,
-    };
   };
   const cols2 = () => {
     // Two columns under the header.
@@ -632,7 +685,7 @@ function wideBuilders(ordered, shown, cfg, now, alerts, alertWords, ending = [],
       bars,
     };
   };
-  return [split, dest, byline, cols2, cfg.busyView === 'chrono' ? chrono : soonest2];
+  return [split, dest, cols2, cfg.busyView === 'chrono' ? chrono : soonest2];
 }
 
 module.exports = { soonest, SWAP_MARGIN, halfRow, normalize, latchDue, splitTrue, splitAxis, HALVES, SPLIT_LABELS, WIDE_TIMES, WIDE_TICKER_DEST_PX, WIDE_TICKER_ALERT_GAP, DUE_LATCH_MAX, SLIP_S, format, maxRows, fitBars, chooseView, timeText, worstTimesWidth, widestTimesWidth, alertLabel, TICKER_DEST_PX, TICKER_M_DEST_PX, CHRONO_EXTRA, CHRONO_HOLD, WIDE_VIEW_HOLD };

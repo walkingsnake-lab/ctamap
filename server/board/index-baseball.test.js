@@ -20,7 +20,8 @@ test('Cycle: its screens take turns; nothing takes it over (ballgames, alerts); 
   const h = { headers: { 'X-Board-Token': 'tok' } };
   // Defaults: transit, no rotation.
   let b = await get();
-  assert.deepEqual([b.screen, b.rot, b.hclock, b.lnc, b.croll], ['transit', null, true, false, true]);
+  assert.deepEqual([b.screen, b.rot, b.hclock, b.croll], ['transit', null, true, true]);
+  assert.ok(!('lnc' in b), 'line-colored names retired Dec 19, 2026: no longer sent');
   // The Cycle (screen 'auto'): transit and weather by default.
   await post({ screen: 'auto' });
   b = await get();
@@ -62,11 +63,11 @@ test('Cycle: its screens take turns; nothing takes it over (ballgames, alerts); 
   await post({ bbPriority: 'all' });
   b = await get();
   assert.deepEqual([b.mlb.games.length, b.mlb.all], [2, true]);
-  // Header clock and line-colored names.
+  // Header clock and clock rolls.
   assert.ok(!('ts' in b), 'retired Dec 17, 2026: no longer sent');
-  await post({ headerClock: false, lineNames: 'line', clockRoll: false });
+  await post({ headerClock: false, clockRoll: false });
   b = await get();
-  assert.deepEqual([b.hclock, b.lnc, b.croll], [false, true, false]);
+  assert.deepEqual([b.hclock, b.croll], [false, false]);
   await s.close();
 });
 

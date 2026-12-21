@@ -1,5 +1,10 @@
 """V7 for the 128 x 32 P3 bar (two P3 panels, 384 x 96): the case with no chassis. Units mm. Nothing here is printed.
 
+PARKED (Dec 20): V7 is drawn round the 3.2 acrylic sheet, which is dropped for printed dark gray diffusers, and its base
+is V6's 128 as it was at main c30acae. V6.1 (v6p3x2.py since Dec 20) asserts no tint sheet and changed the base, so this
+script runs at c30acae only (git checkout c30acae -- hardware/bar-sleeve-case); CI no longer builds it. stl/p3x2-v7 is that
+commit's set, kept as it was.
+
     python3 v7p3x2.py ../stl/p3x2-v7     # the print set (p3x2-v7-*.stl, reused parts and coupons included) and the checks
 
 It builds V6's 128 (5 mm wall, 3.2 sheet) fresh in a temporary folder first (the V6 base; never part of the set), then V7's

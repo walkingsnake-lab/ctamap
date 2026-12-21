@@ -282,10 +282,10 @@ struct LiveRow {
   std::vector<double> s;
 };
 
-static std::vector<LiveRow> live_rows(const Value &p, double now) {
+// rows: the rows to read (the payload's `rows`, or `arr`; draw.js liveRows).
+static std::vector<LiveRow> live_rows(const Value &p, double now, const Value &rows) {
   std::vector<LiveRow> out;
   const Value &pnow = p["now"];
-  const Value &rows = p["rows"];
   for (size_t ri = 0; ri < rows.size(); ri++) {
     const Value &r = rows[ri];
     LiveRow lr;
@@ -308,6 +308,7 @@ static std::vector<LiveRow> live_rows(const Value &p, double now) {
   }
   return out;
 }
+static std::vector<LiveRow> live_rows(const Value &p, double now) { return live_rows(p, now, p["rows"]); }
 
 static std::vector<const Value *> live_ticker(const Value &p, double now) {
   std::vector<const Value *> out;
@@ -660,16 +661,6 @@ static void draw_weather(Frame &f, const Value &wx, const Value *warn, double tz
   }
 }
 
-// The split view's station line: the station and clock on rows 27-31 in the
-// dim header grey. Mirrors drawBand() in draw.js.
-static void draw_band(Frame &f, const ustr &name, double now, double tzo, bool clock) {
-  f.text(FONT_SMALL, name, 0, 32, C::dimHead);
-  if (clock) {
-    ustr ck = clock_text(now, tzo);
-    roll_text(f, FONT_SMALL, ck, f.w - 1, 32, C::dimHead, take_roll("hdr.clock", ck));
-  }
-}
-
 static bool is_num(ustr s) {
   if (s.empty()) return false;
   if (s.back() == U'm') s.pop_back();
@@ -774,7 +765,6 @@ static View view_base(const Value &p, double now) {
   v.warn = p["warn"].truthy() ? &p["warn"] : nullptr;
   v.hdiv = p["headerDivider"].is_true();
   v.clock = !p["hclock"].is_false();
-  v.lnc = p["lnc"].is_true();
   v.stale = p["stale"].truthy();
   v.tzo = p["tzo"].num(0);
   return v;
@@ -785,21 +775,30 @@ static View build_halves_view(const Value &p, double now);
 
 View build_transit_view(const Value &p, double now) {
   if (p["view"].eq("chrono")) return build_chrono_view(p, now);
-  if (cols_of(p) == WIDE && (p["view"].eq("split") || p["view"].eq("cols2") || p["view"].eq("byline"))) return build_halves_view(p, now);
+  if (cols_of(p) == WIDE && (p["view"].eq("split") || p["view"].eq("cols2"))) return build_halves_view(p, now);
+  // Nothing departing, trains ending their runs here (`arr`; draw.js): those,
+  // under an ARRIVING FROM label in the first row's place, keyed apart.
   std::vector<LiveRow> rows = live_rows(p, now);
-  std::vector<int> tops = row_tops((int)rows.size(), p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
+  bool arr = false;
+  if (rows.empty()) {
+    rows = live_rows(p, now, p["arr"]);
+    arr = !rows.empty();
+  }
+  int off = arr ? 1 : 0;
+  std::vector<int> tops = row_tops((int)rows.size() + off, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
   v.mode = "dest";
+  if (arr) v.arr_top = tops[0];
   for (size_t i = 0; i < rows.size(); i++) {
     const Value &r = *rows[i].src;
     ViewRow vr;
     vr.ln = r["ln"].str_or("");
     vr.lbl = vstr(r["lbl"]);
-    vr.key = vr.ln + ":" + utf8(vr.lbl);
+    vr.key = std::string(arr ? "arr:" : "") + vr.ln + ":" + utf8(vr.lbl);
     vr.a = r["a"].truthy();
     if (!r["al"].is_null()) vr.al = vstr(r["al"]);
     if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
-    vr.top = tops[i];
+    vr.top = tops[i + off];
     vr.alpha = 1;
     vr.cells = layout_cells(rows[i], now, 0, v.w - 1);
     v.rows.push_back(vr);
@@ -807,83 +806,40 @@ View build_transit_view(const Value &p, double now) {
   return v;
 }
 
-// A wide board's halves (draw.js buildHalvesView, HALVES, SPLIT_TOPS):
-// split (northbound | southbound, the payload's `halves` labels on top, the
-// station line at the bottom) or cols2 (two columns under the header). Rows
-// carry `h`; both halves share row tops, set by the fuller one.
+// A wide board's halves (draw.js buildHalvesView, HALVES, splitTops):
+// split (inbound | outbound or by compass, the payload's `halves` labels on
+// top, rows as under a header, no station line) or cols2 (two columns under
+// the header). Rows carry `h`; both halves share row tops, set by the
+// fuller one.
 static const int HALVES[2][2] = {{0, 61}, {66, 127}};
-// The two-column list's line (draw.js GUTTER_X): 1 px clear of the left
+// The line between the halves (draw.js GUTTER_X): 1 px clear of the left
 // times, 2 of the right blocks.
 static const int GUTTER_X = 63;
-static std::vector<int> split_tops(int n) {
-  if (n <= 0) return {};
-  if (n == 1) return {14};
-  if (n == 2) return {10, 18};
-  return {8, 14, 20};
-}
-
-// byline rows: at most 5 lines; a row off them (a bad `y`) is left out
-// (draw.js bylineY).
-static const int BYLINE_ROWS = 5;
-static int byline_y(const Value &r) {
-  const Value &y = r["y"];
-  if (!y.truthy()) return 0;
-  if (!y.is_num()) return -1;
-  double v = y.num();
-  return v == std::floor(v) && v >= 0 && v < BYLINE_ROWS ? (int)v : -1;
-}
+// The split's rows: as under a header (its labels), with the weather strip
+// when it shows (draw.js splitTops).
+static std::vector<int> split_tops(int n, bool hdiv, bool wx) { return row_tops(std::min(n, 3), true, wx, hdiv); }
 
 static View build_halves_view(const Value &p, double now) {
   bool split = p["view"].eq("split");
   std::vector<LiveRow> rows = live_rows(p, now);
-  if (p["view"].eq("byline")) {
-    // One row per line (draw.js buildHalvesView): each row on its line's
-    // row `y`, in a half, or without `h` across the whole width; drawn as cols2.
-    int n = 0;
-    for (const LiveRow &r : rows) n = std::max(n, byline_y(*r.src) + 1);
-    std::vector<int> tops = row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
-    View v = view_base(p, now);
-    v.mode = "cols2";
-    v.w = WIDE;
-    for (const LiveRow &lr : rows) {
-      const Value &r = *lr.src;
-      int y = byline_y(r);
-      if (y < 0) continue;
-      bool full = r["h"].is_null();
-      int h = r["h"].truthy() ? 1 : 0;
-      ViewRow vr;
-      vr.ln = r["ln"].str_or("");
-      vr.lbl = vstr(r["lbl"]);
-      vr.key = (full ? std::string("f") : std::to_string(h)) + ":" + vr.ln + ":" + utf8(vr.lbl);
-      vr.h = full ? -1 : h;
-      vr.x0 = full ? 0 : HALVES[h][0];
-      vr.right = full ? WIDE - 1 : HALVES[h][1];
-      vr.a = r["a"].truthy();
-      if (!r["al"].is_null()) vr.al = vstr(r["al"]);
-      if (!r["aw"].is_null()) vr.aw = vstr(r["aw"]);
-      vr.top = y < (int)tops.size() ? tops[y] : 0;
-      vr.alpha = 1;
-      vr.cells = layout_cells(lr, now, vr.x0, vr.right);
-      v.rows.push_back(vr);
-    }
-    return v;
-  }
   std::vector<LiveRow> per[2];
   for (const LiveRow &r : rows) per[(*r.src)["h"].truthy() ? 1 : 0].push_back(r);
   int n = (int)std::max(per[0].size(), per[1].size());
-  std::vector<int> tops = split ? split_tops(std::min(n, 3)) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
+  std::vector<int> tops = split ? split_tops(n, p["headerDivider"].is_true(), p["wx"].truthy()) : row_tops(n, p["header"].truthy(), p["wx"].truthy(), p["headerDivider"].is_true());
   View v = view_base(p, now);
   v.mode = split ? "split" : "cols2";
   v.w = WIDE;
-  // Two columns are two lists: a line parts them, from the first row's top
-  // to the last row's bottom. Not in the split or one row per line.
-  if (!split && !per[0].empty() && !per[1].empty()) {
-    v.gut0 = tops[0];
-    v.gut1 = tops[n - 1] + 4;
-  }
   if (split)
     for (size_t i = 0; i < p["halves"].size(); i++) v.halves.push_back(vstr(p["halves"][i]));
-  if (split) v.wx = nullptr;
+  if (split) v.has_header = false;  // no station line (draw.js: header null)
+  // A line parts the halves (draw.js gutterSpan), the full height between
+  // the bars: the split's from the top, two columns' from under the header;
+  // to the bottom or the weather strip. Always in the split; in two columns
+  // when both have rows.
+  if (split || (!per[0].empty() && !per[1].empty())) {
+    v.gut0 = split || !v.has_header ? 0 : v.hdiv ? 8 : 7;
+    v.gut1 = v.wx != nullptr ? (v.hdiv ? 24 : 25) : 31;
+  }
   for (int h = 0; h < 2; h++)
     for (size_t i = 0; i < per[h].size(); i++) {
       const Value &r = *per[h][i].src;
@@ -955,9 +911,13 @@ static View build_chrono_view(const Value &p, double now) {
 // CHRONO_BLOCK_X (1px gap), the label 2px after it.
 static const int CHRONO_BLOCK_X = 4, CHRONO_LABEL_X = 9;
 
-// lnc: labels in the line's color instead of white. A line with a major
-// alert: the alert label, then the ticker's red alert circle. Static.
-static void draw_view_row(Frame &f, const ViewRow &row, bool lnc) {
+// Labels in the label white (line-colored names retired Dec 19, 2026). A
+// line with a major alert: the alert label, then the ticker's red alert
+// circle. Static.
+static void draw_view_row(Frame &f, const ViewRow &row) {
+  // A row waiting to fade in (alpha 0) draws nothing (draw.js drawViewRow):
+  // drawn, it would paint black over the row fading out in its place.
+  if (row.alpha <= 0) return;
   int top = (int)jsround(row.top);
   bool chrono = row.num.has_value();
   RGB lc = line_color(row.ln);
@@ -968,7 +928,7 @@ static void draw_view_row(Frame &f, const ViewRow &row, bool lnc) {
   f.fill(chrono ? CHRONO_BLOCK_X : x0, top, 3, 5, line);
   int lx = chrono ? CHRONO_LABEL_X : x0 + 5;
   const ustr &text = row.a && row.al ? *row.al : row.lbl;
-  f.text(FONT_SMALL, text, lx, top + 5, fade(lnc ? lc : C::label, row.alpha));
+  f.text(FONT_SMALL, text, lx, top + 5, fade(C::label, row.alpha));
   if (row.a) {
     int ix = alert_icon_x(text, lx);
     f.text(FONT_SMALL, g(assets::G_ALERT_DISC), ix, top + 5, fade(C::red, row.alpha));
@@ -1035,10 +995,12 @@ static void draw_stale(Frame &f, const Value &p) {
   if (p["stale"].truthy()) f.fill(0, 0, f.w, 1, C::red);
 }
 
-// Wide board, northbound | southbound (draw.js drawSplit): each half's label
-// on rows 1-5, its rows, the station line at the bottom, the divider lines
-// (row 7, and row 25 over the station line) with headerDivider; NO TRAINS in
-// a half with none.
+// Wide board, inbound | outbound or by compass (draw.js drawSplit): each
+// half's label on rows 1-5, its rows below as under a header, the line
+// between the halves, the weather strip when it's on (drawn after, by
+// draw_transit_view); no station line. headerDivider: lines on row 7 and,
+// over the weather strip, row 25. NO TRAINS where one row would sit in a
+// half with none.
 static void draw_split(Frame &f, const View &view) {
   for (int h = 0; h < 2; h++) {
     int x0 = HALVES[h][0], x1 = HALVES[h][1];
@@ -1048,16 +1010,14 @@ static void draw_split(Frame &f, const View &view) {
       if ((r.h == 1 ? 1 : 0) == h) any = true;
     if (!any) {
       ustr nt = U"NO TRAINS";
-      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), 19, C::noTrains);
+      f.text(FONT_SMALL, nt, x0 + (int)fdiv(x1 - x0 + 1 - measure(FONT_SMALL, nt), 2), split_tops(1, view.hdiv, view.wx != nullptr)[0] + 5, C::noTrains);
     }
   }
   if (view.hdiv) f.fill(0, 7, f.w, 1, C::divider);
-  if (view.has_header) {
-    if (view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
-    draw_band(f, view.header, view.now, view.tzo, view.clock);
-  }
-  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.has_header ? (view.hdiv ? 24 : 25) : 31);
-  for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
+  if (view.wx && view.hdiv) f.fill(0, 25, f.w, 1, C::divider);
+  if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
+  f.push_clip(0, view.hdiv ? 8 : 7, f.w - 1, view.wx ? (view.hdiv ? 24 : 25) : 31);
+  for (const ViewRow &row : view.rows) draw_view_row(f, row);
   f.pop_clip();
 }
 
@@ -1074,7 +1034,8 @@ static void draw_transit_view(Frame &f, const View &view) {
     int clip_bottom = view.wx ? (view.hdiv ? 24 : 25) : 31;
     if (view.gut0 >= 0) f.fill(GUTTER_X, view.gut0, 1, view.gut1 - view.gut0 + 1, C::divider);
     f.push_clip(0, clip_top, f.w - 1, clip_bottom);
-    for (const ViewRow &row : view.rows) draw_view_row(f, row, view.lnc);
+    if (view.arr_top >= 0) f.text(FONT_SMALL, U"ARRIVING FROM", 0, view.arr_top + 5, C::head);
+    for (const ViewRow &row : view.rows) draw_view_row(f, row);
     f.pop_clip();
   }
   if (view.wx) draw_weather(f, *view.wx, view.warn, view.tzo);
@@ -3092,7 +3053,7 @@ PeekView peek_view(const Value &p, int k, int vi) {
     out.own = true;
     out.v = overlay(p);
     member(out.v, "metra") = Value();
-    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "wx"}) member(out.v, key) = other[key];
+    for (const char *key : {"tv", "stn", "header", "view", "halves", "rows", "arr", "wx"}) member(out.v, key) = other[key];
     return out;
   }
   if (cat == "weather") {

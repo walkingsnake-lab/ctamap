@@ -22,16 +22,20 @@ test('a fresh store starts with the home board at Morse and writes the file', ()
   assert.deepEqual([home.night, home.nightFrom, home.nightTo, home.nightScreen], [false, 1380, 360, 'off']);
   assert.ok(!('wxVisit' in home) && !('radarEvery' in home) && !('radarFor' in home), 'Rain nearby is gone');
   // Settings defaults reproduce the behavior before they were settings.
-  assert.deepEqual([home.autoScreens, home.autoEvery, home.alertJump, home.bbTeams, home.bbPre, home.bbFinal, home.bbPriority, home.lineNames, home.headerClock],
-    [['transit'], 60, 'off', ['cubs', 'sox', 'post'], 30, 15, 'live', 'white', true]);
+  assert.deepEqual([home.autoScreens, home.autoEvery, home.alertJump, home.bbTeams, home.bbPre, home.bbFinal, home.bbPriority, home.headerClock],
+    [['transit'], 60, 'off', ['cubs', 'sox', 'post'], 30, 15, 'live', true]);
+  assert.ok(!('lineNames' in home), 'line-colored names retired Dec 19, 2026');
   assert.ok(fs.existsSync(path.join(dir, 'board-state.json')));
 });
 
 test('an older state file: Rain nearby settings dropped, new settings get their defaults', () => {
   const dir = tmpDir();
-  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40100', name: 'MORSE' }, rows: [], screen: 'auto', bright: 'auto', radarEvery: 6, radarFor: 90, wxVisit: 'rain', rainHold: { rain: true } } } }));
-  const b = createStore({ dir, log: quiet }).get('home');
-  for (const k of ['wxVisit', 'radarEvery', 'radarFor', 'rainHold']) assert.ok(!(k in b), k);
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '40100', name: 'MORSE' }, rows: [], screen: 'auto', bright: 'auto', radarEvery: 6, radarFor: 90, wxVisit: 'rain', rainHold: { rain: true }, lineNames: 'line' } } }));
+  const store = createStore({ dir, log: quiet });
+  const b = store.get('home');
+  for (const k of ['wxVisit', 'radarEvery', 'radarFor', 'rainHold', 'lineNames']) assert.ok(!(k in b), k);
+  // Line-colored names (retired Dec 19, 2026) can't be set again.
+  assert.throws(() => store.update('home', { lineNames: 'line' }), /unknown field/);
   assert.deepEqual([b.night, b.nightScreen], [false, 'off']);
   assert.deepEqual([b.autoScreens, b.bbTeams, b.headerClock, b.tickerHold], [['transit'], ['cubs', 'sox', 'post'], true, 8]);
 });
@@ -60,12 +64,12 @@ test('Cycle, lines and the transit screen: validation', () => {
 
 test('settings validation: lists, choices, and ranges', () => {
   const store = createStore({ dir: tmpDir(), log: quiet });
-  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', lineNames: 'line', headerClock: false };
+  const ok = { autoScreens: ['ticker', 'transit'], autoEvery: 120, alertJump: 'all', bbTeams: [], bbPre: 120, bbFinal: 0, bbPriority: 'favorite', headerClock: false };
   const b = store.update('home', ok);
   assert.deepEqual(b.autoScreens, ['transit', 'ticker']); // stored in a fixed order
   assert.deepEqual(b.bbTeams, []);
   for (const bad of [{ autoScreens: [] }, { autoScreens: ['weather'] }, { autoScreens: ['transit', 'transit'] }, { autoEvery: 45 },
-    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { lineNames: 'red' }, { headerClock: 'no' }]) {
+    { alertJump: 'watch' }, { bbTeams: ['mets'] }, { bbPre: 121 }, { bbFinal: -1 }, { bbPriority: 'first' }, { headerClock: 'no' }]) {
     assert.throws(() => store.update('home', bad), /must/, JSON.stringify(bad));
   }
   // Retired: the key layout and the old weather row's divider.
@@ -80,6 +84,15 @@ test('a saved filter with an old short name (54th, 63rd, Forest, Ashland, Cottag
   assert.deepEqual(home.rows, ['PK:54/Crmk', 'BL:Forest Pk', 'GR:Ashl/63', 'GR:Cg Grove']);
   // The dim-later-times setting is gone (Dec 17, 2026).
   assert.ok(!('timeSteps' in home));
+});
+
+test('a saved filter with Cumberland (Dec 19, 2026: Cumberld) loads with the new name, from a file or a post', () => {
+  const dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'board-state.json'), JSON.stringify({ boards: { home: { v: 3, station: { mapid: '41280', name: 'JEFF PK' }, rows: ["BL:O'Hare", 'BL:Forest Pk', 'BL:Cumberland'], screen: 'transit', bright: 'auto' } } }));
+  const store = createStore({ dir, log: quiet });
+  assert.deepEqual(store.get('home').rows, ["BL:O'Hare", 'BL:Forest Pk', 'BL:Cumberld']);
+  // An open control page still posting the old key.
+  assert.deepEqual(store.update('home', { rows: ['BL:Cumberland', "BL:O'Hare"] }).rows, ['BL:Cumberld', "BL:O'Hare"]);
 });
 
 test('state survives a restart (new store on the same dir)', () => {

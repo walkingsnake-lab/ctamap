@@ -215,12 +215,13 @@ struct View {
   std::string mode;  // "dest", "chrono", or a wide board's "split" / "cols2"
   int w = 64;        // the frame it draws in: 128 for a wide payload (cols)
   std::vector<ustr> halves;  // split: the halves' labels
-  int gut0 = -1, gut1 = -1;  // cols2 with rows in both columns: the line between them, first and last row (-1: none)
+  int gut0 = -1, gut1 = -1;  // split, or cols2 with rows in both columns: the line between the halves, first and last row (-1: none)
+  int arr_top = -1;          // dest with nothing departing: the ARRIVING FROM label's row top, its rows the payload's `arr` (-1: none)
   bool has_header = false;
   ustr header;
   const Value *wx = nullptr;    // null when absent or falsy
   const Value *warn = nullptr;  // null when absent or falsy
-  bool hdiv = false, clock = true, lnc = false, stale = false;
+  bool hdiv = false, clock = true, stale = false;
   double tzo = 0;
   double pitch = 6;
   std::vector<ViewRow> rows;
