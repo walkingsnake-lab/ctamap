@@ -250,23 +250,23 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
 - **V6.1 of the P3 V6 and the 128 P3 V6 (Dec 20; not printed, nothing tested; each stage reviewed independently in the model):** the owner's brief was a simpler build with fewer pieces, where nothing has to be just right. V6.0 set the depth four ways at once (the seat, draw-bore countersinks, washers, the diffuser on the rim), and each closed at 0.05 to 0.2. V6.1 keeps one depth datum and gives every other fit room. (Its first draft made the rim the datum, with the chassis floating 0.7 in depth; independent reviews found the depth then held only by the screws' grip, and it was redrawn the same day: DESIGN-HISTORY.md, "V6.1".)
   - **Depth: the seat.** The chassis's lip on the sleeve's seat sets the depth, as on V6.0. The diffuser rides on the panel 0.4 behind the rim (V6.0: 0.15), so a stack up to 0.4 long (standoffs, panel, diffuser: ±0.3 summed square, ±0.65 worst summed) still clears the rim.
   - **No washers.** Each standoff's hex bears on its post round a 4.0 hole (±0.5 of float).
-  - **Underneath: M3 x 8 flanged button heads** (ISO 7380-2) in flat counterbores, round in depth. Nothing draws the sleeve onto the seat: laid on its back, it hangs on the lip by its weight while they go in.
-    - Each chassis piece has one locator, 3.3 round: the 64's right hole; the 128's -50 (spine) and +50 (right piece). The others are slots along x (±0.35 on the 64, ±0.30 on the 128).
+  - **Underneath: M3 x 8 flanged button heads** (ISO 7380-2) in flat counterbores, round in depth. Nothing draws the sleeve onto the seat: face down, the chassis rests on it by its weight while they go in.
+    - One locator along x, 3.3 round: the 64's right hole, the 128's +50 (the right piece). The others are slots along x (the 64's ±0.35; the 128's -50 ±0.30, -142 -0.60 to +0.30, +142 ±0.30).
     - **Flanged heads only:** a plain button head does not cover the slots.
     - Every case screw is now an M3 x 8 flanged button head: 8 on the 64, 16 on the 128. No flat heads.
-  - **Deeper rim:** the 64's reaches 1.8 in from the bore on its 45° seat (V6.0: 1.2), so with the wider gap it still hides the diffuser's face edge (by 0.18 with the diffuser as far off centre as it goes; V6.0's 1.2 would show it). The 128's reaches 2.0 on a 55° seat all round. That seat is about 1,210 mm² a half past 45° in the back-down print, so print the rim-end coupon in PLA Matte first; if it prints clean, the 64 can take the same rim.
+  - **Deeper rim:** the 64's reaches 1.9 in from the bore on its 45° seat (V6.0: 1.2), so with the wider gap it still hides the diffuser's face edge (by 0.28 with the diffuser as far off centre as it goes; V6.0's 1.2 would show it by 0.42). The 128's reaches 2.0 on a 55° seat all round. That seat is about 1,210 mm² a half past 45° in the back-down print, so print the rim-end coupon in PLA Matte first; if it prints clean, the 64 can take the same rim.
   - **The 128: a chassis spine.** The two chassis are drawn as one and split at x +26, not at the panel seam. The spine (228 long on the bed) carries panel A and panel B's inner column; the right piece (176) carries the rest of panel B, the S3, USB-C, encoder and sensor. V6.0 put the walnut's seam, the panels' seam and the chassis's joint on one line and joined the halves with knuckles and six screws (their play pulled panel A proud at the seam).
-    - Nothing joins the two pieces, and nothing mounted crosses the split (9.8 clear). The louver rows are blind 4 mm either side of it, so each cut face is solid.
+    - Nothing joins the two pieces, and nothing mounted crosses the split (9.5 clear). The louver rows are blind 2.5 mm either side of it, so each cut face is solid; panel B's half keeps 2293 mm² of louver (2250 wanted).
     - **No splice plates:** the spine holds both panels' inner corners, and those four posts' holes are slots, 4.4 along the rows and 3.4 across, so the rows stay level across the seam while the panels butt. All twelve post feet are at one height (V6.0's inner ones stood 1.6 back on the plates), so the chassis prints at the usual 0.24 layers.
-    - The pieces may sit 0.55 closer or 0.71 further apart than drawn (the shanks in their locators, the walnut's shrink, a seam left 0.2 open, the PETG's own shrink). The 1.0 split and panel B's holes (±0.7 in the slots, ±0.5 elsewhere) take it.
-    - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece; the cleat stop has 1.2 of clearance (V6.0: 0.8).
+    - Only the right piece has a locator. The spine hangs on the panels' standoffs, and panel B is also on the right piece, so the panels place it; its holes underneath are slots. (A second locator at -50 closed a loop through panel B with too little room: review, Dec 20.) It may sit 0.85 closer to the right piece or 1.01 further off than drawn, which the 1.5 split takes.
+    - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece; the cleat stop has 1.5 of clearance (V6.0: 0.8).
     - The seam keys are 1 mm shorter than their rebates, so a key cannot hold the seam open.
     - The wall stays 4 mm (V6.1's first draft made 5 the default; `stl/p3x2-v6-wall5/` is the 5 mm option again).
   - **The 128: measure the walnut's shrink before printing a sleeve.**
     1. Print `coupons/coupon-p3x2-v6-rim-end-B-walnut.stl` in PLA Matte. It is 115.3 high as drawn; send the reading.
     2. The halves are then rebuilt with `V6_SLEEVE_SHRINK = 1 - m / 115.3`. Uncompensated, a sleeve 0.25% small is 1.01 shorter in the bore than drawn, more than the diffusers' 0.60 of room along x.
-    3. Also print `coupon-p3x2-v6-underside-B-walnut.stl` (a flanged head's counterbore and the 3.3 locator) and `coupon-p3x2-v6-seam-posts-black.stl` (the spine's middle 28 mm, in the chassis PETG: screw both panels' inner corners to it and check the rows line up across the seam).
-    - `V6_CHASSIS_SHRINK` does the same for the chassis.
+    3. Also print `coupon-p3x2-v6-underside-B-walnut.stl` (a flanged head's counterbore and the 3.3 locator; 60 tall on a 6 mm footprint, so with a brim) and `coupon-p3x2-v6-seam-posts-black.stl` (the spine's middle 28 mm, in the chassis PETG: screw both panels' inner corners to it and check the rows line up across the seam).
+    - `V6_CHASSIS_SHRINK` does the same for the chassis (both models).
   - **Glue-up (128).**
     1. Without the chassis: both halves back down on glass.
     2. Epoxy on the keys' faces only; keep their ends dry.
@@ -275,9 +275,11 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
   - **Assembly.**
     1. The panel or panels, with standoffs (no washers) and diffusers, into the sleeve face down and onto the rim; on the 128, butted at the seam.
     2. Sleeve top down: the collar, then the encoder up into it from inside, nut on. Then face down again.
-    3. The chassis in from the back, its lip onto the seat, its posts over the standoffs; the back screws tight (each draws its standoff, and the panel, back off the rim). On the 128: the spine first (panel A's six and panel B's two inner ones, the panels pushed together at the seam), then the right piece (B's other four).
-    4. Lay it on its back on blocks under the back plate, 5 mm or more (or on the case cleats), so the sleeve hangs free and settles onto the lip; the diffusers drop onto the LEDs.
-    5. The screws from below, the locators first. Then the knob.
+    3. The chassis in from the back, its lip onto the seat, its posts over the standoffs; on the 128 the spine first (panel A's six and panel B's two inner ones), then the right piece (B's other four). From here on face down: the chassis rests on the seat by its weight.
+    4. Start the screws from below loose, the locator first.
+    5. The back screws tight (each draws its standoff, and the panel, back off the rim; the posts' holes take wherever the panel lies). On the 128, push the panels together at the seam first.
+    6. Snug the screws from below, the locator first. Turn the bar over once so the diffusers settle on the LEDs. Then the knob.
+    - Tightening the back screws first would tie the chassis to the panels wherever they lay, and the screws from below would then have to pull it all.
   - **Open:** with a gap at the rim, only the diffuser's grip on its panel keeps it on the LEDs, and the 128's strips did not grip at the seam end (Dec 15). To check: shim a sleeve 0.25 to 0.5 forward on a lit board and look for bleed; if it shows, a grip at the seam or a dab of CA there, or a foam strip on the rim.
   - **Kept:**
     - The light sensor (optional). Dropping it would save the sled, a screw, a cable and the pinhole; it is the owner's choice.
