@@ -63,7 +63,9 @@
  "stacks": {
   "three-part": -0.02,
   "three-part thin-wall": -0.14,
-  "gray-only": 0.0
+  "gray-only": 0.0,
+  "one 0.16 face": 0.06,
+  "one 0.24 face": 0.14
  },
  "split": true,
  "underside": {

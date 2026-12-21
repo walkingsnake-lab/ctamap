@@ -501,6 +501,30 @@ if STAGE == 'skin':
             lo = np.minimum(w.bounds[0], k.bounds[0])
             for col, t in (('white', w), ('black', k)):
                 t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-thinwall-{side}-{col}.stl')
+        # Dec 19 (the owner: "I need the file again with a 1 layer solid face of .16"): the thin-wall halves with ONE face part,
+        # T1_FACE 0.16 thick (a single 0.16 first layer, any one filament), and the grid T1_GRID 1.6 (eight 0.2 layers):
+        # cells 0.1 deeper than the two-colour halves' 1.5, since the 1.4 cells of the 0.08 / 0.08 build sat proud on both
+        # panels (Dec 18; cell depth is the suspect, not proven). Tips at 1.76.
+        # Dec 19, later (the owner: "I think I've settled on first layer dark gray at .24 then grid layers .2 black above
+        # that"): the same with a 0.24 face, 'face024', tips at 1.84: 0.14 deeper than the two-colour 1.70, so in V6.1
+        # the face sits 0.26 behind the rim, not 0.40 (the stacks row). A 0.24 grid layer was weighed and dropped: cells of 1.44 (between the
+        # 1.4 that sat proud and the 1.5 that sat well) or 1.68 (0.03 of play left).
+        T1_GRID = float(os.environ.get('V6P3X2_T1_GRID', '1.6'))
+        assert abs(T1_GRID / 0.2 - round(T1_GRID / 0.2)) < 1e-6
+        t1_deeper = {}
+        for tag, face in (('face016', float(os.environ.get('V6P3X2_T1_FACE', '0.16'))), ('face024', float(os.environ.get('V6P3X2_T2_FACE', '0.24')))):
+            h1f = PX.diffuser_halves(split=True, wall=THIN_WALL, skin=face, grid=T1_GRID)
+            for side in ('A', 'B'):
+                w, k = PX.tm(h1f[(side, 'white')], process=True), PX.tm(h1f[(side, 'black')], process=True)
+                assert w.is_watertight and k.is_watertight and len(h1f[(side, 'black')].decompose()) == 1, f'{tag} half {side}'
+                assert abs(w.bounds[0][2]) < 1e-6 and abs(w.bounds[1][2] - face) < 1e-6 and abs(k.bounds[0][2] - face) < 0.011, (w.bounds, k.bounds)
+                k0 = PX.tm(ht[(side, 'black')], process=True)
+                assert abs(k.extents[0] - k0.extents[0]) < 1e-6 and abs(k.extents[1] - k0.extents[1]) < 1e-6 and abs(k.bounds[1][2] - face - T1_GRID - 3.0) < 1e-6, (k.bounds, k0.bounds)
+                lo = np.minimum(w.bounds[0], k.bounds[0])
+                for col, t in (('face', w), ('black', k)):
+                    t.apply_translation(-lo); t.export(f'{out}/p3x2-v6-diffuser-thinwall-{tag}-{side}-{col}.stl')
+            t1_deeper[f'one {face:g} face'] = round(face + T1_GRID - (PX.DIFF_FACE + PX._DF.GRID_H), 4)
+            print(f'p3x2-v6-diffuser-thinwall-{tag}: one face {face} + grid {T1_GRID}, tips at {face + T1_GRID:.2f}; plan size as the thin-wall halves')
         ta, tb = (ht[(sd, 'black')].scale([un1, un1, 1.0]) for sd in ('A', 'B'))
         in_a, in_b = slab(-THIN_WALL + 0.02, -0.02), slab(0.02, THIN_WALL - 0.02)
         wa, wb = (ta ^ in_a).volume() / in_a.volume(), (tb ^ in_b).volume() / in_b.volume()       # each wall: solid over its width
@@ -599,7 +623,7 @@ if STAGE == 'skin':
                        seam_walls2=seam_walls(h2, PX.GRAY2_FACE, PX.GRAY2_GRID), gray2=g2,
                        tint=dict(gray=PX.TINT_GRAY, white=PX.TINT_WHITE, grid=PX.TINT_GRID, deeper=round(tint_deeper(), 4)),
                        stacks={'three-part': round(tint_deeper(), 4), 'three-part thin-wall': round(skin3 + PX.TINT_GRID - (PX.DIFF_FACE + PX._DF.GRID_H), 4),
-                               'gray-only': g2['deeper']},
+                               'gray-only': g2['deeper'], **t1_deeper},
                        split=True, underside=underside()), open(f'{fr}/skin.json', 'w'), indent=1)
         print('diffuser seam walls (solid fraction, A / B):', seam_walls(h))
         env = dict(os.environ); env.pop('PANEL', None); env.pop('KNOB_X', None)
