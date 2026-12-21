@@ -27,7 +27,8 @@ underneath), and for the bar:
   print the rim-end coupon in PLA Matte first.
 - **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
 - **Case cleats 130 long** (V6.0: 150), each centred on its panel's two cleat screws, so cleat B stays on the right
-  piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both).
+  piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both). **They print standing
+  on end, with a brim** (Dec 21; the STL is exported that way): see cleats().
 - **V6_CHASSIS_SHRINK** writes the chassis pieces larger across the bed, as V6_SLEEVE_SHRINK does the walnut.
 - The 4 mm wall stays the default (V6.1's first draft drew 5; V6P3X2_WALL=5.0 still builds stl/p3x2-v6-wall5).
 Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
@@ -779,6 +780,13 @@ def straight_end(t, sx):
 # cleat's end; its screws sat 12 mm above its bottom edge, poor leverage for the anchors; and 0.5 at the stop was tight
 # for hanging blind. So: 300 mm long (rocks at about 13.6 x the weight; it prints on the bed's diagonal, as the P4's
 # walnut halves do), screws at +/-135 and one at the centre for a stud, at z WALL_SCREW_Z, and 0.8 at the stop.
+# The case cleats print standing on end, 130 tall on a 12 x 33 foot, with a brim (Dec 21; V6.0 and the first V6.1 export:
+# wall face down). Hung, the bevel pulls the cleat's lower edge toward the wall and it pivots on its top edge, 7 mm above
+# the screws, so the screws hold it by prying. Wall face down, that pull is straight across the layers at the counterbore's
+# corner. Computed (3D Builds' stress solver, one cleat, PETG, 4 walls, 40% infill, no friction, the wall not touching the
+# cleat's back; target 2; nothing printed): a hard 50 N press on the knob plus a 1.5 kg bar, 0.62 wall face down, 2.03 on
+# end; hung for months, 3.1 and 9.2. With the cleat's back on the wall, as drawn, the wall takes the prying (6.9 for the
+# press, wall face down). The shape is unchanged.
 CLEAT_BEVEL = 60.0
 CLEAT_STOP = (1.5, 0.8, 5.0)       # clearance to case cleat A's inner end, to B's, and the lead-in (V6.0: 0.8 both sides). V6.1:
                                    # cleat A moves with the spine, up to split_shift() closer to or further from the right piece,
@@ -1095,8 +1103,9 @@ if __name__ == '__main__':
     me = DR.sled().to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-sensor-sled-black.stl')
     import shutil
     cc, wc, CLT = cleats()
-    for m, n, rot in ((cc, 'cleat-case-black-x2', -90), (wc, 'cleat-wall-black', 90)):     # case cleat wall face down; wall cleat front face down
-        me = m.rotate([rot, 0, 0]).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
+    # case cleat standing on end (cleats(): why; print it with a brim); wall cleat front face down
+    for m, n, rot in ((cc, 'cleat-case-black-x2', [0, 90, 0]), (wc, 'cleat-wall-black', [90, 0, 0])):
+        me = m.rotate(rot).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         if n.startswith('cleat-wall'):                             # 300 long: turned 45 deg on the plate, as it has to print
             t.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 4, [0, 0, 1]))
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/p3x2-v6-{n}.stl'); print(n, np.round(t.extents, 1).tolist())
