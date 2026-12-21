@@ -77,7 +77,7 @@ const SCREENS = ['transit', 'ticker', 'weather', 'baseball', 'clock', 'announce'
 // family's views switch with a press.
 const TRAIN_SCREENS = ['transit', 'ticker', 'bus', 'metra'];
 const SECTIONS = {
-  transit: ['header', 'hidden', 'view', 'halves', 'rows', 'wx', 'tv', 'metra'],
+  transit: ['header', 'hidden', 'view', 'halves', 'rows', 'arr', 'wx', 'tv', 'metra'],
   ticker: ['ticker', 'tickerHeader', 'tickerFill'],
   baseball: ['mlb'],
   weather: [],
@@ -708,7 +708,7 @@ function createBoard({
     // A 64 board on firmware that draws the ticker's time with a lowercase m
     // (`hk=...:tkm`) gets its ticker names fitted to the room that leaves.
     const tickerM = !!caps.tkm && board.cols !== 128;
-    const { view, viewState, rows, ticker, bars, halves } = format(data ? data.arrivals : [], cfg, {
+    const { view, viewState, rows, ticker, bars, halves, arr } = format(data ? data.arrivals : [], cfg, {
       now, alerts: alertLines, alertWords, prevView: views.get(viewKey), tickerM,
       busRows: buses && board.cols === 128 ? busHalfRows(buses, busPreds, now, 1) : null,
     });
@@ -716,7 +716,7 @@ function createBoard({
     // The transit screen's own fields, as trains and (a 64 board) as buses:
     // the chosen one goes in the payload, the other in pv.tr for the peek
     // chooser. `stn` differs so the board starts the other's rows fresh.
-    const trainView = { tv: null, stn: board.station.mapid, header: bars.showHeader ? stName : null, view, halves: halves || null, rows, wx: bars.showWeather ? wx : null };
+    const trainView = { tv: null, stn: board.station.mapid, header: bars.showHeader ? stName : null, view, halves: halves || null, rows, ...(arr ? { arr } : {}), wx: bars.showWeather ? wx : null };
     const busScreen = buses && board.cols !== 128
       ? { tv: 'bus', stn: 'bus', header: board.showHeader ? BUS_HEADER : null, view: 'dest', halves: null, rows: busRows(buses, busPreds, now), wx }
       : null;
@@ -782,16 +782,18 @@ function createBoard({
       // Divider lines under the top bar and over the bottom one, every view.
       headerDivider: board.headerDivider === true,
       tickerHeader: stName,
-      // Header clock (transit and ticker) and line-colored labels.
+      // Header clock (transit and ticker).
       hclock: board.headerClock !== false,
       // Clock digits roll at each minute (off: they just change).
       croll: board.clockRoll !== false,
-      lnc: board.lineNames === 'line',
       hidden: busView ? [] : bars.hidden,
       view: tv.view,
       // Wide board, split view: the halves' direction labels (contract "Width").
       ...(tv.halves ? { halves: tv.halves } : {}),
       rows: tv.rows,
+      // Nothing departing at an end of the line: the trains ending their
+      // runs here, drawn under ARRIVING FROM (contract, `arr`).
+      ...(tv.arr ? { arr: tv.arr } : {}),
       ticker,
       wx: tv.wx,
       warn,
