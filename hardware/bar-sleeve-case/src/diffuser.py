@@ -3,7 +3,7 @@ Same face/grid/skirt as the grid15 diffuser that fit (0.2 mm face, 1.5 mm grid, 
 all four sides with 0.15 mm clearance, 0.2 mm snap bumps on left/right/bottom); the flange
 is a rounded rectangle that fills the case opening (fits the bore with 0.3 mm all round).
 Prints face-down: z = 0 is the face, +z toward the LEDs. Units mm."""
-import os, sys
+import sys
 import manifold3d
 import numpy as np
 from manifold3d import Manifold, CrossSection
@@ -33,18 +33,6 @@ OUT = CLR + SK_T                    # skirt outline past the panel edge (1.35)
 BORE_HX, BORE_HZ, BORE_R = panel.BORE_HX, panel.BORE_HZ, panel.BORE_R   # case opening (bore) half sizes and corner radius
 FL_GROOVE = 0.0                     # case2.GROOVE: the flange grows this much top and bottom to sit in the shell's groove
 FL_HX, FL_HZ, FL_R = BORE_HX - 0.3, BORE_HZ - 0.3, BORE_R - 0.3      # flange back edge: 0.3 mm clear of the bore
-END_CL = 0.3                        # ... and at its two ends (set_end_cl; DIFF_END_CL for the --gray / --three sets)
-
-
-def set_end_cl(cl):
-    """the flange's two ends cl clear of the bore (V6.1: end play, so the diffuser's length never has to be just right; the
-    rim still hides its front edge with the diffuser at either end of it)"""
-    global END_CL, FL_HX
-    END_CL, FL_HX = cl, BORE_HX - cl
-
-
-if __name__ == '__main__' and os.environ.get('DIFF_END_CL'):
-    set_end_cl(float(os.environ['DIFF_END_CL']))
 BEV = 0.6                                        # flange front edge 0.6 mm smaller: clears the ledge chamfer, seats on its flat
 
 
