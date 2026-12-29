@@ -22,6 +22,8 @@ at 0.05 to 0.2. V6.1 keeps one depth datum, the seat, and gives every other fit 
   (0 until a print is calipered).
 - **No light sensor** (owner, Dec 21): its pinhole in the sleeve, its sled, the sled's hooks and the two holes in the
   chassis's top wall are gone. Auto brightness follows sunrise and sunset, as it does on any board without the sensor.
+- **Braces** (Dec 28): a 45 deg web under each encoder ledge and a cone round the foot of each S3 post (LEDGE_WEB,
+  POST_CONE), so a hard knob press or plug push does not split the chassis between its layers.
 What stays: the sleeve, the chassis's shape, the diffuser (V6.0's, its ends 0.3 off the bore), the collar, knob, encoder
 rails, cleats, labels.
 
@@ -204,6 +206,19 @@ LEDGE_GAP = 0.2                  # the ledges: this far under the encoder board,
 LEDGE_W, LEDGE_T = 1.2, 1.2      # ... this far in under its side edges, this thick ...
 LEDGE_Y0 = 3.5                   # ... from this far behind the board's centre (its QT sockets and the plug, at +/-3, pass over
                                  # the ledges' line as the chassis slides in: only behind them can a ledge stand) back to the band
+# Braces (Dec 28, owner). The chassis prints back-down, so a knob press or a plug pushed in bends the ledges and the S3's
+# posts across their layers, worst where they meet the back. A stress check (3D Builds; model only, nothing printed; target 2),
+# without them / with them: a hard 50 N press all on the ledges 0.88 / 2.41 (the 64: 0.92 / 2.32); a hard 40 N plug push
+# 1.16 / 2.00 (the 64: 1.11 / 2.13). Both narrow as they rise off the bed, so neither needs supports. BRACE_MIN
+# below is the shape those figures were run on; brace_rows() holds the build to it.
+LEDGE_WEB = 6.5                  # a 45 deg web under each ledge at the louver band, this deep and this long, as wide as the ledge
+                                 # and its rail. Where a louver slot opens behind it, the slot is blind there (TIE_BLIND of band
+                                 # left, as under the other blind stretches), so the web stands on solid plastic
+POST_CONE = (4.8, 52.4)          # a cone round each S3 post: this radius from the back plate up to its pad's face, then narrowing to
+                                 # the post at this y (the S3's parts reach back to 52.3; the screws' pilots end at 47.3). Any wider and
+                                 # the top right one meets the status light's bore
+BRACE_MIN = (6.4, 4.7, 3.8)      # brace_rows(): the web at least this deep, and the cone at least these radii at the pad's face and half way
+                                 # up. Written out, not taken from the two settings above, so shrinking those fails the check
 PIX = (1.5, -11.0, -8.4, 0.9)    # the encoder's NeoPixel: half width, its front and back edges from the board's centre (y), its
                                  # height. Measured Nov 26 from Adafruit's photo of the 5880 (mounting holes 20.32 apart for scale):
                                  # 3.0 x 2.6, centred on the board, between the front holes. Its height is still assumed
@@ -478,8 +493,71 @@ def ledges():
         m = along_y(prof, ya, yb)
         a, b = sorted((xi - sx * (LEDGE_W + 1), xo + sx))
         ramp = along_x([(ya - 0.01, top - LEDGE_T - 0.01), (ya + LEDGE_T + 0.01, top + 0.01), (ya - 0.01, top + 0.01)], a, b)
-        out.append(m - ramp)
+        out.append((m - ramp) + ledge_web(top - LEDGE_T, *sorted((xi - sx * LEDGE_W, xo - e))))
     return Manifold.batch_boolean(out, ADD)
+
+
+def ledge_web(zt, x0, x1):
+    """the web under one ledge (its underside at zt), from x0 to x1: 45 deg down to the louver band's inner face, and TIE_BLIND
+    into the band as far down as the middle of the louver blade below it, which closes the slot behind it to that depth. Its
+    bottom slopes with the blade, so nothing of it hangs in the slot below"""
+    y_in = DR.Y1 - DR.LV_DEPTH
+    zf = web_blade(zt)
+    e = 0.4                                                    # into the ledge and the band, and 0.1 inside the ledge's sides: no face shared
+    return along_x([(y_in - LEDGE_WEB - e, zt + e), (y_in + e, zt - LEDGE_WEB - e), (y_in + e, zf + e), (y_in + DR.TIE_BLIND, zf + DR.TIE_BLIND), (y_in + DR.TIE_BLIND, zt + e)],
+                   x0 + 0.1, x1 - 0.1)
+
+
+def web_blade(zt):
+    """the middle of the louver blade a web stands on, at the band's inner face (TOP_FALL: it rises 45 deg toward the back)"""
+    assert DR.TOP_FALL
+    return max(z for z in (ZIN1 - 2.5 - DR.LV_H / 2 - DR.LV_DEPTH - (i + 0.5) * DR.LV_PITCH for i in range(DR.LV_ROWS)) if z <= zt - LEDGE_WEB)
+
+
+def post_cones():
+    """POST_CONE round each S3 post, from 0.5 inside the back plate"""
+    r0, y_tip = POST_CONE
+    r1, y_pad = P3.S3_POST_D / 2 - 0.05, DR.Y0 - 3.0            # to just inside the post: no edge shared with it
+    out = []
+    for hx, hz in DR.S3_HOLES:
+        out.append(cyl_y(hx, hz, y_pad - 0.01, DR.Y0 + 0.5, 2 * r0, 64)
+                   + Manifold.cylinder(y_pad - y_tip, r0, r1, 64).rotate([90, 0, 0]).translate([hx, y_pad, hz]))
+    return Manifold.batch_boolean(out, ADD)
+
+
+def brace_rows(ch, dx=0.0):
+    """the braces are there at their tested size (BRACE_MIN), stand on solid plastic (nothing of them starts in mid-air over the
+    bed) and leave the light tube and the Boot key's bore open; the rails the ledges hang from are joined to the top wall. dx: the panel's centre in the case (v6p3x2.py)"""
+    ch = ch.translate([-dx, 0, 0])
+    rows, y_in = [], DR.Y1 - DR.LV_DEPTH
+    hw, _, (bz0, _) = DR.enc_board()
+    zt = bz0 - LEDGE_GAP - LEDGE_T
+    ya, yb, zf = 0.4, DR.TIE_BLIND - 0.05, web_blade(zt)        # behind each web, down to the 45 deg line of the blade it stands on
+    webs = [along_x([(y_in + ya, zt), (y_in + ya, zf + ya), (y_in + yb, zf + yb), (y_in + yb, zt)],
+                    *sorted((sx * (hw + DR.RAIL_CL - LEDGE_W + 0.15) + KX, sx * (hw + DR.RAIL_CL + DR.RAIL_W - 0.45) + KX))) for sx in (-1, 1)]
+    rows.append(('ledge webs: open louver behind them (they would start in mid-air)', round(sum((w - ch).volume() for w in webs), 2)))
+    zu = zf - (DR.LV_PITCH - DR.LV_H) / 2                       # that blade's underside; below it is the next slot
+    slot = along_x([(y_in, zu - 0.05), (y_in + DR.LV_DEPTH, zu + DR.LV_DEPTH - 0.05), (y_in + DR.LV_DEPTH, zu - 6), (y_in, zu - 6)], -400, 400)
+    rows.append(('ledge webs: plastic hanging in the louver slot below', round((at_knob(ledges()) ^ slot).volume(), 2)))
+    feet = [cyl_y(hx, hz, DR.Y0 - 3.0 + 0.05, DR.Y0 - 0.05, 2 * POST_CONE[0] - 0.1, 64) for hx, hz in DR.S3_HOLES]
+    rows.append(('S3 post cones: room under their feet, down to the back plate', round(sum((f - ch).volume() for f in feet), 2)))
+    bores = [cyl_y(*DR._xz(DR.S3_NEO), DR.PCB_Y0 + 3.2, DR.Y1 - DR.WIN_T - 0.05, 4.4, 48), cyl_y(*DR._xz(DR.S3_BOOT), DR.PCB_Y0 + 4.1, DR.Y1 - 2.0, 2.5, 24)]
+    rows.append(('status-light tube and Boot bore / chassis (open past the cones)', round(sum((b ^ ch).volume() for b in bores), 2)))
+    d, r_foot, r_mid = BRACE_MIN
+    xs = [sorted((sx * (hw + DR.RAIL_CL - LEDGE_W + 0.15) + KX, sx * (hw + DR.RAIL_CL + DR.RAIL_W - 0.45) + KX)) for sx in (-1, 1)]
+    miss = [(along_x([(y_in - d, zt), (y_in, zt - d), (y_in, zt)], a, b) - ch).volume() for a, b in xs]
+    rows.append((f'ledge webs: short of {d:g} deep, the worse side (the shape that was strength-checked)', round(max(miss), 2)))
+    y_pad, y_mid = DR.Y0 - 3.0, (DR.Y0 - 3.0 + 52.4) / 2
+    miss = [(Manifold.cylinder(y_pad - y_mid, r_foot, r_mid, 64).rotate([90, 0, 0]).translate([hx, y_pad, hz]) - ch).volume() for hx, hz in DR.S3_HOLES]
+    rows.append((f'S3 post cones: short of radius {r_foot:g} at the foot and {r_mid:g} half way up, the worst post', round(max(miss), 2)))
+    _, (by0, _), (_, bz1) = DR.enc_board()
+    zw = DR._zw() + DR.ENC_RECESS
+    miss = []
+    for sx in (-1, 1):                                          # each rail, past its lead-in, from its foot up into the wall over it
+        a, b = sorted((sx * (hw + DR.RAIL_CL + 0.1) + KX, sx * (hw + DR.RAIL_CL + DR.RAIL_W - 0.1) + KX))
+        miss.append((box(a, b, by0 + 2.3, y_in, bz1 - DR.RAIL_LAP + 0.1, zw + 0.5) - ch).volume())
+    rows.append(('encoder rails: gap between a rail and the top wall it hangs from, the worse side', round(max(miss), 2)))
+    return rows
 
 
 def pads(t):
@@ -559,7 +637,7 @@ def chassis():
     # no crush ribs; the front edge clear of the diffuser's flange, which sits RIM_GAP further back
     t = t ^ prism_y(rr_cs(BORE_HX - DR.TRAY_CL, BORE_HZ - DR.TRAY_CL, BORE_R - DR.TRAY_CL), 0, D)
     t = t - box(-400, 400, 0, DR.YF + RIM_GAP + FRONT_CL, -5, H + 5)
-    t = t + at_knob(ledges())                                   # under the encoder board (V5's slot and rails are the tray's)
+    t = t + at_knob(ledges()) + post_cones()                    # under the encoder board (V5's slot and rails are the tray's); round the S3's posts
     t = t + back_lip()
     t = t + pads(t) + lands()
     return max(t.decompose(), key=lambda m: m.volume())
@@ -890,6 +968,7 @@ def check(P):
                  round(max(v(cha.translate([0, q, 0]), sl + col + enc + front) for q in steps), 2)))
     rows.append(('the panel slid in after the encoder would hit its board (> 0: hence the order)', 0.0 if max(v(front.translate([0, q, 0]), enc) for q in (4, 8, 16)) > 1 else 1.0))
     rows.append((f'encoder {LEDGE_GAP + 0.1:.1f} lower (a knob press) / chassis: the ledges take it (> 0)', 0.0 if v(enc.translate([0, 0, -LEDGE_GAP - 0.1]), ch) > 0.05 else 1.0))
+    rows += brace_rows(ch)
     eg = (ch ^ end_flats(-0.5)).min_gap(sl, 1.0)
     rows.append((f'lip on the end walls\' flats {eg:.2f} off the seat (0.1 or more: the seat bears top and bottom)', 0.0 if eg >= 0.1 else round(0.1 - eg + 0.05, 2)))
     rows += end_rows(sl, {'diffuser': dif}, v, BORE_HX)

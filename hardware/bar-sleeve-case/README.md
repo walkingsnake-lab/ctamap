@@ -256,7 +256,7 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - Every case screw is now an M3 x 8 flanged button head: 8 on the 64, 16 on the 128. No flat heads.
   - **Deeper rim:** the 64's reaches 1.9 in from the bore on its 45° seat (V6.0: 1.2), so with the wider gap it still hides the diffuser's face edge (by 0.28 with the diffuser as far off centre as it goes; V6.0's 1.2 would show it by 0.42). The 128's reaches 2.0 on a 55° seat all round. That seat is about 1,210 mm² a half past 45° in the back-down print, so print the rim-end coupon in PLA Matte first; if it prints clean, the 64 can take the same rim.
   - **The 128: a chassis spine.** The two chassis are drawn as one and split at x +26, not at the panel seam. The spine (228 long on the bed) carries panel A and panel B's inner column; the right piece (176) carries the rest of panel B, the S3, USB-C and encoder. V6.0 put the walnut's seam, the panels' seam and the chassis's joint on one line and joined the halves with knuckles and six screws (their play pulled panel A proud at the seam).
-    - Nothing joins the two pieces, and nothing mounted crosses the split (9.5 clear). The louver rows are blind 2.5 mm either side of it, so each cut face is solid; panel B's half keeps 2352 mm² of louver (2250 wanted).
+    - Nothing joins the two pieces, and nothing mounted crosses the split (9.5 clear). The louver rows are blind 2.5 mm either side of it, so each cut face is solid; panel B's half keeps 2344 mm² of louver (2250 wanted).
     - **No splice plates:** the spine holds both panels' inner corners, and those four posts' holes are slots, 4.4 along the rows and 3.4 across, so the rows stay level across the seam while the panels butt. All twelve post feet are at one height (V6.0's inner ones stood 1.6 back on the plates), so the chassis prints at the usual 0.24 layers.
     - Only the right piece has a locator. The spine hangs on the panels' standoffs, and panel B is also on the right piece, so the panels place it; its holes underneath are slots. (A second locator at -50 closed a loop through panel B with too little room: review, Dec 20.) It may sit 0.85 closer to the right piece or 1.01 further off than drawn, which the 1.5 split takes.
     - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece. The cleat stop has 1.5 of clearance on cleat A's side, which moves with the spine, and 0.8 on B's (V6.0: 0.8 both).
@@ -289,6 +289,20 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - Auto brightness follows sunrise and sunset, as on any board without the sensor. The firmware is unchanged and still uses a sensor if it finds one.
     - One STEMMA QT cable now runs from the S3 straight to the encoder's left socket: 20 cm should reach (not tried in this case).
     - A sleeve and chassis go together from either side of this change; a new chassis under an old sleeve only leaves the pinhole blind.
+  - **Braced ledges and S3 posts** (Dec 28; both models; not printed). The chassis prints back-down, so a knob press or a plug pushed in bends the encoder's ledges and the S3's posts across their layers. Added: a 45° web, 6.5 deep, under each ledge, and a cone round each post's foot: 9.6 across for the first 3 mm off the back plate, then narrowing to the 6 mm post over the next 7.6. No supports.
+    - Computed on the models (PETG, 4 walls, 15% infill, held rigidly at the screws; target 2), before and after. They are estimates, not a measured strength, and near-identical shapes came out 0.1 to 0.9 apart, so the plug figures mean "about 2", with nothing to spare:
+
+      | Load | 128 (right piece, 4 mm wall) | 64 | 128, 5 mm wall |
+      |---|---|---|---|
+      | Hard knob press, 50 N, all on the ledges | 0.88 → 2.41 | 0.92 → 2.32 | see below |
+      | Hard USB-C plug push, 40 N | 1.16 → 2.00 | 1.11 → 2.13 | not run → 2.87 |
+
+    - An independent review (Dec 29) worked the ledges out with its own model, taking 23 MPa across the layers (Bambu's PETG HF sheet): 2.1 → 4.0 on the 128 with the press spread along the ledges, 1.7 → 2.1 with all of it on their front ends. The second is nearer a real press, since the knob's axis is in front of the ledges. By hand, the plug: about 1.6 → 2.5 at the posts' feet, but about 1.8 at their necks by the board if the screws hold them square, which the cones don't change.
+
+    - A poor print still falls short (0.6 to 0.8 of these loads, by the same check), so dry the PETG and print the chassis hot enough to bond its layers.
+    - The knob feels the same: the ledges are still 0.2 under the encoder's board. The webs close a few mm of louver behind them.
+    - Changed: the 64's chassis and the 128's right piece, 4 and 5 mm walls. A chassis already printed still fits everything.
+    - **The 5 mm wall's right piece had a fault of its own, repaired Dec 29.** The pocket over the encoder's board ran out to the rails' outer faces, which cut both rails, and the ledges on them, free of the top wall: loose slivers 1.6 x 0.69 and 15 tall, and 0.45 for the knob press even with the braces. The pocket now stops between the rails. **Don't print a 5 mm right piece from before this change.** Not strength-checked again since. The 4 mm wall is the default and the one to print.
   - **Removed sets:** with the sheet dropped, `stl/p3-v6-tint/`, `stl/p3x2-v6-tint/` and `stl/p3-v6-grid12/` (git history, main `c30acae`). The 128's chassis files are now `p3x2-v6-chassis-spine-black.stl` and `p3x2-v6-chassis-right-black.stl` (and its window); `p3x2-v6-chassis-A/B` and the splice plates are gone. The renders `img/p3x2-v6-*.png` still show V6.0.
   - **Parts for one board:**
     - The 64: 8 x M3 x 8 flanged button heads (6 back, 2 underneath), 6 standoffs, 2 inserts underneath (plus the case cleat's).

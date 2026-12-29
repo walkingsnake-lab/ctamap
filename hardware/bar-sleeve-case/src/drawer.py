@@ -148,6 +148,8 @@ ENC_X = 0.0                                     # encoder (knob) x in the tray's
 CR_TOP_SKIP = ()                                # more x ranges the top wall's crush ribs keep off (p3x2.py: the sensor hole
                                                 # and the sled screw's counterbore, which its knob position puts under a rib)
 CR_TOP_EXTRA = ()                               # extra top-wall rib positions (p3x2.py: one between the sensor and the knob)
+ENC_RECESS_IN = False                           # the recess stops at the rails' inner faces, so the rails stay joined to the wall (v6p3x2.py's 5 mm
+                                                # wall). False: out to their outer faces, which cuts them free over the board (the V5 pair, as built)
 ENC_RECESS_OPEN = False                         # the recess runs on to the front edge, as the slot does: the board's sides pass
                                                 # under the wall there as the chassis slides in from the back (v6p3x2.py)
 ENC_RECESS = 0.0                                # recess in the top wall's inner face over the encoder board (p3x2.py: the
@@ -423,9 +425,10 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
         ztw = H - WALL - TRAY_CL - TRAY_WT - 1.0
         if encoder:
             cuts.append(box(ENC_X - ENC_SLOT, ENC_X + ENC_SLOT, YF - 1, KY + ENC_HALF + 1.5, ztw, H))
-        if ENC_RECESS and encoder:                                                   # room over the board, out to the rails' outer faces
+        if ENC_RECESS and encoder:                                                   # room over the board, out to the rails (ENC_RECESS_IN)
             hw_, (by0, by1), _ = enc_board()
-            cuts.append(box(ENC_X - hw_ - RAIL_CL - RAIL_W, ENC_X + hw_ + RAIL_CL + RAIL_W, YF - 1 if ENC_RECESS_OPEN else by0 - 1.0, by1 + 1.0, _zw() - 0.01, _zw() + ENC_RECESS))
+            rw_ = 0.0 if ENC_RECESS_IN else RAIL_W
+            cuts.append(box(ENC_X - hw_ - RAIL_CL - rw_, ENC_X + hw_ + RAIL_CL + rw_, YF - 1 if ENC_RECESS_OPEN else by0 - 1.0, by1 + 1.0, _zw() - 0.01, _zw() + ENC_RECESS))
         if sensor:
             cuts.append(cyl_z(SN.SX, SN.SY, ztw, H, SEN_HOLE, 32))
             cuts += sensor_cuts()
