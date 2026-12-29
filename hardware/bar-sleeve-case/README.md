@@ -261,6 +261,7 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - Only the right piece has a locator. The spine hangs on the panels' standoffs, and panel B is also on the right piece, so the panels place it; its holes underneath are slots. (A second locator at -50 closed a loop through panel B with too little room: review, Dec 20.) It may sit 0.85 closer to the right piece or 1.01 further off than drawn, which the 1.5 split takes.
     - The case cleats are 130 long (V6.0: 150), so cleat B stays on the right piece. The cleat stop has 1.5 of clearance on cleat A's side, which moves with the spine, and 0.8 on B's (V6.0: 0.8 both).
     - **Print the two case cleats standing on end, with a brim** (Dec 21; not printed): `p3x2-v6-cleat-case-black-x2.stl` is exported that way, 130 tall on a 12 x 33 mm foot. PETG, 4 walls, 40% infill, 5 mm outer brim, the seam away from the counterbores. Why: the bevel pries the cleat off the chassis at its screws, and printed wall face down that pull is across the layers. Computed with the wall not touching the cleat's back: a hard 50 N press on the knob has a safety factor of 0.62 wall face down and 2.03 on end (target 2); hanging, 3.1 and 9.2. The part's shape is the same, so a cleat already printed flat still fits; just don't press hard on the knob where the wall is hollow behind it.
+    - **Clear the counterbores on those two cleats before the screw heads go in:** on end they print sideways and leave small unsupported roofs (each cleat: 46 mm2 at 17.6 and 117.6 mm up, 11 mm2 at 16.2 and 116.2; the smaller ones are in the 3.4 screw holes).
     - The seam keys are 1 mm shorter than their rebates, so a key cannot hold the seam open.
     - The wall stays 4 mm (V6.1's first draft made 5 the default; `stl/p3x2-v6-wall5/` is the 5 mm option again).
   - **The 128: measure the walnut's shrink before printing a sleeve.**
@@ -303,9 +304,27 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - The knob feels the same: the ledges are still 0.2 under the encoder's board. The webs close a few mm of louver behind them.
     - Changed: the 64's chassis and the 128's right piece, 4 and 5 mm walls. A chassis already printed still fits everything.
     - **The 5 mm wall's right piece had a fault of its own, repaired Dec 29.** The pocket over the encoder's board ran out to the rails' outer faces, which cut both rails, and the ledges on them, free of the top wall: loose slivers 1.6 x 0.69 and 15 tall, and 0.45 for the knob press even with the braces. The pocket now stops between the rails. **Don't print a 5 mm right piece from before this change.** Not strength-checked again since. The 4 mm wall is the default and the one to print.
+  - **The 64's case cleat: print it standing on end, solid, with a brim** (Dec 29; not printed). `p3-v6-cleat-case-black.stl` is exported that way, 150 tall on a 12 x 33 mm foot. PETG, 4 walls, **100% infill** (about 55 g, was 32), 5 mm outer brim, the seam away from the counterbores. Its screws now sit on 5.5 mm of cleat (was 4.0). Same 2 x M3 x 10 button heads: 4.5 mm goes past the cleat, the whole of the 4 mm insert.
+    - Why: the bevel pries the cleat off the chassis at its screws, 7 mm below the edge it pivots on. A hard 50 N knob press puts about 280 N on the right screw.
+    - Computed on the 64's own part, 1.0 kg hung, no friction, the wall not touching the cleat's back; target 2. The two methods share the loads, not the code:
+
+      | Hard knob press, 50 N | 3D Builds' solver | Second solver, real screw head |
+      |---|---|---|
+      | Before: wall face down, 40% infill, 4.0 seat | 0.57 | 1.5 to 2.0 |
+      | On end only | 1.74 | 1.5 to 1.6 |
+      | On end, 5.5 seat | 2.04 | 2.1 to 2.2 |
+      | **On end, 5.5 seat, solid (this one)** | **2.54** | **2.35 to 2.55** |
+      | Not used: on end, 8.0 seat, M3 x 14, 40% infill | 2.38 | 2.8 to 3.0 |
+
+    - They disagree on the old print. 3D Builds holds the counterbore's whole floor, up to its sharp corner, and takes about 15 MPa between layers; the second holds only what a 5.7 mm head covers, and takes 23 MPa (Bambu's PETG HF sheet). Given 3D Builds' two assumptions, the second gives 0.62. Both put the new cleat over 2, but at 15 MPa the second gives it only 1.5 to 1.7: dry the filament and print hot enough to bond the layers.
+    - The weakest case found: if the chassis's back flexes, so that it backs the cleat only at its two screw bosses, the second solver gives 1.6 to 2.3.
+    - Hanging for 10 years: 1.73 → 7.6 (3D Builds), 4.4 → 6.6 (the second, with 3D Builds' allowance for ten years of load).
+    - Clear the counterbores before the screw heads go in: on end they print sideways, with small unsupported roofs (38 mm2 at 27.6 and 127.6 mm up, 15 mm2 at 26.2 and 126.2).
+    - It fits the same chassis and wall cleat as before. A cleat already printed flat still fits; just don't press hard on the knob where the wall is hollow behind it.
+    - Not worked out: how hard an insert can be pulled before it leaves the chassis (the 280 N above).
   - **Removed sets:** with the sheet dropped, `stl/p3-v6-tint/`, `stl/p3x2-v6-tint/` and `stl/p3-v6-grid12/` (git history, main `c30acae`). The 128's chassis files are now `p3x2-v6-chassis-spine-black.stl` and `p3x2-v6-chassis-right-black.stl` (and its window); `p3x2-v6-chassis-A/B` and the splice plates are gone. The renders `img/p3x2-v6-*.png` still show V6.0.
   - **Parts for one board:**
-    - The 64: 8 x M3 x 8 flanged button heads (6 back, 2 underneath), 6 standoffs, 2 inserts underneath (plus the case cleat's).
+    - The 64: 8 x M3 x 8 flanged button heads (6 back, 2 underneath), 6 standoffs, 2 inserts underneath. On a wall, also 2 x M3 x 10 button heads and 2 inserts for the case cleat.
     - The 128: 16 x M3 x 8 flanged button heads (12 back, 4 underneath), 12 standoffs, 4 inserts underneath (8 with the case cleats').
     - Neither takes washers or flat heads. Flanged button heads are not in the Hantof kit.
   - **Printed pieces:** the 128 has three fewer than V6.0 (the splice plates and the light-sensor sled), the 64 one fewer (the sled); otherwise what V6.1 removes is fasteners and steps: 12 washers, 6 screws, 6 inserts and the joining step. The one candidate left for fewer printed pieces is the Boot key as a bench tool.
