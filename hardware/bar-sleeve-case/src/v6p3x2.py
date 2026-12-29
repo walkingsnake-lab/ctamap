@@ -743,7 +743,7 @@ def chassis_half(side):
         t = t ^ S.prism_y(S.rr_cs(BORE_HX - DR.TRAY_CL, BORE_HZ - DR.TRAY_CL, BORE_R - DR.TRAY_CL), 0, D)
         t = t - box(-400, 400, 0, DR.YF + S.RIM_GAP + S.FRONT_CL, -5, H + 5)
         if side == 'B':
-            t = t + S.at_knob(S.ledges())
+            t = t + S.at_knob(S.ledges()) + S.post_cones()
         t = t + S.back_lip()
         t = t + S.pads(t) + S.lands()
     finally:
@@ -1036,6 +1036,7 @@ def check(P, sk):
     rows.append(('the spine, then the right piece (S3), sliding in past the encoder and the seated panels (0.3-70 out)',
                  round(max(max(v(cs.translate([0, q, 0]), sl + P['collar'] + enc + inside), v((cr + s3).translate([0, q, 0]), sl + P['collar'] + enc + inside + cs)) for q in steps), 2)))
     rows.append((f'encoder {S.LEDGE_GAP + 0.1:.1f} lower (a knob press) / chassis: the ledges take it (> 0)', 0.0 if v(enc.translate([0, 0, -S.LEDGE_GAP - 0.1]), ch) > 0.05 else 1.0))
+    rows += S.brace_rows(cr, PANEL_CX)
     for n, s_, c_, sx in (('A', sa, cs, -1), ('B', sb, cr, 1)):
         xr = PANEL_CX + BORE_HX - BORE_R + 0.5               # the relieved outer end (end_relief)
         reg = box(xr, 400, -5, D + 5, -5, H + 5) if sx > 0 else box(-400, -xr, -5, D + 5, -5, H + 5)
@@ -1043,7 +1044,7 @@ def check(P, sk):
         rows.append((f'half {n}: lip round the outer end {eg:.2f} off the seat (0.1 or more: placed by its screws)', 0.0 if eg >= 0.1 else round(0.15 - eg, 2)))
     for n, m in (('A', cs ^ box(-400, 0, -50, 200, -50, 200)), ('B', (cs ^ box(0, 400, -50, 200, -50, 200)) + cr)):
         va = S.vent_area(m.translate([PANEL_CX if n == 'A' else -PANEL_CX, 0, 0]))
-        rows.append((f'louvers, panel {n}\'s half: {va:.0f} mm2 (the single P3 V6: 2433; at least {S.VENT_MIN:.0f})',
+        rows.append((f'louvers, panel {n}\'s half: {va:.0f} mm2 (the single P3 V6: 2425; at least {S.VENT_MIN:.0f})',
                      0.0 if va >= S.VENT_MIN else round(S.VENT_MIN - va, 1)))
     w = sk['seam_walls']
     rows.append((f'diffuser seam: a full grid wall on each half (solid A {w["A"]}, B {w["B"]})', 0.0 if min(w.values()) >= 0.98 and sk['split'] else 1.0))
