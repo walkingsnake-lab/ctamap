@@ -294,13 +294,15 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
 
       | Load | 128 (right piece, 4 mm wall) | 64 | 128, 5 mm wall |
       |---|---|---|---|
-      | Hard knob press, 50 N, all on the ledges | 0.88 → 2.41 | 0.92 → 2.32 | at most 0.23 → **0.45** |
+      | Hard knob press, 50 N, all on the ledges | 0.88 → 2.41 | 0.92 → 2.32 | see below |
       | Hard USB-C plug push, 40 N | 1.16 → 2.00 | 1.11 → 2.13 | not run → 2.87 |
+
+    - An independent review (Dec 29) worked the ledges out with its own model, taking 23 MPa across the layers (Bambu's PETG HF sheet): 2.1 → 4.0 on the 128 with the press spread along the ledges, 1.7 → 2.1 with all of it on their front ends. The second is nearer a real press, since the knob's axis is in front of the ledges. By hand, the plug: about 1.6 → 2.5 at the posts' feet, but about 1.8 at their necks by the board if the screws hold them square, which the cones don't change.
 
     - A poor print still falls short (0.6 to 0.8 of these loads, by the same check), so dry the PETG and print the chassis hot enough to bond its layers.
     - The knob feels the same: the ledges are still 0.2 under the encoder's board. The webs close a few mm of louver behind them.
     - Changed: the 64's chassis and the 128's right piece, 4 and 5 mm walls. A chassis already printed still fits everything.
-    - **The 5 mm wall's right piece is still weak at the knob** (0.45; at most 0.23 before the braces): not at the ledges, but in the top wall, where the pocket over the encoder's board leaves a lip about 0.65 thick beside the slot. Not fixed: the 4 mm wall is the one to print until that lip is redrawn.
+    - **The 5 mm wall's right piece had a fault of its own, repaired Dec 29.** The pocket over the encoder's board ran out to the rails' outer faces, which cut both rails, and the ledges on them, free of the top wall: loose slivers 1.6 x 0.69 and 15 tall, and 0.45 for the knob press even with the braces. The pocket now stops between the rails. **Don't print a 5 mm right piece from before this change.** Not strength-checked again since. The 4 mm wall is the default and the one to print.
   - **Removed sets:** with the sheet dropped, `stl/p3-v6-tint/`, `stl/p3x2-v6-tint/` and `stl/p3-v6-grid12/` (git history, main `c30acae`). The 128's chassis files are now `p3x2-v6-chassis-spine-black.stl` and `p3x2-v6-chassis-right-black.stl` (and its window); `p3x2-v6-chassis-A/B` and the splice plates are gone. The renders `img/p3x2-v6-*.png` still show V6.0.
   - **Parts for one board:**
     - The 64: 8 x M3 x 8 flanged button heads (6 back, 2 underneath), 6 standoffs, 2 inserts underneath (plus the case cleat's).

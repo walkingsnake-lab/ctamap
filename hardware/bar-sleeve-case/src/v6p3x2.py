@@ -234,6 +234,7 @@ def set_slots():
 
 RIM_DEG, RIM_IN = 55.0, 2.0        # V6.1: the rim on a 55 deg seat (0.70 of the 45 deg seat's outward push on the walls, as V7's
                                    # long edges; here all round) reaching 2.0 in from the bore (V6.0: 45 deg, 1.2)
+RIM_COUPON_H = 113.3              # the committed coupon's height as drawn (the 4 mm wall's sleeve)
 RIM_COUPON_X, RIM_COUPON_Y = 70.0, 16.0   # V6.1's rim-end coupon: half B's outer 70 mm, its front 16 (V7's size)
 KEY_END = 0.5                      # V6.1: each seam key this much shorter than its rebate at each end (V6.0: 0, both PX.JP_L), so a
                                    # key a touch long, its first layer's flare or epoxy in the rebate's end cannot hold the seam open
@@ -642,6 +643,8 @@ if THICK:                          # V6P3X2_WALL: the collar on the thicker slee
     SN.EB_BOT += THICK
     DR.ENC_RECESS = 1.2             # ... and the board's top face would sit 0.05 into chassis B's top wall: the V5 pair's pocket over
                                     # the board (p3x2.py, same 5 mm wall, same 0.05), 1.3 of wall left over it
+    DR.ENC_RECESS_IN = True         # ... between the rails, as the P4 and P5 pairs': out to their outer faces it cut both rails free of the wall
+                                    # over the board, 1.6 x 0.69 slivers 15 tall (independent review, Dec 29)
     DR.ENC_RECESS_OPEN = True       # run on to the front edge, as the slot: the board's sides pass under it as the chassis slides in
 S.UB_DEEPER = 0.5 * THICK          # as the skin stage: the counterbores and the screws from below
 set_slots()
@@ -980,7 +983,8 @@ def check(P, sk):
         bb = sl.bounding_box(); hc = bb[5] - bb[2]             # the coupon is the sleeve's full height
         print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small is '
               f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} shorter in the bore, more than the diffusers\' room along x (the rows: {k_rel * 100:g}%): '
-              f'set it from the rim-end coupon ({hc:.1f} high as drawn at this {SLEEVE_WALL:g} mm wall: 1 - measured / {hc:.1f}) before printing a sleeve')
+              f'set it from the rim-end coupon before printing a sleeve: 1 - measured / drawn. The committed one is {RIM_COUPON_H} high as drawn, for either wall'
+              + ('' if abs(hc - RIM_COUPON_H) < 0.05 else f' (this {SLEEVE_WALL:g} mm build wrote its own, {hc:.1f} high: don\'t mix them up)'))
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))

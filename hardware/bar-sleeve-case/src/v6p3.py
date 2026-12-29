@@ -209,14 +209,16 @@ LEDGE_Y0 = 3.5                   # ... from this far behind the board's centre (
 # Braces (Dec 28, owner). The chassis prints back-down, so a knob press or a plug pushed in bends the ledges and the S3's
 # posts across their layers, worst where they meet the back. A stress check (3D Builds; model only, nothing printed; target 2),
 # without them / with them: a hard 50 N press all on the ledges 0.88 / 2.41 (the 64: 0.92 / 2.32); a hard 40 N plug push
-# 1.16 / 2.00 (the 64: 1.11 / 2.13). Both narrow as they rise off the bed, so neither needs supports. The 128's 5 mm wall is
-# still weak at the knob (0.45), in the top wall's lip under ENC_RECESS, not here (DESIGN-HISTORY.md, Dec 28).
+# 1.16 / 2.00 (the 64: 1.11 / 2.13). Both narrow as they rise off the bed, so neither needs supports. BRACE_MIN
+# below is the shape those figures were run on; brace_rows() holds the build to it.
 LEDGE_WEB = 6.5                  # a 45 deg web under each ledge at the louver band, this deep and this long, as wide as the ledge
                                  # and its rail. Where a louver slot opens behind it, the slot is blind there (TIE_BLIND of band
                                  # left, as under the other blind stretches), so the web stands on solid plastic
 POST_CONE = (4.8, 52.4)          # a cone round each S3 post: this radius from the back plate up to its pad's face, then narrowing to
                                  # the post at this y (the S3's parts reach back to 52.3; the screws' pilots end at 47.3). Any wider and
                                  # the top right one meets the status light's bore
+BRACE_MIN = (6.4, 4.7, 3.8)      # brace_rows(): the web at least this deep, and the cone at least these radii at the pad's face and half way
+                                 # up. Written out, not taken from the two settings above, so shrinking those fails the check
 PIX = (1.5, -11.0, -8.4, 0.9)    # the encoder's NeoPixel: half width, its front and back edges from the board's centre (y), its
                                  # height. Measured Nov 26 from Adafruit's photo of the 5880 (mounting holes 20.32 apart for scale):
                                  # 3.0 x 2.6, centred on the board, between the front holes. Its height is still assumed
@@ -524,8 +526,8 @@ def post_cones():
 
 
 def brace_rows(ch, dx=0.0):
-    """the braces stand on solid plastic (nothing of them starts in mid-air over the bed) and leave the light tube and the Boot
-    key's bore open. dx: the panel's centre in the case (v6p3x2.py)"""
+    """the braces are there at their tested size (BRACE_MIN), stand on solid plastic (nothing of them starts in mid-air over the
+    bed) and leave the light tube and the Boot key's bore open; the rails the ledges hang from are joined to the top wall. dx: the panel's centre in the case (v6p3x2.py)"""
     ch = ch.translate([-dx, 0, 0])
     rows, y_in = [], DR.Y1 - DR.LV_DEPTH
     hw, _, (bz0, _) = DR.enc_board()
@@ -541,6 +543,20 @@ def brace_rows(ch, dx=0.0):
     rows.append(('S3 post cones: room under their feet, down to the back plate', round(sum((f - ch).volume() for f in feet), 2)))
     bores = [cyl_y(*DR._xz(DR.S3_NEO), DR.PCB_Y0 + 3.2, DR.Y1 - DR.WIN_T - 0.05, 4.4, 48), cyl_y(*DR._xz(DR.S3_BOOT), DR.PCB_Y0 + 4.1, DR.Y1 - 2.0, 2.5, 24)]
     rows.append(('status-light tube and Boot bore / chassis (open past the cones)', round(sum((b ^ ch).volume() for b in bores), 2)))
+    d, r_foot, r_mid = BRACE_MIN
+    xs = [sorted((sx * (hw + DR.RAIL_CL - LEDGE_W + 0.15) + KX, sx * (hw + DR.RAIL_CL + DR.RAIL_W - 0.45) + KX)) for sx in (-1, 1)]
+    miss = [(along_x([(y_in - d, zt), (y_in, zt - d), (y_in, zt)], a, b) - ch).volume() for a, b in xs]
+    rows.append((f'ledge webs: short of {d:g} deep, the worse side (the shape that was strength-checked)', round(max(miss), 2)))
+    y_pad, y_mid = DR.Y0 - 3.0, (DR.Y0 - 3.0 + 52.4) / 2
+    miss = [(Manifold.cylinder(y_pad - y_mid, r_foot, r_mid, 64).rotate([90, 0, 0]).translate([hx, y_pad, hz]) - ch).volume() for hx, hz in DR.S3_HOLES]
+    rows.append((f'S3 post cones: short of radius {r_foot:g} at the foot and {r_mid:g} half way up, the worst post', round(max(miss), 2)))
+    _, (by0, _), (_, bz1) = DR.enc_board()
+    zw = DR._zw() + DR.ENC_RECESS
+    miss = []
+    for sx in (-1, 1):                                          # each rail, past its lead-in, from its foot up into the wall over it
+        a, b = sorted((sx * (hw + DR.RAIL_CL + 0.1) + KX, sx * (hw + DR.RAIL_CL + DR.RAIL_W - 0.1) + KX))
+        miss.append((box(a, b, by0 + 2.3, y_in, bz1 - DR.RAIL_LAP + 0.1, zw + 0.5) - ch).volume())
+    rows.append(('encoder rails: gap between a rail and the top wall it hangs from, the worse side', round(max(miss), 2)))
     return rows
 
 
