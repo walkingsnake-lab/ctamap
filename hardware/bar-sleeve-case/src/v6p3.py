@@ -148,6 +148,8 @@ SLEEVE_SHRINK = float(os.environ.get('V6_SLEEVE_SHRINK', '0'))     # V6.1: how m
 CHASSIS_SHRINK = float(os.environ.get('V6_CHASSIS_SHRINK', '0'))   # the bed, and the chassis's: their STLs are written that much
                                  # larger (the frames and checks stay as printed, as diffuser's DIFF_SHRINK). 0 until measured: a
                                  # sleeve and a chassis half calipered across the bed (the owner's Dec 20 list)
+for _k in (SLEEVE_SHRINK, CHASSIS_SHRINK):   # PLA and PETG print 0.1 to 0.5% small; more is a misread (V6.1's sheet gave the
+    assert -0.002 <= _k <= 0.008, f'shrink {_k:.4f}: outside -0.2 to 0.8%, check the reading and the drawn height'   # coupon as 115.3, not 113.3: 1.7%)
 FRONT_CL = 0.3                   # the chassis's front edge stays this far behind the diffuser's flange
 STANDOFF_L, STANDOFF_AF = 30.0, 5.5          # M3 male-female hex standoff in each panel insert
 # V6.1: no washers (owner, Dec 20: they got skipped, a fiddly step, and a skipped set left the panels 0.5 back with the

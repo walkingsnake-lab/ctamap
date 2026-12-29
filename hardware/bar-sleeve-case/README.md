@@ -264,8 +264,8 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - The seam keys are 1 mm shorter than their rebates, so a key cannot hold the seam open.
     - The wall stays 4 mm (V6.1's first draft made 5 the default; `stl/p3x2-v6-wall5/` is the 5 mm option again).
   - **The 128: measure the walnut's shrink before printing a sleeve.**
-    1. Print `coupons/coupon-p3x2-v6-rim-end-B-walnut.stl` in PLA Matte. It is 115.3 high as drawn; send the reading.
-    2. The halves are then rebuilt with `V6_SLEEVE_SHRINK = 1 - m / 115.3`. Uncompensated, a sleeve 0.25% small is 1.01 shorter in the bore than drawn, more than the diffusers' 0.60 of room along x.
+    1. Print `coupons/coupon-p3x2-v6-rim-end-B-walnut.stl` in PLA Matte. It is 113.3 high as drawn (the 4 mm wall's; the 5 mm wall's sleeve is 115.3, and has no coupon of its own: use this one for both); send the reading.
+    2. The halves are then rebuilt with `V6_SLEEVE_SHRINK = 1 - m / 113.3` (until Dec 28 this sheet said 115.3, which would have read a perfect print as 1.7% small; the build now refuses a figure outside -0.2 to 0.8%). Uncompensated, a sleeve 0.25% small is 1.01 shorter in the bore than drawn, more than the diffusers' 0.60 of room along x.
     3. Also print `coupon-p3x2-v6-underside-B-walnut.stl` (a flanged head's counterbore and the 3.3 locator; 60 tall on a 6 mm footprint, so with a brim) and `coupon-p3x2-v6-seam-posts-black.stl` (the spine's middle 28 mm, in the chassis PETG: screw both panels' inner corners to it and check the rows line up across the seam).
     - `V6_CHASSIS_SHRINK` does the same for the chassis (both models).
   - **Glue-up (128).**
