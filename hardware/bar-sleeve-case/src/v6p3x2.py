@@ -3,7 +3,8 @@ Units mm. Not printed.
 
     python3 v6p3x2.py ../stl/p3x2-v6      # the print set (p3x2-v6-*.stl, reused parts and coupons included) and the checks
     V6_SLEEVE_SHRINK=<k> python3 ...      # the walnut halves written 1 / (1 - k) larger across the bed: set it from the
-                                          # rim-end coupon (115.3 high as drawn) BEFORE printing a sleeve (the build's NOTE)
+                                          # rim-end coupon (113.3 high as drawn at the 4 mm wall) BEFORE printing a sleeve
+                                          # (the build's NOTE gives the height for the wall it built)
 
 V6.1 (Dec 20; the owner: "nothing should have to be just right"; reviewed independently at each stage): v6p3.py's V6.1
 (the seat the one depth datum, the diffusers RIM_GAP 0.4 behind the rim, no washers, flanged button heads in counterbores
@@ -192,7 +193,7 @@ os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEV
 # through panel B with too little room; a row keeps it to one). So the spine's holes see the walnut's own shrink over the distance from the locator (100 and 192
 # mm), which pulls them toward +x, a seam left open at glue-up, which pushes them toward -x, and the spine's own PETG
 # shrink about panel A's centre; the right piece's +142 sees a sleeve SHRINK_MAX off it. Uncompensated, the walnut takes
-# SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the rim-end coupon's 115.3 height), SLEEVE_K_RES either way.
+# SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the rim-end coupon's height: 113.3 at the 4 mm wall), SLEEVE_K_RES either way.
 LOCATOR_X = 50.0
 SLOTS = {-142: (-0.60, 0.30), -50: (-0.30, 0.30), 142: (-0.30, 0.30)}
 SHRINK_MAX = 0.0023                # 0.23%: the right piece against the sleeve, either way, at +142 (its flange still over the hole)
@@ -976,9 +977,10 @@ def check(P, sk):
     k_rel = SLEEVE_K_RES + 0.0005                              # the diffusers' ends: the walnut compensated (V6_SLEEVE_SHRINK) and
     rows += S.end_rows(sl, {'diffusers': dif, 'three-part diffusers': P['diffuser3']}, v, PANEL_CX + BORE_HX, k_rel=k_rel, k_print=0.0)   # theirs (DIFF_SCALE)
     if not S.SLEEVE_SHRINK:
+        bb = sl.bounding_box(); hc = bb[5] - bb[2]             # the coupon is the sleeve's full height
         print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small is '
               f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} shorter in the bore, more than the diffusers\' room along x (the rows: {k_rel * 100:g}%): '
-              f'set it from the rim-end coupon (115.3 high as drawn) before printing a sleeve')
+              f'set it from the rim-end coupon ({hc:.1f} high as drawn at this {SLEEVE_WALL:g} mm wall: 1 - measured / {hc:.1f}) before printing a sleeve')
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))
