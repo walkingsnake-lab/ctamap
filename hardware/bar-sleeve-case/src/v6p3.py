@@ -20,8 +20,10 @@ at 0.05 to 0.2. V6.1 keeps one depth datum, the seat, and gives every other fit 
 - The back screws' seat 3.4 from the back (V6.0: 3.45).
 - Shrink settings: V6_SLEEVE_SHRINK / V6_CHASSIS_SHRINK write the sleeve or chassis that much larger across the bed
   (0 until a print is calipered).
+- **No light sensor** (owner, Dec 21): its pinhole in the sleeve, its sled, the sled's hooks and the two holes in the
+  chassis's top wall are gone. Auto brightness follows sunrise and sunset, as it does on any board without the sensor.
 What stays: the sleeve, the chassis's shape, the diffuser (V6.0's, its ends 0.3 off the bore), the collar, knob, encoder
-rails, the light sensor, cleats, labels.
+rails, cleats, labels.
 
 What it is (V6, Nov 27): the P4's V6 (v6.py) brought to the P3, with one structural difference kept on purpose. The P3's walnut
 prints in one piece, so it stays the V5 one-piece sleeve and slides on from the front over the chassis, which goes in
@@ -41,8 +43,8 @@ inside is the P4 V6's:
   - two screws from below into inserts in V5's bottom bosses (V6.1: flanged button heads in counterbores, above; V6.0's
     were flat heads in draw-bore countersinks). A land round each screw (V6's lands()) so the walnut is clamped onto PETG;
   - V5's knob hole (24, teardrop), for V5's collar.
-- **Knob** toward the right end (KX, 45 mm from it, as on the V5 double-wide; V6P3_KNOB_X moves it), the light sensor
-  40 mm toward the centre (p3x2.py's grouping). The encoder's QT cable from the sensor goes into its left socket.
+- **Knob** toward the right end (KX, 45 mm from it, as on the V5 double-wide; V6P3_KNOB_X moves it). The S3's QT cable
+  goes straight to the encoder's left socket (V6.1: no light sensor between them).
 - **Knob, collar, encoder: V5's** (Nov 26: the P3's knob is meant to be smaller than the P4's). V5's 30 mm knob
   (stl/bar-knob.stl) on V5's 35 mm collar (collar.py, built for the 4 mm wall), the encoder clamped up into the collar
   by its nut before the chassis goes in, and V5's open slot and rails in the chassis's top wall, which slide past it.
@@ -50,7 +52,7 @@ inside is the P4 V6's:
   39 mm knob to hide its screws; it is in git history (PR #557, commits up to df03719). What V6 adds here: two
   **ledges** under the board's side edges behind its QT sockets, LEDGE_GAP under it, ramped at the front: a knob press
   that moves the encoder down that far lands in the chassis, not only in the walnut.
-- **Diffuser** built here (diffuser.py), riding on the panel RIM_GAP behind the rim; **sensor sled, Boot key**: V5's
+- **Diffuser** built here (diffuser.py), riding on the panel RIM_GAP behind the rim; **Boot key**: V5's
   (stl/), reused.
 - **Underneath**: marks.py's two label recesses, as on the V5 shell and the P4 (label_cuts()).
 - **Cleats** (Nov 27): the P4 V6's design: a 60 deg bevel, a stop outside each end of the case cleat, pockets, three
@@ -61,7 +63,7 @@ Assembly in V5's order (the panel's top edge passes where the encoder's board ha
 2. Sleeve on its hood: panel in from the back, standoffs up, forward onto the rim. No washers.
 3. Sleeve top down: the collar in its hole, the encoder up into it from inside, nut on (V5: README "Encoder"); its QT
    cable plugged in and routed down.
-4. Turn the sleeve face down again (the diffuser on the rim). Chassis (S3, sensor, sled on it; the cables to the S3
+4. Turn the sleeve face down again (the diffuser on the rim). Chassis (S3 on it; the cables to the S3
    plugged in) slides in from the back, its lip onto the seat, its posts over the standoffs. Then, face down throughout
    (the chassis rests on the seat by its weight):
    a. start the two from below loose, the right one (the locator) first: they hold the chassis where the sleeve puts it;
@@ -87,9 +89,11 @@ from manifold3d import Manifold, CrossSection, JoinType
 import case as C
 import case2 as V
 # The knob toward the right end (owner, Nov 26: "similar to the V5 double-wide"): 45 mm from the end as on p3x2.py (x +162 on
-# its 414 case), the light sensor 40 mm toward the centre (p3x2.py's grouping). Set before sensor.py loads (it reads it once)
+# its 414 case)
 KX = float(os.environ.get('V6P3_KNOB_X', str(C.HW - 45.0)))
-V.SENSOR_X = KX - 40.0
+V.SENSOR_X = KX - 40.0           # V6.0's light sensor, 40 mm toward the centre. V6.1 has none (owner, Dec 21); this still places
+                                 # the V5 tray the rows compare with, and the row that finds the top walls solid there. Set
+                                 # before sensor.py loads (it reads it once)
 import plate3 as P3
 import drawer as DR
 import collar as CO
@@ -100,6 +104,7 @@ from case import box, cyl_y, cyl_z, prism_y, rr_cs, ADD, ZC, H, D, WALL, HW, KY,
 
 DR.configure_shell()
 V.BACKDOWN = True
+V.SENSOR_PRINTED = V.SENSOR_POCKET = False   # V6.1: no light-sensor pinhole, and no blind pocket for one
 RIM_IN = 1.9                     # V6.1: the rim reaches this far in from the bore (V6.0: 1.2) on its 45 deg seat, so with the
                                  # wider RIM_GAP it still hides the diffuser's face edge by DIFF_COVER (end_rows); its peak stays
                                  # 0.2 behind the bottom lip's front edge (case2.seat_peak), the lit cells 2.75 inside it.
@@ -113,8 +118,8 @@ DIFF_K_REL = 0.001               # rows: the sleeve this much shorter than the d
                                  # V6_SLEEVE_SHRINK is set), which the diffuser's room along x takes
 DR.ENC_X = KX
 CO.TIP_BACK = False              # the collar's teardrop to the front, as the back-down sleeve's hole (drawer.py)
-DR.SLED_SCREW = (V.SENSOR_X + 8.0, DR.SLED_SCREW[1])     # the sled's front screw 8 mm from the chip toward the knob (p3x2.py)
-PLUG_SIDE = -1                   # the encoder's QT cable in its left socket, toward the sensor (S3 -> sensor -> encoder): the
+DR.SLED_SCREW = (V.SENSOR_X + 8.0, DR.SLED_SCREW[1])     # the V5 tray's, for the rows (as V.SENSOR_X)
+PLUG_SIDE = -1                   # the encoder's QT cable in its left socket (V6.0's, from the sensor; the S3's own now): the
                                  # notch, the plug and the way in are drawn on the right and mirrored when this is -1
 
 
@@ -221,7 +226,7 @@ UNDER_XY = [(sx * x, DR.BOT_Y) for sx in (-1, 1) for x in C.SCREW_XS]      # the
 # blind stretches over the two screw bosses (x +/-46, 13 mm) already sit there. Tied: 40 mm of the top band, 42 of the
 # bottom (V5: 6 and 26; the P4's spacing: 66 and 71); the longest free stretch ~38 mm (V5 P3's ~77 never pressed in), and
 # the lip now holds the sleeve's back edge. With the top band's slots turned to slope down going inward (drawer.TOP_FALL:
-# its top row, cut short by the top wall before, opens fully, and no slot ends in the rails or the sensor's hooks):
+# its top row, cut short by the top wall before, opens fully, and no slot ends in the rails):
 # 2367 mm2 through, 95% of V5's 2489 (the ties alone: 84%).
 TIES = dict(top=[(-20.0, -4.0)], bottom=[(4.7, 20.7)])
 BLIND = dict(top=[(-56.0, -44.0), (44.0, 56.0)], bottom=[])   # 12 mm: the falling slots (below) would nick the cleat's bosses
@@ -441,7 +446,7 @@ def base_tray():
     saved = DR.FASTEN, DR.INSERT_D, DR.INSERT_L
     DR.FASTEN, DR.INSERT_D, DR.INSERT_L = FASTEN, INS_D, INS_DEPTH            # the cleat's and the bottom screws' bosses
     try:
-        t = DR.tray(post_dy={c: FOOT_DY for c in DR.CORNERS}, ties=TIES, blind=BLIND, boss_blind=True)   # V5's slot and rails at ENC_X
+        t = DR.tray(post_dy={c: FOOT_DY for c in DR.CORNERS}, ties=TIES, blind=BLIND, boss_blind=True, sensor=False)   # V5's slot and rails at ENC_X
     finally:
         DR.FASTEN, DR.INSERT_D, DR.INSERT_L = saved
     with DR._foot(FOOT_DY):
@@ -662,8 +667,17 @@ def under_screws(dx=0.0, dy=0.0, face=0.0):
 def build():
     return dict(sleeve=sleeve(), chassis=chassis(), collar=collar(), panel=panel_p3(),
                 diffuser=diffuser_in_case(), standoffs=standoffs(), encoder=encoder(), s3=DR.s3_envelope(),
-                sensor=DR.sensor_envelope() + DR.sensor_plugs(), sled=DR.sled(), screws=screws(),
+                screws=screws(),
                 **(dict(tint=tint_sheet().sheet()) if C.TINT else {}))
+
+
+def no_sensor_rows(sl, ch, top, dx=0.0):
+    """V6.1: both top walls solid where V6.0's light sensor looked through them and its sled's screw came in (top: the
+    sleeve's top face; dx: the panel's centre in the case, v6p3x2.py)"""
+    at = lambda z0, z1: box(V.SENSOR_X + dx - 6.0, DR.SLED_SCREW[0] + dx + 4.0, SN.SY - 8.0, SN.SY + 6.0, z0, z1)
+    s, c = at(H - WALL + 0.05, top - 0.05), at(ZIN1 + 0.05, ZO1 - 0.05)
+    return [('light sensor gone: the sleeve\'s top wall solid where its pinhole was', round((s - sl).volume(), 2)),
+            ('light sensor gone: the chassis\'s top wall solid where its hole and the sled\'s screw were', round((c - ch).volume(), 2))]
 
 
 def tint_sheet():
@@ -811,7 +825,7 @@ def check(P):
     """overlap volumes (mm3) that should be zero, and the ways in"""
     v = lambda a, b: round((a ^ b).volume(), 2)
     ch, sl, col = P['chassis'], P['sleeve'], P['collar']
-    dif, pan, so, enc, s3, sen = P['diffuser'], P['panel'], P['standoffs'], P['encoder'], P['s3'], P['sensor']
+    dif, pan, so, enc, s3 = P['diffuser'], P['panel'], P['standoffs'], P['encoder'], P['s3']
     S = P['screws']
     saved, DR.TOP_FALL = DR.TOP_FALL, False
     try:
@@ -829,11 +843,11 @@ def check(P):
             ('diffuser 0.25 further back / chassis (its flange has that behind it)', v(dif.translate([0, 0.25, 0]), ch)),
             ('chassis / standoffs', v(ch, so)),
             ('chassis / S3, beyond the V5 tray less the post relief (its posts stand in the envelope)', round(v(ch, s3) - v(v5 - s3_post_relief(), s3), 2)),
-            ('chassis / sensor and its plugs', v(ch, sen)), ('chassis / sensor sled', v(ch, P['sled'])),
+            *no_sensor_rows(sl, ch, H),
             ('chassis / encoder and its QT plug, seated', v(ch, enc)),
             ('collar, less its crush ribs (V5: 0.15 into the walnut, meant) / sleeve, chassis, encoder', v(plain_collar(), sl + ch + enc)),
-            ('standoffs / encoder, S3, sensor', v(so, enc + s3 + sen)),
-            ('encoder / panel, S3, sensor, sled', v(enc, pan + s3 + sen + P['sled'])),
+            ('standoffs / encoder, S3', v(so, enc + s3)),
+            ('encoder / panel, S3', v(enc, pan + s3)),
             ('the NeoPixel 1.0 taller than drawn, 0.5 bigger round / chassis, collar',
              v(at_knob(box(-PIX[0] - 0.5, PIX[0] + 0.5, KY + PIX[1] - 0.5, KY + PIX[2] + 0.5, SN.EB_TOP, SN.EB_TOP + PIX[3] + 1.0)), ch + col))]
     # screws
@@ -841,7 +855,7 @@ def check(P):
     ch_open = ch - box(-400, 400, BOSS_Y + P3.SO_FLOOR - 0.01, BOSS_Y + P3.SO_FLOOR + 0.03, -5, H + 5)
     rows.append(('back screws / chassis (holes open)', v(S['back'], ch_open)))
     rows += post_rows(ch_open, ch, S['back'], standoff_list(), v)
-    rows.append(('back screws / panel, S3, sensor, encoder', v(S['back'], pan + s3 + sen + enc)))
+    rows.append(('back screws / panel, S3, encoder', v(S['back'], pan + s3 + enc)))
     # USB-C (v6.check)
     py, pz = DR.PORT_Y, DR.PORT_Z
     plg = box(DR.S3_EDGE + 0.5, HW + 20, py - 3.5, py + 3.5, pz - 6.425, pz + 6.425)
@@ -869,8 +883,8 @@ def check(P):
     front = pan + so + dif                                         # V5's order: the panel first (its top edge passes where the
     rows.append(('panel, standoffs, diffuser into the sleeve first (0.3-70 mm out)',   # encoder's board hangs), ...
                  round(max(v(front.translate([0, q, 0]), sl) for q in steps), 2)))
-    cha = ch + s3 + sen + P['sled']                                # ... then the encoder into its collar, then the chassis
-    rows.append(('chassis (S3, sensor, sled) sliding in past the encoder in its collar and the seated panel (0.3-70 mm out)',
+    cha = ch + s3                                                  # ... then the encoder into its collar, then the chassis
+    rows.append(('chassis (S3) sliding in past the encoder in its collar and the seated panel (0.3-70 mm out)',
                  round(max(v(cha.translate([0, q, 0]), sl + col + enc + front) for q in steps), 2)))
     rows.append(('the panel slid in after the encoder would hit its board (> 0: hence the order)', 0.0 if max(v(front.translate([0, q, 0]), enc) for q in (4, 8, 16)) > 1 else 1.0))
     rows.append((f'encoder {LEDGE_GAP + 0.1:.1f} lower (a knob press) / chassis: the ledges take it (> 0)', 0.0 if v(enc.translate([0, 0, -LEDGE_GAP - 0.1]), ch) > 0.05 else 1.0))
@@ -924,9 +938,6 @@ if __name__ == '__main__':
     print(save(DR.status_window(), f'{pre}chassis-window-translucent', frame=P['chassis'], shrink=CHASSIS_SHRINK))
     t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-pla.stl')      # V5's collar for the 4 mm wall; PLA Matte from the shell's spool (README, Fixed decisions: Knob and collar)
     print(f'{pre}encoder-collar-pla: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
-    for m, name in ((DR.sled(), 'sensor-sled-black'),):
-        me = m.to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
-        t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
     cc, wc, CLT = cleats()
     for m, name, rot in ((cc, 'cleat-case-black', -90), (wc, 'cleat-wall-black', 90)):   # case cleat wall face down; wall cleat front face down
         me = m.rotate([rot, 0, 0]).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
@@ -943,7 +954,7 @@ if __name__ == '__main__':
     for a, b in reused:
         shutil.copyfile(os.path.join(here, '..', 'stl', a + '.stl'), os.path.join(out, pre + b + '.stl'))
     print('reused:', ', '.join(pre + b for _, b in reused))
-    print(dict(case=[round(2 * HW, 1), round(H, 1), D], wall=WALL, rim_gap=RIM_GAP, rebate=(REB_T, round(D - SEAT_Y, 2)), knob_x=KX, sensor_x=V.SENSOR_X,
+    print(dict(case=[round(2 * HW, 1), round(H, 1), D], wall=WALL, rim_gap=RIM_GAP, rebate=(REB_T, round(D - SEAT_Y, 2)), knob_x=KX,
                post_seat_from_back=round(DR.Y1 - (BOSS_Y + P3.SO_FLOOR), 2), under_tip_past_boss=round(ub_depth() + UB_L - ZO0, 2),
                sleeve_shrink=SLEEVE_SHRINK, chassis_shrink=CHASSIS_SHRINK))
     hits = 0

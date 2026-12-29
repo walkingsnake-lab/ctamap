@@ -238,7 +238,7 @@ SLED_CB_D, SLED_CB_DEPTH, SLED_CLEAR = 5.0, 1.8, 2.8   # counterbore in the tray
 
 
 def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=None, extra_cuts=(), blank=False, post_dy=None,
-         s3=None, controls=None, encoder=None, ties=None, blind=None, boss_blind=False):
+         s3=None, controls=None, encoder=None, ties=None, blind=None, boss_blind=False, sensor=None):
     """the v5 tray. The split options are for trays split in two (p4.py), and their defaults give the one-piece tray:
     top_bar: half width of the solid bar across the middle of the top louver rows (LV_SPLIT / 2);
     bottom_gap: half width of a gap in the bottom louver rows at the middle (0: none);
@@ -252,7 +252,8 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
     slot and rails and the light sensor (bar128.py: tray B keeps the S3, tray A takes the controls at ENC_X / the
     sensor's x). post_dy: {(x, z): dy} moves those posts' feet back by dy (bar128.py: the inner posts stand on its
     splice plates). encoder=False drops only the encoder's slot and rails in the top wall and keeps the light sensor
-    (p5.py: its knob is on the right end wall). ties: {'top': [(x0, x1), ...], 'bottom': [...]}: stretches where the louver rows are left solid, so the
+    (p5.py: its knob is on the right end wall). sensor=False drops only the light sensor: its hooks, the hole over its chip
+    and the sled screw's (v6p3.py, V6.1). ties: {'top': [(x0, x1), ...], 'bottom': [...]}: stretches where the louver rows are left solid, so the
     band there ties the wall to the back plate (p4v55.py). blind: the same lists, but the slots are still cut from the back
     face there and stop TIE_BLIND short of the band's inner face: the louvers look unbroken from behind and the band's
     inner TIE_BLIND mm is the tie."""
@@ -261,6 +262,7 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
     controls = (not blank) if controls is None else controls
     rib_slot = encoder is None or bool(encoder)             # the top crush ribs keep off the knob slot's place unless told there is none
     encoder = controls if encoder is None else (encoder and controls)
+    sensor = controls if sensor is None else (sensor and controls)
     outer = rr_cs(BORE_HX - TRAY_CL, BORE_HZ - TRAY_CL, BORE_R - TRAY_CL)
     inner = rr_cs(BORE_HX - TRAY_CL - TRAY_WT, BORE_HZ - TRAY_CL - TRAY_WT, BORE_R - TRAY_CL - TRAY_WT)
     t = prism_y(outer, Y0, Y1) + (prism_y(outer, YF, Y0 + 0.01) - prism_y(inner, YF - 1, Y0 + 0.02))
@@ -310,7 +312,8 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
         t = t + cyl_y(*_xz(S3_BOOT), btop + 1.0, Y0 + 0.01, 5.0, 32)
     if controls:
         # light sensor mount (pillars or sled hooks)
-        t = t + sensor_mount()
+        if sensor:
+            t = t + sensor_mount()
         if encoder:
             t = t + enc_rails()
     # cleat nut bosses
@@ -384,7 +387,7 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
                     for q in (-scx, scx):
                         sl = sl - box(q - 6.5, q + 6.5, Y0 - 20, y_in + TIE_BLIND, -5, H + 5)
             if zc > ZC and controls:                                         # blind behind the sensor sled's hooks
-                for g0, g1 in louver_gaps(zc, r, encoder):
+                for g0, g1 in louver_gaps(zc, r, encoder, sensor):
                     sl = sl - box(g0, g1, Y0 - 20, y_in + LV_BLIND, -5, H + 5)
             cuts.append(sl)
     # bottom screw holes and nut pockets
@@ -423,8 +426,9 @@ def tray(top_bar=None, bottom_gap=0.0, ribbon_hooks=None, hook_lip=1.5, tie_x0=N
         if ENC_RECESS and encoder:                                                   # room over the board, out to the rails' outer faces
             hw_, (by0, by1), _ = enc_board()
             cuts.append(box(ENC_X - hw_ - RAIL_CL - RAIL_W, ENC_X + hw_ + RAIL_CL + RAIL_W, YF - 1 if ENC_RECESS_OPEN else by0 - 1.0, by1 + 1.0, _zw() - 0.01, _zw() + ENC_RECESS))
-        cuts.append(cyl_z(SN.SX, SN.SY, ztw, H, SEN_HOLE, 32))
-        cuts += sensor_cuts()
+        if sensor:
+            cuts.append(cyl_z(SN.SX, SN.SY, ztw, H, SEN_HOLE, 32))
+            cuts += sensor_cuts()
     if s3:
         # right wall: window for the USB-C plug and the edge buttons
         # open to the front edge: printed back-down, a closed window's front edge would be a ~45 mm bridge
@@ -556,7 +560,7 @@ def hook_bottom():
     return sled_z()[0] - SLED_CL - HOOK_LIP
 
 
-def louver_gaps(zc, r, encoder=True):
+def louver_gaps(zc, r, encoder=True, sensor=True):
     """x ranges of a top louver row (centre zc, slot half height r) behind the sensor hooks: there the slot stops
     LV_BLIND short of the band's inner face (blind), so the hook's root stays whole and the back face looks as before"""
     if zc > ZC and TOP_FALL:                                            # the slot's inner end, where the hooks are: falling,
@@ -566,7 +570,7 @@ def louver_gaps(zc, r, encoder=True):
         end = zc + LV_DEPTH + 0.5
         lo, hi = end - r, end + r
     out = []
-    if SENSOR_MOUNT == 'sled' and not (hi < hook_bottom() or lo > _zw()):
+    if sensor and SENSOR_MOUNT == 'sled' and not (hi < hook_bottom() or lo > _zw()):
         out += [(hx - hook_half() - 0.6, hx + hook_half() + 0.6) for hx in hook_xs()]
     if encoder and not (hi < enc_board()[2][1] - RAIL_LAP or lo > _zw()):          # and the encoder rails
         out += [(min(xa, xb) - 0.6, max(xa, xb) + 0.6) for xa, xb in rail_xs()]

@@ -782,7 +782,7 @@ The owner asked for a critical review of the 128 P3 V6, "focused on simplifying 
   - The glue-up without the chassis, back down on glass, with rubber bands.
 - **Tried before, and what's new:** the P4 V6's first build set its halves against the diffuser in slots (Nov 21), dropped on Nov 25 for flush countersinks on visible end walls; the first draft above tried the rim as datum again. Not tried: the 128's chassis split off the panel seam. The P4 V6 moved its split to x +24 for the bed; here it is moved so the three seams stop sharing a line, and the spine takes the splice plates' job.
 - **Considered and not done:**
-  - Dropping the light sensor: a feature loss, so it is the owner's choice.
+  - Dropping the light sensor: a feature loss, so it is the owner's choice. (Dropped Dec 21: the next section.)
   - V7's square collar pocket: 0.15 round an unmeasured encoder body.
   - Removing the right piece's unused ribbon hooks.
   - A seam clamp: the glue-up on glass with rubber bands instead.
@@ -796,3 +796,11 @@ The owner asked for a critical review of the 128 P3 V6, "focused on simplifying 
   - The 128 depends on the walnut's shrink being measured before a sleeve is printed (the rim-end coupon).
   - Panel butting on the 128 is by hand at assembly (as with the splice plates' slot).
   - The renders for the 128 still show V6.0.
+
+## V6.1: no light sensor (Dec 21)
+
+**Owner, Dec 21:** "let's drop the sensor hole/sled", on seeing the pinhole in the 128's model (V7 had already dropped it). Applies to V6.1, the 64 and the 128; V5, the P4s and the P5s keep theirs.
+- **Why:** the sled, 3 to 5 M2.5 screws, a sensor board, a QT cable and a hole in the top face, for an optional feature.
+- **What is lost:** dimming by the room's light. Auto brightness follows sunrise and sunset, as on any board without the sensor.
+- **What changed:** the sleeve's top wall is solid (no pinhole, no blind pocket); the chassis loses the sled's hooks, the hole over the chip and the sled screw's (`drawer.tray(sensor=False)`). With the hooks gone, the top louver slots behind them open through: panel B's half of the 128 vents 2352 mm² (2293 before), the 64 2433 (2374). Two new check rows find both top walls solid there. Not printed.
+- **Found on the way:** `stlsame.py` given two files, as CI gives it for the 5 mm wall set, compared nothing and said "match". It compares them now; the committed 5 mm set did match its code.

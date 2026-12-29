@@ -1,4 +1,5 @@
 """Does a fresh build match a committed STL set?  python3 stlsame.py <built dir> <committed dir> [--tol 1e-4]
+Or one file against another: python3 stlsame.py <built.stl> <committed.stl>
 
 The same files in both (folders included), and each file either byte for byte the same or the same solid: both
 watertight, volumes within 1e-3 mm3, bounds within tol, and every vertex of each within tol of the other's surface.
@@ -39,21 +40,29 @@ def main(argv):
         i = argv.index('--tol')
         tol, argv = float(argv[i + 1]), argv[:i] + argv[i + 2:]
     built, kept = argv[:2]
-    fb, fk = files(built), files(kept)
+    for p in (built, kept):
+        if not os.path.exists(p):
+            print(f'not there: {p}')
+            return 1
+    # two files: os.walk finds nothing in a file, so until Dec 21 any pair of files "matched"
+    fb, fk = ([''], ['']) if os.path.isfile(built) and os.path.isfile(kept) else (files(built), files(kept))
+    if not fb or not fk:
+        print('nothing to compare')
+        return 1
     bad = 0
     for f in sorted(set(fb) ^ set(fk)):
         print(f'only in {built if f in fb else kept}: {f}')
         bad += 1
     for f in sorted(set(fb) & set(fk)):
-        pa, pb = os.path.join(built, f), os.path.join(kept, f)
+        pa, pb = (os.path.join(built, f), os.path.join(kept, f)) if f else (built, kept)
         if open(pa, 'rb').read() == open(pb, 'rb').read():
             continue
-        if not f.endswith('.stl'):
-            print(f'differs: {f}')
+        if not pa.endswith('.stl'):
+            print(f'differs: {f or pa}')
             bad += 1
             continue
         ok, what = same_solid(pa, pb, tol)
-        print(f'{"same solid" if ok else "DIFFERS"}: {f} ({what})')
+        print(f'{"same solid" if ok else "DIFFERS"}: {f or pa} ({what})')
         bad += not ok
     print('match' if not bad else f'{bad} file(s) do not match')
     return 1 if bad else 0
