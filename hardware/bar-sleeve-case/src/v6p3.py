@@ -372,8 +372,9 @@ def label_cuts():
 # (Dec 29; V6.0 and the first V6.1: wall face down, 40% infill, a 4.0 seat). Hung, the bevel pulls the cleat's lower edge
 # toward the wall and it pivots on its top edge, 7 mm above the screws: a hard knob press puts about 280 N on the right
 # screw. Wall face down, that pull is across the layers at the counterbore. The figures are in README ("V6.1"); infill is open (40% or solid).
-# 5.5 keeps the same M3 x 10, with 4.5 past the cleat: the whole of its 4 mm insert, and 0.5 to spare.
-CLEAT_SEAT = 5.5                   # the case cleat's thickness under its screw heads (cleat.py's default, and the 128's: 4.0)
+# 5.5 keeps the same M3 x 10, with 4.5 past the cleat: the whole of its 4 mm insert, and 0.5 to spare. The 128's two case
+# cleats (v6p3x2.py) use the same seat and check.
+CLEAT_SEAT = 5.5                   # the case cleat's thickness under its screw heads (cleat.py's default: 4.0)
 CLEAT_SCREW_L = 10.0               # M3 x 10 button heads
 CLEAT_BEVEL = 60.0
 CLEAT_STOPS = (0.8, 9.7, 5.0)      # clearance each side, length, lead-in
@@ -388,6 +389,15 @@ WALL_SCREW_Z = 50.0
 CABLE_CH = (5.0, 6.5, 6.5)         # the channel: its floor this far above the cleat's bottom edge, its height, its depth from the wall
 CABLE_D = 5.5                      # the thickest cable it is checked for
 CABLE_EXITS = (-45.0, -20.0, 20.0, 45.0)     # x of the slots down through the floor (7 wide)
+
+
+def cleat_seat_row(cc, CLT):
+    """the check that a case cleat, as built, is CLEAT_SEAT thick under each screw head and its screws still fill their inserts"""
+    ring = lambda x, z, y0, y1: cyl_y(x, z, y0, y1, 5.7, 48) - cyl_y(x, z, y0 - 1, y1 + 1, 3.6, 48)
+    seat = [(cc ^ ring(x, z, DR.Y1, CLT.YW)).volume() / ring(x, z, 0, 1).volume() for x, z in DR.CLEAT_SCREWS]
+    reach = CLEAT_SCREW_L - max(seat)                                # past the cleat, into the insert flush with the chassis's back
+    return (f'case cleat\'s M3 x {CLEAT_SCREW_L:.0f}: {min(seat):.2f} of cleat under each head (5.5 wanted: README, V6.1), {reach:.2f} into the chassis (4.0 or more: the whole insert)',
+            0.0 if min(seat) >= 5.45 and reach >= 4.0 else 1.0)
 
 
 def cleats():
@@ -984,11 +994,7 @@ def check(P):
     # the cleats (cleats(): the P4 V6's design, on V5's bosses on the back plate)
     cc, wc, CLT = cleats()
     rows.append(('case cleat / chassis and back screws', v(cc, ch + S['back'])))
-    ring = lambda x, z, y0, y1: cyl_y(x, z, y0, y1, 5.7, 48) - cyl_y(x, z, y0 - 1, y1 + 1, 3.6, 48)
-    seat = [(v(cc, ring(x, z, DR.Y1, CLT.YW)) / ring(x, z, 0, 1).volume()) for x, z in DR.CLEAT_SCREWS]      # the cleat under each head, as built
-    reach = CLEAT_SCREW_L - max(seat)                                # past the cleat, into the insert flush with the chassis's back
-    rows.append((f'case cleat\'s M3 x {CLEAT_SCREW_L:.0f}: {min(seat):.2f} of cleat under each head (5.5 wanted: README, V6.1), {reach:.2f} into the chassis (4.0 or more: the whole insert)',
-                 0.0 if min(seat) >= 5.45 and reach >= 4.0 else 1.0))
+    rows.append(cleat_seat_row(cc, CLT))
     hung = [ch, sl, cc, S['back']]
     seated = lambda dx=0.0, dy=0.0, dz=0.0: round(sum(v(m.translate([dx, dy, dz]), wc) for m in hung), 2)
     hk = CLT.hook()

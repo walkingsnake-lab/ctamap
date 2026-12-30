@@ -29,7 +29,8 @@ underneath), and for the bar:
 - **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
 - **Case cleats 130 long** (V6.0: 150), each centred on its panel's two cleat screws, so cleat B stays on the right
   piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both). **They print standing
-  on end, with a brim** (Dec 21; the STL is exported that way): see cleats().
+  on end, with a brim** (Dec 21; the STL is exported that way), and their screw seats are 5.5 thick, as the 64's (Dec 29):
+  see cleats().
 - **V6_CHASSIS_SHRINK** writes the chassis pieces larger across the bed, as V6_SLEEVE_SHRINK does the walnut.
 - The 4 mm wall stays the default (V6.1's first draft drew 5; V6P3X2_WALL=5.0 still builds stl/p3x2-v6-wall5).
 Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
@@ -783,10 +784,11 @@ def straight_end(t, sx):
 # The case cleats print standing on end, 130 tall on a 12 x 33 foot, with a brim (Dec 21; V6.0 and the first V6.1 export:
 # wall face down). Hung, the bevel pulls the cleat's lower edge toward the wall and it pivots on its top edge, 7 mm above
 # the screws, so the screws hold it by prying. Wall face down, that pull is straight across the layers at the counterbore's
-# corner. Computed (3D Builds' stress solver, one cleat, PETG, 4 walls, 40% infill, no friction, the wall not touching the
+# corner. Computed with the 4.0 seat (3D Builds' stress solver, one cleat, PETG, 4 walls, 40% infill, no friction, the wall not touching the
 # cleat's back; target 2; nothing printed): a hard 50 N press on the knob plus a 1.5 kg bar, 0.62 wall face down, 2.03 on
 # end; hung for months, 3.1 and 9.2. With the cleat's back on the wall, as drawn, the wall takes the prying (6.9 for the
-# press, wall face down). The shape is unchanged.
+# press, wall face down). Since Dec 29 the seats are the 64's, S.CLEAT_SEAT (5.5; were 4.0), for the same M3 x 10: a second
+# solver gave the 4.0 seat 1.7 to 1.9 for the press. The 5.5 seat's figures are in README ("V6.1"); infill is open (40% or solid).
 CLEAT_BEVEL = 60.0
 CLEAT_STOP = (1.5, 0.8, 5.0)       # clearance to case cleat A's inner end, to B's, and the lead-in (V6.0: 0.8 both sides). V6.1:
                                    # cleat A moves with the spine, up to split_shift() closer to or further from the right piece,
@@ -809,7 +811,7 @@ def cleats():
     """(case cleat in its panel's frame, wall cleat in the case frame)"""
     import cleat as CLT
     CLT.BEVEL_DEG, CLT.WALL_STOPS, CLT.WALL_POCKETS, CLT.CBORE_D = CLEAT_BEVEL, None, CLEAT_POCKETS, 7.4
-    CLT.CLEAT_HW = CASE_CLEAT_HW
+    CLT.CLEAT_HW, CLT.CBORE_LEFT = CASE_CLEAT_HW, S.CLEAT_SEAT
     CLT.wall_screws = lambda xs=None: [(x, WALL_SCREW_Z) for x in (WALL_CLEAT_XS if xs is None else xs)]
     assert WALL_SCREW_Z + CLT.WS_D / 2 + 1.5 <= CLT.ZB - CLT.drop(), 'the wall screws come out through the bevel'
     wc = CLT.wall_cleat(hw=WALL_CLEAT_HW, xs=list(WALL_CLEAT_XS))
@@ -1120,6 +1122,7 @@ if __name__ == '__main__':
     hung = [P['back'], P['chassis_r'], P['sleeve_a'], P['sleeve_b'], ccb] + hung_s
     seated = lambda dz=0.0, dx=0.0, da=0.0: round(sum((m.translate([dx + (da if any(m is q for q in hung_s) else 0.0), 0, dz]) ^ wc).volume() for m in hung), 2)
     rows = check(P, sk)
+    rows.append(S.cleat_seat_row(cc, CLT))
     rows.append(('case cleats / chassis, back screws', round((ccs ^ (P['chassis_s'] + P['chassis_r'] + P['back'])).volume(), 2)))
     worst = max(round((cable(x) ^ (wc + ccs + P['chassis_s'] + P['chassis_r'] + P['sleeve_a'] + P['sleeve_b'] + P['back'])).volume(), 2) for x in CABLE_EXITS)
     rows.append((f'a {CABLE_D} mm cable from the right end, behind the bar, along the wall cleat\'s channel and down each slot / cleats, chassis, walnut', worst))
