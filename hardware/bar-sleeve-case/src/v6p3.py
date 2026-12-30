@@ -59,7 +59,7 @@ inside is the P4 V6's:
 - **Underneath**: marks.py's two label recesses, as on the V5 shell and the P4 (label_cuts()).
 - **Cleats** (Nov 27): the P4 V6's design: a 60 deg bevel, a stop outside each end of the case cleat, pockets, three
   wall screws; and a channel for the USB-C cable in the wall cleat's wall face (cleats()). V5's cleats do not fit these.
-  The case cleat prints standing on end, solid, with a brim, and its screw seats are 5.5 thick (Dec 29): see cleats().
+  The case cleat prints standing on end, with a brim, and its screw seats are 5.5 thick (Dec 29): see cleats().
 
 Assembly in V5's order (the panel's top edge passes where the encoder's board hangs, so the panel goes in first):
 1. On the bench: standoffs into the panel's inserts, the diffuser snapped on, the ribbon and power leads on the panel.
@@ -368,10 +368,10 @@ def label_cuts():
 # stops end 0.4 short of the Boot hole), past the knob (x 65), so a knob press cannot rock the bar on its end. Three wall
 # screws, +/-65 and the centre (a stud), 20 mm above its bottom edge (the middle of the wall face gave the anchors poor
 # leverage). Drywall: self-drilling or molly anchors, not small plastic cones.
-# The case cleat prints standing on end, 150 tall on a 12 x 33 foot, solid, with a brim, and its screws' seat is 5.5 thick
+# The case cleat prints standing on end, 150 tall on a 12 x 33 foot, with a brim, and its screws' seat is 5.5 thick
 # (Dec 29; V6.0 and the first V6.1: wall face down, 40% infill, a 4.0 seat). Hung, the bevel pulls the cleat's lower edge
 # toward the wall and it pivots on its top edge, 7 mm above the screws: a hard knob press puts about 280 N on the right
-# screw. Wall face down, that pull is across the layers at the counterbore. The figures are in README ("V6.1").
+# screw. Wall face down, that pull is across the layers at the counterbore. The figures are in README ("V6.1"); infill is open (40% or solid).
 # 5.5 keeps the same M3 x 10, with 4.5 past the cleat: the whole of its 4 mm insert, and 0.5 to spare.
 CLEAT_SEAT = 5.5                   # the case cleat's thickness under its screw heads (cleat.py's default, and the 128's: 4.0)
 CLEAT_SCREW_L = 10.0               # M3 x 10 button heads

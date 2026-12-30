@@ -304,21 +304,21 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - The knob feels the same: the ledges are still 0.2 under the encoder's board. The webs close a few mm of louver behind them.
     - Changed: the 64's chassis and the 128's right piece, 4 and 5 mm walls. A chassis already printed still fits everything.
     - **The 5 mm wall's right piece had a fault of its own, repaired Dec 29.** The pocket over the encoder's board ran out to the rails' outer faces, which cut both rails, and the ledges on them, free of the top wall: loose slivers 1.6 x 0.69 and 15 tall, and 0.45 for the knob press even with the braces. The pocket now stops between the rails. **Don't print a 5 mm right piece from before this change.** Not strength-checked again since. The 4 mm wall is the default and the one to print.
-  - **The 64's case cleat: print it standing on end, solid, with a brim** (Dec 29; not printed). `p3-v6-cleat-case-black.stl` is exported that way, 150 tall on a 12 x 33 mm foot. PETG, 4 walls, **100% infill** (about 55 g, was 32), 5 mm outer brim, the seam away from the counterbores. Its screws now sit on 5.5 mm of cleat (was 4.0). Same 2 x M3 x 10 button heads: 4.5 mm goes past the cleat, the whole of the 4 mm insert.
+  - **The 64's case cleat: print it standing on end, with a brim** (Dec 29; not printed). `p3-v6-cleat-case-black.stl` is exported that way, 150 tall on a 12 x 33 mm foot. PETG, 4 walls, 5 mm outer brim, the seam away from the counterbores. **Infill is open** (owner, Dec 29: try it on real prints): 40% (about 32 g) comes out just past the target, solid (about 55 g) with some margin. The STL is the same for both. Its screws now sit on 5.5 mm of cleat (was 4.0). Same 2 x M3 x 10 button heads: 4.5 mm goes past the cleat, the whole of the 4 mm insert.
     - Why: the bevel pries the cleat off the chassis at its screws, 7 mm below the edge it pivots on. A hard 50 N knob press puts about 280 N on the right screw.
     - Computed on the 64's own part, 1.0 kg hung, no friction, the wall not touching the cleat's back; target 2. The two methods share the loads, not the code:
 
       | Hard knob press, 50 N | 3D Builds' solver | Second solver, real screw head |
       |---|---|---|
       | Before: wall face down, 40% infill, 4.0 seat | 0.57 | 1.5 to 2.0 |
-      | On end only | 1.74 | 1.5 to 1.6 |
-      | On end, 5.5 seat | 2.04 | 2.1 to 2.2 |
-      | **On end, 5.5 seat, solid (this one)** | **2.54** | **2.35 to 2.55** |
+      | On end only, 40% infill, 4.0 seat | 1.74 | 1.5 to 1.6 |
+      | **On end, 5.5 seat (this STL), 40% infill** | **2.04** | **2.1 to 2.2** |
+      | **On end, 5.5 seat (this STL), solid** | **2.54** | **2.35 to 2.55** |
       | Not used: on end, 8.0 seat, M3 x 14, 40% infill | 2.38 | 2.8 to 3.0 |
 
-    - They disagree on the old print. 3D Builds holds the counterbore's whole floor, up to its sharp corner, and takes about 15 MPa between layers; the second holds only what a 5.7 mm head covers, and takes 23 MPa (Bambu's PETG HF sheet). Given 3D Builds' two assumptions, the second gives 0.62. Both put the new cleat over 2, but at 15 MPa the second gives it only 1.5 to 1.7: dry the filament and print hot enough to bond the layers.
-    - The weakest case found: if the chassis's back flexes, so that it backs the cleat only at its two screw bosses, the second solver gives 1.6 to 2.3.
-    - Hanging for 10 years: 1.73 → 7.6 (3D Builds), 4.4 → 6.6 (the second, with 3D Builds' allowance for ten years of load).
+    - They disagree on the old print. 3D Builds holds the counterbore's whole floor, up to its sharp corner, and takes about 15 MPa between layers; the second holds only what a 5.7 mm head covers, and takes 23 MPa (Bambu's PETG HF sheet). Given 3D Builds' two assumptions, the second gives 0.62. Both put the new cleat over 2 at either infill, but at 15 MPa the second gives it only 1.5 to 1.7 solid, and about 1.4 at 40% (scaled, not run): dry the filament and print hot enough to bond the layers.
+    - The weakest case found: if the chassis's back flexes, so that it backs the cleat only at its two screw bosses, the second solver gives 1.6 to 2.3 (solid; not run at 40%).
+    - Hanging for 10 years, before and after (solid): 1.73 → 7.6 (3D Builds), 4.4 → 6.6 (the second, with 3D Builds' allowance for ten years of load).
     - Clear the counterbores before the screw heads go in: on end they print sideways, with small unsupported roofs (38 mm2 at 27.6 and 127.6 mm up, 15 mm2 at 26.2 and 126.2).
     - It fits the same chassis and wall cleat as before. A cleat already printed flat still fits; just don't press hard on the knob where the wall is hollow behind it.
     - Not worked out: how hard an insert can be pulled before it leaves the chassis (the 280 N above).
