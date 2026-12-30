@@ -825,3 +825,14 @@ The owner asked for a critical review of the 128 P3 V6, "focused on simplifying 
 - **Corrected from the trial shape:** the trial's cones stopped 1.2 short of the back plate, and part of each web stood over an open louver slot: both would have started in mid-air. The cones now run down into the plate, and the slot behind each web is closed to 2.5 deep. The first draft of that plug had a flat bottom, which hung 1.7 into the louver slot below; it slopes with the blade now. Four new check rows hold all this and keep the status light's bore and the Boot key's open; each fails when its part is mutated.
 - **Limits:** a wider cone meets the status light's bore (4.8 leaves 0.07), and a longer one the S3's own parts, which reach back to y 52.3. Louver area: panel B's half of the 128 2344 mm² (2352 before), the 64 2425 (2433).
 - **Not changed:** the 0.2 between the ledges and the encoder's board, so the knob's feel. The P4 and P5 cases have their own chassis code and were not checked.
+
+## V6.1: no button pocket, and a right-end coupon (Dec 29)
+
+A last look at the 128 before its coupons (owner: "ultra-sure we're happy with everything") found no fault that blocks printing, and two things to change. Model only; nothing printed.
+- **The button pocket.** The V6.1 sleeves still had V1's pocket behind the S3's edge buttons (`case2.BTN_RELIEF`), from when the board sat against a thinned shell. It left 0.8 of the right end wall over about 26 x 12 mm, 1.8 at the 5 mm wall. The P4 dropped it on Nov 9. Its reason there (the tray's own wall stands between) does not hold here: the chassis has an open slot at the buttons' height, so the sleeve is what they face. What does: the board's edge is 3.15 inside the wall and the furthest plunger 2.08. Filled, the wall is 0.56 or more from the rest, seated and with the chassis sliding in.
+  - `v6p3.py` turns it off for the 64 and the 128, both walls. The change to each sleeve is the pocket and nothing else (1,092 mm³). V5 and the P2.5 sleeves keep theirs.
+  - `end_wall_rows()` fails if the wall is thinner anywhere on its flat (with the pocket back it reads 1,073 mm³ missing), or if a plunger comes within 1.0 of it.
+- **The coupon.** The rim-end coupon was V7's size, half B's front 16 mm. Its notes said it had the USB-C opening, which is 41 back; it also had no knob hole and no seat, so nothing but a whole sleeve would have tried those. The right-end coupon is half B's outer 70 mm, whole: 56.9 cm³ (was 11.5), 70 x 113.3 x 69, printed as the sleeve is.
+  - It takes the right chassis piece with the S3, the encoder in its collar, the x +142 screw and a real plug. Rows hold it to that: what it must contain, the encoder's way in, the right piece's way in.
+  - Not in it: the seam, the keys, the x +50 locator (the underside coupon has it).
+- **Right-angle plugs:** the port is 7.15 behind the sleeve's outer face, so one needs about 6.7 mm of straight body before its bend. Not tried with a real plug.

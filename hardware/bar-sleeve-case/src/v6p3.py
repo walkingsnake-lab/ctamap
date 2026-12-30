@@ -108,10 +108,13 @@ from case import box, cyl_y, cyl_z, prism_y, rr_cs, ADD, ZC, H, D, WALL, HW, KY,
 DR.configure_shell()
 V.BACKDOWN = True
 V.SENSOR_PRINTED = V.SENSOR_POCKET = False   # V6.1: no light-sensor pinhole, and no blind pocket for one
+V.BTN_RELIEF = False             # V6.1 (Dec 29): no pocket behind the S3's edge buttons in the right end wall, as on the P4 (p4.py). It
+                                 # dates from the first case, where the board sat against the shell, and left 26 x 12 mm of a visible
+                                 # face 0.8 thick. Here the board's edge is 3.15 inside the wall and the plungers 2.08 (end_wall_rows)
 RIM_IN = 1.9                     # V6.1: the rim reaches this far in from the bore (V6.0: 1.2) on its 45 deg seat, so with the
                                  # wider RIM_GAP it still hides the diffuser's face edge by DIFF_COVER (end_rows); its peak stays
                                  # 0.2 behind the bottom lip's front edge (case2.seat_peak), the lit cells 2.75 inside it.
-                                 # v6p3x2.py: 2.0 on a 55 deg seat (the 64 can follow if the 128's rim-end coupon prints clean)
+                                 # v6p3x2.py: 2.0 on a 55 deg seat (the 64 can follow if the 128's right-end coupon prints clean)
 V.set_seat(45.0, RIM_IN, 0.6)
 DIFF_COVER = 0.2                 # rows: the rim hides the diffuser's face edge by this at least, the diffuser as far off centre as
                                  # it goes (0.28; at 1.8 it was 0.18, and V6.0's 1.2 rim would show the edge by 0.42)
@@ -779,6 +782,21 @@ def no_sensor_rows(sl, ch, top, dx=0.0):
             ('light sensor gone: the chassis\'s top wall solid where its hole and the sled\'s screw were', round((c - ch).volume(), 2))]
 
 
+def end_wall_rows(sl, xo, wall):
+    """the right end wall whole over its flat, but for the USB-C opening (its 0.5 chamfer included): what is missing, mm3.
+    Up to Dec 29 a pocket behind the S3's buttons (case2.BTN_RELIEF) left 0.8 of it. And the plungers' room without it: the
+    chassis has a slot at their height, not a wall, so the sleeve is what they face. xo: the wall's outer face (x)"""
+    flat = BORE_HZ - BORE_R - 0.5                              # inside the corners' rounds; behind the hood and the rim, short of the rebate
+    slab = box(xo - wall + 0.05, xo - 0.05, Y_FACE + 6.0, SEAT_Y - REB_T - 0.2, ZC - flat, ZC + flat)
+    usb = box(xo - wall, xo, DR.PORT_Y - V.PORT_W / 2 - 0.55, DR.PORT_Y + V.PORT_W / 2 + 0.55, DR.PORT_Z - V.PORT_H / 2 - 0.55, DR.PORT_Z + V.PORT_H / 2 + 0.55)
+    face = DR.PCB_Y0 + 1.6
+    btn = Manifold.batch_boolean([box(DR.S3_EDGE - 0.5, DR.S3_EDGE + past, face + y0, face + y1, DR.PORT_Z + z0, DR.PORT_Z + z1)
+                                  for n, (z0, z1, past, y0, y1) in S3_EDGE_PARTS.items() if n != 'receptacle'], ADD)
+    gap = btn.min_gap(sl, 5.0)
+    return [(f'right end wall {wall:g} thick all over, but for the USB-C opening (no pocket behind the S3\'s buttons)', round(((slab - usb) - sl).volume(), 2)),
+            (f'the S3\'s button plungers, untouched, {gap:.2f} inside the right end wall (1.0 or more: it takes the pieces\' play along x)', 0.0 if gap >= 1.0 else round(1.05 - gap, 2))]
+
+
 def tint_sheet():
     import tint_sheet as TS            # the tint sheet in front of the diffuser (case.TINT_T; tint_sheet.py)
     return TS
@@ -943,6 +961,7 @@ def check(P):
             ('chassis / standoffs', v(ch, so)),
             ('chassis / S3, beyond the V5 tray less the post relief (its posts stand in the envelope)', round(v(ch, s3) - v(v5 - s3_post_relief(), s3), 2)),
             *no_sensor_rows(sl, ch, H),
+            *end_wall_rows(sl, HW, WALL),
             ('chassis / encoder and its QT plug, seated', v(ch, enc)),
             ('collar, less its crush ribs (V5: 0.15 into the walnut, meant) / sleeve, chassis, encoder', v(plain_collar(), sl + ch + enc)),
             ('standoffs / encoder, S3', v(so, enc + s3)),
