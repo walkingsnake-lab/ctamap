@@ -254,7 +254,7 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - One locator along x, 3.3 round: the 64's right hole, the 128's +50 (the right piece). The others are slots along x (the 64's ±0.35; the 128's -50 ±0.30, -142 -0.60 to +0.30, +142 ±0.30).
     - **Flanged heads only:** a plain button head does not cover the slots.
     - Every case screw is now an M3 x 8 flanged button head: 8 on the 64, 16 on the 128. No flat heads.
-  - **Deeper rim:** the 64's reaches 1.9 in from the bore on its 45° seat (V6.0: 1.2), so with the wider gap it still hides the diffuser's face edge (by 0.28 with the diffuser as far off centre as it goes; V6.0's 1.2 would show it by 0.42). The 128's reaches 2.0 on a 55° seat all round. That seat is about 1,210 mm² a half past 45° in the back-down print, so print the rim-end coupon in PLA Matte first; if it prints clean, the 64 can take the same rim.
+  - **Deeper rim:** the 64's reaches 1.9 in from the bore on its 45° seat (V6.0: 1.2), so with the wider gap it still hides the diffuser's face edge (by 0.28 with the diffuser as far off centre as it goes; V6.0's 1.2 would show it by 0.42). The 128's reaches 2.0 on a 55° seat all round. That seat is about 1,210 mm² a half past 45° in the back-down print, so print the right-end coupon in PLA Matte first; if it prints clean, the 64 can take the same rim.
   - **The 128: a chassis spine.** The two chassis are drawn as one and split at x +26, not at the panel seam. The spine (228 long on the bed) carries panel A and panel B's inner column; the right piece (176) carries the rest of panel B, the S3, USB-C and encoder. V6.0 put the walnut's seam, the panels' seam and the chassis's joint on one line and joined the halves with knuckles and six screws (their play pulled panel A proud at the seam).
     - Nothing joins the two pieces, and nothing mounted crosses the split (9.5 clear). The louver rows are blind 2.5 mm either side of it, so each cut face is solid; panel B's half keeps 2344 mm² of louver (2250 wanted).
     - **No splice plates:** the spine holds both panels' inner corners, and those four posts' holes are slots, 4.4 along the rows and 3.4 across, so the rows stay level across the seam while the panels butt. All twelve post feet are at one height (V6.0's inner ones stood 1.6 back on the plates), so the chassis prints at the usual 0.24 layers.
@@ -275,7 +275,10 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - The seam keys are 1 mm shorter than their rebates, so a key cannot hold the seam open.
     - The wall stays 4 mm (V6.1's first draft made 5 the default; `stl/p3x2-v6-wall5/` is the 5 mm option again).
   - **The 128: measure the walnut's shrink before printing a sleeve.**
-    1. Print `coupons/coupon-p3x2-v6-rim-end-B-walnut.stl` in PLA Matte. It is 113.3 high as drawn (the 4 mm wall's; the 5 mm wall's sleeve is 115.3, and has no coupon of its own: use this one for both); send the reading.
+    1. Print `coupons/coupon-p3x2-v6-right-end-B-walnut.stl` in PLA Matte, back down as the sleeve prints (about 75 g). It is half B's outer 70 mm, whole front to back. As drawn it is 113.3 high (the 4 mm wall's; the 5 mm wall's sleeve is 115.3, and has no coupon of its own: use this one for both): caliper that at the end wall, since the open side can spread, and send the reading.
+       - **Then try the parts in it:** the collar and the encoder up into the knob hole, the right chassis piece with the S3 on it in from the back onto the seat, the x +142 screw, and the USB-C plug you mean to use. The port is 7.15 behind the outer face, so a right-angle plug needs about 6.7 mm of straight body before its bend, no bigger than 13.6 x 8.0.
+       - It has no x +50 locator, so the right piece can slide 0.3 either way along x in it. The underside coupon has the locator.
+       - It replaces the rim-end coupon (Dec 29), which was the front 16 mm only: the rim and the height, but no USB-C opening (`v6p3x2.py`'s notes said it had one), no knob hole and no seat.
     2. The halves are then rebuilt with `V6_SLEEVE_SHRINK = 1 - m / 113.3` (until Dec 28 this sheet said 115.3, which would have read a perfect print as 1.7% small; the build now refuses a figure outside -0.2 to 0.8%). Uncompensated, a sleeve 0.25% small is 1.01 shorter in the bore than drawn, more than the diffusers' 0.60 of room along x.
     3. Also print `coupon-p3x2-v6-underside-B-walnut.stl` (a flanged head's counterbore and the 3.3 locator; 60 tall on a 6 mm footprint, so with a brim) and `coupon-p3x2-v6-seam-posts-black.stl` (the spine's middle 28 mm, in the chassis PETG: screw both panels' inner corners to it and check the rows line up across the seam).
     - `V6_CHASSIS_SHRINK` does the same for the chassis (both models).
@@ -296,6 +299,10 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
   - **Kept:**
     - The collar. V7's square pocket waits for the encoder body to be measured.
     - The diffusers (V6.0's, their ends 0.3 off the bore), the cleats and labels.
+  - **No pocket behind the S3's edge buttons** (Dec 29; both models, 4 and 5 mm walls). The right end wall is now full thickness all over, but for the USB-C opening.
+    - The pocket dated from the first case, where the board sat against the shell. It left 0.8 mm of wall (1.8 at the 5 mm wall) over about 26 x 12 mm of a face you see, just above the USB-C opening. The P4 dropped it earlier.
+    - Nothing needs it: the chassis's own wall stands between, and the filled wall is 0.56 or more from everything, seated and with the chassis sliding in.
+    - Changed: the 64's sleeve and the 128's sleeve B. A check row now fails if the wall is thinner anywhere on its flat.
   - **No light sensor** (owner, Dec 21; both models). Gone: the pinhole in the sleeve, the sled, its hooks and the two holes in the chassis's top wall, the VEML7700, 3 to 5 M2.5 screws and a QT cable.
     - Auto brightness follows sunrise and sunset, as on any board without the sensor. The firmware is unchanged and still uses a sensor if it finds one.
     - One STEMMA QT cable now runs from the S3 straight to the encoder's left socket: 20 cm should reach (not tried in this case).

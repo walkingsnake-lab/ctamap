@@ -3,7 +3,7 @@ Units mm. Not printed.
 
     python3 v6p3x2.py ../stl/p3x2-v6      # the print set (p3x2-v6-*.stl, reused parts and coupons included) and the checks
     V6_SLEEVE_SHRINK=<k> python3 ...      # the walnut halves written 1 / (1 - k) larger across the bed: set it from the
-                                          # rim-end coupon (113.3 high as drawn at the 4 mm wall) BEFORE printing a sleeve
+                                          # right-end coupon (113.3 high as drawn at the 4 mm wall) BEFORE printing a sleeve
                                           # (the build's NOTE gives the height for the wall it built)
 
 V6.1 (Dec 20; the owner: "nothing should have to be just right"; reviewed independently at each stage): v6p3.py's V6.1
@@ -25,7 +25,7 @@ underneath), and for the bar:
   the 1.5 split and the cleat stop's 1.5 on the spine's side take.
 - **The rim 2.0 in from the bore on a 55 deg seat, all round** (V6.0: 45 deg, 1.2): 0.70 of a 45 deg seat's outward push
   on the walls, as V7's long edges. About 1,210 mm2 a half past 45 deg in the back-down print, none steeper than 56 deg:
-  print the rim-end coupon in PLA Matte first.
+  print the right-end coupon in PLA Matte first.
 - **Seam keys 1 mm shorter** than their rebates (KEY_END 0.5 a side), so a key cannot hold the seam open.
 - **Case cleats 130 long** (V6.0: 150), each centred on its panel's two cleat screws, so cleat B stays on the right
   piece; the cleat stop 1.5 clear of cleat A (it moves with the spine), 0.8 of B (V6.0: 0.8 both). **They print standing
@@ -33,8 +33,9 @@ underneath), and for the bar:
   see cleats().
 - **V6_CHASSIS_SHRINK** writes the chassis pieces larger across the bed, as V6_SLEEVE_SHRINK does the walnut.
 - The 4 mm wall stays the default (V6.1's first draft drew 5; V6P3X2_WALL=5.0 still builds stl/p3x2-v6-wall5).
-Coupons: coupons/coupon-p3x2-v6-rim-end-B-walnut.stl (the rim, both corners, the USB-C opening; its height gives the
-walnut's shrink), coupon-p3x2-v6-underside-B-walnut.stl (a flanged head's counterbore and the 3.3 locator; 60 tall on a
+Coupons: coupons/coupon-p3x2-v6-right-end-B-walnut.stl (half B's outer 70 mm, whole front to back: the rim, the seat, the
+USB-C opening, the knob hole and the x +142 counterbore; its height gives the walnut's shrink; the right piece with the S3,
+the encoder and its collar, and the owner's plug go in it), coupon-p3x2-v6-underside-B-walnut.stl (a flanged head's counterbore and the 3.3 locator; 60 tall on a
 6 mm footprint: print it with a brim) and
 coupon-p3x2-v6-seam-posts-black.stl (the spine's middle 28 mm: screw both panels' inner corners to it and look at the rows
 across the seam).
@@ -176,7 +177,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 #     chassis: the right piece's encoder slot, rails and ledges move up with them (v6p3.ENC_UP, sensor.EB_TOP / EB_BOT).
 #     Only the right piece changes, with the V5 pair's 1.2 pocket over the board in its top wall (p3x2.py: DR.ENC_RECESS).
 #     (Tried first: the flange let into a recess in the face, chassis B unchanged. Owner: no.)
-#   - the relief behind the S3's buttons keeps its depth from the bore (0.8 + THICK of wall left behind it).
 # The skin stage works in its own frame (z = 0 at the sleeve's new bottom face) and writes its frames THICK lower, in
 # the 4 mm case's frame, where the chassis stage's checks run.
 SLEEVE_WALL = float(os.environ.get('V6P3X2_WALL', '4.0'))   # 4.0 (V6.1's first draft drew 5.0 by default; review, Dec 20: 4.0)
@@ -194,7 +194,7 @@ os.environ['CASE_WALL'] = '4.0' if STAGE == 'chassis' or not THICK else f'{SLEEV
 # through panel B with too little room; a row keeps it to one). So the spine's holes see the walnut's own shrink over the distance from the locator (100 and 192
 # mm), which pulls them toward +x, a seam left open at glue-up, which pushes them toward -x, and the spine's own PETG
 # shrink about panel A's centre; the right piece's +142 sees a sleeve SHRINK_MAX off it. Uncompensated, the walnut takes
-# SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the rim-end coupon's height: 113.3 at the 4 mm wall), SLEEVE_K_RES either way.
+# SLEEVE_K_MAX; with V6_SLEEVE_SHRINK set from a measured print (the right-end coupon's height: 113.3 at the 4 mm wall), SLEEVE_K_RES either way.
 LOCATOR_X = 50.0
 SLOTS = {-142: (-0.60, 0.30), -50: (-0.30, 0.30), 142: (-0.30, 0.30)}
 SHRINK_MAX = 0.0023                # 0.23%: the right piece against the sleeve, either way, at +142 (its flange still over the hole)
@@ -235,8 +235,11 @@ def set_slots():
 
 RIM_DEG, RIM_IN = 55.0, 2.0        # V6.1: the rim on a 55 deg seat (0.70 of the 45 deg seat's outward push on the walls, as V7's
                                    # long edges; here all round) reaching 2.0 in from the bore (V6.0: 45 deg, 1.2)
-RIM_COUPON_H = 113.3              # the committed coupon's height as drawn (the 4 mm wall's sleeve)
-RIM_COUPON_X, RIM_COUPON_Y = 70.0, 16.0   # V6.1's rim-end coupon: half B's outer 70 mm, its front 16 (V7's size)
+END_COUPON_H = 113.3              # the committed right-end coupon's height as drawn (the 4 mm wall's sleeve)
+END_COUPON_X = 70.0                # the right-end coupon (Dec 29): half B's outer 70 mm, whole front to back. Its cut face is 7.5 past
+                                   # the collar's flange and 1.9 past the x +142 counterbore's slot, and it stops short of the bumper's
+                                   # recess. (The rim-end coupon before it was the front 16 mm only: the rim and the height, but neither
+                                   # the USB-C opening its notes claimed nor the knob hole)
 KEY_END = 0.5                      # V6.1: each seam key this much shorter than its rebate at each end (V6.0: 0, both PX.JP_L), so a
                                    # key a touch long, its first layer's flare or epoxy in the rebate's end cannot hold the seam open
 FEET_X = 127.0                     # the bumpers (p3x2's: +/-180), inboard so one 274 mm plinth (plinth_v6.py) reaches all four:
@@ -247,6 +250,15 @@ LABEL_IN = 12.0                    # the label recesses, one per half (regulator
                                    # recess and the key's rebate, and the glued key backs it
 LABEL_WALL = 2.0                   # at least this much walnut under a label recess
 PANEL_CX = 96.0
+
+
+def right_end(b, hw):
+    """the right-end coupon cut from sleeve half B (hw: the end wall's outer face, x). Both stages: the skin stage writes it,
+    the chassis stage puts the right piece in it (end_coupon_rows)"""
+    from manifold3d import Manifold
+    cut = Manifold.cube((END_COUPON_X + 5.0, 400.0, 400.0)).translate((hw - END_COUPON_X, -100.0, -100.0))
+    return max((b ^ cut).decompose(), key=lambda q: q.volume())
+
 
 if STAGE == 'skin':
     os.environ['PANEL'] = 'p3x2'
@@ -329,13 +341,12 @@ if STAGE == 'skin':
         """the sleeve cut at x = 0, butted: p3x2's V-groove (0.5 x 45 deg a side) and hollowed seam faces (0.3 off except a
         2 mm land along the edges you see, so two not-quite-flat faces close where it shows), and the keys' rebates. Bumper
         recesses at +/-FEET_X; one label recess under each half"""
-        saved = S.V.FEET, S.V.BTN_WALL
+        saved = S.V.FEET
         S.V.FEET = feet()
-        S.V.BTN_WALL = saved[1] + THICK     # V5's relief behind the S3's buttons (right end wall) stays as deep from the bore
         try:
             sh = S.sleeve()
         finally:
-            S.V.FEET, S.V.BTN_WALL = saved
+            S.V.FEET = saved
         s_ = sh - PX.v_groove(sh) - PX.hollow_cuts(sh) - Manifold.batch_boolean(PX.rebate_cuts(), ADD) - label_cuts()
         a = s_ ^ box(-C.HW - 1, 0.0, -50, C.D + 1, -1, C.H + 1)
         b = s_ ^ box(0.0, C.HW + 1, -50, C.D + 1, -1, C.H + 1)
@@ -592,11 +603,10 @@ if STAGE == 'skin':
         for m, n in zip(PX.coupon(a, b), ('A', 'B')):
             t = PX.tm(m, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-{n}-walnut.stl')
         t = PX.tm(PX.joint_plate(True, 56.0)); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-seam-key-pla.stl')
-        # V6.1: the rim-end coupon (as V7's): half B's outer RIM_COUPON_X, its front RIM_COUPON_Y, full height, printed as the
-        # sleeve is (the cut face on the bed): the 55 deg seat at both corners, the end and the long edges, and the USB-C opening
-        rc = max((b ^ box(C.HW + 1.0 - RIM_COUPON_X, C.HW + 5.0, -50, RIM_COUPON_Y, -50, C.H + 50)).decompose(), key=lambda q: q.volume())
-        t = PX.tm(rc, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-rim-end-B-walnut.stl')
-        print('coupon-p3x2-v6-rim-end-B-walnut', np.round(t.extents, 1).tolist(), 'watertight', t.is_watertight)
+        # V6.1: the right-end coupon: half B's outer END_COUPON_X, whole, back down as the sleeve prints
+        ec = right_end(b, C.HW)
+        t = PX.tm(ec, down); t.apply_translation(-t.bounds[0]); t.export(f'{out}/coupons/coupon-p3x2-v6-right-end-B-walnut.stl')
+        print('coupon-p3x2-v6-right-end-B-walnut', np.round(t.extents, 1).tolist(), f'{ec.volume() / 1000:.1f} cm3', 'watertight', t.is_watertight)
         # V6.1: the counterbore coupon (review, Dec 20): half B's bottom wall, 20 mm round its locator (x +50), front to back,
         # printed as the sleeve is: an M3 x 8 flanged button head's seat, the 3.3 hole and the walnut over it
         uc = max((b ^ box(LOCATOR_X - 10.0, LOCATOR_X + 10.0, -50, C.D + 50, -50, 10.0)).decompose(), key=lambda q: q.volume())
@@ -929,7 +939,42 @@ def split_shift():
     return round(close, 2), round(open_, 2)
 
 
-def check(P, sk):
+def end_wall_row(sl, hw):
+    """v6p3.end_wall_row() on this bar's right end: drawn in panel B's frame, where the S3's port is the single's"""
+    return S.end_wall_row(sl.translate([-PANEL_CX, 0, 0]), hw - PANEL_CX, SLEEVE_WALL)
+
+
+def end_coupon_rows(P, hw, v, out=None):
+    """the right-end coupon: what it has to try, and that the right piece with the S3 on it goes in past the encoder hung in
+    it, onto its seat, as in the sleeve"""
+    cp, cr, s3, enc = right_end(P['sleeve_b'], hw), P['chassis_r'], P['s3'], P['encoder']
+    bb = cp.bounding_box()
+    rows = [(f'right-end coupon: one body, {bb[3] - bb[0]:.1f} x {bb[5] - bb[2]:.1f} on the bed, {bb[4] - bb[1]:.1f} tall, {cp.volume() / 1000:.1f} cm3',
+             0.0 if len(cp.decompose()) == 1 and abs(bb[3] - bb[0] - END_COUPON_X) < 0.01 and abs(bb[5] - bb[2] - (END_COUPON_H + 2 * THICK)) < 0.01 and abs(bb[4] - D) < 0.01 else 1.0)]
+    if out:                                                    # the file itself, not only the cut above
+        t = trimesh.load(f'{out}/coupons/coupon-p3x2-v6-right-end-B-walnut.stl'); t.merge_vertices()
+        rows.append(('right-end coupon as written: watertight, the same solid', 0.0 if t.is_watertight and abs(t.volume - cp.volume()) < 1.0 else 1.0))
+    kx, top = S.KX + PANEL_CX, H + THICK
+    flange = cyl_z(kx, S.KY, top - 0.3, top - 0.05, 35.0, 64) - cyl_z(kx, S.KY, top - 1, top + 1, 34.6, 64)
+    py, pz, x0 = DR.PORT_Y, DR.PORT_Z, PANEL_CX + DR.S3_EDGE
+    plug = box(x0 + 0.5, hw + 20, py - 3.5, py + 3.5, pz - 6.425, pz + 6.425)
+    head = P['under'] ^ box(LOCATOR_X + 40, 400, -50, 200, -50, 200)
+    dif_b = P['diffuser_ab'][1]
+    has = {'the knob hole, the collar\'s flange all on it': (flange - cp).volume() < 0.01 and v(cyl_z(kx, S.KY, top - 3, top - 1, 20.0, 48), cp) == 0,
+           'the USB-C opening': v(plug, cp) == 0 and v(plug.translate([0, 0, 1.5]), cp) > 0.1,
+           'the x +142 counterbore': v(head, cp) == 0 and v(head.translate([0, 0, 0.1]), cp) > 0.1,
+           'the seat': v(cr.translate([0, -0.1, 0]), cp) > 0.1,
+           'the rim': v(cp.translate([0, S.RIM_GAP + 0.1, 0]), dif_b) > 0.01}
+    rows.append(('right-end coupon has ' + ', '.join(has) + (': missing ' + ', '.join(n for n, q in has.items() if not q) if not all(has.values()) else ''),
+                 0.0 if all(has.values()) else 1.0))
+    rows.append(('right-end coupon / the encoder in from the back 18 lower (0-60 out), then up into the knob hole',
+                 round(max([v(enc.translate([0, q, -18.0]), cp) for q in (0, 5, 10, 20, 30, 40, 50, 60)] + [v(enc.translate([0, 0, -q]), cp) for q in range(0, 19, 2)]), 2)))
+    rows.append(('right-end coupon / the right piece (S3) sliding in past the encoder in its collar, then seated (0-70 out)',
+                 round(max(v((cr + s3).translate([0, q, 0]), cp + P['collar'] + enc) for q in (0, 0.3, 0.5, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 50, 60, 70)), 2)))
+    return rows
+
+
+def check(P, sk, out=None):
     v = lambda a, b: round((a ^ b).volume(), 2)
     cs, cr, sa, sb = P['chassis_s'], P['chassis_r'], P['sleeve_a'], P['sleeve_b']
     ch, sl = cs + cr, sa + sb
@@ -985,8 +1030,8 @@ def check(P, sk):
         bb = sl.bounding_box(); hc = bb[5] - bb[2]             # the coupon is the sleeve's full height
         print(f'NOTE: the walnut is written true size (V6_SLEEVE_SHRINK unset). Uncompensated, a sleeve {SLEEVE_K_MAX * 100:g}% small is '
               f'{2 * (PANEL_CX + BORE_HX) * SLEEVE_K_MAX:.2f} shorter in the bore, more than the diffusers\' room along x (the rows: {k_rel * 100:g}%): '
-              f'set it from the rim-end coupon before printing a sleeve: 1 - measured / drawn. The committed one is {RIM_COUPON_H} high as drawn, for either wall'
-              + ('' if abs(hc - RIM_COUPON_H) < 0.05 else f' (this {SLEEVE_WALL:g} mm build wrote its own, {hc:.1f} high: don\'t mix them up)'))
+              f'set it from the right-end coupon before printing a sleeve: 1 - measured / drawn. The committed one is {END_COUPON_H} high as drawn, for either wall'
+              + ('' if abs(hc - END_COUPON_H) < 0.05 else f' (this {SLEEVE_WALL:g} mm build wrote its own, {hc:.1f} high: don\'t mix them up)'))
     keys = P['keys']
     rows.append(('seam keys / chassis', v(keys, ch)))
     rows.append(('seam keys / walnut (in their rebates)', v(keys, sl)))
@@ -1030,6 +1075,7 @@ def check(P, sk):
              ('diffusers 0.25 further back / chassis', v(dif.translate([0, 0.25, 0]), ch)),
              ('chassis / standoffs', v(ch, so)),
              *S.no_sensor_rows(sl, ch, H + THICK, PANEL_CX),
+             end_wall_row(sl, sk['hw']),
              ('chassis / encoder and its plug, seated', v(ch, enc)),
              ('collar, less its crush ribs / sleeve, chassis, encoder', v(P['plain_collar'], sl + ch + enc)),
              ('encoder / panels, S3', v(enc, pan + s3)),
@@ -1043,6 +1089,7 @@ def check(P, sk):
                  round(max(max(v(cs.translate([0, q, 0]), sl + P['collar'] + enc + inside), v((cr + s3).translate([0, q, 0]), sl + P['collar'] + enc + inside + cs)) for q in steps), 2)))
     rows.append((f'encoder {S.LEDGE_GAP + 0.1:.1f} lower (a knob press) / chassis: the ledges take it (> 0)', 0.0 if v(enc.translate([0, 0, -S.LEDGE_GAP - 0.1]), ch) > 0.05 else 1.0))
     rows += S.brace_rows(cr, PANEL_CX)
+    rows += end_coupon_rows(P, sk['hw'], v, out)
     for n, s_, c_, sx in (('A', sa, cs, -1), ('B', sb, cr, 1)):
         xr = PANEL_CX + BORE_HX - BORE_R + 0.5               # the relieved outer end (end_relief)
         reg = box(xr, 400, -5, D + 5, -5, H + 5) if sx > 0 else box(-400, -xr, -5, D + 5, -5, H + 5)
@@ -1121,7 +1168,7 @@ if __name__ == '__main__':
     hung_s = [P['chassis_s'], cca]                                # V6.1: the spine and its cleat move with the panels, in the spine's slots
     hung = [P['back'], P['chassis_r'], P['sleeve_a'], P['sleeve_b'], ccb] + hung_s
     seated = lambda dz=0.0, dx=0.0, da=0.0: round(sum((m.translate([dx + (da if any(m is q for q in hung_s) else 0.0), 0, dz]) ^ wc).volume() for m in hung), 2)
-    rows = check(P, sk)
+    rows = check(P, sk, out)
     rows.append(S.cleat_seat_row(cc, CLT))
     rows.append(('case cleats / chassis, back screws', round((ccs ^ (P['chassis_s'] + P['chassis_r'] + P['back'])).volume(), 2)))
     worst = max(round((cable(x) ^ (wc + ccs + P['chassis_s'] + P['chassis_r'] + P['sleeve_a'] + P['sleeve_b'] + P['back'])).volume(), 2) for x in CABLE_EXITS)
