@@ -59,6 +59,7 @@ inside is the P4 V6's:
 - **Underneath**: marks.py's two label recesses, as on the V5 shell and the P4 (label_cuts()).
 - **Cleats** (Nov 27): the P4 V6's design: a 60 deg bevel, a stop outside each end of the case cleat, pockets, three
   wall screws; and a channel for the USB-C cable in the wall cleat's wall face (cleats()). V5's cleats do not fit these.
+  The case cleat prints standing on end, with a brim, and its screw seats are 5.5 thick (Dec 29): see cleats().
 
 Assembly in V5's order (the panel's top edge passes where the encoder's board hangs, so the panel goes in first):
 1. On the bench: standoffs into the panel's inserts, the diffuser snapped on, the ribbon and power leads on the panel.
@@ -367,6 +368,13 @@ def label_cuts():
 # stops end 0.4 short of the Boot hole), past the knob (x 65), so a knob press cannot rock the bar on its end. Three wall
 # screws, +/-65 and the centre (a stud), 20 mm above its bottom edge (the middle of the wall face gave the anchors poor
 # leverage). Drywall: self-drilling or molly anchors, not small plastic cones.
+# The case cleat prints standing on end, 150 tall on a 12 x 33 foot, with a brim, and its screws' seat is 5.5 thick
+# (Dec 29; V6.0 and the first V6.1: wall face down, 40% infill, a 4.0 seat). Hung, the bevel pulls the cleat's lower edge
+# toward the wall and it pivots on its top edge, 7 mm above the screws: a hard knob press puts about 280 N on the right
+# screw. Wall face down, that pull is across the layers at the counterbore. The figures are in README ("V6.1"); infill is open (40% or solid).
+# 5.5 keeps the same M3 x 10, with 4.5 past the cleat: the whole of its 4 mm insert, and 0.5 to spare.
+CLEAT_SEAT = 5.5                   # the case cleat's thickness under its screw heads (cleat.py's default, and the 128's: 4.0)
+CLEAT_SCREW_L = 10.0               # M3 x 10 button heads
 CLEAT_BEVEL = 60.0
 CLEAT_STOPS = (0.8, 9.7, 5.0)      # clearance each side, length, lead-in
 CLEAT_POCKETS = (8.0, 4.0)         # depth (of 12), rib
@@ -386,6 +394,7 @@ def cleats():
     """(case cleat, wall cleat, cleat module)"""
     import cleat as CLT
     CLT.BEVEL_DEG, CLT.WALL_STOPS, CLT.WALL_POCKETS, CLT.CBORE_D = CLEAT_BEVEL, CLEAT_STOPS, CLEAT_POCKETS, 7.4
+    CLT.CBORE_LEFT = CLEAT_SEAT
     CLT.wall_screws = lambda xs=None: [(x, WALL_SCREW_Z) for x in (WALL_CLEAT_XS if xs is None else xs)]
     assert WALL_SCREW_Z + CLT.WS_D / 2 + 1.5 <= CLT.ZB - CLT.drop(), 'the wall screws come out through the bevel'
     hw = DR.CLEAT_HW + CLEAT_STOPS[0] + CLEAT_STOPS[1]
@@ -975,6 +984,11 @@ def check(P):
     # the cleats (cleats(): the P4 V6's design, on V5's bosses on the back plate)
     cc, wc, CLT = cleats()
     rows.append(('case cleat / chassis and back screws', v(cc, ch + S['back'])))
+    ring = lambda x, z, y0, y1: cyl_y(x, z, y0, y1, 5.7, 48) - cyl_y(x, z, y0 - 1, y1 + 1, 3.6, 48)
+    seat = [(v(cc, ring(x, z, DR.Y1, CLT.YW)) / ring(x, z, 0, 1).volume()) for x, z in DR.CLEAT_SCREWS]      # the cleat under each head, as built
+    reach = CLEAT_SCREW_L - max(seat)                                # past the cleat, into the insert flush with the chassis's back
+    rows.append((f'case cleat\'s M3 x {CLEAT_SCREW_L:.0f}: {min(seat):.2f} of cleat under each head (5.5 wanted: README, V6.1), {reach:.2f} into the chassis (4.0 or more: the whole insert)',
+                 0.0 if min(seat) >= 5.45 and reach >= 4.0 else 1.0))
     hung = [ch, sl, cc, S['back']]
     seated = lambda dx=0.0, dy=0.0, dz=0.0: round(sum(v(m.translate([dx, dy, dz]), wc) for m in hung), 2)
     hk = CLT.hook()
@@ -1020,8 +1034,8 @@ if __name__ == '__main__':
     t = CO.export(CO.collar(), f'{out}/{pre}encoder-collar-pla.stl')      # V5's collar for the 4 mm wall; PLA Matte from the shell's spool (README, Fixed decisions: Knob and collar)
     print(f'{pre}encoder-collar-pla: {np.round(t.extents, 1).tolist()}, watertight {t.is_watertight}')
     cc, wc, CLT = cleats()
-    for m, name, rot in ((cc, 'cleat-case-black', -90), (wc, 'cleat-wall-black', 90)):   # case cleat wall face down; wall cleat front face down
-        me = m.rotate([rot, 0, 0]).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
+    for m, name, rot in ((cc, 'cleat-case-black', [0, 90, 0]), (wc, 'cleat-wall-black', [90, 0, 0])):   # case cleat standing on end; wall cleat front face down
+        me = m.rotate(rot).to_mesh(); t = trimesh.Trimesh(np.asarray(me.vert_properties)[:, :3], np.asarray(me.tri_verts)); t.merge_vertices()
         t.apply_translation(-t.bounds[0]); t.export(f'{out}/{pre}{name}.stl'); print(f'{pre}{name}: {np.round(t.extents, 1).tolist()}')
     # reused unchanged: V5's knob and Boot key. The diffuser is built here (since Dec 4; it was V5's files, copied): the
     # P3 rib is 0.7 now (panel.py), V5's files are 0.6, and GRID_H builds another grid depth
