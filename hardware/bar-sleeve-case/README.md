@@ -301,8 +301,8 @@ python3 check_v5.py              # PANEL=p25 for the P2.5
     - The diffusers (V6.0's, their ends 0.3 off the bore), the cleats and labels.
   - **No pocket behind the S3's edge buttons** (Dec 29; both models, 4 and 5 mm walls). The right end wall is now full thickness all over, but for the USB-C opening.
     - The pocket dated from the first case, where the board sat against the shell. It left 0.8 mm of wall (1.8 at the 5 mm wall) over about 26 x 12 mm of a face you see, just above the USB-C opening. The P4 dropped it earlier.
-    - Nothing needs it: the chassis's own wall stands between, and the filled wall is 0.56 or more from everything, seated and with the chassis sliding in.
-    - Changed: the 64's sleeve and the 128's sleeve B. A check row now fails if the wall is thinner anywhere on its flat.
+    - Nothing needs it: the S3's edge is 3.15 mm inside the wall and its button plungers 2.08 (the chassis has an open slot at their height, not a wall). The filled wall is 0.56 or more from the rest, seated and with the chassis sliding in.
+    - Changed: the 64's sleeve and the 128's sleeve B. Check rows now fail if the wall is thinner anywhere on its flat, or a plunger is within 1.0 of it.
   - **No light sensor** (owner, Dec 21; both models). Gone: the pinhole in the sleeve, the sled, its hooks and the two holes in the chassis's top wall, the VEML7700, 3 to 5 M2.5 screws and a QT cable.
     - Auto brightness follows sunrise and sunset, as on any board without the sensor. The firmware is unchanged and still uses a sensor if it finds one.
     - One STEMMA QT cable now runs from the S3 straight to the encoder's left socket: 20 cm should reach (not tried in this case).

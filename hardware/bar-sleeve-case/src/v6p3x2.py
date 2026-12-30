@@ -939,9 +939,9 @@ def split_shift():
     return round(close, 2), round(open_, 2)
 
 
-def end_wall_row(sl, hw):
-    """v6p3.end_wall_row() on this bar's right end: drawn in panel B's frame, where the S3's port is the single's"""
-    return S.end_wall_row(sl.translate([-PANEL_CX, 0, 0]), hw - PANEL_CX, SLEEVE_WALL)
+def end_wall_rows(sl, hw):
+    """v6p3.end_wall_rows() on this bar's right end: drawn in panel B's frame, where the S3's port is the single's"""
+    return S.end_wall_rows(sl.translate([-PANEL_CX, 0, 0]), hw - PANEL_CX, SLEEVE_WALL)
 
 
 def end_coupon_rows(P, hw, v, out=None):
@@ -1075,7 +1075,7 @@ def check(P, sk, out=None):
              ('diffusers 0.25 further back / chassis', v(dif.translate([0, 0.25, 0]), ch)),
              ('chassis / standoffs', v(ch, so)),
              *S.no_sensor_rows(sl, ch, H + THICK, PANEL_CX),
-             end_wall_row(sl, sk['hw']),
+             *end_wall_rows(sl, sk['hw']),
              ('chassis / encoder and its plug, seated', v(ch, enc)),
              ('collar, less its crush ribs / sleeve, chassis, encoder', v(P['plain_collar'], sl + ch + enc)),
              ('encoder / panels, S3', v(enc, pan + s3)),
