@@ -88,6 +88,12 @@ if it's ever wanted: `stl/coupon-marks-ladder.stl` (`img/marks-ladder.png`): lin
   wrench for the M7 nut; a 2 mm (or 5/64") drill bit, turned by hand.
 
 ## Print settings
+**Ready-to-slice files (V6.1, both models):** `python3 src/print3mf.py <folder>` writes one Bambu Studio 3MF per plate from the
+STLs, with each part's walls, infill, layer height, brim and filament slot already set (the settings live in its `PLATES`
+table). Not committed: make them when needed, and add `--128 <folder>` for a build scaled by `V6_SLEEVE_SHRINK`. **By hand in
+the slicer:** the filaments, and the initial layer height on the 128's diffusers (0.24). The layout opened with its settings in
+the owner's Bambu Studio (Dec 31); nothing has been printed from one. The list below is where the settings come from.
+
 - **Shell:** Bambu PLA Wood profile, filament dried (~8 h at 50-55 °C) and flow-calibrated. 0.2 mm base layers with variable
   layer height (smooths the hood ramp and rim slopes), 4 walls on a 0.4 nozzle, elephant foot 0.15. Seam: rotate Z 225° (or
   135°) so the bottom-right corner faces the back, Seam position "Back", scarf seam; check in Preview. Outer brim 5 mm with
