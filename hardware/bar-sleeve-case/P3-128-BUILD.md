@@ -242,7 +242,7 @@ The single build's order per half, with the joint and the splice first:
 7. Firmware: `cols: 128`, panel B upside down (the P2.5 bar's per-panel rotation).
 
 ## Still to do
-- Print plates (3MF) if wanted (`plates128.py` shows how; Bambu Studio 2.08.03+ keeps their per-object settings).
+- Print plates (3MF) if wanted (`print3mf.py` shows how, for the V6.1 cases; its format keeps its settings where `plates128.py`'s did not).
 - First prints: the three coupons, then the shell. The trays and diffusers don't depend on the coupon picks except
   `JOINT_SPLIT` / `JOINT_RIB` (the diffusers) and `SPLICE_HOLE` (the plates).
 - Parked: the knob at the left end (mirror; a 50 cm STEMMA QT cable with the sensor beside the knob, or the sensor left

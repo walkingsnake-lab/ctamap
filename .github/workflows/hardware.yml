@@ -67,6 +67,9 @@ jobs:
         run: |
           python3 stlsame.py "$RUNNER_TEMP/p3x2v6" ../stl/p3x2-v6 || { echo "::error::stl/p3x2-v6 is out of date: rebuild with python3 v6p3x2.py ../stl/p3x2-v6"; exit 1; }
 
+      - name: Ready-to-slice 3MFs (print3mf.py) write, and read back as their STLs with every setting in place
+        run: timeout -k 5 300 python3 print3mf.py "$RUNNER_TEMP/3mf" --64 "$RUNNER_TEMP/p3v6" --128 "$RUNNER_TEMP/p3x2v6"
+
       - name: 128 P4 V6 build and v6p4x2 checks, with and without the knob
         run: |
           timeout -k 5 900 python3 v6p4x2.py "$RUNNER_TEMP/p4x2v6"

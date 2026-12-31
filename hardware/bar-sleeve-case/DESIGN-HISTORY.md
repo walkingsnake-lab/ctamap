@@ -836,3 +836,11 @@ A last look at the 128 before its coupons (owner: "ultra-sure we're happy with e
   - It takes the right chassis piece with the S3, the encoder in its collar, the x +142 screw and a real plug. Rows hold it to that: what it must contain, the encoder's way in, the right piece's way in.
   - Not in it: the seam, the keys, the x +50 locator (the underside coupon has it).
 - **Right-angle plugs:** the port is 7.15 behind the sleeve's outer face, so one needs about 6.7 mm of straight body before its bend. Not tried with a real plug.
+
+## V6.1: ready-to-slice 3MFs (Dec 31)
+
+The owner wants 3MFs with the settings in them, as 3D Builds' downloads have; "the last attempt to make them would always result in a broken file that only imports geometry".
+- **That attempt (`plates128.py`, Nov 6):** the files said they came from Bambu Studio but held no presets. Read from its source: 2.08.00 to 2.08.02 call that an invalid config and wipe every per-object setting but the filament slot.
+- **`print3mf.py`:** no claim to be Bambu Studio's, and the walls, infill and layer height in a height range over the whole object (3D Builds' way), which no version read (2.08.02, 2.08.04, 2.09.02) wipes. Brim, seam, elephant foot and wall generator can only sit on the object, so they need 2.08.03 or later. Two test files opened with their settings in the owner's copy (Dec 31; which version not said). Bambu Studio itself can't be fetched in a cloud session.
+- **Can't travel:** the initial layer height, which belongs to the plate, so the diffusers' 0.24 is set by hand and their file is named for it. A height range starting at 0 does not override it (`layer_height_profile_from_ranges`: the first layer is fixed first). Carrying it would take a whole project with the owner's presets in it: possible from a project he saves, not tried.
+- **Settings:** the README's and the build sheets'. The 128's sleeve halves and walnut coupons use the split shells' rule (fixed 0.16 layers, seam Aligned), not 3D Builds' 0.2. The case cleats turn 180° so the seam (Back) is away from their counterbores; the 64's sleeve turns 135°, its bottom right corner to the back.
